@@ -12,6 +12,7 @@ import '../chat_turn_control.dart';
 import '../multimodal/multimodal.dart';
 import '../services/brain/brain_face_client.dart';
 import '../services/encephalon/encephalon_client.dart';
+import '../services/conversation_media.dart';
 import '../services/client_tools/client_tool_registry.dart';
 import '../services/chat_background_service.dart';
 import '../agui/agui_bridge.dart';
@@ -573,6 +574,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// ⚠️ 判据注入一个**假**的 ⇒ ⇒ 真的大脑那一格不必起 ⇒ ⇒ 判据跑得快、跑得稳。
   final http.Client _aguiHttp;
 
+  /// ⚠️ **这段对话带过的图** —— 下一轮要**再带一次**（媒体留在上下文里）。
+  ///
+  /// ⚠️ 为什么客户端要再带：大脑的会话记录**只记引用、不记字节** ⇒ ⇒
+  ///   下一轮的上下文里那张图**不在了** ⇒ ⇒ 模型看不见它 ⇒ ⇒ 「图发出
+  ///   去了、对话里却没有」。口径见 `services/conversation_media.dart`。
+  final ConversationMedia _conversationMedia = ConversationMedia();
+
   /// **这一轮的中止器** —— 「停止」按下去 ⇒ ⇒ 取消它 ⇒ ⇒ 这一发**真的断了**
   /// （订阅被取消 ⇒ ⇒ 连接关闭 ⇒ ⇒ 大脑那一侧看见断连）。
   ///
@@ -1007,11 +1015,25 @@ class ChatNotifier extends StateNotifier<ChatState> {
     final String outgoing = attachPendingQuote
         ? _consumePendingQuote(message.text)
         : message.text;
+    // ⚠️ **这段对话带过的图 ⇒ ⇒ 这一轮再带一次**（2026-12-17 这一刀）。
+    //
+    // ⚠️ 为什么：大脑那边的**对话史只有文字** ⇒ ⇒ 用户上一轮发的那张图
+    //   **不在下一轮的上下文里** ⇒ ⇒ 模型看不见它 ⇒ ⇒ 「图发出去了、对话里
+    //   却没有」⇒ ⇒ **失败长得像成功**。
+    //
+    // ⚠️ **这一轮自己刚带的那几张不许带两遍**（用户刚发的那张图既在这一轮
+    //   里、又在「带过」里 ⇒ ⇒ 带两遍就是白跑一趟字节）。
+    final Set<String> sentArtifactIds = <String>{
+      for (final Map<String, String> payload
+          in attachments ?? const <Map<String, String>>[])
+        if ((payload['artifactId'] ?? '').isNotEmpty) payload['artifactId']!,
+    };
     final List<Map<String, dynamic>> content = buildAguiUserContent(
       outgoing,
-      attachments == null
-          ? const <AguiInlineFile>[]
-          : aguiInlineFilesFromAttachments(attachments),
+      aguiInlineFilesFromAttachments(<Map<String, String>>[
+        ...?attachments,
+        ..._conversationMedia.carried(excludeArtifactIds: sentArtifactIds),
+      ]),
     );
     final QueuedChatMessage effective = QueuedChatMessage(
       id: message.id,
@@ -1143,6 +1165,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
         payloads[i]['artifactId'] = id;
       }
     }
+
+    // ⚠️ **记住这段对话带过的图**（2026-12-17 这一刀）—— 下一轮要**再带
+    //   一次** ⇒ ⇒ 图才留在模型的上下文里（大脑那边只记引用、不记字节 ⇒ ⇒
+    //   得由客户端再带）。**只记图**：文本类附件内联进 prompt ⇒ ⇒ 每一轮
+    //   都带一遍就顶爆上下文。
+    _conversationMedia.remember(payloads);
 
     // ⚠️ **候选行在「发出去」这一刻就清** —— 不是等这一轮跑完。
     //
@@ -1729,6 +1757,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
         sessionId,
       );
       _currentSessionId = conversation.id;
+      // ⚠️ **换了一段对话 ⇒ ⇒ 上一段带过的图不属于这一段** ⇒ ⇒ 清掉。
+      _conversationMedia.clear();
       state = state.copyWith(
         sessionId: conversation.id,
         // 当前会话的**叶区名**（副标签）。会话的「身份」是标题 ——
@@ -1794,6 +1824,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
   Future<bool> startNewConversation() async {
     // ⚠️ **不在大脑建会话** —— 见上面那段「为什么」。
     _currentSessionId = null;
+    // ⚠️ **换了一段对话 ⇒ ⇒ 上一段带过的图不属于这一段** ⇒ ⇒ 清掉。
+    _conversationMedia.clear();
     state = state.copyWith(
       // 草稿**还没有**服务端会话 ⇒ ⇒ 这两样要**清空**（不是沿用上一条）。
       sessionId: null,
@@ -2467,6 +2499,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// 会话 id 一并清掉，下一条消息在大脑侧开一个**新会话**。
   Future<void> reset() async {
     _currentSessionId = null;
+    // ⚠️ **对话清空 ⇒ ⇒ 带过的图也不属于下一段** ⇒ ⇒ 清掉。
+    _conversationMedia.clear();
     state = const ChatState();
   }
 

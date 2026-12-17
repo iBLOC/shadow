@@ -260,6 +260,16 @@ jobs:
       - name: Lobe dispatch gate check (self-test)
         run: node shadow/scripts/check-lobe-dispatch.mjs --self-test
 
+      # 会话媒体闸 —— 「**图要留在聊天上下文里**」这一刀的门面。
+      # ⚠️ 它判**大脑 ＋ 移动端**两仓 ⇒ ⇒ 跨仓那一族 ⇒ ⇒ 任何一端被拆掉
+      #   ⇒ ⇒ 编译照样过、两端各自的单测也照样过 ⇒ ⇒ 只有**对账**才抓得到。
+      # ⚠️ 本 job 已 checkout 整套兄弟仓 ⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
+      - name: Conversation media gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-conversation-media.mjs
+
+      - name: Conversation media gate check (self-test)
+        run: node shadow/scripts/check-conversation-media.mjs --self-test
+
       # 顶叶时序预测闸 —— 「**顶叶能用时序大模型做数据预测**」这一刀的门面。
       # ⚠️ 它判 **顶叶 ＋ neuron**（parietal / neuron）⇒ ⇒ 本 job 已 checkout
       #    整套兄弟仓（parietal 在清单里）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
