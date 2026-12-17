@@ -187,6 +187,12 @@ class CompanionEndpointWatcher {
   final int hangoverMs;
   final int minSpeechMs;
 
+  /// **预卷**（毫秒）—— 交付的那一句，**句首之前**还带这么长一段。
+  ///
+  /// ⚠️ **为什么要有**（2026-12-17 真机那一刀）—— 只切「语音段本身」⇒ ⇒ 字头
+  /// ⇒ ⇒ 会被切掉（第一个音节只剩半个）⇒ ⇒ ASR 认不出那一句 ⇒ ⇒ 「读不出来」。
+  final int preRollMs;
+
   /// **时钟（毫秒）** —— 可注入 ⇒ ⇒ 单测不用真等。
   final int Function() clockMs;
 
@@ -211,6 +217,13 @@ class CompanionEndpointWatcher {
   /// **上一轮问的结果里「有人在说」没**。
   bool _hasSpeech = false;
 
+  /// **这一句是从哪儿开始的**（绝对样本号）—— 跨轮记住。
+  ///
+  /// ⚠️ **为什么跨轮记**（2026-12-17）—— 送去问 VAD 的窗口只有 [windowMs]
+  /// ⇒ ⇒ 长句的**句首**会滚出窗口 ⇒ ⇒ 只看「当前这一轮」的段起点 ⇒ ⇒ **丢头**
+  /// ⇒ ⇒ ASR 听到的是一句**缺头**的话 ⇒ ⇒ 读不出来。
+  int? _speechStartSample;
+
   /// **问过 VAD 几次**（诊断用）—— ⇒ ⇒ 真机读数靠它判断「事件流到底通没通」
   /// ⇒ ⇒ （零次 ⇒ ⇒ 一个字节都没进来；很多次 ⇒ ⇒ 事件流通了）。
   int polls = 0;
@@ -222,6 +235,7 @@ class CompanionEndpointWatcher {
     this.pollIntervalMs = 400,
     this.hangoverMs = 700,
     this.minSpeechMs = 300,
+    this.preRollMs = 200,
     int Function()? clockMs,
   }) : clockMs = clockMs ?? (() => DateTime.now().millisecondsSinceEpoch);
 
@@ -262,20 +276,42 @@ class CompanionEndpointWatcher {
     final last = segments.last;
     if (last.duration * 1000 < minSpeechMs) return null;
     final absEnd = _windowStartSample + (last.end * sampleRate).round();
+    // ⚠️ **这一句从哪儿开始**（2026-12-17 真机那一刀）——
+    // ⇒ ⇒ 交付的那一句＝**这段语音**（含一小段预卷）⇒ ⇒ **不是**「麦克风打开
+    // ⇒ ⇒ 以来的全部」—— 那里面大半是静音 ⇒ ⇒ 喂给 ASR 的是一段「静了半天
+    // ⇒ ⇒ 才说了一句话」的音频 ⇒ ⇒ ASR 读不出内容 ⇒ ⇒ 「这一句没送出去」。
+    // ⚠️ **「按住说话」那条路喂的正好是干净的那一段** ⇒ ⇒ 两条路**不是一回事**。
+    final firstAbsStart =
+        _windowStartSample + (segments.first.start * sampleRate).round();
+    if (firstAbsStart >= _utteranceStartSample) {
+      final remembered = _speechStartSample;
+      if (remembered == null || firstAbsStart < remembered) {
+        _speechStartSample = firstAbsStart;
+      }
+    }
+    final speechStart = _speechStartSample ?? firstAbsStart;
+    // ⚠️ **预卷** —— 字头不许被切掉。
+    final preRollSamples = (preRollMs * sampleRate) ~/ 1000;
+    var cutFrom = speechStart - preRollSamples;
+    if (cutFrom < _utteranceStartSample) cutFrom = _utteranceStartSample;
     // ⚠️ **这一段是「上一句」的残留** ⇒ ⇒ 不许拿它当新的一句。
-    if (absEnd <= _utteranceStartSample) return null;
+    if (absEnd <= cutFrom) return null;
     // ⚠️ **还在说** ⇒ ⇒ 语音段几乎顶到窗口末尾 ⇒ ⇒ 不切。
     final hangoverSamples = (hangoverMs * sampleRate) ~/ 1000;
     if (absEnd > _totalSamples - hangoverSamples) return null;
-    final endSample = absEnd - _utteranceStartSample;
-    final cutBytes = endSample * 2;
-    final bytes = _utterance.length >= cutBytes
-        ? _utterance.sublist(0, cutBytes)
+    final fromBytes = (cutFrom - _utteranceStartSample) * 2;
+    final cutBytes = (absEnd - cutFrom) * 2;
+    final bytes = _utterance.length >= fromBytes + cutBytes
+        ? _utterance.sublist(fromBytes, fromBytes + cutBytes)
         : List<int>.from(_utterance);
-    final startSec = _utteranceStartSample / sampleRate;
+    final startSec = cutFrom / sampleRate;
     final endSec = absEnd / sampleRate;
-    _utterance.clear();
-    _utteranceStartSample = _totalSamples;
+    // ⚠️ **缓冲从段尾继续** —— 下一句不许把这一句再交一遍。
+    var drop = (absEnd - _utteranceStartSample) * 2;
+    if (drop > _utterance.length) drop = _utterance.length;
+    if (drop > 0) _utterance.removeRange(0, drop);
+    _utteranceStartSample = absEnd;
+    _speechStartSample = null;
     _window.clear();
     _windowStartSample = _totalSamples;
     return CompanionEndpoint(

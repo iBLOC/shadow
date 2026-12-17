@@ -193,6 +193,7 @@
     }
   },
   "companionModeUtteranceFailed": "That turn did not go through (transcription failed? no reply?)",
+  "companionModeAudioStalled": "The microphone is open but no audio data is arriving - your speech is not being heard",
   "companionModeBrainFailed": "The brain failed to start - companion mode cannot reach it ({reason})",
   "@companionModeBrainFailed": {
     "placeholders": {
