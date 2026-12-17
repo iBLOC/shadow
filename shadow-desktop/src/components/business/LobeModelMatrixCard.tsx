@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { NativeSelect } from '../ui/native-select';
 import { useTranslation } from 'react-i18next';
 import { Alert, Card, CardContent, CardHeader, CardTitle, Loading } from '@/components/ui';
 import {
@@ -431,7 +432,7 @@ export function LobeModelMatrixCard({
                     <span className="font-medium">
                       {t('capabilityDefaults.llm', '文本模型')}
                     </span>
-                    <select
+                    <NativeSelect
                       className="rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground"
                       value={
                         lobeLlmOf(lobe.name) === undefined
@@ -454,7 +455,7 @@ export function LobeModelMatrixCard({
                           {o.label}
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </label>
                   )}
 
@@ -505,7 +506,7 @@ export function LobeModelMatrixCard({
                         <span className="font-medium">
                           {t(`capabilityDefaults.${cap}`, cap)}
                         </span>
-                        <select
+                        <NativeSelect
                           className="rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground"
                           value={override}
                           disabled={saving === `${lobe.name}:${cap}`}
@@ -538,7 +539,7 @@ export function LobeModelMatrixCard({
                           {override && !known && (
                             <option value={override}>{override}</option>
                           )}
-                        </select>
+                        </NativeSelect>
                       </label>
                     );
                   })}

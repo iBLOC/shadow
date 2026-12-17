@@ -50,9 +50,6 @@ importers:
       '@shadcn/react':
         specifier: ^0.3.0
         version: 0.3.1(@types/react@19.3.0)(react@19.3.1)
-      '@stylexjs/stylex':
-        specifier: ^0.19.2
-        version: 0.19.2
       '@tanstack/ai':
         specifier: ^0.40.0
         version: 0.40.0

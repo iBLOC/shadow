@@ -255,6 +255,19 @@ export function buildCss(tokens) {
   L.push(`  --scrollbar-track: ${tokens.scrollbar.track};`);
   L.push(`  --scrollbar-thumb: ${tokens.scrollbar.light.thumb};`);
   L.push(`  --scrollbar-thumb-hover: ${tokens.scrollbar.light.thumbHover};`);
+  // ⚠️ **菜单几何**（2026-12-17 菜单整体重建那一刀）—— 桌面端所有菜单面共用这一把尺。
+  //    主题无关（明暗两套同值）⇒ ⇒ 只在 :root 里投影一次。
+  L.push(`  --menu-surface-radius: ${tokens.menu.surfaceRadius};`);
+  L.push(`  --menu-surface-padding: ${tokens.menu.surfacePadding};`);
+  L.push(`  --menu-surface-min-width: ${tokens.menu.surfaceMinWidth};`);
+  L.push(`  --menu-surface-max-height: ${tokens.menu.surfaceMaxHeight};`);
+  L.push(`  --menu-row-radius: ${tokens.menu.rowRadius};`);
+  L.push(`  --menu-row-min-height: ${tokens.menu.rowMinHeight};`);
+  L.push(`  --menu-row-padding-block: ${tokens.menu.rowPaddingBlock};`);
+  L.push(`  --menu-row-padding-inline: ${tokens.menu.rowPaddingInline};`);
+  L.push(`  --menu-row-gap: ${tokens.menu.rowGap};`);
+  L.push(`  --menu-icon-size: ${tokens.menu.iconSize};`);
+  L.push(`  --menu-separator-inset: ${tokens.menu.separatorInset};`);
   L.push(`  --logo-ink: ${c.brand.logo.inkLight};`);
   L.push('}');
   L.push('');

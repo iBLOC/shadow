@@ -96,8 +96,20 @@ export function renderTriggerControl(
  * （Radix 那一版的行 class 就是 `flex items-center gap-2`）。
  */
 export function menuRowLabel(children: React.ReactNode): React.ReactElement {
-  return <span className="flex items-center gap-2">{children}</span>;
+  return <span className="flex w-full items-center gap-2">{children}</span>;
 }
+
+/**
+ * **快捷键位的标记** —— 组件上打这个属性，适配层就能认出它。
+ *
+ * ⚠️ 为什么用属性而不是 `instanceof`：`DropdownMenuShortcut` 与
+ *   `menu-adapter` 互相 import 会成环（dropdown-menu → adapter → dropdown-menu）
+ *   ⇒ ⇒ 用「打标记」这一手，既不环 import，也不靠类型体操。
+ */
+export const MENU_SHORTCUT_MARK = 'data-menu-shortcut';
+
+/** 行里那个「尾部小标签」（快捷键位）的位置 —— 右端（margin-left:auto）。 */
+export const MENU_SHORTCUT_CLASS = 'menu-shortcut';
 
 /** Radix 的 side → astryx 的 placement（astryx 是逻辑方向词）。 */
 export const SIDE_TO_PLACEMENT: Record<string, 'above' | 'below' | 'start' | 'end'> = {

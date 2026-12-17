@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { NativeSelect } from '../components/ui/native-select';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import {
@@ -1054,7 +1055,7 @@ export function ProvidersPage() {
                       // ⚠️⚠️ **没下载的不能选** ⇒ ⇒ 选了也跑不起来 ⇒ ⇒ 那是
                       // ⇒ ⇒ 「失败长得像成功」⇒ ⇒ 大脑那边也会拒（400）⇒ ⇒
                       // ⇒ ⇒ 界面不该给一个必然失败的选择。
-                      <select
+                      <NativeSelect
                         value={effectiveModel}
                         onChange={(e) =>
                           runAction(() =>
@@ -1081,9 +1082,9 @@ export function ProvidersPage() {
                               : ''}
                           </option>
                         ))}
-                      </select>
+                      </NativeSelect>
                     ) : (
-                      <select
+                      <NativeSelect
                         value={effectiveModel}
                         onChange={(e) =>
                           runAction(() =>
@@ -1105,7 +1106,7 @@ export function ProvidersPage() {
                             {formatContext(m.context_length) && ` · ${formatContext(m.context_length)}`}
                           </option>
                         ))}
-                      </select>
+                      </NativeSelect>
                     )}
                     {!provider.builtin && provider.models.length > 0 && (
                       // **模型类型**（人工覆盖）—— 可折叠：一家可能上百条模型，
@@ -1179,7 +1180,7 @@ export function ProvidersPage() {
                                   className="shrink-0 animate-spin text-muted-foreground"
                                 />
                               ) : null}
-                              <select
+                              <NativeSelect
                                 className="w-28 shrink-0 rounded border border-border bg-background px-1.5 py-1 text-[11px] text-foreground"
                                 value={
                                   m.capability_source === 'user'
@@ -1202,7 +1203,7 @@ export function ProvidersPage() {
                                     {AGENT_CAPABILITY_FALLBACK_LABELS[w] || w}
                                   </option>
                                 ))}
-                              </select>
+                              </NativeSelect>
                             </div>
                           ))}
                         </div>
@@ -1321,7 +1322,7 @@ export function ProvidersPage() {
         }
       >
         <div className="flex flex-col gap-4">
-          <select
+          <NativeSelect
             className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground"
             value={exportChoice}
             onChange={(e) => setExportChoice(e.target.value)}
@@ -1337,7 +1338,7 @@ export function ProvidersPage() {
                 {item.tool_display} · {item.source_id}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setExportTarget(null)}>
               {t('common.cancel') || '取消'}
@@ -1533,7 +1534,7 @@ export function ProvidersPage() {
                 <label className="text-sm font-medium text-foreground">
                   {t('providers.standard') || '接口标准'}
                 </label>
-                <select
+                <NativeSelect
                   value={customForm.standard}
                   onChange={(e) => {
                     const next = { ...customForm, standard: e.target.value as ApiStandard };
@@ -1544,7 +1545,7 @@ export function ProvidersPage() {
                 >
                   <option value="openai">{t('providers.vendorOpenAI')}</option>
                   <option value="claude">{t('providers.vendorClaude')}</option>
-                </select>
+                </NativeSelect>
               </div>
               {customForm.baseUrl.trim() ? (
                 <EndpointList baseUrl={customForm.baseUrl} standard={customForm.standard} />
@@ -1649,7 +1650,7 @@ export function ProvidersPage() {
                   <label className="text-sm font-medium text-foreground">
                     {t('providers.standard') || '接口标准'}
                   </label>
-                  <select
+                  <NativeSelect
                     value={editForm.standard}
                     onChange={(e) =>
                       setEditForm((f) => ({ ...f, standard: e.target.value as ApiStandard }))
@@ -1658,7 +1659,7 @@ export function ProvidersPage() {
                   >
                     <option value="openai">{t('providers.vendorOpenAI')}</option>
                     <option value="claude">{t('providers.vendorClaude')}</option>
-                  </select>
+                  </NativeSelect>
                 </div>
                 <Input
                   label={t('providers.newApiKey') || '新 API Key'}

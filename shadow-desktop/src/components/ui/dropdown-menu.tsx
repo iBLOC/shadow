@@ -13,6 +13,8 @@ import {
 import { cn } from '@/lib/utils';
 import {
   ALIGN_TO_ALIGNMENT,
+  MENU_SHORTCUT_CLASS,
+  MENU_SHORTCUT_MARK,
   SIDE_TO_PLACEMENT,
   findChildByType,
   menuRowLabel,
@@ -20,7 +22,8 @@ import {
 } from './menu-adapter';
 
 /* ============================================================
- * 菜单浮层 —— **底座换成 astryx**（2026-12-16 用户裁定）
+ * 菜单浮层 —— **底座＝astryx ＋ 视觉语言＝styles/menus.css**
+ * ============================================================
  *
  * ⚠️ **为什么换**：2026-12-15 那一刀把这两个菜单做成 **Radix 底座**，
  *   当时的理由是「astryx 的阴影走它自己的 --shadow-low/med/high ⇒ ⇒ 第二套
@@ -30,6 +33,12 @@ import {
  *   等三条）⇒ ⇒ astryx 浮层的阴影**由我们的令牌算出来** ⇒ ⇒ 真相源回到唯一一处
  *   ⇒ ⇒ astryx 的菜单原语（定位／翻转／贴边／键盘导航／焦点归还／关闭一次到位）
  *   可以直接用上。
+ *
+ * ⚠️ **2026-12-17（菜单整体重建那一刀）**：底座不变，**视觉语言重做** ——
+ *   四个菜单面（下拉／右键／子菜单／下拉选择）现在共用
+ *   `src/styles/menus.css` 那**一把尺**（表面／行／分隔线／标题／快捷键位）。
+ *   ⇒ ⇒ 这一份文件只负责「**形状**」（Radix 形状 → astryx 原语的适配），
+ *      「**长相**」全在 menus.css ⇒ ⇒ 两处职责分开，改样式不必碰组件。
  *
  * ⚠️ **为什么仍然保 Radix 形状的 API**：仓里两个调用点
  *   （`src/pages/ConversationPage.tsx` 的新建会话菜单 ＋ 调试 JSON 右键菜单）
@@ -104,7 +113,12 @@ export function DropdownMenu({
        * astryx-base ⇒ ⇒ 以调用点为准。
        */
       menuWidth="11rem"
-      className={contentProps.className}
+      /**
+       * ⚠️ **表面类**：astryx 的下拉面是 popover 宿主里那一层（`.astryx-popover`）
+       *   ⇒ ⇒ 我们的 `menu-surface` 挂上去 ⇒ ⇒ 底色／圆角／投影／内边距
+       *   全部由 styles/menus.css 接管（菜单语言只有一份）。
+       */
+      className={cn('menu-surface', contentProps.className)}
       renderTrigger={(astryxTriggerProps) =>
         renderTriggerControl(astryxTriggerProps as unknown as Record<string, unknown>, triggerProps)
       }
@@ -152,19 +166,31 @@ export interface DropdownMenuItemProps extends Omit<React.HTMLAttributes<HTMLEle
   disabled?: boolean;
   inset?: boolean;
   className?: string;
+  /**
+   * 图标位（2026-12-17 新增）—— 放在文字左边，16px 见方。
+   * ⚠️ 与 Radix 形状的兼容：children 里自己写的图标**照旧**（不重复渲染），
+   *   这里只是给「children 只有文字」的行补一个图标位。
+   */
+  icon?: React.ReactNode;
+  /** 尾部内容（快捷键位一类）—— 走 astryx 的 endContent 槽。 */
+  endContent?: React.ReactNode;
+  /** 危险项（删除一类）—— 文字走 destructive 色，hover 底色不变。 */
+  variant?: 'default' | 'destructive';
 }
 
 export const DropdownMenuItem = React.forwardRef<HTMLElement, DropdownMenuItemProps>(
-  ({ className, children, onSelect, disabled, inset, ...props }, ref) => (
+  ({ className, children, onSelect, disabled, inset, icon, endContent, variant = 'default', ...props }, ref) => (
     <AstryxDropdownMenuItem
       ref={ref as React.Ref<HTMLElement>}
-      label={menuRowLabel(children)}
+      label={menuRowLabel(icon ? <><span className="shrink-0">{icon}</span>{children}</> : children)}
       isDisabled={disabled}
       onClick={(event) => {
         onSelect?.(event);
       }}
+      endContent={endContent}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors',
+        'menu-row',
+        variant === 'destructive' && 'menu-danger',
         inset && 'pl-8',
         className,
       )}
@@ -196,10 +222,7 @@ export const DropdownMenuCheckboxItem = React.forwardRef<HTMLElement, DropdownMe
         onSelect?.(event);
       }}
       isDisabled={disabled}
-      className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors',
-        className,
-      )}
+      className={cn('menu-row', className)}
       {...props}
     />
   ),
@@ -254,10 +277,7 @@ export const DropdownMenuRadioItem = React.forwardRef<HTMLElement, DropdownMenuR
       onClick={(event) => {
         onSelect?.(event);
       }}
-      className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors',
-        className,
-      )}
+      className={cn('menu-row', className)}
       {...props}
     />
   ),
@@ -278,7 +298,7 @@ export const DropdownMenuLabel = React.forwardRef<HTMLDivElement, DropdownMenuLa
   ({ className, children, inset, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn('px-2 py-1.5 text-sm font-semibold', inset && 'pl-8', className)}
+      className={cn('menu-label', inset && 'pl-8', className)}
       {...props}
     >
       {children}
@@ -293,7 +313,7 @@ export const DropdownMenuSeparator = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AstryxDropdownMenuDivider
     ref={ref as React.Ref<HTMLDivElement>}
-    className={cn('-mx-1 my-1 h-px bg-muted', className)}
+    className={cn('menu-separator', className)}
     {...props}
   />
 ));
@@ -303,7 +323,12 @@ export const DropdownMenuShortcut = React.forwardRef<
   HTMLSpanElement,
   React.HTMLAttributes<HTMLSpanElement> & { className?: string }
 >(({ className, ...props }, ref) => (
-  <span ref={ref} className={cn('ml-auto text-xs tracking-widest opacity-60', className)} {...props} />
+  <span
+    ref={ref}
+    {...{ [MENU_SHORTCUT_MARK]: '' }}
+    className={cn(MENU_SHORTCUT_CLASS, className)}
+    {...props}
+  />
 ));
 DropdownMenuShortcut.displayName = 'DropdownMenuShortcut';
 
@@ -330,6 +355,10 @@ export interface DropdownMenuSubProps {
  * 子菜单 —— Radix 拆成 Sub / SubTrigger / SubContent 三件，
  * astryx 是**一个组件**（行 ＋ 它的子行）⇒ ⇒ 这里把三件收拢：
  * SubTrigger 的 children 当标签，SubContent 的 children 当子菜单的行。
+ *
+ * ⚠️ **子菜单那一层的表面**：astryx 的 flyout 是它内部画的 ⇒ ⇒ 没有类名钩子
+ *   ⇒ ⇒ menus.css 用结构选择器 `[popover] > [role='menu']` 兜住
+ *   ⇒ ⇒ 右键菜单与子菜单**共用同一条表面规则**（同一把尺）。
  */
 export function DropdownMenuSub({ children }: DropdownMenuSubProps) {
   const triggerEl = findChildByType(children, DropdownMenuSubTrigger);
@@ -340,7 +369,7 @@ export function DropdownMenuSub({ children }: DropdownMenuSubProps) {
   return (
     <AstryxDropdownMenuSubMenu
       label={menuRowLabel(triggerProps.children)}
-      className={triggerProps.className}
+      className={cn('menu-row', triggerProps.className)}
     >
       {contentProps.children}
     </AstryxDropdownMenuSubMenu>
@@ -351,7 +380,7 @@ export const DropdownMenuSubTrigger = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & { children?: React.ReactNode; inset?: boolean; className?: string }
 >(({ className, children, inset: _inset, ...props }, ref) => (
-  <div ref={ref} className={cn('flex cursor-default select-none items-center gap-2', className)} {...props}>
+  <div ref={ref} className={cn('menu-row', className)} {...props}>
     {children}
   </div>
 ));
@@ -361,7 +390,7 @@ export const DropdownMenuSubContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & { children?: React.ReactNode; className?: string }
 >(({ className, children, ...props }, ref) => (
-  <div ref={ref} className={cn('z-50 min-w-[8rem] rounded-md bg-popover p-1', className)} {...props}>
+  <div ref={ref} className={cn('menu-row', className)} {...props}>
     {children}
   </div>
 ));

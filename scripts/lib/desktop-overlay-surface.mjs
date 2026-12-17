@@ -61,6 +61,12 @@ import {
   ASTRYX_POPOVER_CLASS,
   OVERLAY_CONTENT_ANCHORS,
   SCROLLBAR_STANDARD_GUARD,
+  MENU_CSS,
+  MENU_SURFACE_CLASS,
+  MENU_ROW_CLASS,
+  MENU_SURFACE_ANCHORS,
+  MENU_GEOMETRY_TOKENS,
+  MENU_SCROLLBAR_FORBIDDEN,
 } from './desktop-overlay-surface-registry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -709,6 +715,167 @@ export function ruleOverlayContentBorder({ anchors, sources }) {
   return violations;
 }
 
+/* ============================ R11 菜单面统一（同一把尺） ============================ */
+/**
+ * 四个菜单面（下拉／右键／子菜单／下拉选择）必须共用**一把尺**：
+ *   ① 表面走**浮层档**（--shadow-overlay）—— 不是 astryx 自己的 --shadow-low
+ *      （那一档实测是 `rgba(0,0,0,0.28) 0 1px 2px 0` ⇒ 暗色下单层黑硬边）；
+ *   ② 三个原语各自挂上同一个表面类（menu-surface）⇒ ⇒ 改一处就是改四处；
+ *   ③ 几何数值在令牌里（tokens.css ← design-tokens.json 的 menu 段）。
+ *
+ * ⚠️ 为什么单列一族：R1 只判「有没有走令牌」，判不了「走的是**哪一档**」；
+ *   R8 只盯 index.css 那一条规则与 select.tsx ⇒ ⇒ 右键菜单与子菜单那两面
+ *   **从来没被任何一族盯过**（这正是「菜单阴影不一样」的根）。
+ */
+export function ruleMenuSurfaceUnified({ menusCss, tokensCss, designTokensJson, anchors, sources }) {
+  const violations = [];
+  const byRel = new Map((sources || []).map((f) => [f.rel, f.text]));
+
+  // ---- (a) 菜单文件在不在 ----
+  if (menusCss == null) {
+    violations.push(V(
+      'menu-surface-file-missing', MENU_CSS, 0,
+      '读不到 ' + MENU_CSS,
+      '⇒ ⇒ 菜单统一语言的文件读不到 ⇒ ⇒ 四个菜单面是不是同一把尺**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+  } else {
+    const code = stripCssComments(menusCss);
+    const surfaceRule = /\.menu-surface[^{}]*\{[^{}]*\}/.exec(code)
+      || /\[popover\]\s*>\s*\[role=['"]menu['"]\][^{}]*\{[^{}]*\}/.exec(code);
+    if (!surfaceRule) {
+      violations.push(V(
+        'menu-surface-rule-missing', MENU_CSS, 0,
+        '没有菜单表面规则',
+        '⇒ ⇒ 菜单面的底色／圆角／投影／内边距没有统一出处 ⇒ ⇒ 四种菜单四种长相 ⇒ ⇒ 用户看到的「菜单不一样」就是这么来的。',
+      ));
+    } else if (!/box-shadow\s*:\s*var\(--shadow-overlay\)/.test(surfaceRule[0])) {
+      violations.push(V(
+        'menu-surface-not-overlay-tier', MENU_CSS, 0,
+        surfaceRule[0].slice(0, 160),
+        '⇒ ⇒ 菜单表面没走**浮层档**（--shadow-overlay）⇒ ⇒ 右键菜单与子菜单会退回 astryx 自己的 --shadow-low（一档 2px 虚线）⇒ ⇒ 暗色下＝单层黑硬边。',
+      ));
+    }
+    if (!/\[popover\]\s*>\s*\[role=['"]menu['"]\]/.test(code)) {
+      violations.push(V(
+        'menu-surface-internal-faces-missing', MENU_CSS, 0,
+        '没有 [popover] > [role=menu] 这条规则',
+        '⇒ ⇒ astryx 的右键菜单与子菜单面是它**内部**画的（没有类名钩子）⇒ ⇒ 没有这条规则，那两面就退回 astryx 自己的表面 ⇒ ⇒ 两面不一样。',
+      ));
+    }
+    if (!code.includes('.' + MENU_ROW_CLASS)) {
+      violations.push(V(
+        'menu-row-rule-missing', MENU_CSS, 0,
+        '没有 .' + MENU_ROW_CLASS,
+        '⇒ ⇒ 菜单行没有统一出处 ⇒ ⇒ 行高/圆角/内边距各写各的 ⇒ ⇒ 「一处一处打补丁」的根。',
+      ));
+    }
+  }
+
+  // ---- (b) 三个原语必须各自挂上表面类 ----
+  for (const a of anchors) {
+    const text = byRel.get(a.rel);
+    if (text == null) {
+      violations.push(V(
+        'menu-surface-anchor-unreadable', a.rel, 0,
+        '读不到 ' + a.rel,
+        '⇒ ⇒ 那个菜单原语读不到 ⇒ ⇒ 它有没有挂表面类**判不了** ⇒ ⇒ 不许当干净。',
+      ));
+      continue;
+    }
+    const code = stripComments(text, {});
+    if (!code.includes(MENU_SURFACE_CLASS)) {
+      violations.push(V(
+        'menu-surface-not-attached', a.rel, 0,
+        '没有 ' + MENU_SURFACE_CLASS,
+        '⇒ ⇒ 这个菜单面没有挂上统一表面类 ⇒ ⇒ 它不跟其它菜单面同一把尺 ⇒ ⇒ 四种菜单四种长相。',
+      ));
+    }
+  }
+
+  // ---- (c) 几何数值必须在令牌里 ----
+  if (tokensCss == null) {
+    violations.push(V(
+      'menu-token-unreadable', TOKENS_CSS, 0,
+      '读不到 ' + TOKENS_CSS,
+      '⇒ ⇒ 菜单几何令牌读不到 ⇒ ⇒ 数值有没有源**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+  } else {
+    const code = stripCssComments(tokensCss);
+    for (const name of MENU_GEOMETRY_TOKENS) {
+      if (!code.includes(name + ':')) {
+        violations.push(V(
+          'menu-geometry-token-missing', TOKENS_CSS, 0,
+          '没有 ' + name,
+          '⇒ ⇒ 菜单几何少一档令牌 ⇒ ⇒ 那一档只能写死在 CSS 里 ⇒ ⇒ 菜单数值有第二套真相源。',
+        ));
+      }
+    }
+  }
+  if (designTokensJson == null) {
+    violations.push(V(
+      'menu-token-source-unreadable', 'design-tokens.json', 0,
+      '读不到 design-tokens.json',
+      '⇒ ⇒ 菜单令牌源读不到 ⇒ ⇒ 菜单数值有没有源**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+  } else {
+    let parsed = null;
+    try {
+      parsed = JSON.parse(designTokensJson);
+    } catch (e) {
+      violations.push(V(
+        'menu-token-source-unparsable', 'design-tokens.json', 0,
+        'JSON 解析失败',
+        '⇒ ⇒ 令牌源读不出来 ⇒ ⇒ 菜单数值有没有源**判不了** ⇒ ⇒ 不许当干净。',
+      ));
+    }
+    if (parsed && !parsed.menu) {
+      violations.push(V(
+        'menu-token-section-missing', 'design-tokens.json', 0,
+        '没有 menu 段',
+        '⇒ ⇒ 设计数值的唯一真相源里没有菜单这一段 ⇒ ⇒ 菜单数值不在源上 ⇒ ⇒ 违反仓里的令牌纪律。',
+      ));
+    }
+  }
+  return violations;
+}
+
+/* ============================ R12 菜单内滚动不许自带规则 ============================ */
+/**
+ * 菜单内滚动**继承**全局那一套（styles/scrollbar.css）⇒ ⇒ 菜单文件里
+ * 不许再出现任何滚动条规则 ⇒ ⇒ 两套写法（标准属性给 Firefox、
+ * 私有伪元素给 Chromium/WebKit）**互斥**这件事只有一个地方说了算。
+ */
+export function ruleMenuScrollSingleSource({ menusCss }) {
+  const violations = [];
+  if (menusCss == null) {
+    violations.push(V(
+      'menu-scroll-file-unreadable', MENU_CSS, 0,
+      '读不到 ' + MENU_CSS,
+      '⇒ ⇒ 菜单文件读不到 ⇒ ⇒ 菜单内滚动是不是继承了全局那一套**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+    return violations;
+  }
+  const code = stripCssComments(menusCss);
+  for (const bad of MENU_SCROLLBAR_FORBIDDEN) {
+    const idx = code.indexOf(bad);
+    if (idx < 0) continue;
+    const line = code.slice(0, idx).split(/\r?\n/).length;
+    violations.push(V(
+      'menu-scrollbar-duplicated', MENU_CSS, line,
+      bad,
+      '⇒ ⇒ 菜单文件自己又写了一份滚动条规则 ⇒ ⇒ 滚动条有了**第二处真相源** ⇒ ⇒ Chromium 会因此整族忽略私有伪元素（2026-12-16 真机实测）⇒ ⇒ 宽度/圆角/hover 全成死代码。',
+    ));
+  }
+  if (!/overflow-y\s*:\s*auto/.test(code)) {
+    violations.push(V(
+      'menu-scroll-missing', MENU_CSS, 0,
+      '没有 overflow-y: auto',
+      '⇒ ⇒ 菜单没有内部滚动 ⇒ ⇒ 长菜单会一路顶出视口 ⇒ ⇒ 菜单必须在自己的面里滚（滚动条继承全局那一套）。',
+    ));
+  }
+  return violations;
+}
+
 /** ============================ 正控/负控（变异并入普通跑） ============================ */
 /**
  * ⚠️ **这几条不是「自检专属」** —— 它们在**普通跑**里也会执行。
@@ -752,6 +919,35 @@ const GOOD_SCROLLBAR_CSS = [
   '::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); }',
   '::-webkit-scrollbar-corner { background: var(--scrollbar-track); }',
 ].join('\n');
+
+/** R11/R12 的正控夹具 —— 几何令牌与菜单文件。 */
+const GOOD_MENUS_CSS = [
+  '.menu-surface,',
+  "[popover] > [role='menu'] {",
+  '  box-shadow: var(--shadow-overlay) !important;',
+  '}',
+  '.menu-row {',
+  '  padding: 4px;',
+  '}',
+  "[role='menu'] { overflow-y: auto !important; }",
+].join('\n');
+
+const GOOD_TOKENS_CSS = [
+  ':root {',
+  '  --menu-surface-radius: 10px;',
+  '  --menu-surface-padding: 4px;',
+  '  --menu-surface-min-width: 160px;',
+  '  --menu-surface-max-height: 320px;',
+  '  --menu-row-radius: 6px;',
+  '  --menu-row-min-height: 32px;',
+  '  --menu-row-padding-block: 6px;',
+  '  --menu-row-padding-inline: 10px;',
+  '  --menu-row-gap: 8px;',
+  '}',
+].join('\n');
+
+const GOOD_TOKENS_JSON = JSON.stringify({ menu: { surfaceRadius: '10px', rowRadius: '6px' } });
+
 
 export const POSITIVE_CONTROLS = [
   {
@@ -988,6 +1184,82 @@ export const POSITIVE_CONTROLS = [
         sources: [{ rel: 'shadow-desktop/src/components/ui/select.tsx', text: "const a = 'max-h-[--radix-select-content-available-height] rounded-md border bg-popover shadow-overlay'" }],
       });
       return r.some((x) => x.kind === 'overlay-content-border-currentcolor');
+    },
+  },
+  {
+    rule: 'R11',
+    name: '负控 R11：菜单表面回到 --shadow-low ⇒ 必须判红',
+    run: () => {
+      const r = ruleMenuSurfaceUnified({
+        menusCss: '.menu-surface { box-shadow: var(--shadow-low) !important; }\n[popover] > [role=menu] { box-shadow: var(--shadow-low) !important; }\n.menu-row { padding: 4px; }',
+        tokensCss: GOOD_TOKENS_CSS,
+        designTokensJson: GOOD_TOKENS_JSON,
+        anchors: [],
+        sources: [],
+      });
+      return r.some((x) => x.kind === 'menu-surface-not-overlay-tier');
+    },
+  },
+  {
+    rule: 'R11',
+    name: '负控 R11：右键／子菜单那两面没人兜（缺 [popover] > [role=menu]）⇒ 必须判红',
+    run: () => {
+      const r = ruleMenuSurfaceUnified({
+        menusCss: '.menu-surface { box-shadow: var(--shadow-overlay) !important; }\n.menu-row { padding: 4px; }',
+        tokensCss: GOOD_TOKENS_CSS,
+        designTokensJson: GOOD_TOKENS_JSON,
+        anchors: [],
+        sources: [],
+      });
+      return r.some((x) => x.kind === 'menu-surface-internal-faces-missing');
+    },
+  },
+  {
+    rule: 'R11',
+    name: '负控 R11：某个菜单原语不挂表面类 ⇒ 必须判红',
+    run: () => {
+      const r = ruleMenuSurfaceUnified({
+        menusCss: GOOD_MENUS_CSS,
+        tokensCss: GOOD_TOKENS_CSS,
+        designTokensJson: GOOD_TOKENS_JSON,
+        anchors: [{ rel: 'shadow-desktop/src/components/ui/context-menu.tsx' }],
+        sources: [{ rel: 'shadow-desktop/src/components/ui/context-menu.tsx', text: "const a = 'menu-row';" }],
+      });
+      return r.some((x) => x.kind === 'menu-surface-not-attached');
+    },
+  },
+  {
+    rule: 'R11',
+    name: '负控 R11：菜单几何少一档令牌 ⇒ 必须判红',
+    run: () => {
+      const r = ruleMenuSurfaceUnified({
+        menusCss: GOOD_MENUS_CSS,
+        tokensCss: ':root { --menu-surface-radius: 10px; }',
+        designTokensJson: GOOD_TOKENS_JSON,
+        anchors: [],
+        sources: [],
+      });
+      return r.some((x) => x.kind === 'menu-geometry-token-missing');
+    },
+  },
+  {
+    rule: 'R12',
+    name: '负控 R12：菜单文件自己又写了一份滚动条规则 ⇒ 必须判红（第二处真相源）',
+    run: () => {
+      const r = ruleMenuScrollSingleSource({
+        menusCss: '::-webkit-scrollbar { width: 8px; }\n[role=menu] { overflow-y: auto; }',
+      });
+      return r.some((x) => x.kind === 'menu-scrollbar-duplicated');
+    },
+  },
+  {
+    rule: 'R12',
+    name: '负控 R12：菜单没有内部滚动 ⇒ 必须判红',
+    run: () => {
+      const r = ruleMenuScrollSingleSource({
+        menusCss: '.menu-surface { box-shadow: var(--shadow-overlay) !important; }',
+      });
+      return r.some((x) => x.kind === 'menu-scroll-missing');
     },
   },
 ];

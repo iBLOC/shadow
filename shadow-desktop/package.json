@@ -47,7 +47,6 @@
     "@radix-ui/react-dialog": "^1.1.17",
     "@radix-ui/react-select": "^2.3.1",
     "@shadcn/react": "^0.3.0",
-    "@stylexjs/stylex": "^0.19.2",
     "@tanstack/ai": "^0.40.0",
     "@tanstack/ai-client": "^0.20.0",
     "@tauri-apps/api": "~2.11.0",

@@ -11,16 +11,28 @@ import {
 } from '@astryxdesign/core/ContextMenu';
 
 import { cn } from '@/lib/utils';
-import { findChildByType, menuRowLabel } from './menu-adapter';
+import {
+  MENU_SHORTCUT_CLASS,
+  MENU_SHORTCUT_MARK,
+  findChildByType,
+  menuRowLabel,
+} from './menu-adapter';
 
 /* ============================================================
- * 右键菜单 —— **底座换成 astryx**（2026-12-16 用户裁定）
+ * 右键菜单 —— **底座＝astryx ＋ 视觉语言＝styles/menus.css**
+ * ============================================================
  *
  * ⚠️ **为什么换**：与 dropdown-menu.tsx 同因 —— astryx 的阴影命名空间现在
  *   是我们 elevation 令牌的**别名**（`src/styles/astryxTheme.ts`）
  *   ⇒ ⇒ 「astryx 自带第二套阴影真相源」这个理由**已消**
  *   ⇒ ⇒ astryx 的右键菜单（指针处开、贴边翻转、键盘导航、焦点归还、
  *   Esc / 点外关闭）可以直接用上。
+ *
+ * ⚠️ **2026-12-17（菜单整体重建那一刀）**：右键菜单的**表面**此前是
+ *   astryx 自己那层 `--shadow-low`（实测 computed ＝
+ *   `rgba(0,0,0,0.28) 0 1px 2px 0` ⇒ 暗色下落在近黑底上 ＝ 单层黑硬边）
+ *   ⇒ ⇒ 现在表面走 `styles/menus.css` 的 `.menu-surface`
+ *   ⇒ ⇒ 与下拉／子菜单／下拉选择**同一把尺**。
  *
  * ⚠️ **为什么仍然保 Radix 形状的 API**：仓里唯一的调用点
  *   （`src/pages/ConversationPage.tsx` 的调试 JSON 右键菜单）用 Radix 形状
@@ -92,7 +104,12 @@ export function ContextMenu({
        * 消息列里的那个 flex item，否则用户消息的 `self-end` 会落空。
        */
       triggerXstyle={{ display: 'contents' }}
-      className={contentProps.className}
+      /**
+       * ⚠️ **表面类**：右键菜单的表面**就是那个 role=menu 的 div**
+       *   ⇒ ⇒ 我们把 `menu-surface` 挂上去 ⇒ ⇒ 底色／圆角／投影／
+       *   内边距全部由 styles/menus.css 接管（与下拉／子菜单同一把尺）。
+       */
+      className={cn('menu-surface', contentProps.className)}
       menuWidth="10rem"
     >
       {triggerProps.children}
@@ -129,19 +146,27 @@ export interface ContextMenuItemProps extends Omit<React.HTMLAttributes<HTMLElem
   disabled?: boolean;
   inset?: boolean;
   className?: string;
+  /** 图标位（2026-12-17 新增）—— 文字左边的 16px 见方。 */
+  icon?: React.ReactNode;
+  /** 尾部内容（快捷键位一类）。 */
+  endContent?: React.ReactNode;
+  /** 危险项（删除一类）。 */
+  variant?: 'default' | 'destructive';
 }
 
 export const ContextMenuItem = React.forwardRef<HTMLElement, ContextMenuItemProps>(
-  ({ className, children, onSelect, disabled, inset, ...props }, ref) => (
+  ({ className, children, onSelect, disabled, inset, icon, endContent, variant = 'default', ...props }, ref) => (
     <AstryxContextMenuItem
       ref={ref as React.Ref<HTMLElement>}
-      label={menuRowLabel(children)}
+      label={menuRowLabel(icon ? <><span className="shrink-0">{icon}</span>{children}</> : children)}
       isDisabled={disabled}
       onClick={(event) => {
         onSelect?.(event);
       }}
+      endContent={endContent}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors',
+        'menu-row',
+        variant === 'destructive' && 'menu-danger',
         inset && 'pl-8',
         className,
       )}
@@ -173,10 +198,7 @@ export const ContextMenuCheckboxItem = React.forwardRef<HTMLElement, ContextMenu
         onSelect?.(event);
       }}
       isDisabled={disabled}
-      className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors',
-        className,
-      )}
+      className={cn('menu-row', className)}
       {...props}
     />
   ),
@@ -231,10 +253,7 @@ export const ContextMenuRadioItem = React.forwardRef<HTMLElement, ContextMenuRad
       onClick={(event) => {
         onSelect?.(event);
       }}
-      className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors',
-        className,
-      )}
+      className={cn('menu-row', className)}
       {...props}
     />
   ),
@@ -252,7 +271,7 @@ export const ContextMenuLabel = React.forwardRef<HTMLDivElement, ContextMenuLabe
   ({ className, children, inset, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn('px-2 py-1.5 text-sm font-semibold', inset && 'pl-8', className)}
+      className={cn('menu-label', inset && 'pl-8', className)}
       {...props}
     >
       {children}
@@ -267,7 +286,7 @@ export const ContextMenuSeparator = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AstryxContextMenuDivider
     ref={ref as React.Ref<HTMLDivElement>}
-    className={cn('-mx-1 my-1 h-px bg-muted', className)}
+    className={cn('menu-separator', className)}
     {...props}
   />
 ));
@@ -277,7 +296,12 @@ export const ContextMenuShortcut = React.forwardRef<
   HTMLSpanElement,
   React.HTMLAttributes<HTMLSpanElement> & { className?: string }
 >(({ className, ...props }, ref) => (
-  <span ref={ref} className={cn('ml-auto text-xs tracking-widest opacity-60', className)} {...props} />
+  <span
+    ref={ref}
+    {...{ [MENU_SHORTCUT_MARK]: '' }}
+    className={cn(MENU_SHORTCUT_CLASS, className)}
+    {...props}
+  />
 ));
 ContextMenuShortcut.displayName = 'ContextMenuShortcut';
 
@@ -304,7 +328,7 @@ export function ContextMenuSub({ children }: { children?: React.ReactNode }) {
   return (
     <AstryxContextMenuSubMenu
       label={menuRowLabel(triggerProps.children)}
-      className={triggerProps.className}
+      className={cn('menu-row', triggerProps.className)}
     >
       {contentProps.children}
     </AstryxContextMenuSubMenu>
@@ -315,7 +339,7 @@ export const ContextMenuSubTrigger = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & { children?: React.ReactNode; inset?: boolean; className?: string }
 >(({ className, children, inset: _inset, ...props }, ref) => (
-  <div ref={ref} className={cn('flex cursor-default select-none items-center gap-2', className)} {...props}>
+  <div ref={ref} className={cn('menu-row', className)} {...props}>
     {children}
   </div>
 ));
@@ -325,7 +349,7 @@ export const ContextMenuSubContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & { children?: React.ReactNode; className?: string }
 >(({ className, children, ...props }, ref) => (
-  <div ref={ref} className={cn('z-50 min-w-[8rem] rounded-md bg-popover p-1', className)} {...props}>
+  <div ref={ref} className={cn('menu-row', className)} {...props}>
     {children}
   </div>
 ));

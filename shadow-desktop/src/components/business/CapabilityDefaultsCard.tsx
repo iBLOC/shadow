@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { NativeSelect } from '../ui/native-select';
 import { useTranslation } from 'react-i18next';
 import { Alert, Card, CardContent, CardHeader, CardTitle, Loading } from '@/components/ui';
 import {
@@ -370,7 +371,7 @@ export function CapabilityDefaultsCard({
               return (
                 <label key={cap} className="flex flex-col gap-1 text-sm">
                   <span className="font-medium">{labelOf(cap)}</span>
-                  <select
+                  <NativeSelect
                     className="rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground"
                     value={value}
                     disabled={saving === cap}
@@ -389,7 +390,7 @@ export function CapabilityDefaultsCard({
                       </option>
                     ))}
                     {value && !known && <option value={value}>{value}</option>}
-                  </select>
+                  </NativeSelect>
                 </label>
               );
             })}
@@ -420,7 +421,7 @@ export function CapabilityDefaultsCard({
               <span className="font-medium">
                 {t('capabilityDefaults.voice', '音色')}
               </span>
-              <select
+              <NativeSelect
                 className="rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground"
                 value={ttsVoice ?? ''}
                 disabled={saving === 'tts_voice'}
@@ -437,7 +438,7 @@ export function CapabilityDefaultsCard({
                   !(voices[defaults['tts']] ?? []).includes(ttsVoice) && (
                     <option value={ttsVoice}>{ttsVoice}</option>
                   )}
-              </select>
+              </NativeSelect>
               {ttsVoice &&
                 !(voices[defaults['tts']] ?? []).includes(ttsVoice) && (
                   <span className="text-xs text-destructive">
