@@ -24,8 +24,12 @@
  * ## 六条
  *
  *   M1 大脑：媒体取**整份请求**（不许退回「只取最后一条 user 消息」）
- *   M2 大脑：更早的媒体**有预算**（份数 ＋ 字节各一处）
- *   M3 大脑：会话记录里的**引用去重**（同一张图不许每轮都记一遍）
+ *   M2 大脑：更早的媒体**有预算**（份数 ＋ 字节各一处）—— ⚠️ **认接线**：
+ *      那两个预算常量必须在「取历史媒体那个函数体」里**真的被用上**
+ *      （定义了却没接上去 ⇒ ⇒ 预算形同虚设 ⇒ ⇒ 整段历史都搬进这一轮）
+ *   M3 大脑：会话记录里的**引用去重**（同一张图不许每轮都记一遍）——
+ *      ⚠️ **认接线**：那两句必须挂在 `turn.artifact_ids` 上（挂在别人身上
+ *      ⇒ ⇒ 去重形同虚设 ⇒ ⇒ 同一张图每一轮都记一遍）
  *   M4 移动端：**再带一次**（带过 ⇒ 下一轮跟着走 ＋ 记住）
  *   M5 移动端：换会话／新对话／清空 ⇒ ⇒ 上一段的图**不属于**下一段
  *   M6 移动端：**只带图**（文本类内联进 prompt ⇒ 每轮都带就顶爆上下文）
@@ -77,6 +81,22 @@ export function stripComments(src) {
     .join(NL);
 }
 
+/**
+ * 取一个**函数体**（从标记到下一个**收口**）—— **认接线不认词元**。
+ *
+ * ⚠️ **为什么不用固定窗口**：窗口会把下一个函数算进来 ⇒ ⇒ 「缺格」被邻居
+ *   喂饱 ⇒ ⇒ 变异零红（这一族的老教训）。
+ * ⚠️ **为什么收口要带缩进**：方法在 `impl` 块里（缩进 4）⇒ ⇒ 顶层函数
+ *   （缩进 0）收口是另一个 ⇒ ⇒ 不给缩进就会一路切到整个 impl 块的末尾
+ *   ⇒ ⇒ 「接线」那一格就松了。
+ */
+export function fnBody(src, marker, closeIndent = '') {
+  const i = src.indexOf(marker);
+  if (i < 0) return '';
+  const j = src.indexOf(NL + closeIndent + '}', i);
+  return j < 0 ? src.slice(i) : src.slice(i, j);
+}
+
 /** 判据表：每条 = 「哪一份源」＋「必须有的词元」＋「不许有的词元」＋「最少几次」。 */
 export const RULES = [
   {
@@ -92,13 +112,28 @@ export const RULES = [
     key: 'brainAgui',
     file: 'encephalon/src/api/shadow/agui.rs',
     all: ['MAX_HISTORY_MEDIA_COUNT', 'MAX_HISTORY_MEDIA_BYTES'],
+    // ⚠️ **接线那一格**（2026-12-17 那一刀）：光有常量**不够** ⇒ ⇒ 那两个
+    //   预算必须在「取历史媒体那个函数体」里**真的被用上** ⇒ ⇒ 否则
+    //   「定义了预算却没接线」⇒ ⇒ 预算形同虚设 ⇒ ⇒ 整段历史都搬进这一轮。
+    body: {
+      marker: 'fn collect_request_media(',
+      all: ['MAX_HISTORY_MEDIA_COUNT', 'MAX_HISTORY_MEDIA_BYTES'],
+    },
     why: '更早的媒体没有预算 ⇒ ⇒ 整段历史都搬进这一轮 ⇒ ⇒ 请求体顶爆',
   },
   {
     id: 'M3',
     key: 'brainConv',
     file: 'encephalon/src/api/shadow/conversations.rs',
-    all: ['retain(|id| !known.contains(id))', 'turn.artifact_ids.dedup()'],
+    // ⚠️ **接收者写进词元**：只写 `retain(|id| ...)` ⇒ ⇒ 挂在**别人**身上
+    //   也照样绿 ⇒ ⇒ 去重形同虚设。
+    all: ['turn.artifact_ids.retain(|id| !known.contains(id))', 'turn.artifact_ids.dedup()'],
+    // ⚠️ **接线那一格**：那两句必须在「追加轮次那个方法体」里。
+    body: {
+      marker: 'pub async fn append(',
+      closeIndent: '    ',
+      all: ['turn.artifact_ids.retain(|id| !known.contains(id))', 'turn.artifact_ids.dedup()'],
+    },
     why: '会话记录里的引用不去重 ⇒ ⇒ 客户端每一轮都带 ⇒ ⇒ 同一张图每一轮都记一遍 ⇒ ⇒ 重开时画很多遍',
   },
   {
@@ -169,6 +204,20 @@ export function evaluate(sources) {
         findings.push({ rule: rule.id, file: rule.file, detail: token + ' 只出现 ' + n + ' 次（要 ≥ ' + min + '）⇒ ⇒ ' + rule.why });
       }
     }
+    // ⚠️ **接线那一格**（2026-12-17 那一刀）：词元在**整份文件**里出现
+    //   ≠ 那个东西**被用上了** ⇒ ⇒ 认「那个函数体里有没有它」。
+    if (rule.body) {
+      const b = fnBody(src, rule.body.marker, rule.body.closeIndent || '');
+      if (!b) {
+        findings.push({ rule: rule.id, file: rule.file, detail: '找不到 ' + rule.body.marker + ' 那个函数 ⇒ ⇒ ' + rule.why });
+      } else {
+        for (const token of rule.body.all || []) {
+          if (hits(b, token) === 0) {
+            findings.push({ rule: rule.id, file: rule.file, detail: '那个函数体里没用到 ' + token + ' ⇒ ⇒ 定义了却没接线 ⇒ ⇒ ' + rule.why });
+          }
+        }
+      }
+    }
   }
   return findings;
 }
@@ -176,15 +225,25 @@ export function evaluate(sources) {
 /** 好夹具：每个判据要的词元都在 ⇒ ⇒ 零违规。 */
 function goodSources() {
   return {
+    // ⚠️ **常量定义在函数体之外**（跟真码同形）⇒ ⇒ 否则「函数体里有没有它」
+    //   那一格会被定义本身喂饱 ⇒ ⇒ 变异零红。
     brainAgui: [
-      'fn collect_request_media(inp: &RunAgentInputLite) -> Result<Vec<Attachment>, String> {',
-      'let attachments = collect_request_media(inp)?;',
       'pub(super) const MAX_HISTORY_MEDIA_COUNT: usize = 4;',
       'pub(super) const MAX_HISTORY_MEDIA_BYTES: usize = 8 * 1024 * 1024;',
+      'fn collect_request_media(inp: &RunAgentInputLite) -> Result<Vec<Attachment>, String> {',
+      '  let mut budget = MAX_HISTORY_MEDIA_BYTES;',
+      '  if count >= MAX_HISTORY_MEDIA_COUNT.min(room) {',
+      '  }',
+      '}',
+      'let attachments = collect_request_media(inp)?;',
     ].join(NL),
+    // ⚠️ **那两句在「追加轮次那个方法体」里**（收口缩进 4，跟真码同形）。
     brainConv: [
-      'turn.artifact_ids.retain(|id| !known.contains(id));',
-      'turn.artifact_ids.dedup();',
+      '    pub async fn append(&self, id: &str, turn: ConversationTurn) -> Option<Conversation> {',
+      '        let mut turn = turn;',
+      '        turn.artifact_ids.retain(|id| !known.contains(id));',
+      '        turn.artifact_ids.dedup();',
+      '    }',
     ].join(NL),
     mobileChat: [
       '_conversationMedia.carried(excludeArtifactIds: sentArtifactIds),',
@@ -238,6 +297,50 @@ export function selfTest() {
       name: '这个接缝什么都带 ⇒ M6 红',
       mutate: (s) => { s.mobileMedia = 'class ConversationMedia {}'; return s; },
       expect: 'M6',
+    },
+    {
+      name: '预算定义了却没接线（字节那一档被内联）⇒ M2 红',
+      mutate: (s) => {
+        s.brainAgui = s.brainAgui.replace(
+          '  let mut budget = MAX_HISTORY_MEDIA_BYTES;',
+          '  let mut budget = 8 * 1024 * 1024;',
+        );
+        return s;
+      },
+      expect: 'M2',
+    },
+    {
+      name: '预算定义了却没接线（份数那一档被摘掉）⇒ M2 红',
+      mutate: (s) => {
+        s.brainAgui = s.brainAgui.replace(
+          'if count >= MAX_HISTORY_MEDIA_COUNT.min(room) {',
+          'if count >= room {',
+        );
+        return s;
+      },
+      expect: 'M2',
+    },
+    {
+      name: '去重挂到了别人身上 ⇒ M3 红',
+      mutate: (s) => {
+        s.brainConv = s.brainConv.replace(
+          'turn.artifact_ids.retain(|id| !known.contains(id));',
+          'other.artifact_ids.retain(|id| !known.contains(id));',
+        );
+        return s;
+      },
+      expect: 'M3',
+    },
+    {
+      name: '去重那两句彻底没了 ⇒ M3 红',
+      mutate: (s) => {
+        s.brainConv = s.brainConv
+          .split(NL)
+          .filter((line) => !line.includes('turn.artifact_ids.'))
+          .join(NL);
+        return s;
+      },
+      expect: 'M3',
     },
     {
       name: '桌面端不再带前面几轮的图 ⇒ M7 红',
@@ -310,6 +413,14 @@ function readSources() {
   return { sources };
 }
 
+/**
+ * 跑一遍（判 or 自检）。
+ *
+ * ⚠️ **被 import 时不跑**（2026-12-17 那一刀）：自检探针要拿真文件做
+ *   **反向验证**（「旧判据在同样的变异下是不是照样绿」）⇒ ⇒ import 就跑
+ *   ⇒ ⇒ `process.exit` 把探针**静默吞掉**（读起来像「探针没输出」）
+ *   ⇒ ⇒ 与记账闸 `check-bookkeeping.mjs` 同一路数。
+ */
 function main() {
   if (process.argv.includes('--self-test')) {
     process.exit(selfTest());
@@ -331,4 +442,8 @@ function main() {
   process.exit(1);
 }
 
-main();
+// 被 import 时不判、不 exit（自检探针要拿真文件做反向验证）。
+const isDirectRun =
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) main();
