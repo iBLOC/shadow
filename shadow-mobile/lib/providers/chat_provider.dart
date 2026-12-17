@@ -1917,6 +1917,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
         apiKey: _encephalonClient.apiKey,
         adminToken: _encephalonClient.adminToken,
       ),
+      // ⚠️ **界面文案随用户的语言走** —— 大脑在 `Accept-Language` 里挑语言
+      // ⇒ ⇒ 少了这个头 ⇒ ⇒ 脑仓画出来的是**英文**面（`Tasks (0)` /
+      // `No tasks yet.`）⇒ ⇒ 中文 App 里中英混排。
+      //
+      // ⚠️ **形状**：App 的语言码（`zh` / `en`）⇒ ⇒ 脑仓按连字符切主语言
+      // 那一档认得（`a2ui_i18n.rs::from_accept_language`）。
+      localeProvider: () => currentL10n().localeName,
       // ⚠️ **复用同一个运输层** ⇒ ⇒ 不每轮新建连接。
       httpClient: _aguiHttp,
     );

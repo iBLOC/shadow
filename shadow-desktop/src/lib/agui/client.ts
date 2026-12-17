@@ -62,6 +62,18 @@ export interface AguiClientOptions {
   baseUrl: string;
   /** 读门头（影子锁 ∪ admin token）—— 与既有 transport 同一条纪律。 */
   readHeaders: () => Promise<Record<string, string>>;
+  /**
+   * 「用户现在用什么语言」—— 发请求的那一刻才读（不缓存）。
+   *
+   * ⚠️ **界面文案随用户的语言走**：大脑在 `Accept-Language` 里挑语言
+   *   （`encephalon/src/a2a/a2ui_i18n.rs`）⇒ ⇒ **少了这个头 ⇒ ⇒ 脑仓
+   *   画出的是英文界面**（`Tasks (0)` / `No tasks yet.`）⇒ ⇒ 中文 App
+   *   里中英混排。
+   *
+   * ⚠️ **形状**：BCP-47（`zh-CN` / `en-US`）⇒ ⇒ 脑仓按连字符切主语言那一档
+   *   认得（`from_accept_language`）。
+   */
+  locale?: () => string | undefined;
   /** 注入点（判据用假 fetch；生产走全局 fetch）。 */
   fetchImpl?: typeof fetch;
 }
@@ -77,11 +89,13 @@ export interface AguiClientOptions {
 export class AguiClient {
   private readonly baseUrl: string;
   private readonly readHeaders: () => Promise<Record<string, string>>;
+  private readonly locale: (() => string | undefined) | undefined;
   private readonly fetchImpl: typeof fetch | undefined;
 
   constructor(opts: AguiClientOptions) {
     this.baseUrl = opts.baseUrl.replace(/\/$/, '');
     this.readHeaders = opts.readHeaders;
+    this.locale = opts.locale;
     this.fetchImpl = opts.fetchImpl;
   }
 
@@ -104,6 +118,10 @@ export class AguiClient {
       'Content-Type': 'application/json',
       ...(await this.readHeaders()),
     };
+    // ⚠️ **界面文案随用户的语言走** —— 少了这个头 ⇒ ⇒ 脑仓画出来的是英文面。
+    // ⚠️ **拿不到就不带那个头**（绝不塞空串 ⇒ ⇒ 那是「说了一个没说的话」）。
+    const locale = this.locale?.();
+    if (locale) headers['Accept-Language'] = locale;
     const resp = await doFetch(this.baseUrl + aguiStreamPath(conversationId), {
       method: 'POST',
       headers,

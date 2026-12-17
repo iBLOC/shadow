@@ -186,7 +186,7 @@ const NL = String.fromCharCode(10);
  */
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 32;
+export const RULE_COUNT = 33;
 
 /** 上游词表快照（**脚本产物**，见 scripts/refresh-agui-upstream-vocab.mjs）。 */
 export const UPSTREAM_SNAPSHOT_REL = 'fixtures/a2ui/agui_upstream_event_types.json';
@@ -502,6 +502,7 @@ export function evaluate(sources) {
   const copies = sources.copies || {};
   const encephalonAgui = sources.encephalonAgui || '';
   const encephalonGateway = sources.encephalonGateway || '';
+  const encephalonA2ui = sources.encephalonA2ui || '';
   const desktopTypes = sources.desktopTypes || '';
   const desktopActivity = sources.desktopActivity || '';
   const desktopA2uiClient = sources.desktopA2uiClient || '';
@@ -666,6 +667,44 @@ export function evaluate(sources) {
     if (!/"kind"\s*:\s*"text"/.test(viewReq)) {
       add('W9', 'encephalon/src/api/shadow/agui.rs',
         'view 请求体里的 part 必须带 `kind:"text"`（官方 part 形状）⇒ ⇒ `a2ui::extract_text` 只认带 kind/type 的 part ⇒ ⇒ 视图认不出来 ⇒ ⇒ 那块面永远不出现');
+    }
+  }
+
+  // W10 —— **不许按关键词猜视图**（2026-12-17 那一刀）
+  //
+  // ⚠️ **为什么这一格存在**：脑仓 `a2ui::resolve_view` 以前有第三档
+  //   「关键词兜底」（文本里有「任务 / task / agent…」就当成「用户要看
+  //   哪张面」）⇒ ⇒ 而客户端开 **OpenUI** 时会把官方提示词**拼在用户
+  //   消息最前面** ⇒ ⇒ 那段提示词**必然**含 `TaskCard` 与
+  //   `AgentStatusIndicator` ⇒ ⇒ **每一轮** OpenUI 都被认成「用户要看
+  //   任务板」⇒ ⇒ 界面上多出一张**空**任务板（`Tasks (0)` /
+  //   `No tasks yet.`）⇒ ⇒ 用户问的是照片里是什么，界面却在答别的。
+  //
+  // ⚠️ **认形状不认关键词**：判据看的是 `resolve_view` **函数体里**有没有
+  //   「按文本内容匹配」那种调用（`.contains(`）⇒ ⇒ 换个写法（`matches!`
+  //   / `find`）也一样会被逮到 ⇒ ⇒ 而**注释里**写一句「任务」**不会**
+  //   把闸喂绿（正文里的注释在函数体里，但「形状」那一格认的是调用）。
+  //
+  // ⚠️ **两条正控**（不许把「视图」整个删掉 ⇒ ⇒ 那会变成「永远不出面」
+  //   ＝ 能力没了 ⇒ ⇒ 那是另一种失败，长得像「成功」）：
+  //   ① 文本指令那一档（`a2ui:<view>` 前缀）必须还在；
+  //   ② metadata 字符串形那一档（`a2uiView`）必须还在。
+  const resolveBody = rustFnBody(encephalonA2ui, 'resolve_view');
+  if (!resolveBody) {
+    add('W10', 'encephalon/src/a2a/a2ui.rs',
+      '脑仓那份视图判定读不出来（找不到 `resolve_view` 的函数体）⇒ ⇒ 这一格判不了（不许按关键词猜那一格没钉住）');
+  } else {
+    if (hits(resolveBody, '.contains(') > 0) {
+      add('W10', 'encephalon/src/a2a/a2ui.rs',
+        '视图判定里又出现了「按文本内容匹配」的调用 ⇒ ⇒ 关键词兜底那一档回来了 ⇒ ⇒ 客户端注入的协议指令（OpenUI 提示词里必然带 TaskCard / AgentStatusIndicator）会被当成「用户说的话」⇒ ⇒ 每轮 OpenUI 都附一张空任务板');
+    }
+    if (hits(resolveBody, 'strip_prefix("a2ui:")') === 0) {
+      add('W10', 'encephalon/src/a2a/a2ui.rs',
+        '文本指令那一档（`a2ui:<view>` 前缀）不见了 ⇒ ⇒ 视图只剩 metadata 一条路 ⇒ ⇒ 手测 / curl 那条路断了');
+    }
+    if (hits(resolveBody, 'a2uiView') === 0) {
+      add('W10', 'encephalon/src/a2a/a2ui.rs',
+        'metadata 字符串形那一档（`a2uiView`）不见了 ⇒ ⇒ 显式指名少了一半 ⇒ ⇒ 客户端按那种写法指名时认不出来');
     }
   }
 
@@ -1075,6 +1114,7 @@ function main() {
     ['copyMobile', 'shadow-mobile/test/support/fixtures/agui_activity_v1.json', join(REPO_ROOT, 'shadow-mobile', 'test', 'support', 'fixtures', 'agui_activity_v1.json'), true],
     ['encephalonAgui', 'encephalon/src/api/shadow/agui.rs', join(end, 'src', 'api', 'shadow', 'agui.rs'), false],
     ['encephalonGateway', 'encephalon/src/api/a2ui_gateway.rs', join(end, 'src', 'api', 'a2ui_gateway.rs'), false],
+    ['encephalonA2ui', 'encephalon/src/a2a/a2ui.rs', join(end, 'src', 'a2a', 'a2ui.rs'), false],
     ['encephalonClient', 'encephalon/src/a2a/client.rs', join(end, 'src', 'a2a', 'client.rs'), false],
     ['encephalonResume', 'encephalon/src/api/shadow/agui.rs', join(end, 'src', 'api', 'shadow', 'agui.rs'), false],
     ['encephalonDriver', 'encephalon/src/api/shadow.rs', join(end, 'src', 'api', 'shadow.rs'), false],
@@ -1304,6 +1344,19 @@ function selfTest() {
       'let version = a2ui_v1::resolve_version(&req, header);',
       'let payloads = a2ui::render_view(&state, &view, version, locale).await;',
     ].join(NL),
+    // ⚠️ W10 的夹具：**只认显式两档**（metadata 字符串形 ＋ `a2ui:<view>`
+    //    前缀）⇒ ⇒ 函数体里**不许**出现「按文本内容匹配」那种调用。
+    encephalonA2ui: [
+      'pub fn resolve_view(req: &Value) -> Option<String> {',
+      '    let metadata = message_of(req).and_then(|m| m.get("metadata"));',
+      '    let explicit = metadata.and_then(|m| m.get("a2uiView")).and_then(|v| v.as_str());',
+      '    let text = extract_text(req);',
+      '    if let Some(rest) = text.trim().strip_prefix("a2ui:") {',
+      '        return Some(rest.trim().to_ascii_lowercase());',
+      '    }',
+      '    None',
+      '}',
+    ].join(NL),
     desktopTypes: 'export const AGUI_KNOWN_EVENT_TYPES = [' + NL + "  'RUN_STARTED'," + NL + "  'RUN_FINISHED'," + NL + "  'RUN_ERROR'," + NL + "  'TEXT_MESSAGE_START'," + NL + "  'TEXT_MESSAGE_CONTENT'," + NL + "  'TEXT_MESSAGE_END'," + NL + "  'ACTIVITY_SNAPSHOT'," + NL + '] as const;',
     desktopActivity: "export const A2UI_ACTIVITY_TYPE = 'a2ui-surface';" + NL + "export const A2UI_ACTIVITY_ID_PREFIX = 'a2ui-surface-';",
     desktopA2uiClient: "const url = baseUrl + '/a2a';",
@@ -1394,6 +1447,18 @@ function selfTest() {
     })],
     ['W9', 'view 请求体的 part 少了 kind（自己的提取器认不出来 ⇒ ⇒ 面永不出现）', mutate(good, (c) => {
       c.encephalonAgui = c.encephalonAgui.replace('{ "kind": "text", "text": text }', '{ "text": text }');
+    })],
+    ['W10', '关键词兜底又回来了（按文本内容匹配）', mutate(good, (c) => {
+      c.encephalonA2ui = c.encephalonA2ui.replace(
+        '    None' + NL + '}',
+        '    if text.to_lowercase().contains("task") {' + NL + '        return Some("tasks".into());' + NL + '    }' + NL + '    None' + NL + '}'
+      );
+    })],
+    ['W10', '显式指名那一档被删了（视图认不出来）', mutate(good, (c) => {
+      c.encephalonA2ui = c.encephalonA2ui.replace(
+        '    if let Some(rest) = text.trim().strip_prefix("a2ui:") {' + NL + '        return Some(rest.trim().to_ascii_lowercase());' + NL + '    }' + NL,
+        ''
+      );
     })],
     ['V1', '快照里抄错了一个类型（不是大写蛇）', mutate(good, (c) => {
       c.upstreamVocab.eventTypes.push('pause_requested');
