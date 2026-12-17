@@ -3782,6 +3782,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get legacyImportClose => '知道了';
 
   @override
+  String get legacyImportUnreadable => '读不到旧包数据';
+
+  @override
+  String get legacyImportRetry => '重试';
+
+  @override
   String legacyImportFailed(String reason) {
     return '导入失败：$reason';
   }

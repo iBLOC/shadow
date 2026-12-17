@@ -13,6 +13,8 @@ import 'package:shadow_mobile/providers/service_provider.dart';
 import 'package:shadow_mobile/providers/theme_provider.dart';
 import 'package:shadow_mobile/services/app_config_service.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
+import 'package:shadow_mobile/services/legacy_migration/legacy_import_service.dart';
+import 'package:shadow_mobile/services/legacy_migration/legacy_models.dart';
 import 'package:shadow_mobile/theme/astryx_bridge.dart';
 import 'package:shadow_mobile/theme/astryx_scheme.dart';
 import 'package:shadow_mobile/theme/app_tokens.g.dart';
@@ -61,6 +63,59 @@ void testSetup() {
     }
   });
 }
+
+/// **设置页那几段的替身 client** —— 「读得到，但读回来是空的」。
+///
+/// ⚠️ **为什么必须有它**（2026-12-17 实测）：设置页里的记忆段（保留／存储）
+/// 在 `initState` 里**真去读大脑的配置**（`client.configSection`／
+/// `client.storageDefaults`）⇒ ⇒ 测试里那个调用**永不返回** ⇒ ⇒ 那一格
+/// 停在**加载态** ⇒ ⇒ 加载态是**不定进度条**（**永远在动**）⇒ ⇒
+/// `pumpAndSettle` **必超时** ⇒ ⇒ ⇒ 整页的用例全红（而红的那些用例跟
+/// 「记忆」毫无关系 —— 失败长得像别的东西）。
+///
+/// ⇒ ⇒ 所以这里给一份**当场就答**的替身 ⇒ ⇒ 加载态那一格立刻收走
+/// ⇒ ⇒ 页面才 settle 得下来。
+class FakeSettingsClient extends EncephalonClient {
+  FakeSettingsClient() : super(baseUrl: 'http://127.0.0.1:1');
+
+  @override
+  Future<Map<String, dynamic>> configSection(String section) async =>
+      {'section': section, 'entries': const <Map<String, dynamic>>[], 'applies_when': 'now'};
+
+  @override
+  Future<Map<String, dynamic>> storageDefaults() async =>
+      {'defaults': const <String, dynamic>{}};
+}
+
+
+/// **旧包迁移那一段的替身** —— 「当场就答，一个字节都不读盘」。
+///
+/// ⚠️ **为什么必须有它**（2026-12-17 探针实测）：真身在 `initState` 里
+/// **真去读盘**（外部目录里那份迁移包 ＋ 私有目录里那份归档）⇒ ⇒ 读盘
+/// 走的是**真文件 I/O**（`File.exists()`）**和** `path_provider` ⇒ ⇒ 在
+/// widget 判据的 fake-async 区里**两者都不落地**（既不返回、也不报错）
+/// ⇒ ⇒ 那一格永远停在**加载态** ⇒ ⇒ 加载态是**不定进度条**（永远在动）
+/// ⇒ ⇒ `pumpAndSettle` **必超时** ⇒ ⇒ ⇒ **整页**的用例全红（而红的那些
+/// 用例跟这一格毫无关系 —— 失败长得像别的东西）。
+///
+/// ⇒ ⇒ 这里给一份**当场就答**的替身 ⇒ ⇒ 加载态那一格立刻收走 ⇒ ⇒ 页面
+/// 才 settle 得下来。
+///
+/// ⚠️ **不许只覆写一个方法** —— 那一段一次读**三样**（迁移包／归档／
+/// 完整性）⇒ ⇒ 漏一个 ⇒ ⇒ 那一个就永远不落地 ⇒ ⇒ 那一格照样转圈。
+class FakeLegacyImportService extends LegacyImportService {
+  FakeLegacyImportService() : super();
+
+  @override
+  Future<LegacyBundleManifest?> detectBundle() async => null;
+
+  @override
+  Future<LegacyArchive?> readArchive() async => null;
+
+  @override
+  Future<LegacyArchiveIntegrity?> checkIntegrity() async => null;
+}
+
 
 final mockServiceInfos = [
   // ⚠️ **只有一行** —— 手机上真正在跑的只有**内嵌大脑**。

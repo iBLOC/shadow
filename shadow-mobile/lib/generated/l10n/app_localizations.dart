@@ -7024,6 +7024,18 @@ abstract class AppLocalizations {
   /// **'Got it'**
   String get legacyImportClose;
 
+  /// No description provided for @legacyImportUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read the legacy package data'**
+  String get legacyImportUnreadable;
+
+  /// No description provided for @legacyImportRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get legacyImportRetry;
+
   /// No description provided for @legacyImportFailed.
   ///
   /// In en, this message translates to:

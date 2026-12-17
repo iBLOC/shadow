@@ -3936,6 +3936,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get legacyImportClose => 'Got it';
 
   @override
+  String get legacyImportUnreadable => 'Cannot read the legacy package data';
+
+  @override
+  String get legacyImportRetry => 'Retry';
+
+  @override
   String legacyImportFailed(String reason) {
     return 'Import failed: $reason';
   }

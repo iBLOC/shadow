@@ -1031,11 +1031,19 @@ class ChatNotifier extends StateNotifier<ChatState> {
           in attachments ?? const <Map<String, String>>[])
         if ((payload['artifactId'] ?? '').isNotEmpty) payload['artifactId']!,
     };
+    // ⚠️ **去重不许只靠 `artifactId`** —— 那是**可选**的（只有归档成功
+    //   才有）⇒ ⇒ 归档没发生就判不出「同一张」⇒ ⇒ 同一张图在这一轮里
+    //   被带两遍（请求体里两个一模一样的 image part ⇒ ⇒ 白跑一趟字节，
+    //   模型还看两遍）⇒ ⇒ **失败长得像成功**。
+    // ⇒ ⇒ 追加**字节**这一把尺（`excludePayloads`）⇒ ⇒ 两种情况都去得掉。
     final List<Map<String, dynamic>> content = buildAguiUserContent(
       outgoing,
       aguiInlineFilesFromAttachments(<Map<String, String>>[
         ...?attachments,
-        ..._conversationMedia.carried(excludeArtifactIds: sentArtifactIds),
+        ..._conversationMedia.carried(
+          excludeArtifactIds: sentArtifactIds,
+          excludePayloads: attachments ?? const <Map<String, String>>[],
+        ),
       ]),
     );
     final QueuedChatMessage effective = QueuedChatMessage(

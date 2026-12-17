@@ -2216,6 +2216,8 @@
       }
     },
     "legacyImportClose": "Got it",
+    "legacyImportUnreadable": "Cannot read the legacy package data",
+    "legacyImportRetry": "Retry",
     "legacyImportFailed": "Import failed: {reason}",
     "@legacyImportFailed": {
       "placeholders": {

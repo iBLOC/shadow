@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
+import '../../providers/legacy_import_provider.dart';
 import '../../screens/legacy_archive_screen.dart';
 import '../../services/legacy_migration/legacy_import_service.dart';
 import '../../services/legacy_migration/legacy_models.dart';
@@ -25,7 +26,11 @@ class LegacyImportSection extends ConsumerStatefulWidget {
 }
 
 class _LegacyImportSectionState extends ConsumerState<LegacyImportSection> {
-  final LegacyImportService _service = LegacyImportService();
+  /// ⚠️ **不许在 widget 里就地 new 那一份服务** —— 那样它就没有缝 ⇒ ⇒
+  ///    判据只能让它真去读盘 ⇒ ⇒ 真读盘在 fake-async 区里不落地 ⇒ ⇒
+  ///    那一格永远转圈 ⇒ ⇒ 整页用例全红（见 legacy_import_provider.dart
+  ///    的类头：这一族的病根与两个兄弟段同源）。
+  LegacyImportService get _service => ref.read(legacyImportServiceProvider);
 
   /// **待导入的迁移包**（外部目录里那份）。
   LegacyBundleManifest? _bundle;
@@ -40,6 +45,9 @@ class _LegacyImportSectionState extends ConsumerState<LegacyImportSection> {
   bool _busy = false;
   String? _error;
 
+  /// **读不到**（不是「没有迁移包」）—— 加载态不许永远转圈。
+  String? _loadError;
+
   @override
   void initState() {
     super.initState();
@@ -47,16 +55,29 @@ class _LegacyImportSectionState extends ConsumerState<LegacyImportSection> {
   }
 
   Future<void> _load() async {
-    final bundle = await _service.detectBundle();
-    final archive = await _service.readArchive();
-    final integrity = await _service.checkIntegrity();
-    if (!mounted) return;
-    setState(() {
-      _bundle = bundle;
-      _archive = archive;
-      _integrity = integrity;
-      _loading = false;
-    });
+    final service = _service;
+    try {
+      final bundle = await service.detectBundle();
+      final archive = await service.readArchive();
+      final integrity = await service.checkIntegrity();
+      if (!mounted) return;
+      setState(() {
+        _bundle = bundle;
+        _archive = archive;
+        _integrity = integrity;
+        _loadError = null;
+        _loading = false;
+      });
+    } catch (e) {
+      // ⚠️ **失败要说真话** —— 读失败**不许**画成「没有迁移包」
+      //    （那是失败长得像成功）⇒ ⇒ 也不许永远停在加载态（那是不出声
+      //    的装死）⇒ ⇒ 说清「读不到」＋ 给一次重试。
+      if (!mounted) return;
+      setState(() {
+        _loadError = '$e';
+        _loading = false;
+      });
+    }
   }
 
   Future<void> _runImport() async {
@@ -109,6 +130,37 @@ class _LegacyImportSectionState extends ConsumerState<LegacyImportSection> {
       return const Padding(
         padding: EdgeInsets.all(16),
         child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    // ⚠️ **读不到 ≠ 没有** —— 两件事分开说（不许合成一件）。
+    if (_loadError != null) {
+      final scheme = Theme.of(context).colorScheme;
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.legacyImportUnreadable,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+                color: scheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _loadError!,
+              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: _load,
+              child: Text(l10n.legacyImportRetry),
+            ),
+          ],
+        ),
       );
     }
 

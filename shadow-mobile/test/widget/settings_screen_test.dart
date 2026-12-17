@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
+import 'package:shadow_mobile/providers/legacy_import_provider.dart';
 import 'package:shadow_mobile/providers/log_provider.dart';
 import 'package:shadow_mobile/providers/ziti_config_provider.dart';
 import 'package:shadow_mobile/screens/settings_screen.dart';
@@ -50,6 +52,16 @@ void main() {
         overrides: [
           ...getTestOverrides(),
           logServiceProvider.overrideWith((ref) => _MockLogService()),
+          // ⚠️ **记忆段在 initState 里真去读大脑的配置** ⇒ ⇒ 测试里那个调用
+          // **永不返回** ⇒ ⇒ 那一格停在**加载态**（不定进度条＝永远在动）
+          // ⇒ ⇒ `pumpAndSettle` **必超时** ⇒ ⇒ 整页的用例全红。
+          // ⇒ ⇒ 给一份**当场就答**的替身（见 test_helper.dart）。
+          encephalonClientProvider.overrideWithValue(FakeSettingsClient()),
+          // ⚠️ **旧包迁移那一段真去读盘** ⇒ ⇒ fake-async 区里不落地 ⇒ ⇒
+          //    那一格永远转圈 ⇒ ⇒ 整页用例全红 ⇒ ⇒ 换成当场就答的替身。
+          legacyImportServiceProvider.overrideWithValue(
+            FakeLegacyImportService(),
+          ),
           // 内存是异步读的；加载态用的是不定进度条（永远在动），
           // `pumpAndSettle` 会因此超时。测试里直接给一个确定值。
           systemMemoryProvider.overrideWith(
@@ -97,6 +109,9 @@ void main() {
     await tester.tap(finder);
     await tester.pumpAndSettle();
   }
+
+
+
 
   group('设置页分组结构', () {
     testWidgets('渲染设置页并有返回入口', (WidgetTester tester) async {

@@ -32,21 +32,39 @@ class ConversationMedia {
 
   ConversationMedia({this.maxCount = defaultMaxCount, this.maxBytes = defaultMaxBytes});
 
+  /// **两张载荷是不是同一张图** —— 按**字节**判。
+  ///
+  /// ⚠️ **为什么不用 `artifactId`**（2026-12-17 真缺陷那一刀）：它是
+  ///   **可选**的 —— 只有**归档成功**才有 ⇒ ⇒ 拿它当唯一依据 ⇒ ⇒ 归档
+  ///   没发生（判据环境／归档失败）⇒ ⇒ 判不出「同一张」⇒ ⇒ 同一张图既在
+  ///   这一轮里、又在「带过」里 ⇒ ⇒ **带两遍**（请求体里两个一模一样的
+  ///   image part ⇒ ⇒ 白跑一趟字节，模型还看两遍）⇒ ⇒ **失败长得像成功**。
+  ///
+  /// ⇒ ⇒ 按**字节**判 ⇒ ⇒ 任何时候都判得出来（两个文件字节逐字相同 ⇒ ⇒
+  ///   它们**就是**同一张图）⇒ ⇒ `artifactId` 留作**兜底**（载荷没有字节
+  ///   时用它）。
+  ///
+  /// ⚠️ **不许反过来**（把「两张不同的图」判成同一张）⇒ ⇒ 那会**悄悄
+  ///   丢掉**用户发的一张图 ⇒ ⇒ 同样是最坏的一族（失败长得像成功）。
+  static bool isSame(Map<String, String> a, Map<String, String> b) {
+    final String dataA = a['data'] ?? '';
+    final String dataB = b['data'] ?? '';
+    if (dataA.isNotEmpty && dataB.isNotEmpty) return dataA == dataB;
+    return (a['artifactId'] ?? '') == (b['artifactId'] ?? '');
+  }
+
   /// 记住这一轮发过的图（**只记图**）。
   ///
-  /// ⚠️ 同一张图**不许记两遍**（artifactId 相同 ⇒ ⇒ 同一张）⇒ ⇒ 用户连发
-  ///   两次同一张图 ⇒ ⇒ 下一轮也只带一份。
+  /// ⚠️ 同一张图**不许记两遍**（`isSame` ⇒ ⇒ 同一张）⇒ ⇒ 用户连发两次
+  ///   同一张图 ⇒ ⇒ 下一轮也只带一份。
   void remember(List<Map<String, String>> payloads) {
     for (final Map<String, String> payload in payloads) {
       final String mime = payload['media_type'] ?? '';
       if (!mime.startsWith('image/')) continue;
-      final String artifactId = payload['artifactId'] ?? '';
-      if (artifactId.isNotEmpty) {
-        final bool known = _payloads.any(
-          (Map<String, String> p) => p['artifactId'] == artifactId,
-        );
-        if (known) continue;
-      }
+      final bool known = _payloads.any(
+        (Map<String, String> p) => isSame(p, payload),
+      );
+      if (known) continue;
       _payloads.add(Map<String, String>.from(payload));
     }
   }
@@ -56,14 +74,22 @@ class ConversationMedia {
   /// ⚠️ `excludeArtifactIds`：**这一轮已经带过的那几张** ⇒ ⇒ 不许带两遍
   ///   （用户刚发的那张图既在这一轮里、又在「带过」里 ⇒ ⇒ 带两遍就是白跑
   ///   一趟字节）。
+  ///
+  /// ⚠️ `excludePayloads`：**同一把尺的第二条**（按字节）⇒ ⇒ 载荷
+  ///   **没有** `artifactId` 时（归档没发生）也去得掉 ⇒ ⇒ 否则那一条会
+  ///   静默失效 ⇒ ⇒ 同一张图被带两遍（2026-12-17 真缺陷）。
   List<Map<String, String>> carried({
     Set<String> excludeArtifactIds = const <String>{},
+    List<Map<String, String>> excludePayloads = const <Map<String, String>>[],
   }) {
     final List<Map<String, String>> out = <Map<String, String>>[];
     int bytes = 0;
     for (final Map<String, String> payload in _payloads.reversed) {
       final String artifactId = payload['artifactId'] ?? '';
       if (artifactId.isNotEmpty && excludeArtifactIds.contains(artifactId)) {
+        continue;
+      }
+      if (excludePayloads.any((Map<String, String> p) => isSame(p, payload))) {
         continue;
       }
       final int size = approxBytes(payload['data'] ?? '');

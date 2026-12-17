@@ -7,11 +7,22 @@ name: Mobile CI
 #   **打 tag**时跑（＋ 夜间定时 ＋ 手动）⇒ ⇒ 每次提交那条流水线只剩
 #   秒级/分钟级的判据（闸 + vitest + tsc）。
 #
-# ⚠️ **它不拦住发布**（有意）—— 移动端 CI 现在有**已知红**（台账记着
-#    `management_hub_screen_test` / `encephalon_page_credential_probe_test`
-#    超时）⇒ ⇒ 拿它当发布闸 ⇒ ⇒ 会把**发版整条堵死** ⇒ ⇒ ⇒ 它是
-#    「打 tag 时的读数」＋「每晚的兜底」，**不是闸**。
-#    ⇒ ⇒ 真正拦住发布的那道是 `release.yml` 的 `rust` job（Rust 栈编译）。
+# ⚠️ **它不拦住发布**（有意）—— 它是「打 tag 时的读数」＋「每晚的兜底」，
+#    **不是闸**；真正拦住发布的那道是 `release.yml` 的 `rust` job
+#    （Rust 栈编译）。
+#
+# ⚠️⚠️ **2026-12-17：那句「移动端 CI 现在有已知红」已过期并被删掉** ——
+#    当时记着的红是 `management_hub_screen_test` /
+#    `encephalon_page_credential_probe_test` 超时；⇒ ⇒ **根因不是「测试
+#    写得脆」，是产品真有两处缺陷** ⇒ ⇒ 都已修：
+#    ❶ 设置页「旧包数据迁移」那一段**没有注入缝** ⇒ ⇒ 它在判据环境里
+#       真去读盘 ⇒ ⇒ 真文件 I/O 与 `path_provider` 在 fake-async 区里
+#       **不落地** ⇒ ⇒ 那一格永远停在**不定进度条** ⇒ ⇒ `pumpAndSettle`
+#       必超时 ⇒ ⇒ **整页**用例全红（7 条）。
+#    ❷ 附件去重键用了**可选**的 `artifactId` ⇒ ⇒ 归档没发生 ⇒ ⇒ 同一张
+#       图被带两遍（请求体里两个一模一样的 image part）⇒ ⇒ 1 条。
+#    ⇒ ⇒ 这一盏灯上的 `flutter test` 现在是**全绿**的；⇒ ⇒ 但「把它接进
+#    发布闸」是**另一条决策**（**未**接）⇒ ⇒ 记在台账的欠账里。
 #
 # ⚠️ **夜间时间与另两个重型 workflow 错峰**（desktop-e2e 19:37Z ＝ 北京
 #    03:37 ／ desktop-rust 21:23Z ＝ 北京 05:23 ⇒ ⇒ 本文件 22:23Z ＝ 北京
@@ -167,6 +178,10 @@ jobs:
       # 201 cases failed (stale copy assertions, missing localization
       # delegates, two infinite-animation pumpAndSettle timeouts). Keep this
       # job so the same drift cannot come back unnoticed.
+      #
+      # ⚠️ 2026-12-17：那批红**全清了**（根因与修法见文件头）⇒ ⇒ 这一盏
+      #    灯现在是绿的 ⇒ ⇒ 但「它拦不拦住发布」是另一条决策 ⇒ ⇒ 本刀
+      #    **未**把它接进 `release.yml`。
       - name: Flutter test
         working-directory: shadow-mobile
         run: flutter test

@@ -7,6 +7,8 @@ import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/navigation/nav.g.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
+import 'package:shadow_mobile/providers/legacy_import_provider.dart';
 import 'package:shadow_mobile/screens/manage/management_hub_screen.dart';
 import 'package:shadow_mobile/screens/settings_screen.dart';
 import 'package:shadow_mobile/services/database/database_helper.dart';
@@ -142,6 +144,17 @@ void main() {
       ],
     ),
     hubNotifierProvider.overrideWith((ref) => _NoNetHubNotifier()),
+    // ⚠️ **「系统」那一档嵌的是设置页** ⇒ ⇒ 设置页里的记忆段在 initState 里
+    // 真去读大脑的配置 ⇒ ⇒ 测试里永不返回 ⇒ ⇒ 停在**加载态**（不定进度条
+    // ＝永远在动）⇒ ⇒ `pumpAndSettle` **必超时**。
+    // ⇒ ⇒ 给一份**当场就答**的替身（见 test_helper.dart）。
+    encephalonClientProvider.overrideWithValue(FakeSettingsClient()),
+    // ⚠️ **「系统」那一档嵌的就是设置页** ⇒ ⇒ 旧包迁移那一段真去读盘
+    //    ⇒ ⇒ fake-async 区里不落地 ⇒ ⇒ 那一格永远转圈 ⇒ ⇒ 这一档
+    //    settle 不下来 ⇒ ⇒ 换成当场就答的替身。
+    legacyImportServiceProvider.overrideWithValue(
+      FakeLegacyImportService(),
+    ),
     // 危险区那一格的**真动作**要能被数到 ⇒ ⇒ 换一支会记账的替身。
     chatProvider.overrideWith((ref) => chatRecorder),
     // ⚠️ **内存那一格是异步读的** —— 加载态是不定进度条（**永远在动**）

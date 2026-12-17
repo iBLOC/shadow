@@ -2112,6 +2112,8 @@
       }
     },
     "legacyImportClose": "知道了",
+    "legacyImportUnreadable": "读不到旧包数据",
+    "legacyImportRetry": "重试",
     "legacyImportFailed": "导入失败：{reason}",
     "@legacyImportFailed": {
       "placeholders": {
