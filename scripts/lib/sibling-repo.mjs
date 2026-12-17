@@ -55,7 +55,32 @@ export function findSibling(repoRoot, name, exists = existsSync) {
  * （与既有先例 check-door-policy.mjs / check-ziti-face.mjs 同款：
  *   闸自己会因「读不到源」报 exit 2「判不了」⇒ ⇒ 这里**不假装它存在**）。
  */
+/**
+ * **兄弟仓的显式指派**（2026-12-17 摄像头那一刀）—— 环境变量
+ * `SHADOW_SIBLING_<仓名大写>`。
+ *
+ * ⚠️ **为什么需要它**：跨仓那一刀（大脑改一半、宿主改一半）⇒ ⇒ 判据源分散在
+ * **两个仓**里 ⇒ ⇒ 闸默认读**主检出** ⇒ ⇒ 本机跑那一刀时读到的是**还没改过**
+ * 的那一半 ⇒ ⇒ 灯红 ⇒ ⇒ 而那条红**分不清**「真的没改」与「读的是别的树」。
+ *
+ * ⇒ ⇒ 这一格让「读哪一棵」**显式**（人指）⇒ ⇒ 闸自己仍然是唯一读法。
+ *
+ * ⚠️ **只在**环境变量存在时生效 ⇒ ⇒ CI（不设）⇒ ⇒ 逐字不变。
+ */
+export function siblingEnvOverride(name) {
+  const key =
+    'SHADOW_SIBLING_' + name.replace(/[^A-Za-z0-9]/g, '_').toUpperCase();
+  const raw = process.env[key];
+  return raw && raw.trim() ? resolve(raw.trim()) : null;
+}
+
 export function sibling(repoRoot, name, exists = existsSync) {
+  // ⚠️ **显式指派优先** —— 只在**真实读盘**那条路上生效 ⇒ ⇒ 自检注入的
+  // `exists` 那条路**逐字不变** ⇒ ⇒ 自检的纯函数性不被环境变量破坏。
+  if (exists === existsSync) {
+    const override = siblingEnvOverride(name);
+    if (override) return override;
+  }
   const hit = findSibling(repoRoot, name, exists);
   return hit ? hit.path : join(repoRoot, name);
 }

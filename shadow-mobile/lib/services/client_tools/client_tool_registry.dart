@@ -810,6 +810,16 @@ ClientToolRegistry buildMobileClientTools({
   // （关掉 App 还在）⇒ ⇒ 自我介绍、本体图中心都用它。
   // ⚠️ **模型不许自己起名**：名字只能来自用户的这句话（或设置页）。
   Future<void> Function(String? name)? setShadowName,
+  // ⚠️ **「拍一帧给大脑」那一半**（2026-12-17 这一刀）—— **可空**：
+  // 不接 ⇒ 工具**响亮失败**（「没接线」绝不长得像「拍到了」）。
+  //
+  // ⚠️ **为什么可空而不是必填**：必填会让**既有那十来个调用点**（测试里
+  // 构造注册表的地方）全部编不过 ⇒ ⇒ 其中有**别人在飞面**的文件 ⇒ ⇒
+  // 本刀不去动它们 ⇒ ⇒ 改成可空 ＋ 缺了就**响亮失败**。
+  //
+  // ⚠️ **回什么**：`{ok, camera_id, bytes}` 或 `{ok:false, error}` ⇒ ⇒
+  // 大脑那边拿它当**设备回报**（失败原因原样冒给用户 ⇒ 不许静默）。
+  Future<Map<String, dynamic>> Function()? captureVisualSnapshot,
 }) {
   final l10n = l10nProvider ?? currentL10n;
   // ⚠️ **一个视频任务的工具结果** —— **成功 / 还在跑** 两种形状。
@@ -2349,6 +2359,37 @@ ClientToolRegistry buildMobileClientTools({
         return <String, dynamic>{
           'saved': name.isEmpty ? null : name,
         };
+      },
+    ),
+    ClientTool(
+      // ⚠️ **手机独有**（2026-12-17 这一刀）—— 桌面端没有「这台机器的
+      // 摄像头」⇒ ⇒ 做不出这个工具（**不是忘了做**）⇒ ⇒ 跨端闸那一格
+      // 登记为 `accepted`（合法分叉）。
+      name: 'capture_visual_snapshot',
+      description:
+          'Take ONE photo with this device camera and hand it to the brain, so the assistant can answer what the camera is looking at right now (e.g. "what car is this"). Use it only when the user asks about what the camera sees or what is in front of the device; do not call it for ordinary conversation.',
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{},
+      },
+      execute: (args) async {
+        // ⚠️ **没接线 ⇒ ⇒ 响亮失败**（「没接线」绝不长得像「拍到了」）。
+        final capture = captureVisualSnapshot;
+        if (capture == null) {
+          throw StateError(
+            'capture_visual_snapshot is not wired on this client',
+          );
+        }
+        final Map<String, dynamic> result = await capture();
+        // ⚠️ **失败 ⇒ ⇒ 抛**（让这一次工具调用**真的是失败的**）⇒ ⇒
+        // 大脑那边「error 在场 ⇒ 状态就是 failed」⇒ ⇒ 那一格**不会**
+        // 长得像成功 ⇒ ⇒ 大脑会把原因原样报给用户。
+        if (result['ok'] != true) {
+          throw StateError(
+            (result['error'] as String?) ?? 'capture failed',
+          );
+        }
+        return result;
       },
     ),
   ]);

@@ -123,6 +123,9 @@ export function evaluate(sources) {
   const mobileTelClient = sources.mobileTelClient || '';
   const mobileConversationProvider = sources.mobileConversationProvider || '';
   const mobileCollector = sources.mobileCollector || '';
+  const mobileCaptureService = sources.mobileCaptureService || '';
+  const mobileMonitorProvider = sources.mobileMonitorProvider || '';
+  const mobileChatProvider = sources.mobileChatProvider || '';
 
   // L1 —— 出站身份面（skill / user_id 真的上线）
   {
@@ -475,6 +478,111 @@ export function evaluate(sources) {
       add('L12', 'encephalon/src/api/visual_snapshot.rs',
         '大脑那个面不在了 ⇒ ⇒ 宿主推的帧**推不到地方** ⇒ ⇒ 推帧那一整族白做');
     }
+
+    // ⚠️⚠️ **这一段判据只读「代码」，不读注释**（2026-12-17 这一刀当场
+    // 踩到的）—— 注释里写一句「`takePicture()` 是独占的」⇒ ⇒ 尺子就把它
+    // **当成一处真取帧** ⇒ ⇒ **尺子在注释上失明** ⇒ ⇒ 判据必须读代码
+    // ⇒ ⇒ 下面每一格都在**去掉注释**之后的源码上判。
+    const lobesCode = stripComments(telLobes);
+    const registryCode = stripComments(mobileToolRegistry);
+    const collectorCode = stripComments(mobileCollector);
+    const pusherCode = stripComments(mobilePusher);
+    const convProviderCode = stripComments(mobileConversationProvider);
+    const monitorProviderCode = stripComments(mobileMonitorProvider);
+    const captureServiceCode = stripComments(mobileCaptureService);
+    const chatProviderCode = stripComments(mobileChatProvider);
+
+    // ❺ **「谁来推那一帧」这一格**（2026-12-17 这一刀）—— 大脑**问**设备。
+    //
+    // ⚠️ 以前这一格**只有一种来法**：宿主**自己**按节拍推 ⇒ ⇒ 而宿主
+    // **不知道**用户什么时候会问 ⇒ ⇒ 那一格**实际上是空的** ⇒ ⇒ 真机
+    // 读数：用户问「这是一辆什么车？」⇒ 大脑答「no frame yet」。
+    //
+    // ⇒ ⇒ **大脑这一侧恰好知道「现在需要一帧」** ⇒ ⇒ 所以那一格是
+    // **问设备**（`client_tools` 那条 channel）⇒ ⇒ 设备拍一帧 ⇒ ⇒ 槽里有帧。
+    const missingAsk = requireAll(lobesCode, [
+      'pub(crate) const VISUAL_CAPTURE_TOOL',
+      'EncephalonStreamEvent::ToolCall',
+      'client_declares_visual_capture',
+      'remember_visual_pending',
+      'take_visual_pending',
+      'visual_no_frame_text',
+    ]);
+    if (missingAsk.length > 0) {
+      add('L12', 'encephalon/src/lobes/mod.rs',
+        '大脑**不向设备要帧**了（缺：' + missingAsk.join('、') + '）⇒ ⇒ 宿主那一侧'
+        + '只能自己盲推 ⇒ ⇒ 它不知道用户什么时候会问 ⇒ ⇒ 大脑的槽**永远是空的**'
+        + '⇒ ⇒ 视觉问答只能答「还没有帧」');
+    }
+    // ❻ **两端的名字逐字一致** —— 大脑点一个名字、设备认另一个名字 ⇒ ⇒
+    //    设备**明确失败**（「unsupported tool」）⇒ ⇒ 视觉问答**永远拿不到帧**
+    //    ⇒ ⇒ 而两边都**看不出**为什么 ⇒ ⇒ 这一格由闸钉住。
+    const captureToolName =
+      (lobesCode.match(/VISUAL_CAPTURE_TOOL: &str = "([^"]+)"/) || [])[1] || '';
+    if (!captureToolName) {
+      add('L12', 'encephalon/src/lobes/mod.rs',
+        '大脑那个工具名读不出来 ⇒ ⇒ 两端**对不上**的时候没人会发现 ⇒ ⇒ '
+        + '设备会明确失败而界面看不出为什么');
+    } else if (hits(registryCode, "name: '" + captureToolName + "'") === 0) {
+      add('L12', 'shadow-mobile/lib/services/client_tools/client_tool_registry.dart',
+        '手机注册表里没有叫「' + captureToolName + '」的工具 ⇒ ⇒ 大脑点了一个'
+        + '设备**不会**的名字 ⇒ ⇒ 设备明确失败（「unsupported tool」）⇒ ⇒ '
+        + '视觉问答**永远拿不到帧** ⇒ ⇒ 而两边都**看不出**为什么');
+    }
+    // ❼ **取帧是串行的** —— 同一颗相机上**同时只允许一个**取帧者。
+    //
+    // ⚠️ 相机插件的 `takePicture()` 是**独占**的 ⇒ ⇒ 推帧器／VAD 采集／
+    // 按需取帧三家撞在一起 ⇒ ⇒ 后到那个抛 `CameraException` ⇒ ⇒ 帧没到
+    // ⇒ ⇒ **失败长得像成功**（用户只看到大脑说「还没有帧」）。
+    const collectorGrabs = hits(collectorCode, 'takePicture()');
+    if (collectorGrabs !== 1) {
+      add('L12', 'shadow-mobile/lib/services/video_frame_collector.dart',
+        '采集器里有 ' + collectorGrabs + ' 处直接取帧 ⇒ ⇒ 同一颗相机上会有 '
+        + collectorGrabs + ' 个取帧者 ⇒ ⇒ `takePicture()` 是**独占**的 ⇒ ⇒ '
+        + '后到那个抛异常 ⇒ ⇒ 帧没到 ⇒ ⇒ **失败长得像成功**');
+    }
+    const missingQueue = requireAll(collectorCode, [
+      'Future<void> _grabTail',
+      'Future<String> grabFramePath()',
+      'Future<Uint8List> grabFrameBytes()',
+    ]);
+    if (missingQueue.length > 0) {
+      add('L12', 'shadow-mobile/lib/services/video_frame_collector.dart',
+        '取帧**不是串行**的（缺：' + missingQueue.join('、') + '）⇒ ⇒ 推帧器／'
+        + 'VAD 采集／按需取帧三家**自己人挤自己人** ⇒ ⇒ 帧没到 ⇒ ⇒ 用户只看到'
+        + '大脑说「还没有帧」');
+    }
+    for (const [name, src] of [
+      ['shadow-mobile/lib/services/visual_snapshot_pusher.dart', pusherCode],
+      ['shadow-mobile/lib/providers/conversation_mode_provider.dart', convProviderCode],
+      ['shadow-mobile/lib/providers/visual_task_monitor_provider.dart', monitorProviderCode],
+      ['shadow-mobile/lib/services/visual_snapshot_capture.dart', captureServiceCode],
+    ]) {
+      if (hits(src, 'takePicture()') > 0) {
+        add('L12', name,
+          '这一格**自己去取帧**了 ⇒ ⇒ 绕过了采集器那条**串行**队列 ⇒ ⇒ '
+          + '同一颗相机上两个取帧者撞车 ⇒ ⇒ 后到那个抛异常 ⇒ ⇒ 帧没到');
+      }
+    }
+    // ❽ **「大脑问一声、设备拍一帧」那一格在** —— 声明 ＋ 接线。
+    const missingCapture = requireAll(captureServiceCode, [
+      'class VisualSnapshotCapture',
+      'captureAndPush',
+      'isCameraOpen',
+      'releaseCamera',
+      "'camera_id': id",
+      "'data_b64': base64Encode(bytes)",
+    ]);
+    if (missingCapture.length > 0) {
+      add('L12', 'shadow-mobile/lib/services/visual_snapshot_capture.dart',
+        '「大脑问一声、设备拍一帧」那一格不在了（缺：' + missingCapture.join('、') + '）'
+        + '⇒ ⇒ 大脑点了名也没人拍 ⇒ ⇒ 视觉问答**永远拿不到帧**');
+    }
+    if (hits(chatProviderCode, 'captureVisualSnapshot:') === 0) {
+      add('L12', 'shadow-mobile/lib/providers/chat_provider.dart',
+        '那个工具**没有接线** ⇒ ⇒ 模型一调它就「响亮失败」⇒ ⇒ 视觉问答'
+        + '永远拿不到帧');
+    }
   }
 
   // L13 —— 采集器那三格（权限真申请 ＋ 前置按方向 ＋ 失败要出声）
@@ -538,6 +646,9 @@ const SOURCE_FILES = {
   mobileTelClient: { repo: null, files: ['shadow-mobile/lib/services/encephalon/encephalon_client.dart'] },
   mobileConversationProvider: { repo: null, files: ['shadow-mobile/lib/providers/conversation_mode_provider.dart'] },
   mobileCollector: { repo: null, files: ['shadow-mobile/lib/services/video_frame_collector.dart'] },
+  mobileCaptureService: { repo: null, files: ['shadow-mobile/lib/services/visual_snapshot_capture.dart'] },
+  mobileMonitorProvider: { repo: null, files: ['shadow-mobile/lib/providers/visual_task_monitor_provider.dart'] },
+  mobileChatProvider: { repo: null, files: ['shadow-mobile/lib/providers/chat_provider.dart'] },
 };
 
 function readSources() {
@@ -612,6 +723,12 @@ function selfTest() {
       'async fn dispatch_to_skill(',
       '    let reply = dispatch_to_skill(DATA_TASK_SKILL, message, app_state).await?;',
       '                match dispatch_to_skill(VISUAL_SKILL, &qa_message, app_state).await {',
+      'pub(crate) const VISUAL_CAPTURE_TOOL: &str = "capture_visual_snapshot";',
+      '                EncephalonStreamEvent::ToolCall { agent: "temporal".into(), name: VISUAL_CAPTURE_TOOL.into(), args: "{}".into() },',
+      'fn client_declares_visual_capture(message: &Message) -> bool {',
+      'fn remember_visual_pending(app_state: Option<&AppState>, pending: VisualPendingRequest) {',
+      'fn take_visual_pending(app_state: Option<&AppState>, conversation_id: Option<&str>) -> Option<VisualPendingRequest> {',
+      'fn visual_no_frame_text(device_report: &str) -> String {',
     ].join(NL),
     telPerception: [
       '//! Per the v3 architecture decision: **sensing lobes never act**.',
@@ -662,6 +779,7 @@ function selfTest() {
     ].join(NL),
     mobileToolRegistry: [
       "'a2ui_operations': a2uiV1MessagesFromEvents(events),",
+      "      name: 'capture_visual_snapshot',",
     ].join(NL),
     desktopBridge: [
       'const payload = pickReportPayload(result);',
@@ -701,6 +819,24 @@ function selfTest() {
       '      status = await Permission.camera.request();',
       '    _currentCameraIndex = _pickIndex(CameraLensDirection.front);',
       "      debugPrint('VideoFrameCollector: 抓帧失败（跳过这一帧）: \$e');",
+      '  Future<void> _grabTail = Future<void>.value();',
+      '  Future<String> grabFramePath() {',
+      '  Future<Uint8List> grabFrameBytes() async {',
+      '        final file = await controller.takePicture();',
+    ].join(NL),
+    mobileCaptureService: [
+      'class VisualSnapshotCapture {',
+      '  Future<VisualSnapshotCaptureResult> captureAndPush() async {',
+      '  final bool Function() isCameraOpen;',
+      '  final Future<void> Function()? releaseCamera;',
+      "        'camera_id': id,",
+      "        'data_b64': base64Encode(bytes),",
+    ].join(NL),
+    mobileMonitorProvider: [
+      '    grabFrame: collector.grabFrameBytes,',
+    ].join(NL),
+    mobileChatProvider: [
+      '      captureVisualSnapshot: () async {',
     ].join(NL),
   };
 
@@ -735,6 +871,12 @@ function selfTest() {
     { rule: 'L13', label: 'L13（前置不按方向挑）', mutate: (s) => { s.mobileCollector = s.mobileCollector.replace('_currentCameraIndex = _pickIndex(CameraLensDirection.front);', '_currentCameraIndex = 0;'); } },
     { rule: 'L13', label: 'L13（抓帧失败不出声）', mutate: (s) => { s.mobileCollector = s.mobileCollector.replace("debugPrint('VideoFrameCollector: 抓帧失败（跳过这一帧）: $e');", ''); } },
     { rule: 'L13', label: 'L13（开关相机不分档）', mutate: (s) => { s.mobileConversationProvider = s.mobileConversationProvider.replace('final VideoCollectorOpenStatus status = await _videoCollector.open();', 'final bool status = await _videoCollector.initialize();'); } },
+    // ⚠️ **2026-12-17 摄像头那一半** —— 「钉动作」升级成「钉可达性」。
+    { rule: 'L12', label: 'L12（大脑不向设备要帧了）', mutate: (s) => { s.telLobes = s.telLobes.replace('EncephalonStreamEvent::ToolCall', 'EncephalonStreamEvent::Nothing'); } },
+    { rule: 'L12', label: 'L12（两端工具名漂了）', mutate: (s) => { s.mobileToolRegistry = s.mobileToolRegistry.replace("name: 'capture_visual_snapshot'", "name: 'capture_camera_frame'"); } },
+    { rule: 'L12', label: 'L12（取帧不串行了）', mutate: (s) => { s.mobileCollector = s.mobileCollector.replace('Future<void> _grabTail', 'Future<void> _grabQueue'); } },
+    { rule: 'L12', label: 'L12（自己人挤自己人）', mutate: (s) => { s.mobilePusher = s.mobilePusher + NL + '  Future<void> grabOwn() async { await controller.takePicture(); }'; } },
+    { rule: 'L12', label: 'L12（那个工具没接线）', mutate: (s) => { s.mobileChatProvider = s.mobileChatProvider.replace('captureVisualSnapshot:', 'notWired:'); } },
   ];
 
   let total = 0;
