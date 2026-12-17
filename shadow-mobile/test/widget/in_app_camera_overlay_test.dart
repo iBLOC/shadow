@@ -57,8 +57,19 @@ class _FakeDriver implements InAppCameraDriver {
     return openStatus;
   }
 
+  /// 原始帧的宽高比（横放那一档）—— 16:9 ⇒ ⇒ 竖屏时那一帧是 9:16。
   @override
-  Widget buildPreview() => const ColoredBox(color: Colors.black);
+  double? get previewAspectRatio => 16 / 9;
+
+  /// 预览框带一把**尺子**（key）⇒ ⇒ 判据能量它**在屏上到底多宽多高**
+  /// ⇒ ⇒ 「画面有没有被拉变形」这件事**量得出来**。
+  @override
+  Widget buildPreview() => const SizedBox(
+    key: Key('fake_camera_frame'),
+    width: 9,
+    height: 16,
+    child: ColoredBox(color: Colors.black),
+  );
 
   @override
   Future<String?> takePhoto() async {
@@ -146,7 +157,20 @@ void main() {
     return tester.getSize(find.byType(Scaffold)).height;
   }
 
+  /// **真机是竖屏**（1080×2400 ／ DPR 3 ⇒ ⇒ 360×800 逻辑像素）。
+  ///
+  /// ⚠️ 为什么判据必须跑在竖屏里：这一族要判「那一帧比屏**宽**还是比屏**窄**」
+  /// ⇒ ⇒ 算错就选错摆法（铺满／完整）⇒ ⇒ 而测试视口默认是 **800×600 横着**
+  /// ⇒ ⇒ 不改的话这一格永远算反 ⇒ ⇒ 判据是假绿。
+  void usePhoneViewport(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
   testWidgets('❶ 相机开不起来（权限被拒）⇒ ⇒ **说真话**', (tester) async {
+    usePhoneViewport(tester);
     final driver = _FakeDriver(
       openStatus: InAppCameraOpenStatus.permissionDenied,
     );
@@ -163,6 +187,7 @@ void main() {
   });
 
   testWidgets('❶b 没有摄像头 ⇒ ⇒ 说的是「相机不可用」（不跟权限混）', (tester) async {
+    usePhoneViewport(tester);
     final driver = _FakeDriver(openStatus: InAppCameraOpenStatus.noCamera);
     await tester.pumpWidget(
       host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
@@ -174,6 +199,7 @@ void main() {
   });
 
   testWidgets('❶c 打开失败 ⇒ ⇒ 说的是「相机打开失败」', (tester) async {
+    usePhoneViewport(tester);
     final driver = _FakeDriver(openStatus: InAppCameraOpenStatus.failed);
     await tester.pumpWidget(
       host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
@@ -185,6 +211,7 @@ void main() {
   });
 
   testWidgets('❷ 拍照成功 ⇒ ⇒ **带着路径**回调出去（照片能进候选）', (tester) async {
+    usePhoneViewport(tester);
     InAppCameraCapture? got;
     final driver = _FakeDriver();
 
@@ -208,6 +235,7 @@ void main() {
   });
 
   testWidgets('❸ 拍照失败 ⇒ ⇒ 说真话（不静默、不假装拍好了）', (tester) async {
+    usePhoneViewport(tester);
     InAppCameraCapture? got;
     final driver = _FakeDriver(photoFails: true);
 
@@ -229,6 +257,7 @@ void main() {
   });
 
   testWidgets('❹ 录像：第一次点快门开始录、第二次点停止 ⇒ ⇒ 带**视频**路径回调', (tester) async {
+    usePhoneViewport(tester);
     InAppCameraCapture? got;
     final driver = _FakeDriver();
 
@@ -256,6 +285,7 @@ void main() {
   });
 
   testWidgets('❺ 取消 ⇒ ⇒ 不带任何东西 ＋ 摄像头**必须**释放', (tester) async {
+    usePhoneViewport(tester);
     var cancelled = false;
     final driver = _FakeDriver();
 
@@ -277,6 +307,7 @@ void main() {
   });
 
   testWidgets('❻ 快门／关闭／翻转都有**无障碍标签**（读屏能念出来）', (tester) async {
+    usePhoneViewport(tester);
     final handle = tester.ensureSemantics();
     final driver = _FakeDriver();
 
@@ -292,6 +323,7 @@ void main() {
   });
 
   testWidgets('❼ 相机是**叠在聊天页上**的 ⇒ ⇒ 聊天页那一层**不许消失**', (tester) async {
+    usePhoneViewport(tester);
     final driver = _FakeDriver();
 
     await tester.pumpWidget(
@@ -319,6 +351,7 @@ void main() {
   });
 
   testWidgets('❽ 默认**全屏**（头上不留白边）＋ 点预览收成半屏（聊天露着）', (tester) async {
+    usePhoneViewport(tester);
     final driver = _FakeDriver();
 
     await tester.pumpWidget(
@@ -349,6 +382,7 @@ void main() {
   });
 
   testWidgets('❾ 相机这一层**盖住 AppBar 与底 tab** ⇒ ⇒ 头上不会露出白边', (tester) async {
+    usePhoneViewport(tester);
     final driver = _FakeDriver();
 
     await tester.pumpWidget(
@@ -369,7 +403,48 @@ void main() {
     expect(panel.height, closeTo(screenHeight(tester), 1));
   });
 
+  testWidgets('⓫ 摄像头画面**不被拉变形**（「挤压感」的根因）', (tester) async {
+    usePhoneViewport(tester);
+    final driver = _FakeDriver();
+
+    await tester.pumpWidget(
+      host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
+    );
+    await tester.pumpAndSettle();
+
+    // ⚠️ 那一帧的**真实**比例（竖屏 9:16）⇒ ⇒ 屏上的预览框**必须**还是它
+    // ⇒ ⇒ 一旦被硬拉成面板比例（0.45）⇒ ⇒ 这一条立刻红。
+    final rect = tester.getRect(find.byKey(const Key('fake_camera_frame')));
+    expect(rect.width / rect.height, closeTo(9 / 16, 0.01));
+  });
+
+  testWidgets('⓬ 全屏⇒**铺满**（裁两侧、不留黑边）＋ 半屏⇒**完整**（不裁）', (tester) async {
+    usePhoneViewport(tester);
+    final driver = _FakeDriver();
+
+    await tester.pumpWidget(
+      host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
+    );
+    await tester.pumpAndSettle();
+
+    // ❶ 全屏：那一帧比屏幕**宽** ⇒ ⇒ 铺满（高度＝屏高、宽度＞屏宽 ⇒ 裁两侧）
+    final panel = tester.getRect(find.byKey(const Key('in_app_camera_panel')));
+    var frame = tester.getRect(find.byKey(const Key('fake_camera_frame')));
+    expect(frame.height, closeTo(panel.height, 1));
+    expect(frame.width, greaterThan(panel.width));
+
+    // ❷ 半屏：面板比那一帧**宽** ⇒ ⇒ 完整（高度＝面板高、宽度＜面板宽 ⇒ 两侧留黑）
+    await tester.tap(find.byKey(const Key('in_app_camera_preview')));
+    await tester.pumpAndSettle();
+
+    final panelHalf = tester.getRect(find.byKey(const Key('in_app_camera_panel')));
+    frame = tester.getRect(find.byKey(const Key('fake_camera_frame')));
+    expect(frame.height, closeTo(panelHalf.height, 1));
+    expect(frame.width, lessThan(panelHalf.width));
+  });
+
   testWidgets('❿ 系统栏口径：状态栏**亮色图标** ＋ 快门避手势条 ＋ 关闭钮避状态栏', (tester) async {
+    usePhoneViewport(tester);
     // ⚠ 真机（MIX 4 / MIUI）上状态栏 ≈ 30dp、手势条 ≈ 24dp ⇒ ⇒ 判据得自己
     // 造一个假的系统栏内衬 ⇒ ⇒ 否则那两处在测试环境里恒等于 0
     // ⇒ ⇒ 判据会「永远绿」＝ 假绿（这一族最怕的那种）。

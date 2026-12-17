@@ -240,7 +240,7 @@ class _InAppCameraViewState extends State<InAppCameraView> {
     // 点预览区 ⇒ ⇒ 「半屏／全屏」之间翻（一体化：取景不够就放大）。
     final previewBox = KeyedSubtree(
       key: const Key('in_app_camera_preview'),
-      child: preview,
+      child: _frameCorrected(preview),
     );
     final tappable = widget.onToggleExpand == null
         ? previewBox
@@ -255,6 +255,48 @@ class _InAppCameraViewState extends State<InAppCameraView> {
       alignment: Alignment.center,
       transform: Matrix4.diagonal3Values(-1.0, 1.0, 1.0),
       child: tappable,
+    );
+  }
+
+  /// **比例纠正** —— 把那一帧按它**自己的**比例摆回去（不去变形）。
+  ///
+  /// ⚠️ 根因（2026-12-17「挤压感」那一刀）：相机插件的预览**自己**带一个
+  /// `AspectRatio`，但外层一旦给**紧约束**，Flutter 的 `RenderAspectRatio`
+  /// 会**直接忽略那个比例**（源码 `proxy_box.dart`：`constraints.isTight
+  /// ⇒ return constraints.smallest`）⇒ ⇒ 纹理被硬拉成**面板**的比例
+  /// ⇒ ⇒ 画面**挤压**（竖屏 9:16 那一帧被塞进 0.45 的屏宽里 ⇒ 横向挤掉两成）。
+  /// ⇒ ⇒ 这里自己拿到**那一帧的真实比例**，按比例摆 ⇒ ⇒ **不变形**。
+  ///
+  /// ⚠️ 摆法取**裁得少**的那一种：那一帧比屏**宽** ⇒ ⇒ 铺满（裁两侧，不留黑边）；
+  /// 比屏**窄** ⇒ ⇒ 完整（两侧留黑，不裁掉取景）。
+  Widget _frameCorrected(Widget preview) {
+    final raw = _driver.previewAspectRatio;
+    // ⚠️ 拿不到比例 ⇒ ⇒ **不纠正**（宁可不动，不许瞎猜一个比例）。
+    if (raw == null || raw <= 0 || !raw.isFinite) return preview;
+    // 横放那一档的比例 ⇒ ⇒ 竖屏时取倒数才是屏上那一帧的比例。
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final frameAspect = isLandscape ? raw : 1 / raw;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final panelAspect = constraints.maxWidth / constraints.maxHeight;
+        final fit =
+            frameAspect >= panelAspect ? BoxFit.cover : BoxFit.contain;
+        return ClipRect(
+          child: FittedBox(
+            fit: fit,
+            alignment: Alignment.center,
+            // ⚠️ 这一格就是「那一帧的盒子」⇒ ⇒ 它的比例＝那一帧的比例
+            // ⇒ ⇒ 纹理落进来时**等比**（插件自己的 `AspectRatio` 在紧约束下
+            // 会放弃自己的比例，但这一格的盒子比例**正是**它要的那个）。
+            child: SizedBox(
+              width: frameAspect * 1000,
+              height: 1000,
+              child: preview,
+            ),
+          ),
+        );
+      },
     );
   }
 

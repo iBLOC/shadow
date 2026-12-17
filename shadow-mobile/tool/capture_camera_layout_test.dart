@@ -26,6 +26,9 @@ class _FakeDriver implements InAppCameraDriver {
   bool get isFrontCamera => false;
 
   @override
+  double? get previewAspectRatio => 16 / 9;
+
+  @override
   Future<InAppCameraOpenStatus> open({
     bool useFrontCamera = false,
     bool needAudio = false,
@@ -34,15 +37,18 @@ class _FakeDriver implements InAppCameraDriver {
     return InAppCameraOpenStatus.ok;
   }
 
-  /// 预览用渐变占位（真机是摄像头画面）⇒ ⇒ 只量几何，不假装是画面。
+  /// **假取景框** —— 一张带网格与**圆圈**的画面。
+  ///
+  /// ⚠️ 为什么画一个圆：画面一旦被**非等比**拉扁，那个圆立刻变成**椭圆**
+  /// ⇒ ⇒ 「挤压」在图上**看得见**（而不是只量得到一个数字）。
   @override
-  Widget buildPreview() => const DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xFF9FB4C9), Color(0xFF43566B)],
-      ),
+  Widget buildPreview() => const SizedBox(
+    width: 9,
+    height: 16,
+    child: FittedBox(
+      // ⚠️ fill ＝ 跟着外框**非等比**拉伸 ⇒ ⇒ 被压时圆就成椭圆。
+      fit: BoxFit.fill,
+      child: SizedBox(width: 9, height: 16, child: CustomPaint(painter: _FakeFramePainter())),
     ),
   );
 
@@ -60,6 +66,48 @@ class _FakeDriver implements InAppCameraDriver {
 
   @override
   Future<void> close() async {}
+}
+
+/// **假取景框**的画笔 —— 网格 ＋ 中间一个圆 ＋ 十字准星。
+class _FakeFramePainter extends CustomPainter {
+  const _FakeFramePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF6E8095));
+    final grid = Paint()
+      ..color = const Color(0x55FFFFFF)
+      ..strokeWidth = 1;
+    for (var i = 1; i < 3; i++) {
+      final x = size.width * i / 3;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    }
+    for (var i = 1; i < 5; i++) {
+      final y = size.height * i / 5;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    final center = Offset(size.width / 2, size.height / 2);
+    final r = size.width * 0.22;
+    canvas.drawCircle(center, r, Paint()..color = const Color(0xFFE0A030));
+    canvas.drawCircle(
+      center,
+      r,
+      Paint()
+        ..color = const Color(0xFFFFFFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    canvas.drawLine(
+      Offset(center.dx - r * 1.4, center.dy),
+      Offset(center.dx + r * 1.4, center.dy),
+      Paint()
+        ..color = const Color(0xFFFFFFFF)
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// 聊天页的**形状**替身 —— 只求跟真机那张截图一样：上面一条标题栏、
