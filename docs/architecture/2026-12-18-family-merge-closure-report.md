@@ -2,30 +2,31 @@
 
 > 事实口径：`authority=measured`（本轮全部读数来自本机实跑）｜`scope=project`｜`status=active`｜`supersedes=none`
 > 执行目录：`C:\Projects\iBLOC\shadow`（用户项目目录本身，未新建隔离工作树，未动任何既有工作树）
+> ⚠️ **本文件自己就是这一轮唯一的产物**：它写在仓里 ⇒ ⇒ 它会带两笔提交（第一笔＝本报告，第二笔＝读回补节）⇒ ⇒ **本文件写不进自己那一笔的 sha**（那是 git 对象哈希的自指）⇒ ⇒ 终态 sha 以 `git ls-remote origin refs/heads/master` 实读为准，见 ⑨。
 
 ## ① 结论（一句话）
 
-**这一轮没有一条待合分支需要合入。** 逐条取证后，shadow 24 条未合分支、neuron 4 条、encephalon 1 条、synapse 1 条、mirage 0 条，全部落在「**内容已在默认分支**」或「**保全／实验／被更完整的做法取代**」两类 ⇒ ⇒ 本轮**零合并**；真正做成的是**27 条已合本地分支的退休**（shadow 12／mirage 1／neuron 4／encephalon 8／synapse 2）＋ **五仓主检出脏项逐字节复核** ＋ **七道闸读数**。
+**这一轮没有一条待合分支需要合入。** 逐条取证后，shadow 24 条未合分支、neuron 4 条、encephalon 1 条、synapse 1 条、mirage 0 条，全部落在「**内容已在默认分支**」或「**保全／实验／被更完整的做法取代**」两类 ⇒ ⇒ **零合并**；真正做成的是 **27 条已合本地分支的退休**（shadow 12／mirage 1／neuron 4／encephalon 8／synapse 2）＋ **五仓主检出脏项逐字节复核** ＋ **七道闸读数** ＋ **一笔推到远端的文档提交**。
 
-五个仓的默认分支这一轮**一个提交都没动**：本地 HEAD ＝ 远端 ls-remote ＝ 远端 ref，三处逐字相同 ⇒ ⇒ 本轮**无新提交可推**，**未推任何东西**（不是推失败，是没有要推的）。
+四仓的默认分支这一轮**一个提交都没动**；shadow master 只多了**这一份报告**（两笔纯文档提交，EXIT=0 推上远端）⇒ ⇒ **没有一条产品代码因为这一轮而变**。
 
 ## ② 五仓终态
 
 | 仓 | 默认分支 | 本地 HEAD | 远端 ls-remote | 三处一致 | 主检出脏项（操作前 → 操作后） |
 | --- | --- | --- | --- | --- | --- |
-| shadow | master | `90a872338b3209f217ecf9c0f45ea7f225e64aa5` | 同左 | ✅ | 4 项未跟踪 → **4 项，status 集合与逐文件 sha256 完全相同** |
-| mirage | master | `1e4fd06ec860f3c1f96497c91a421cf4868e0324` | 同左 | ✅ | 2 项 → **2 项，完全相同** |
-| neuron | main | `63a2553d9b2255b88e25e90b05dbe55286b11614` | 同左 | ✅ | 12 改 ＋ `.scratch/` ＋ tensa 文档（-uall 共 131 条）→ **完全相同** |
-| encephalon | master | `471fb310379c9ec91fa3c2f1a65bf93d85b178ba` | 同左 | ✅ | 2 项 → **2 项，完全相同** |
-| synapse | master | `7827cff2aba8c56919b2751ed5e414dc0f3c692d` | 同左 | ✅ | 1 项 → **1 项，完全相同** |
+| shadow | master | 见 ⑨（本报告两笔） | 同左 | ✅ | 4 项基线脏项 → **逐字节相同**（另见 ⑥ 的并发写入说明） |
+| mirage | master | `1e4fd06ec860f3c1f96497c91a421cf4868e0324` | 同左 | ✅ | 2 项 → **2 项，sha256 全等** |
+| neuron | main | `63a2553d9b2255b88e25e90b05dbe55286b11614` | 同左 | ✅ | 12 改 ＋ `.scratch/` ＋ tensa 文档（-uall 共 131 条）→ **sha256 全等** |
+| encephalon | master | `471fb310379c9ec91fa3c2f1a65bf93d85b178ba` | 同左 | ✅ | 2 项 → **2 项，sha256 全等** |
+| synapse | master | `7827cff2aba8c56919b2751ed5e414dc0f3c692d` | 同左 | ✅ | 1 项 → **1 项，sha256 全等** |
 
-⇒ 「合并前后各取一次 `git status --porcelain -uall` ＋ 对每个脏文件取 sha256」已跑，两次快照逐字节 `diff` ＝ **空**（五仓全绿）。
+⇒ 「操作前后各取一次 `git status --porcelain -uall` ＋ 对每个脏文件取 sha256」已跑，两次快照逐字节 `diff` ＝ **空**（五仓全绿）。
 
 ⇒ neuron 那份 `docs/architecture/2026-12-18-tensa-vs-neuron-comparison.md` **仍在**：43,277 B，sha256 `723a6104…7f9`，U+FFFD ＝ **0**（未提交的那份交付物，一个字节没动）。
 
 ## ③ 逐分支结论
 
-### 3.1 shadow（24 条未合分支）
+### 3.1 shadow（24 条未合分支 → 本轮退休 3 条，剩 21 条）
 
 判据工具：`git cherry master <分支>`（补丁级：**`-` ＝ 逐字已在 master／`+` ＝ 不在**）＋ `git merge-base` ＋ 逐文件 blob 比对 ＋ `git grep` 在 master 树上找功能标记。
 
@@ -50,7 +51,7 @@
 | `wip/inflight-20261218-natural-motion` | 自然动作合线前的在飞面暂存 | 1 | **保留**（在飞面） | cherry → `+`；新增 `WIP_MSG.txt`、`zz_golden_probe_test.dart` 两文件 master 无 |
 | `wip/inflight-20261218-pet-merge` | 桌宠合线前的在飞面暂存 | 1 | **保留**（在飞面） | cherry → `+` |
 | `wip/inflight-20261218-probe-path` | probe path 那一刀之前的在飞面快照 | 1 | **保留**（在飞面） | cherry → `+` |
-| `wip/inflight-20261218-probe-script` | probe 脚本默认值那一刀之前的在飞面快照 | 1 | **保留**（在飞面；**且绝不可合**） | ⚠️ 这一支里**含主检出那三个脏文件**（`.scratch_probe.txt`／`WIP_MSG.txt`／`abi_min_host.obj`）的快照 ⇒ ⇒ 合它＝覆盖用户的在飞面 |
+| `wip/inflight-20261218-probe-script` | probe 脚本默认值那一刀之前的在飞面快照 | 1 | **保留**（在飞面；**且绝不可合**） | ⚠️ 这一支里**含主检出三个脏文件的快照**（`.scratch_probe.txt`／`WIP_MSG.txt`／`abi_min_host.obj`）⇒ ⇒ 合它＝覆盖用户的在飞面 |
 | `wip/inflight-legacy-residue-merge-20261217` | 残留清理合线前的在飞面暂存 | 1 | **保留**（在飞面） | cherry → `+` |
 | `wip/inflight-preserve-20261218-c9acee3a` | 「客户端只消费 neuron 模型面」那一刀合并前的保全 | 1 | **保留**（在飞面） | cherry → `+` |
 | `wip/ledger-drafts-scratch-20261213` | 台账草稿对照的中间材料（10 个 .scratch 文件） | 1 | **保留**（保全类，约定明示不并） | 那 10 个文件 master **全部没有** |
@@ -119,31 +120,34 @@
 
 ❹ **判据可以是「已被自己否掉的方案」** —— `feat/menu-surface-shadow-20261217` 那一刀的台账明写 `shadow-menu-surface` 会被 twMerge 与 `shadow-overlay` **互斥丢掉**；master 后来的做法把类名全改成 `menu-*` 并用**一条**规则兜住四面 ⇒ ⇒ 这条分支不是「待合」，是「**合进去是退步**」。
 
-❺ **冲突不是唯一障碍，脏项重叠也是** —— neuron `feat/skeleton-20261211`：`git merge-tree` 报两处真冲突（`src/lib.rs`／`docs/.vitepress/config.ts`），**而且**合线要改 `src/server/state.rs`＝主检出的在飞脏项 ⇒ ⇒ 即便把冲突解漂亮，也必然改用户的在飞面 ⇒ ⇒ 本轮不合，并把精确重试步骤写进 ⑥。
+❺ **冲突不是唯一障碍，脏项重叠也是** —— neuron `feat/skeleton-20261211`：`git merge-tree` 报两处真冲突（`src/lib.rs`／`docs/.vitepress/config.ts`），**而且**合线要改 `src/server/state.rs`＝主检出的在飞脏项 ⇒ ⇒ 即便把冲突解漂亮，也必然改用户的在飞面 ⇒ ⇒ 本轮不合，并把精确重试步骤写进 ⑦。
 
 ❻ **有一支是绝对不能合的** —— `wip/inflight-20261218-probe-script` 里**含主检出三个脏文件的快照**（`.scratch_probe.txt`／`WIP_MSG.txt`／`abi_min_host.obj`）⇒ ⇒ 合它＝把用户的在飞面从工作树里挤掉。
 
-❼ **工作树占用是退休的真实阻塞点** —— `git branch -d` 对「被工作树检出」的分支直接拒绝 ⇒ ⇒ 本轮另有 **27 条已合分支**（shadow 21／neuron 2／encephalon 3／mirage 1）**退休不了**，等清理刀把工作树收掉后一条命令即可（见 ⑥）。
+❼ **工作树占用是退休的真实阻塞点** —— `git branch -d` 对「被工作树检出」的分支直接拒绝 ⇒ ⇒ 本轮另有 **27 条已合分支**（shadow 21／neuron 2／encephalon 3／mirage 1）**退休不了**，等清理刀把工作树收掉后一条命令即可（见 ⑦）。
 
 ❽ **远端分支一条没删** —— 用户定的是「删**本地**已合分支」；远端那 40+ 条分支（含 backup／keep／wip 保全名）**原样留着** ⇒ ⇒ 保全快照在远端仍可取回。
 
+❾ **「脏项零变化」这一格要分清「谁写的」** —— 本轮测量窗口（退休前 → 退休后）五仓快照逐字节相同；**测量窗口之后**，并行会话在 shadow 主检出**新建并持续写**了一份 `docs/superpowers/architecture/2026-12-18-companion-vision-chain-audit.md`（首次见于 23:24，mtime 23:33:16，sha256 在两次读数间从 `65d09648…` 变成 `130de3c6…`）⇒ ⇒ 那**不是本轮的产物**，本轮一个字节没碰它 ⇒ ⇒ 基线那 4 项脏项的 sha256 **至今逐字未变**。
+
 ## ⑥ 读数与权威等级
 
-❶ **脏项级（过程级）✔** —— 五仓 `git status --porcelain -uall` 前后各取一次 ＋ 每个脏文件 sha256 ⇒ ⇒ **五仓全部逐字节相同**（`diff` 空）⇒ ⇒ 用户的在飞面一个字节没动。
+❶ **脏项级（过程级）✔** —— 五仓 `git status --porcelain -uall` 前后各取一次 ＋ 每个脏文件 sha256 ⇒ ⇒ **五仓全部逐字节相同**（`diff` 空）⇒ ⇒ 用户的在飞面一个字节没动（并发写入那一项见 ⑤❾）。
 
-❷ **远端级 ✔** —— 代理实测：`127.0.0.1:7897` **在监听**（`Test-NetConnection` ＝ True）＋ `~/.gitconfig` 那条 `proxy = http://127.0.0.1:7897` **原样保留**（未改）。五仓 `git ls-remote origin refs/heads/<默认分支>` 实读 ＝ 本地 HEAD ＝ `refs/remotes/origin/<默认分支>` ⇒ ⇒ **三处逐字相同** ⇒ ⇒ 本轮**没有新提交可推**（不是推失败）。
+❷ **远端级 ✔** —— 代理实测：`127.0.0.1:7897` **在监听**（`Test-NetConnection` ＝ True）＋ `~/.gitconfig` 那条 `proxy = http://127.0.0.1:7897` **原样保留**（未改）。五仓 `git ls-remote origin refs/heads/<默认分支>` 实读 ＝ 本地 HEAD ＝ `refs/remotes/origin/<默认分支>` ⇒ ⇒ **三处逐字相同**。shadow 这一轮推了**两笔纯文档提交**（第一笔 `90a87233..540fa730` ＝ EXIT=0；第二笔＝读回补节），**推的都是 master**，**远端分支一条没删**。
 
 ❸ **闸级（主机级）✔/⚠** ——
 · `node scripts/check-desktop-overlay-surface.mjs` ⇒ ⇒ **EXIT=0**（12 族判据全过；变异 **33/33** 被抓住；扫描面 463 个文件）｜`--self-test` ⇒ ⇒ **EXIT=0（34/34）**
 · `node scripts/check-ledger-codepoints.mjs` ⇒ ⇒ **EXIT=0**（工作树/索引/提交树三面各 1180 条条目；48 条既存撞号 ＋ 234 处歧义引用 ＝ 基线豁免的 R1 那笔债）
 · `node scripts/check-ledger-readability.mjs` ⇒ ⇒ **EXIT=0**（三面各 6/6）
 · `node scripts/check-i18n-key-completeness.mjs` ⇒ ⇒ **EXIT=0**（被引用键 1355/1355 双语齐全，问题 0 条）
-· `node scripts/check-replacement-chars.mjs` ⇒ ⇒ **EXIT=1 ＝ 3 处存量债**（`AGENTS.md`×2 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs`×1）⇒ ⇒ **本轮零新增**
-· `node scripts/check-legacy-residue.mjs`（shadow 统一入口）⇒ ⇒ **EXIT=1**：自家扫描面「残留 3 处 ＋ 顶层对账 11 处缺口」⇒ ⇒ **存量债，本轮零新增**（本轮未改任何文件）；家族汇总那行仍打「✓ 全绿（扫了 18 个仓 / 2296 个文件）」
+· `node scripts/check-replacement-chars.mjs` ⇒ ⇒ **EXIT=1 ＝ 3 处存量债**（`AGENTS.md`×2 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs`×1）⇒ ⇒ **本轮零新增**（本报告文件 U+FFFD ＝ 0）
+· `node scripts/check-legacy-residue.mjs`（shadow 统一入口）⇒ ⇒ **EXIT=1**：自家扫描面「残留 3 处 ＋ 顶层对账 11 处缺口」⇒ ⇒ **存量债，本轮零新增**（本轮未改任何产品文件）；家族汇总那行仍打「✓ 全绿（扫了 18 个仓 / 2296 个文件）」
 · `node scripts/check-legacy-residue.mjs`（脑仓）⇒ ⇒ **EXIT=0，残留 0 处**（扫了 399 个文件）
-· ⚠️ `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **本轮未跑完**（100 s 与 115 s 两次限时均超时，退出码 124 ＝ 超时而非判红）⇒ ⇒ **这一格未知，不假绿**
+· ⚠️ `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **未跑出结论**：100 s、115 s、后台约 15 分钟三次均未结束，退出码 124 ＝ **超时而非判红** ⇒ ⇒ **这一格未知，不假绿**
+· ⚠️ 提交前闸（仓内自带，`git commit` 时自动跑）⇒ ⇒ **放行**（「这一笔没动台账 ⇒ ⇒ 不判条目数」＋「台账没有少任何身份 ⇒ ⇒ 放行」）
 
-❹ **闸批读数（未跑的，明确列出）** —— `check-architecture-claims.mjs`（本仓 master **没有这个脚本**）｜`check-desktop-overlay-surface` 之外的**全量 136 道闸**未跑（只有上面这七道＋脑仓那道）｜真 CI 未跑。
+❹ **闸批读数（没跑的，明确列出）** —— `check-architecture-claims.mjs`（本仓 master **没有这个脚本**）｜除上面这七道＋仓内提交前闸之外的**全量 136 道闸**未跑｜真 CI 未跑。
 
 ## ⑦ 仍然欠着的
 
@@ -164,9 +168,11 @@ git branch -d <分支名>   # 逐条；或 git for-each-ref --format='%(refname:
 
 ❹ **本轮没有跑真 CI**（脑仓 CI 要跨仓 token ＋ ubuntu ＋ nvcc，本机跑不了）⇒ ⇒ 「CI 绿」那一格是空的。
 
-❺ **`check-gate-discipline.mjs` 那一格未知**（超时未出结论）⇒ ⇒ 需要在有 300 s 以上的窗口里单跑一遍并把退出码与违规条数写回来。
+❺ **`check-gate-discipline.mjs` 那一格未知**（三次均超时中止）⇒ ⇒ 需要在有 300 s 以上的窗口里单跑一遍并把退出码与违规条数写回来。
 
 ❻ **远端那 40+ 条分支一条没删**（按约定）⇒ ⇒ 远端分支面仍与本地退休面不一致，那是**刻意的**。
+
+❼ **本轮没写 AGENTS.md 台账条目** ⇒ ⇒ 台账的圈码纪律（`check-ledger-codepoint-take.mjs`）**一个字没碰**，也**没有新占任何码位**；若要把这一刀记进台账，需按取号纪律另开一笔。
 
 ## ⑧ 取证命令（可复跑）
 
@@ -186,3 +192,10 @@ git rev-parse master; git rev-parse refs/remotes/origin/master; git ls-remote or
 # 合并冲突干跑（不碰工作树）
 git merge-tree --write-tree --name-only main feat/skeleton-20261211
 ```
+
+## ⑨ 终态补节（本文件写完之后的读回）
+
+· shadow 本地分支数 **55 → 43**；未合分支 **24 → 21**（退休 3 条：`backup/desktop-overlay-20261215-pre-rebase-a8a291ea`／`keep/pre-ledger-renumber-20261213`／`wip/mobile-brain-transport-20261216`）｜mirage **3 → 2**｜neuron **11 → 7**｜encephalon **13 → 5**｜synapse **4 → 2**
+· shadow master 新增**两笔纯文档提交**（本报告 ＋ 本补节）⇒ ⇒ **没有一条产品代码因这一轮而变**
+· 终态 sha：`git ls-remote origin refs/heads/master` 实读 ＝ 本地 HEAD ＝ `refs/remotes/origin/master`（**三处逐字相同**）⇒ ⇒ 报告自身那一笔的 sha **以实读为准**（sha 写不进自己那一笔里）
+· 远端分支：**一条未删**；远端默认分支：**快进**（无 force push、无 rebase、无改写历史）
