@@ -128,6 +128,10 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
   StreamSubscription<String>? _vadSubscription;
   StreamSubscription<String>? _transcriptionSubscription;
 
+  /// **已经收摊了没**（2026-12-18 这一刀）—— 推帧是**后台节拍**上的事
+  /// ⇒ ⇒ 收摊那一刻可能**还有一帧在飞** ⇒ ⇒ 它回来以后不许再改态。
+  bool _disposed = false;
+
   final _transcriptionController = StreamController<String>.broadcast();
   Stream<String> get transcriptionStream => _transcriptionController.stream;
 
@@ -148,7 +152,13 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
         // ⇒ ⇒ 这条 info 是**故意留着**的。
         // ignore: prefer_initializing_formals
         _snapshotPusher = snapshotPusher,
-        super(const ConversationState());
+        super(const ConversationState()) {
+    // ⚠️ **推帧那一格的上报**（2026-12-18 这一刀）—— **推帧器是唯一知道
+    // 「帧到底到没到大脑」的那一档** ⇒ ⇒ 这里把它的两声接过来 ⇒ ⇒
+    // ⇒ 状态机才分得清「摄像头就绪」与「大脑真的看得见」（失败也要出声）。
+    _snapshotPusher?.onDelivered = _onFrameDelivered;
+    _snapshotPusher?.onFailed = _onFrameFailed;
+  }
 
   /// **建一个会话**（语音那条腿的入场券）。
   ///
@@ -310,16 +320,77 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
 
   Future<void> startMessageMode() async {
     await _audioService?.stopListening();
-    if (state.mode == ConversationMode.conversation &&
-        state.videoState == VideoState.streaming) {
-      await _videoCollector.stopCapturing();
-      _snapshotPusher?.stop();
+    // ⚠️ **退出陪伴 ⇒ ⇒ 视频那一档要**真的**关掉**（相机还回去）。
+    //
+    // ⚠️ **以前这里判的是 `videoState == VideoState.streaming`** ⇒ ⇒
+    // 而**那个态在陪伴模式里永远不出现**（推流那一格挂在**死掉的** WS VAD
+    // 腿上 —— 大脑压根没有 `/api/sessions/{id}/audio` 那条路由）⇒ ⇒
+    // ⇒ 这一段**从来没跑过** ⇒ ⇒ 退出陪伴时**相机一直没还**。
+    if (state.videoState != VideoState.off) {
+      await closeVideoConversation();
     }
+    if (_disposed) return;
     state = state.copyWith(
       mode: ConversationMode.message,
       videoState: VideoState.off,
       // ⚠️ **退出长对话 ⇒ 阶段也归零** ⇒ ⇒ 下一轮从「空闲」起。
       voiceState: VoiceState.idle,
+    );
+  }
+
+  /// **把「视频对话」这一档**真的**关掉** —— 相机**必须**还回去。
+  ///
+  /// ⚠️ **为什么必须还**（2026-12-18 这一刀 —— 真机读数）：
+  /// 关掉视频时以前**只**停了推帧、**没**释放相机 ⇒ ⇒ 手机上那颗相机
+  /// **一直被自己占着**（真机实测：界面已经写「关闭」，`dumpsys
+  /// media.camera` 的 `Active Camera Clients` 里**仍然**是
+  /// `com.ibloc.shadow`）⇒ ⇒
+  /// ❶ 用户以为摄像头关了、**其实还开着**（那一格说假话）⇒ ⇒
+  /// ❷ 推帧停了但**相机还开着**（白耗电）⇒ ⇒
+  /// ❸ 下一个要用相机的人（内建相机）会把这一档**顶掉** —— 平台层只允许
+  /// **一颗**相机（真机 `Open count: 1 (Max allowed: 1)`）⇒ ⇒ 前一颗
+  /// 被**直接关掉** ⇒ ⇒ **视频对话静默死掉**（界面还写着「摄像头就绪」）
+  /// ⇒ ⇒ **失败长得像成功**。
+  Future<void> closeVideoConversation() async {
+    // ⚠️ **推帧先停**（不许一边还相机一边推帧）。
+    _snapshotPusher?.stop();
+    await _videoCollector.stopCapturing();
+    // ⚠️ **相机还回去** —— 占位是「聊天自视」那一档 ⇒ ⇒ 只放**自己占的**
+    // （监控那一档占着 ⇒ ⇒ 这里放不掉 ⇒ ⇒ 也不该放）。
+    await _videoCollector.releaseCamera(holder: CameraHolder.chat);
+    if (_disposed) return;
+    if (state.videoState == VideoState.off) return;
+    state = state.copyWith(videoState: VideoState.off, errorMessage: null);
+  }
+
+  /// **一帧真的到了大脑** ⇒ ⇒ 视频那一档从「就绪」翻成「采集中」。
+  ///
+  /// ⚠️ **为什么状态要跟着帧走**（2026-12-18 这一刀）：以前「采集中」那一
+  /// 档**只**由死掉的 WS VAD 腿写 ⇒ ⇒ 陪伴模式里它**永远不出现**
+  /// ⇒ ⇒ 界面一直写「摄像头就绪」⇒ ⇒ **大脑看不看得见，界面不知道**
+  /// ⇒ ⇒ **失败长得像成功**。
+  void _onFrameDelivered(int pushedCount) {
+    if (_disposed) return;
+    if (state.videoState == VideoState.off) return;
+    if (state.videoState == VideoState.streaming &&
+        state.errorMessage == null) {
+      return;
+    }
+    // ⚠️ **成功就把上一次那句失败收走**（数据回来了 ⇒ ⇒ 不许赖着）。
+    state = state.copyWith(
+      videoState: VideoState.streaming,
+      errorMessage: null,
+    );
+  }
+
+  /// **推帧失败** ⇒ ⇒ **失败要说真话**（不许界面继续装「就绪」）。
+  void _onFrameFailed(String error) {
+    if (_disposed) return;
+    if (state.videoState == VideoState.off) return;
+    final l10n = currentL10n();
+    state = state.copyWith(
+      videoState: VideoState.on,
+      errorMessage: '${l10n.cameraFrameNotDelivered}：$error',
     );
   }
 
@@ -360,9 +431,9 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
       };
       state = state.copyWith(errorMessage: why);
     } else {
-      await _videoCollector.stopCapturing();
-      _snapshotPusher?.stop();
-      state = state.copyWith(videoState: VideoState.off);
+      // ⚠️ **真的关掉**（推帧停 ＋ **相机还回去**）—— 见
+      // [closeVideoConversation] 的注释（真机读数：以前相机一直没还）。
+      await closeVideoConversation();
     }
   }
 
@@ -390,7 +461,11 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
   /// ⚠️ **相机独占** ⇒ ⇒ 监控那一档放手之后这里才**抢得回来**
   /// ⇒ ⇒ 抢不回来 ⇒ ⇒ cameraBusy ⇒ ⇒ 界面**说真话**（不许静默）。
   Future<void> restoreCameraIfNeeded() async {
-    if (state.videoState != VideoState.on) return;
+    // ⚠️ **「就绪」与「采集中」都要还原**（2026-12-18 这一刀）—— 视频那一
+    // 档现在**会**翻到「采集中」（有帧真的到了大脑）⇒ ⇒ 只认「就绪」的话
+    // ⇒ ⇒ 「采集中」时监控放手 ⇒ ⇒ **前置要不回来**（界面还开着视频、
+    // 镜头却对着车后 ⇒ ⇒ 失败长得像成功）。
+    if (state.videoState == VideoState.off) return;
     final VideoCollectorOpenStatus status =
         await _videoCollector.openFront(holder: CameraHolder.chat);
     if (status == VideoCollectorOpenStatus.ok) {
@@ -409,6 +484,11 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
 
   @override
   void dispose() {
+    // ⚠️ **收摊标记**（2026-12-18 这一刀）—— 推帧那一格是**后台节拍**上的
+    // ⇒ ⇒ 收摊那一刻可能**还有一帧在飞** ⇒ ⇒ 它回来以后不许再改态
+    // ⇒ ⇒ （改态 ⇒ ⇒ 通知一个已经拆掉的界面 ⇒ ⇒ Flutter 断言崩）。
+    _disposed = true;
+    _snapshotPusher?.stop();
     _stateSubscription?.cancel();
     _vadSubscription?.cancel();
     _transcriptionSubscription?.cancel();

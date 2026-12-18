@@ -799,6 +799,7 @@
   "cameraPermissionDenied": "相机权限被拒绝",
   "cameraUnavailable": "相机不可用",
   "cameraOpenFailed": "相机打开失败",
+  "cameraFrameNotDelivered": "摄像头画面没送到大脑",
   "captureFailed": "拍摄失败",
   "@cameraClose": {},
   "chatGreeting": "你好，我是Shadow，有什么可以帮你的吗？",
