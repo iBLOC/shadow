@@ -305,3 +305,93 @@ pnpm exec vitest run
 - 未改任何在飞文件：`pages/ConversationPage.tsx` 只动了「新建会话菜单」那一块（抽成独立组件 ＋ 接子菜单），
   其余逐字未动；三协议那一刀（`src/lib/agui` / `openui` / `a2uiProtocol` / `components/chat/*`）本刀**零触碰**。
 - 合线与推送：见 ⑨（用户已授权合 master 并推远端）。
+
+---
+
+## ⑨ 合线 · 推送 · 重建后最终读数（2026-12-18）
+
+### ⑨-1 合线与推送
+
+| 项 | 读数 |
+| --- | --- |
+| 母仓 master（合线后） | **`e6402f9d209e04d4666a7cc23d4e2d7f33836040`** |
+| 合线提交 | 合并提交，双亲 ＝ `f457886132fb4cb37b920aa2458d68ccf04397c0` ＋ `f7a049a41f8b5a0944ad5a8e6f4b0cfe663118ad` |
+| 本刀两笔 | `ac51e731`（代码：闸接线 ＋ 活体子菜单 ＋ 两处真缺陷）／`f7a049a4`（台账条目 ＋ 报告 ⑥） |
+| 推送 | `git push --no-follow-tags origin master` ⇒ ⇒ `f4578861..e6402f9d  master -> master`（**EXIT=0**；**远端标签一律不推**） |
+| 合线后 master 上复跑 | 浮层闸 **12/12 族、变异 33/33、自检 34/34（EXIT=0）** ｜ 取号纪律闸 EXIT=1 ＝ **138 条存量违例**（全部落在移动端账本 2026-11-24／2026-12-04 那两笔历史提交里；**本刀两枚号 U+3CAA／U+3C47 零命中**）⇒ ⇒ **零新增** |
+
+### ⑨-2 三处 sha/tree 逐字一致读回
+
+| 读法 | commit | tree |
+| --- | --- | --- |
+| ① 本地 `master` | `e6402f9d209e04d4666a7cc23d4e2d7f33836040` | `7d53c9b690c661d7fa4a3e2a9dfdf4ec6a422aba` |
+| ② `refs/remotes/origin/master`（fetch 后） | `e6402f9d209e04d4666a7cc23d4e2d7f33836040` | `7d53c9b690c661d7fa4a3e2a9dfdf4ec6a422aba` |
+| ③ `git ls-remote origin refs/heads/master` | `e6402f9d209e04d4666a7cc23d4e2d7f33836040` | ——（ls-remote 只给 commit sha；tree 由 ② 的同一对象给出） |
+| ④ **全新 clone**（`--depth 1 --filter=blob:none --no-checkout`）的 `HEAD` | `e6402f9d209e04d4666a7cc23d4e2d7f33836040` | `7d53c9b690c661d7fa4a3e2a9dfdf4ec6a422aba` |
+
+远端 commit 对象逐字（`git cat-file -p refs/remotes/origin/master`）：
+
+```
+tree 7d53c9b690c661d7fa4a3e2a9dfdf4ec6a422aba
+parent f457886132fb4cb37b920aa2458d68ccf04397c0
+parent f7a049a41f8b5a0944ad5a8e6f4b0cfe663118ad
+author Shadow Dev <shadow@iBLOC.local> 1797597351 +0800
+committer Shadow Dev <shadow@iBLOC.local> 1797597351 +0800
+
+Merge branch 'feat/auto-20261218-430f53cb'
+```
+
+⇒ ⇒ **四处 commit sha 逐字相同、tree 逐字相同**。
+
+### ⑨-3 合线后主检出的状态
+
+- **跟踪文件：零未提交改动**（`git status --short` 只剩三个 `??`）。
+- 三个未跟踪文件：`C:\Projects\iBLOC\shadow\.scratch_probe.txt`、`C:\Projects\iBLOC\shadow\WIP_MSG.txt`、`C:\Projects\iBLOC\shadow\abi_min_host.obj` —— **不是本刀的产物**（本刀全程在工作树里）⇒ ⇒ **一个没删**（别人的在飞散落物）。
+- 本刀的**过程产物一个都没进主线**：`.tmp-oldgate-ab.mjs`／`.tmp-oldgate/`／`.tmp-commit-msg.txt`／`shadow-desktop/captures/` **全部留在工作树** `feat/auto-20261218-430f53cb` ⇒ ⇒ 主线里没有它们；`shadow-desktop/captures/` 是用户要求「按原样留在工作树作证据」的那一份。
+
+### ⑨-4 重建后菜单浮层的最终读数
+
+> **实拍那一遍的代码来源**：vite dev server 跑在**主检出（合线后的 master）**的 `shadow-desktop`（端口 5201），实拍工具跑在**工作树**那份（与 master 逐字相同）⇒ ⇒ 量的是**合线后 master 的代码**；截图与 `report.json` 落在**工作树**的 `shadow-desktop/captures/menu-overlay-20261218/`（**不进主线**）。
+
+| 读数 | 值 | 来源令牌／规则 |
+| --- | --- | --- |
+| **阴影档位**（暗色实测） | `rgba(0,0,0,0.18) 0px 2px 6px 0px, rgba(0,0,0,0.24) 0px 24px 48px -12px, rgba(255,255,255,0.12) 0px 0px 0px 1px inset` | **`--shadow-overlay`** ＝ `var(--shadow-elevation-lg)` ＋ `inset 0 0 0 1px var(--shadow-overlay-edge)`（`src/styles/tokens.css`） |
+| 阴影的**唯一**绘制者 | `.menu-surface, [popover] > [role="menu"] => var(--shadow-overlay)`（**只有这一条**） | 规则归因读数（`shadowRules`） |
+| 包裹层 `.astryx-popover` | `box-shadow: none` ／ `overflow: visible` ／ `contain: none` ⇒ ⇒ **第二道影已清零** | `src/index.css` 的 `.astryx-popover { box-shadow: none !important; }` |
+| **圆角** | `10px` | `--menu-surface-radius` |
+| **描边** | 浮层档自带的 **1px 内描边**（暗色 `rgba(255,255,255,0.12)`）—— **不是**另画一条 border | `--shadow-overlay-edge` ／ `--shadow-overlay-edge-width` |
+| 底色 | `rgb(17, 17, 19)` | `hsl(var(--popover))` |
+| 内边距 | `4px` | `--menu-surface-padding` |
+| 面上限／高度上限 | `260px` ／ `320px` | `--menu-surface-max-width` ／ `--menu-surface-max-height` |
+| **层级** | 四个面 **全部在 top layer**（`inTopLayer = true`） | popover 顶层渲染 |
+| **滚动条宽度** | **10px**（横向同宽） | `--scrollbar-width` |
+| **滚动条颜色** | 滑块：暗色 `#3F3F46`（hover `#52525B`）／亮色 `#D4D4D8`（hover `#A1A1AA`）；轨道 `transparent`；圆角 `5px` | `--scrollbar-thumb` ／ `--scrollbar-thumb-hover` ／ `--scrollbar-track` ／ `--scrollbar-radius` |
+| 滚动条两套写法 | Chromium 走私有伪元素（宽度／圆角／hover）；非 Chromium 走标准属性（`@supports not selector(::-webkit-scrollbar)`）⇒ ⇒ **互斥**，不是同时生效 | `src/styles/scrollbar.css`（**全局唯一真相源**，菜单内**继承**） |
+| **手写浮层残留** | **零** —— 34 个浮层面里菜单面全部走 astryx／Radix 原语；零原生 `<select>`（全走 `NativeSelect` 适配层）、零 menubar、零 popover／tooltip 原语；菜单面**零**第二条滚动条规则 | 闸 R3／R6／R11／R12 ＋ ② 的盘点表 |
+| 实拍结论 | **四个菜单面全部命中同一把尺**（阴影／圆角／底色／内边距）⇒ ⇒ **EXIT=0** | `capture-menu-overlays.mjs` |
+
+**产物级（生产包，2026-12-18 从 master 出）** —— `pnpm exec vite build --outDir %TEMP%\shadow-desktop-build-20261218`（**不进仓里的 `dist/`**）⇒ ⇒ 构建通过（4.22 s，产物 `assets/index-*.css` 427,453 B）⇒ ⇒ **打包后的 CSS 里逐字读回**：
+
+```css
+.menu-surface,[popover]>[role=menu]{background-color:hsl(var(--popover))!important;color:hsl(var(--popover-foreground))!important;border-radius:var(--menu-surface-radius)!important;box-shadow:var(--shadow-overlay)!important;padding:var(--menu-surface-padding)!important;min-width:var(--menu-surface-min-width)!important;max-width:var(--menu-surface-max-width)!important}
+.astryx-popover{box-shadow:none!important}
+::-webkit-scrollbar{width:var(--scrollbar-width);height:var(--scrollbar-width)}
+::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:var(--scrollbar-radius)}
+--shadow-overlay:var(--shadow-elevation-lg), inset 0 0 0 var(--shadow-overlay-edge-width) var(--shadow-overlay-edge);
+--shadow-elevation-lg:0 2px 6px 0 #0000002e, 0 24px 48px -12px #0000003d;   /* 暗色 */
+--scrollbar-width:10px;  --scrollbar-radius:5px;  --scrollbar-track:transparent;
+--scrollbar-thumb:#3f3f46;  --scrollbar-thumb-hover:#52525b;   /* 暗色 */
+--menu-surface-radius:10px;  --menu-surface-padding:4px;  --menu-surface-max-width:260px;  --menu-surface-max-height:320px;
+```
+
+⇒ ⇒ 两条最关键的声明**在压缩后仍然逐字在位**（菜单面 `var(--shadow-overlay)` ＋ 包裹层 `box-shadow:none`）⇒ ⇒ 「双影」那个根因**不会在生产包里复活**。
+
+### ⑨-5 这一刀之后**仍然欠着**的（逐条，不许假绿）
+
+❶ **WebView2 真机原生窗口那一格没量** —— 上面所有读数都是**真实 Chromium**（1255）里的读数，**不是**出货引擎里那一格 ⇒ ⇒ 真窗口的阴影／滚动条／子菜单**还没量过**。
+❷ **「已装的最新 Windows 包是那一版」仍未对上** —— 本机**找不到**已装包的构建产物（`shadow-desktop/src-tauri/target/` 不存在）⇒ ⇒ 用户当初报的那一格**还没复现过**。
+❸ **真 CI（Actions）这一轮没跑过** —— 代码**已推上远端**，但「CI 绿」这一格**仍是空的**。
+❹ **非菜单面浮层档没对齐** —— `PWAInstallPrompt` 用 `shadow-lg`、`StorageMigrationDialog` 用 `shadow-xl` ⇒ ⇒ 本刀只对齐了**菜单面**。
+❺ **18 处 `NativeSelect` 的 API 原生化**没做（迁移期兜底仍在 `menus.css` 的 `select option` 那一段）。
+❻ **菜单键盘路径未实拍** —— Right／Enter 开、Left／Esc 关 ⇒ ⇒ 真机上没走过。
+❿ **台架页那条 404 未追查**（实拍日志里 `Failed to load resource: … 404`）⇒ ⇒ 不影响读数，但**没追**。
