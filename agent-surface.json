@@ -202,17 +202,19 @@
       "form": { "desktop": "page", "mobile": "page" },
       "icon": "cube",
       "desktop": { "route": "/models", "nav": false },
-      "mobile": { "route": "/models", "nav": false, "aliases": ["/manage/models"] }
+      "mobile": { "route": "/models", "nav": false, "aliases": ["/manage/models"] },
+      "_note": "2026-12-18：桌面端这一格从「模型管理」整页拆成**三页**（用户原话：「本地模型管理是资产管理、默认模型设置是行为配置，两类操作的心智模型不同，混在一屏容易误点」）⇒ ⇒ 这一格是**本地模型**（装了什么、能下什么、占多少盘）；「默认模型」另见 model-defaults，「供应商接入」见 providers。**移动端本刀不动**（那一页还是原样）。"
     },
     {
       "id": "model-download",
       "group": "capability",
       "labelKey": "surface.modelDownload",
       "canonical": "/models/download",
-      "form": { "desktop": "page", "mobile": "none" },
+      "form": { "desktop": "none", "mobile": "none" },
       "icon": "download",
       "desktop": { "route": "/models/download", "nav": false },
-      "mobile": { "route": null, "nav": false }
+      "mobile": { "route": null, "nav": false },
+      "_note": "2026-12-18：**「模型下载」不再是独立页** —— 那一页的内容归位到「本地模型」（/models）⇒ ⇒ 两端 form 都成 none（**没有这个页面了**）⇒ ⇒ 旧深链 /models/download 保留在桌面端（渲染成**重定向**到 /models）⇒ ⇒ 旧书签、旧深链、ASR 快捷出口都还进得来、落得对。"
     },
     {
       "id": "model-onboarding",
@@ -225,14 +227,15 @@
       "mobile": { "route": null, "nav": false }
     },
     {
-      "id": "model-settings",
+      "id": "model-defaults",
       "group": "capability",
       "labelKey": "surface.modelSettings",
-      "canonical": null,
-      "form": { "desktop": "none", "mobile": "none" },
+      "canonical": "/models/defaults",
+      "form": { "desktop": "page", "mobile": "none" },
       "icon": "sliders",
-      "desktop": { "route": null, "nav": false },
-      "mobile": { "route": null, "nav": false }
+      "desktop": { "route": "/models/defaults", "nav": false },
+      "mobile": { "route": null, "nav": false },
+      "_note": "2026-12-18：**「默认模型」独立成页**（/models/defaults）—— 「每种能力默认用哪个、绑给哪个叶区」是**行为配置**，与「本地模型」那一页的**资产管理**分开（用户原话：混在一屏容易误点）⇒ ⇒ **桌面端专属**（移动端本刀不动 ⇒ ⇒ 两端 form 不一致是端侧专属 ⇒ ⇒ C2 不判）。"
     },
     {
       "id": "providers",
@@ -242,7 +245,8 @@
       "form": { "desktop": "page", "mobile": "page" },
       "icon": "plug",
       "desktop": { "route": "/providers", "nav": false },
-      "mobile": { "route": "/providers", "nav": false, "aliases": ["/manage/providers"] }
+      "mobile": { "route": "/providers", "nav": false, "aliases": ["/manage/providers"] },
+      "_note": "2026-12-18：桌面端这一格是**供应商接入** —— 旧「模型管理」页里那半张云供应商表（web 构建那一支）**归位**到这里 ⇒ ⇒ 模型那三页里不再混着供应商 CRUD。"
     },
     {
       "id": "mcp",
@@ -473,8 +477,9 @@
           "labelKey": "nav.section.capability",
           "collapsible": true,
           "items": [
-            "models",
             "providers",
+            "models",
+            "model-defaults",
             "mcp",
             "skills",
             "memory",

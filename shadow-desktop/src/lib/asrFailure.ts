@@ -137,24 +137,29 @@ export function isAsrConfigGap(
  * ⚠ **不是照抄移动端的 `/manage/providers`／`/manage/models`** —— 桌面端
  * 的路由表（`src/App.tsx`）是另一套 ⇒ ⇒ 照抄＝跳到不存在的页。
  *
- * ❶ `/providers` ⇒ ⇒ `ProvidersPage`（添加云供应商）；
- * ❷ `/models/download` ⇒ ⇒ `ModelDownloadPage`（neuron 目录 → 挑一个
- * 本地模型下载）⇒ ⇒ **正是移动端那枚「下载本地模型」钮落的那一页**。
+ * ❶ `/providers` ⇒ ⇒ `ProvidersPage`（供应商接入 → 添加云供应商）；
+ * ❷ `/models` ⇒ ⇒ `LocalModelsPage`（**本地模型**：装了什么、能下什么）
+ * ⇒ ⇒ **正是移动端那枚「下载本地模型」钮落的那一页**。
+ *
+ * ⚠️ **2026-12-18 拆三页那一刀**：旧落点是 `/models/download`（那时的
+ * 「模型下载」页）⇒ ⇒ 那一页已归位到「本地模型」（`/models`）⇒ ⇒ 出口
+ * 改指规范路径 ⇒ ⇒ 旧深链仍进得来（那一路由保留为**重定向**）。
  */
 export const ASR_SHORTCUT_ROUTE = {
   cloudProvider: '/providers',
-  localModel: '/models/download',
+  localModel: '/models',
 } as const;
 
 /**
- * **「指档」那一页**（桌面端自己的路由）—— 能力档卡住在模型页里
- * （`ModelsPage` 的 `CapabilityDefaultsCard`）⇒ ⇒ 桌面端**没有**一个
- * 单独的「能力档」路由 ⇒ ⇒ 指到模型页。
+ * **「指档」那一页**（桌面端自己的路由）—— 能力档卡住在**「默认模型」页**
+ * （`DefaultModelsPage` 的 `CapabilityDefaultsCard`）⇒ ⇒ 2026-12-18 拆三页
+ * 那一刀之后，它**有**自己的路由了（`/models/defaults`）⇒ ⇒ 指那一页
+ * （不再指「本地模型」—— 那一页是**资产管理**，指档那一格不在那儿）。
  *
  * ⚠️ 与移动端**不同**（移动端那张卡在代理页）⇒ ⇒ 两端**路由不同**、
  * **判据同源**（`asrReadiness.ts` / `asr_readiness.dart`）。
  */
-export const ASR_CAPABILITY_TIER_ROUTE = '/models';
+export const ASR_CAPABILITY_TIER_ROUTE = '/models/defaults';
 
 /**
  * ⚠️ **这里曾经有过一个「云出口该指向哪一页」的函数** —— 已被真机读数

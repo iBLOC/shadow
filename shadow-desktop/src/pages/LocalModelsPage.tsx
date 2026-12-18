@@ -14,13 +14,19 @@ import {
   DialogTitle,
 } from '../components/ui';
 import { Badge } from '../components/ui/badge';
+// ⚠️ **输入模态**（2026-11-16）—— 「这条模型吃什么」＋ 来源。
+import { ModelInputModalities } from '../components/business/ModelInputModalities';
 import { useModelDownloadStore } from '../stores/modelDownloadStore';
-// ⚠️ **任务行只有一份** —— 与模型卡／本机引擎面板共用同一实现 ⇒ ⇒
+// ⚠️ **档名来自 neuron，图标来自客户端那张开放表** —— 未知档走兜底图标
+//    ＋ 原样显示词（不许静悄悄消失）。
+import { modelCapabilityTabs } from '../components/models/modelCapabilityTabs';
+// ⚠️ **任务行只有一份** —— 与模型卡共用同一实现 ⇒ ⇒
 //    进度与**失败分型**只有一处渲染逻辑（两处 ⇒ ⇒ 迟早漂）。
 import { PullJobRow } from '../components/models/NeuronCatalogCard';
 import {
   encephalonClient,
   type NeuronAvailableEntry,
+  type NeuronCatalogEntry,
   type NeuronModelSource,
   type NeuronSupportedEntry,
 } from '../lib/encephalonClient';
@@ -141,13 +147,16 @@ function SourcePickerDialog({
   );
 }
 
-/** 可得面里的一条（下载／删除）。 */
+/** 可得面里的一条（下载／删除）＋ 目录面补的「吃什么」那一列。 */
 function AvailableRow({
   entry,
+  catalogEntry,
   onDownload,
   onRemove,
 }: {
   entry: NeuronAvailableEntry;
+  /** 目录面里同一条（补「输入模态 ＋ 来源」）—— 读不到就是没有。 */
+  catalogEntry?: NeuronCatalogEntry;
   onDownload: () => void;
   onRemove: () => void;
 }) {
@@ -165,9 +174,16 @@ function AvailableRow({
               ) : (
                 <Badge variant="secondary">{t('neuronCatalog.notDownloaded')}</Badge>
               )}
+              {/* ⚠️ **「这条模型吃什么」＋ 来源** —— 来源只有目录面有 ⇒ ⇒
+                  目录面读不到时这一格**空着**（说「不知道」而不是说「只能吃文本」）。 */}
+              <ModelInputModalities
+                modalities={catalogEntry?.input_modalities}
+                source={catalogEntry?.input_modalities_source ?? undefined}
+              />
             </CardTitle>
             <CardDescription>
               {entry.engine}
+              {entry.engine_impl ? ` · ${entry.engine_impl}` : ''}
               {entry.quantization ? ` · ${entry.quantization}` : ''}
               {entry.size_bytes ? ` · ${formatBytes(entry.size_bytes)}` : ''}
             </CardDescription>
@@ -204,7 +220,7 @@ function AvailableRow({
 }
 
 /**
- * **本地模型下载页** —— **清单来自 neuron，下载与删除也由 neuron 执行**。
+ * **本地模型页** —— **资产管理**（装了什么、能下什么、占多少盘）。
  *
  * ⚠️ **这一页不再有「客户端自带的那张表」** —— 能力档从 **支持面**派生，
  * 条目从 **可得面**读 ⇒ ⇒ 用户看得见的每一个模型都是 neuron 说的
@@ -212,11 +228,16 @@ function AvailableRow({
  * ⚠️ **「下不了的那族」也要露出来** —— 支持面里 `supported:false` 与
  * `downloadable:false` 的条目**带原因** ⇒ ⇒ 界面照着 neuron's 的原话
  * 显示 ⇒ ⇒ 用户不会以为「换个 loader 就能跑」。
+ *
+ * ⚠️ **这一页与「默认模型」页分开**（2026-12-18 拆三页那一刀）——
+ * 「装了什么」是**资产管理**，「每种能力默认用哪个」是**行为配置**
+ * ⇒ ⇒ 两类操作的心智模型不同 ⇒ ⇒ 混在一屏容易误点。
  */
-export function ModelDownloadPage() {
+export function LocalModelsPage() {
   const { t } = useTranslation();
   const available = useModelDownloadStore((s) => s.available);
   const supported = useModelDownloadStore((s) => s.supported);
+  const catalog = useModelDownloadStore((s) => s.catalog);
   const jobs = useModelDownloadStore((s) => s.jobs);
   const loadError = useModelDownloadStore((s) => s.loadError);
   const init = useModelDownloadStore((s) => s.init);
@@ -240,12 +261,22 @@ export function ModelDownloadPage() {
       ...neuronCapabilityWords(available),
     ];
     const unique = words.filter((w, i) => words.indexOf(w) === i);
-    return unique.length > 0 ? unique : [NEURON_FALLBACK_CAPABILITY];
+    return modelCapabilityTabs(
+      unique.length > 0 ? unique : [NEURON_FALLBACK_CAPABILITY],
+    );
   }, [supported, available]);
 
   useEffect(() => {
-    if (capability === '' && tabs.length > 0) setCapability(tabs[0]);
+    if (capability === '' && tabs.length > 0) setCapability(tabs[0].key);
   }, [capability, tabs]);
+
+  // ⚠️ **目录面按 id 索引** —— 可得面与目录面用**同一个 id 口径**
+  //    （`engine/裸名`）⇒ ⇒ 两张面能对上一行。
+  const catalogById = useMemo(() => {
+    const map = new Map<string, NeuronCatalogEntry>();
+    for (const entry of catalog ?? []) map.set(entry.id, entry);
+    return map;
+  }, [catalog]);
 
   const rows = available.filter((e) => e.engine === capability);
   // ⚠️ **「下不了的那族」** —— 支持面里带原因的那些行。
@@ -279,8 +310,8 @@ export function ModelDownloadPage() {
     <div className="page">
       <header className="page-header">
         <div>
-          <h1>{t('modelDownload.title')}</h1>
-          <p className="subtitle">{t('modelDownload.subtitle')}</p>
+          <h1>{t('localModels.title')}</h1>
+          <p className="subtitle">{t('localModels.subtitle')}</p>
         </div>
       </header>
 
@@ -315,14 +346,15 @@ export function ModelDownloadPage() {
 
       {/* ⚠️ **能力档＝neuron 说什么就是什么** —— 不许客户端藏掉某一档。 */}
       <div className="flex flex-wrap gap-2 mb-4">
-        {tabs.map((c) => (
+        {tabs.map((tab) => (
           <Button
-            key={c}
+            key={tab.key}
             size="sm"
-            variant={c === capability ? 'default' : 'outline'}
-            onClick={() => setCapability(c)}
+            variant={tab.key === capability ? 'default' : 'outline'}
+            onClick={() => setCapability(tab.key)}
           >
-            {c}
+            {tab.icon}
+            {tab.label}
           </Button>
         ))}
       </div>
@@ -332,6 +364,7 @@ export function ModelDownloadPage() {
           <AvailableRow
             key={e.id}
             entry={e}
+            catalogEntry={catalogById.get(e.id)}
             onDownload={() => setSourceTarget(e)}
             onRemove={() => void doRemove(e)}
           />

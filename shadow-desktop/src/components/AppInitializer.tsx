@@ -41,7 +41,15 @@ import {
  */
 
 // Paths that should be accessible even without models
-const MODEL_SETUP_PATHS = ['/models', '/models/download', '/providers', '/setup'];
+// ⚠️ **模型那三页**（2026-12-18 拆三页那一刀）—— 没配模型时这几页
+//    **也要进得来**（用户就是去那几页配的）⇒ ⇒ 「默认模型」页也在内。
+const MODEL_SETUP_PATHS = [
+  '/models',
+  '/models/defaults',
+  '/models/download',
+  '/providers',
+  '/setup',
+];
 
 /**
  * ⚠️ **等大脑就绪的「有界重试」**（2026-11-23 用户逐字：「大脑启动的 loading

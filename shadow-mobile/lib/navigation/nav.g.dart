@@ -126,6 +126,8 @@ String navLabel(AppLocalizations l10n, String labelKey) {
       return l10n.surfaceDiscovery;
     case 'surface.document':
       return l10n.surfaceDocument;
+    case 'surface.encephalon':
+      return l10n.surfaceEncephalon;
     case 'surface.flows':
       return l10n.surfaceFlows;
     case 'surface.group':
@@ -174,8 +176,6 @@ String navLabel(AppLocalizations l10n, String labelKey) {
       return l10n.surfaceSkills;
     case 'surface.tasks':
       return l10n.surfaceTasks;
-    case 'surface.encephalon':
-      return l10n.surfaceEncephalon;
     case 'surface.trace':
       return l10n.surfaceTrace;
     case 'surface.voice':

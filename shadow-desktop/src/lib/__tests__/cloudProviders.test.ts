@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 /**
  * ⚠️ **供应商默认地址有三份副本**（2026-11-15 实测取证）。
  *
- * `src/lib/cloudProviders.ts` / `src/pages/ModelsPage.tsx` /
+ * `src/lib/cloudProviders.ts` / `src/components/business/LegacyCloudProvidersPanel.tsx` /
  * `src/pages/SetupPage.tsx` 各自抄了一份 `DEFAULT_API_BASE`
  * ⇒ ⇒ 三份**必然会漂**：本刀动笔前，后端预设目录（synapse 的 catalog）
  * 已经是官方口径（`api.minimax.io` / `api.minimax.cn`），而这三份
@@ -16,7 +16,7 @@ import { resolve } from 'node:path';
  */
 const COPIES = [
   'src/lib/cloudProviders.ts',
-  'src/pages/ModelsPage.tsx',
+  'src/components/business/LegacyCloudProvidersPanel.tsx',
   'src/pages/SetupPage.tsx',
 ];
 

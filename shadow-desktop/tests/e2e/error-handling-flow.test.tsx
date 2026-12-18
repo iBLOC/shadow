@@ -19,7 +19,9 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { MemoryPage } from '../../src/pages/MemoryPage';
 import { MCPPage } from '../../src/pages/MCPPage';
 import { SkillsPage } from '../../src/pages/SkillsPage';
-import { ModelsPage } from '../../src/pages/ModelsPage';
+import { LocalModelsPage } from '../../src/pages/LocalModelsPage';
+import { DefaultModelsPage } from '../../src/pages/DefaultModelsPage';
+import { useModelDownloadStore } from '../../src/stores/modelDownloadStore';
 
 vi.mock('../../src/stores/memoryStore', () => ({
   useMemoryStore: () => ({
@@ -53,15 +55,34 @@ vi.mock('../../src/stores/skillStore', () => ({
   }),
 }));
 
-// Mock fetch to return successful responses
-const mockFetch = vi.fn().mockImplementation((url: string) => {
-  if (url.includes('/models/providers')) {
-    return Promise.resolve({
+/** **替身大脑** —— 按 URL 把 neuron's 的面与脑面的表分开回。 */
+const mockFetch = vi.fn(async (url: string) => {
+  const json = (data: unknown) =>
+    ({
       ok: true,
-      json: () => Promise.resolve([]),
+      status: 200,
+      json: async () => data,
+    }) as unknown as Response;
+  if (url.includes('/api/encephalon/lobes/capability-catalog')) {
+    return json({
+      capabilities: [],
+      voices: {},
+      engine_resolved: [],
+      registered: {},
+      served: [],
     });
   }
-  return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+  if (url.includes('/model/defaults')) return json({ defaults: {}, tts_voice: null });
+  if (url.includes('/api/encephalon/lobes/model-slots')) return json({ lobes: [] });
+  if (url.includes('/api/encephalon/lobes/routing')) {
+    return json({ default_model: null, lobe_models: {}, lobe_capability_models: {} });
+  }
+  if (url.includes('/v1/models/available')) return json({ data: [] });
+  if (url.includes('/v1/models/supported')) return json({ data: [] });
+  if (url.includes('/v1/models/pull')) return json({ data: [] });
+  if (url.includes('/v1/models')) return json({ data: [] });
+  if (url.includes('/models/providers')) return json([]);
+  return json({});
 });
 
 vi.stubGlobal('fetch', mockFetch);
@@ -76,6 +97,16 @@ describe('Error Handling Flow E2E', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockFetch.mockClear();
+    // ⚠️ **store 是模块级单例** ⇒ ⇒ 每条用例前把四面清空、并把
+    // 「已初始化」那个闸放回去。
+    useModelDownloadStore.setState({
+      available: [],
+      supported: [],
+      catalog: [],
+      jobs: {},
+      loadError: null,
+      isInitialized: false,
+    });
   });
 
   const renderWithRouter = (path: string, component: React.ReactElement) => {
@@ -112,11 +143,19 @@ describe('Error Handling Flow E2E', () => {
     });
   });
 
-  it('renders models page', async () => {
-    renderWithRouter('/models', <ModelsPage />);
+  it('renders 本地模型页（/models）', async () => {
+    renderWithRouter('/models', <LocalModelsPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('models.title')).toBeInTheDocument();
+      expect(screen.getByText('localModels.title')).toBeInTheDocument();
+    });
+  });
+
+  it('renders 默认模型页（/models/defaults）', async () => {
+    renderWithRouter('/models/defaults', <DefaultModelsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('defaultModels.title')).toBeInTheDocument();
     });
   });
 
@@ -137,6 +176,7 @@ describe('Error Handling Flow E2E', () => {
 
   it('renders memory page without errors', async () => {
     renderWithRouter('/memory', <MemoryPage />);
+
     await waitFor(() => {
       expect(screen.getByText('memory.title')).toBeInTheDocument();
     });
@@ -144,6 +184,7 @@ describe('Error Handling Flow E2E', () => {
 
   it('displays memory page content', async () => {
     renderWithRouter('/memory', <MemoryPage />);
+
     await waitFor(() => {
       expect(screen.getByText('memory.title')).toBeInTheDocument();
     });
@@ -151,6 +192,7 @@ describe('Error Handling Flow E2E', () => {
 
   it('renders memory page correctly', async () => {
     renderWithRouter('/memory', <MemoryPage />);
+
     await waitFor(() => {
       expect(screen.getByText('memory.title')).toBeInTheDocument();
     });
@@ -158,6 +200,7 @@ describe('Error Handling Flow E2E', () => {
 
   it('shows memory page', async () => {
     renderWithRouter('/memory', <MemoryPage />);
+
     await waitFor(() => {
       expect(screen.getByText('memory.title')).toBeInTheDocument();
     });
@@ -165,6 +208,7 @@ describe('Error Handling Flow E2E', () => {
 
   it('renders memory page without errors', async () => {
     renderWithRouter('/memory', <MemoryPage />);
+
     await waitFor(() => {
       expect(screen.getByText('memory.title')).toBeInTheDocument();
     });
@@ -172,6 +216,7 @@ describe('Error Handling Flow E2E', () => {
 
   it('displays memory page', async () => {
     renderWithRouter('/memory', <MemoryPage />);
+
     await waitFor(() => {
       expect(screen.getByText('memory.title')).toBeInTheDocument();
     });
@@ -179,6 +224,7 @@ describe('Error Handling Flow E2E', () => {
 
   it('renders memory page correctly', async () => {
     renderWithRouter('/memory', <MemoryPage />);
+
     await waitFor(() => {
       expect(screen.getByText('memory.title')).toBeInTheDocument();
     });
@@ -186,6 +232,7 @@ describe('Error Handling Flow E2E', () => {
 
   it('shows memory page content', async () => {
     renderWithRouter('/memory', <MemoryPage />);
+
     await waitFor(() => {
       expect(screen.getByText('memory.title')).toBeInTheDocument();
     });
@@ -193,6 +240,7 @@ describe('Error Handling Flow E2E', () => {
 
   it('renders memory page without errors', async () => {
     renderWithRouter('/memory', <MemoryPage />);
+
     await waitFor(() => {
       expect(screen.getByText('memory.title')).toBeInTheDocument();
     });

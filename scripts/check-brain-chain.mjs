@@ -363,12 +363,21 @@ requireRule(
       pattern: /encephalonClient\.getBaseUrl\(\)/,
     },
     {
-      file: 'shadow-desktop/src/pages/ModelsPage.tsx',
-      pattern: /encephalonClient\.getBaseUrl\(\)/,
+      // ⚠️ **2026-12-18 拆三页那一刀** —— 本地模型那一半不再住在
+      //    「模型管理」页里 ⇒ ⇒ 它现在落在**页面 ＋ store** 两处
+      //    ⇒ ⇒ 这两处必须走**大脑那个 client**（不许自己拼地址）。
+      file: 'shadow-desktop/src/pages/LocalModelsPage.tsx',
+      pattern: /encephalonClient\./,
     },
     {
+      file: 'shadow-desktop/src/stores/modelDownloadStore.ts',
+      pattern: /encephalonClient\./,
+    },
+    {
+      // ⚠️ **web 构建那一支的云供应商表**（自己 fetch 大脑面）⇒ ⇒
+      //    地址也得来自大脑 client（不许第二个地址）。
       file:
-        'shadow-desktop/src/components/business/LocalEnginePanel/LocalEnginePanel.tsx',
+        'shadow-desktop/src/components/business/LegacyCloudProvidersPanel.tsx',
       pattern: /encephalonClient\.getBaseUrl\(\)/,
     },
   ],

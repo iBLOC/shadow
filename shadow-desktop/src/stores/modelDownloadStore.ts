@@ -3,6 +3,7 @@ import {
   encephalonClient,
   shouldRegisterAsrEngine,
   type NeuronAvailableEntry,
+  type NeuronCatalogEntry,
   type NeuronPullJob,
   type NeuronRemovalReport,
   type NeuronSupportedEntry,
@@ -43,6 +44,14 @@ interface ModelDownloadStoreState {
   available: NeuronAvailableEntry[];
   /** **支持面**（neuron 说：引擎当前真能跑的那些，含下不了的那族）。 */
   supported: NeuronSupportedEntry[];
+  /**
+   * **目录面**（neuron 的 `GET /v1/models`）—— 补两列只有它有的：
+   * 「这条模型吃什么」的**来源**（引擎自报／出厂清单／兜底）。
+   *
+   * ⚠️ **读不到不许拖垮别的面** —— 目录面读失败 ⇒ ⇒ 模态来源那一格空着
+   * （界面说「不知道」），**但下载面照常能用**。
+   */
+  catalog: NeuronCatalogEntry[];
   /** 下载任务（按 job_id）—— 进度与失败分型都在这里。 */
   jobs: Record<string, NeuronPullJob>;
   /** 读不到面的原因（界面说真话，不画成「没有模型」）。 */
@@ -147,12 +156,17 @@ async function refreshJobsInto(
 export const useModelDownloadStore = create<ModelDownloadStoreState>((set, get) => ({
   available: [],
   supported: [],
+  catalog: [],
   jobs: {},
   loadError: null,
   isInitialized: false,
 
   init: async () => {
-    if (get().isInitialized) return;
+    // ⚠️ **不再短路**（2026-12-18 拆三页那一刀顺手修）—— 「本地模型」是
+    //    **资产管理**：装了什么／能下什么／占多少盘**每时每刻都在变**
+    //    （下完、删完、别处改的）⇒ ⇒ 每次进页都要重拉那张面
+    //    ⇒ ⇒ 以前那个「只初始化一次」的闩 ⇒ ⇒ 第二次进页看的是**陈旧**
+    //    那一屏 ⇒ ⇒ 失败长得像成功。
     await get().refresh();
     set({ isInitialized: true });
   },
@@ -163,13 +177,18 @@ export const useModelDownloadStore = create<ModelDownloadStoreState>((set, get) 
       // ⚠️ **支持面读不到不许拖垮可得面** —— 老大脑没有这一面（404）⇒ ⇒
       //    「下不了的那族」不露，**但下载面照常能用** ⇒ ⇒ 失败长得像
       //    「没有模型」比「整个下载页打不开」更糟。
-      const [available, supported] = await Promise.all([
+      const [available, supported, catalog] = await Promise.all([
         encephalonClient.neuron.available(),
         encephalonClient.neuron
           .supported()
           .catch(() => [] as NeuronSupportedEntry[]),
+        // ⚠️ **目录面** —— 只为「输入模态的来源」那一列 ⇒ ⇒ 读不到就空着
+        //    （不许因此拖垮可得面 ⇒ ⇒ 失败长得像「没有模型」比「打不开」更糟）。
+        encephalonClient.neuron
+          .catalog()
+          .catch(() => [] as NeuronCatalogEntry[]),
       ]);
-      set({ available, supported, loadError: null });
+      set({ available, supported, catalog, loadError: null });
     } catch (e) {
       set({ loadError: e instanceof Error ? e.message : String(e) });
     }

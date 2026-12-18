@@ -138,8 +138,10 @@ export function ModelOnboardingPage() {
           <ArrowRight className="flex-shrink-0 text-muted-foreground" />
         </button>
 
+        {/* ⚠️ **2026-12-18 拆三页那一刀** —— 这一张是**云供应商**卡
+            ⇒ ⇒ 落「供应商接入」那一页（/providers），不再落模型页。 */}
         <button
-          onClick={() => navigate('/models')}
+          onClick={() => navigate('/providers')}
           className="flex w-full items-center gap-4 rounded-lg border-2 border-border bg-card p-5 text-left transition-colors hover:border-foreground/40"
         >
           <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-md bg-blue-500/15 text-blue-500">

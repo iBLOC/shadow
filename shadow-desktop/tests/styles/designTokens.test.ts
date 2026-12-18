@@ -74,7 +74,7 @@ function scan(): { neutral: string[]; hex: string[]; files: number } {
  * 实测分布把 177 处拆开来看，**130 处（73%）是第三方品牌色**：
  * `#ff6900`（阿里）／`#10a37f`（OpenAI）／`#d4a574`（Anthropic）／
  * `#6e5494`（Moonshot）／`#4285f4`（Google）…… 它们集中在
- * `cloudProviders.ts`（provider 元数据表）与消费方（模型页／设置页／供应商卡）。
+ * `cloudProviders.ts`（provider 元数据表）与消费方（供应商面板／设置页／供应商卡）。
  *
  * ⚠️ **品牌色不是债**：token 承载的是**语义**（`--primary` / `--border`），
  * 而品牌色是**别人公司的识别色** —— 把它塞进 token 等于把「OpenAI 是绿色」
@@ -90,7 +90,7 @@ function scan(): { neutral: string[]; hex: string[]; files: number } {
 const HEX_REGISTRY: Record<string, number> = {
   // ── 第三方品牌色（provider 元数据与它的消费方）──
   'src/lib/cloudProviders.ts': 39,
-  'src/pages/ModelsPage.tsx': 49,
+  'src/components/business/LegacyCloudProvidersPanel.tsx': 49,
   'src/pages/SetupPage.tsx': 42,
   'src/components/business/ProviderCard/ProviderCard.tsx': 15,
   'src/components/business/ProviderForm/ProviderForm.tsx': 4,

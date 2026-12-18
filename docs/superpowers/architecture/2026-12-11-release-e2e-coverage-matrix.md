@@ -52,7 +52,8 @@
 | 对话（聊天／流式／AG-UI） | desktop | `shadow-desktop/src/pages/ConversationPage.tsx` | 单元／组件测试、e2e-ui（Playwright） | **已覆盖** | `shadow-desktop/tests/pages/ConversationPage.test.tsx`<br>`shadow-desktop/tests/e2e-ui/conversation.spec.ts` | — |
 | 任务看板 | desktop | `shadow-desktop/src/pages/TaskBoardPage.tsx` | 单元／组件测试、e2e-ui（Playwright） | **已覆盖** | `shadow-desktop/tests/pages/TaskBoardPage.test.tsx`<br>`shadow-desktop/tests/e2e-ui/taskboard.spec.ts` | — |
 | 供应商管理 | desktop | `shadow-desktop/src/pages/ProvidersPage.tsx` | 单元／组件测试、e2e-ui（Playwright） | **已覆盖** | `shadow-desktop/tests/pages/ProvidersPage.test.tsx`<br>`shadow-desktop/tests/e2e-ui/providers.spec.ts` | — |
-| 模型管理 | desktop | `shadow-desktop/src/pages/ModelsPage.tsx` | 单元／组件测试、e2e-ui（Playwright） | **已覆盖** | `shadow-desktop/tests/pages/ModelsPage.test.tsx`<br>`shadow-desktop/tests/e2e-ui/models.spec.ts` | — |
+| 本地模型（/models） | desktop | `shadow-desktop/src/pages/LocalModelsPage.tsx` | 单元／组件测试、e2e-ui（Playwright） | **已覆盖** | `shadow-desktop/tests/pages/LocalModelsPage.test.tsx`<br>`shadow-desktop/tests/e2e-ui/models.spec.ts` | — |
+| 默认模型（/models/defaults） | desktop | `shadow-desktop/src/pages/DefaultModelsPage.tsx` | 单元／组件测试 | **已覆盖** | `shadow-desktop/tests/pages/DefaultModelsPage.test.tsx` | — |
 | 记忆／资源管理 | desktop | `shadow-desktop/src/pages/MemoryPage.tsx` | 单元／组件测试 | **已覆盖** | `shadow-desktop/tests/pages/MemoryPage.test.tsx` | — |
 | 设置页（多 section） | desktop | `shadow-desktop/src/pages/SettingsPage.tsx` | 单元／组件测试、e2e-ui（Playwright） | **已覆盖** | `shadow-desktop/tests/pages/SettingsPage.test.tsx`<br>`shadow-desktop/tests/e2e-ui/settings.spec.ts` | — |
 | 端脑连接／状态页 | desktop | `shadow-desktop/src/pages/EncephalonStatusPage.tsx` | 单元／组件测试 | **已覆盖** | `shadow-desktop/tests/pages/EncephalonStatusPage.test.tsx` | — |
@@ -69,7 +70,6 @@
 | 录音 | desktop | `shadow-desktop/src/components/recording/RecordingPanel.tsx` | 单元／组件测试 | **已覆盖** | `shadow-desktop/tests/components/RecordingPanel.test.tsx` | — |
 | Ziti（零信任） | desktop | `shadow-desktop/src/components/settings/ZitiClientCard.tsx` | 单元／组件测试 | **已覆盖** | `shadow-desktop/src/components/settings/__tests__/ZitiClientCard.test.tsx` | — |
 | 身份页（/identity 薄壳） | desktop | `shadow-desktop/src/pages/IdentityPage.tsx` | — | **空** | — | 页面零测试引用（薄壳共实现 SettingsPage initialSection="data"） |
-| 模型下载页（/models/download） | desktop | `shadow-desktop/src/pages/ModelDownloadPage.tsx` | — | **空** | — | 没有任何测试渲染这个页面 |
 | 本体浏览器页（/ontology-browser） | desktop | `shadow-desktop/src/pages/OntologyBrowserPage.tsx` | — | **空** | — | 页面零引用（覆盖在 OntologyBrowserSection.test.tsx 组件级） |
 | 预览页（/previews） | desktop | `shadow-desktop/src/pages/PreviewsPage.tsx` | — | **空** | — | 页面零引用（覆盖在 PreviewPane/Splitter 组件级） |
 | 执行追踪页（/trace） | desktop | `shadow-desktop/src/pages/TracePage.tsx` | e2e-ui（Playwright） | **有但不对** | `shadow-desktop/tests/e2e-ui/e2e-conversation-flow.spec.ts` | e2e-ui 只断言 h1 含「执行追踪」⇒ 追踪内容坏了照样绿 |

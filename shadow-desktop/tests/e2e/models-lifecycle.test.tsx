@@ -14,19 +14,42 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import { ModelsPage } from '../../src/pages/ModelsPage';
+import { DefaultModelsPage } from '../../src/pages/DefaultModelsPage';
 
-// Mock fetch to return successful responses
-const mockFetch = vi.fn().mockImplementation((url: string) => {
-  if (url.includes('/models/providers')) {
-    return Promise.resolve({
+/**
+ * **「默认模型」那条流**（2026-12-18 拆三页那一刀）—— 路由 `/models/defaults`。
+ *
+ * ⚠️ **「每种能力默认用哪个」是行为配置** ⇒ ⇒ 它与「装了什么」（本地模型）
+ * 是两件不同的事 ⇒ ⇒ 拆成两页 ⇒ ⇒ 这一族渲染 `DefaultModelsPage`。
+ */
+
+/** **替身大脑** —— 脑面那几张表按 URL 分开回。 */
+const mockFetch = vi.fn(async (url: string) => {
+  const json = (data: unknown) =>
+    ({
       ok: true,
-      json: () => Promise.resolve([]),
+      status: 200,
+      json: async () => data,
+    }) as unknown as Response;
+  if (url.includes('/api/encephalon/lobes/capability-catalog')) {
+    return json({
+      capabilities: [],
+      voices: {},
+      engine_resolved: [],
+      registered: {},
+      served: [],
     });
   }
-  return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+  if (url.includes('/model/defaults')) return json({ defaults: {}, tts_voice: null });
+  if (url.includes('/api/encephalon/lobes/model-slots')) return json({ lobes: [] });
+  if (url.includes('/api/encephalon/lobes/routing')) {
+    return json({ default_model: null, lobe_models: {}, lobe_capability_models: {} });
+  }
+  if (url.includes('/models/providers')) return json([]);
+  if (url.includes('/v1/models')) return json({ data: [] });
+  return json({});
 });
 
 vi.stubGlobal('fetch', mockFetch);
@@ -37,12 +60,12 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-describe('Models Lifecycle E2E', () => {
+describe('Models Lifecycle E2E（默认模型）', () => {
   const renderWithRouter = () => {
     return render(
-      <MemoryRouter initialEntries={['/models']}>
+      <MemoryRouter initialEntries={['/models/defaults']}>
         <Routes>
-          <Route path="/models" element={<ModelsPage />} />
+          <Route path="/models/defaults" element={<DefaultModelsPage />} />
         </Routes>
       </MemoryRouter>
     );
@@ -53,47 +76,35 @@ describe('Models Lifecycle E2E', () => {
     mockFetch.mockClear();
   });
 
-  it('renders page title', async () => {
+  it('❶ 页头是「默认模型」（新键）', async () => {
     renderWithRouter();
 
-    await waitFor(() => {
-      expect(screen.getByText('models.title')).toBeInTheDocument();
-    });
+    expect(await screen.findByText('defaultModels.title')).toBeInTheDocument();
+    expect(screen.getByText('defaultModels.subtitle')).toBeInTheDocument();
   });
 
-  it('renders page without crashing', async () => {
+  it('❷ 两张卡都在这一页（能力档默认 ＋ 叶区×档矩阵）', async () => {
     renderWithRouter();
-    await waitFor(() => {
-      expect(screen.getByText('models.title')).toBeInTheDocument();
-    });
+
+    expect(await screen.findByText('capabilityDefaults.title')).toBeInTheDocument();
+    expect(screen.getByText('lobeModelMatrix.title')).toBeInTheDocument();
   });
 
-  it('shows models section', async () => {
+  it('❸ 两张卡读的是脑面（不是本地模型页那一套面）', async () => {
     renderWithRouter();
 
-    await waitFor(() => {
-      expect(screen.getByText('models.title')).toBeInTheDocument();
-    });
+    await screen.findByText('defaultModels.title');
+    const urls = mockFetch.mock.calls.map((c) => String(c[0]));
+    expect(urls.some((u) => u.includes('/api/encephalon/lobes/capability-catalog'))).toBe(
+      true,
+    );
+    expect(urls.some((u) => u.includes('/model/defaults'))).toBe(true);
   });
 
-  it('renders without errors', async () => {
+  it('❹ 那一页不挂「本地模型」那一页的内容（两页是分开的）', async () => {
     renderWithRouter();
-    await waitFor(() => {
-      expect(screen.getByText('models.title')).toBeInTheDocument();
-    });
-  });
 
-  it('displays page content', async () => {
-    renderWithRouter();
-    await waitFor(() => {
-      expect(screen.getByText('models.title')).toBeInTheDocument();
-    });
-  });
-
-  it('renders models page', async () => {
-    renderWithRouter();
-    await waitFor(() => {
-      expect(screen.getByText('models.title')).toBeInTheDocument();
-    });
+    await screen.findByText('defaultModels.title');
+    expect(screen.queryByText('localModels.title')).toBeNull();
   });
 });
