@@ -206,6 +206,23 @@
     }
   },
   "companionModeBrainStopped": "The brain was stopped - start it again so companion mode can reach it",
+  "companionModeCameraReleaseFailed": "The camera could not be released - it may still be held ({reason})",
+  "@companionModeCameraReleaseFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "companionModeExitFailed": "Could not exit companion mode cleanly ({reason})",
+  "@companionModeExitFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "micPermissionDenied": "Microphone permission denied",
   "takePhoto": "Take photo",
   "retry": "Retry",
   "manage": "Manage",

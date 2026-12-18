@@ -305,6 +305,13 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
       // ⚠️ **进长对话 ⇒ 阶段归零** —— 上一轮要是还在飞（用户退出又进来），
       // 那一轮的收尾会把这一格盖掉 ⇒ ⇒ 进形态时先把「没有轮次在飞」说清楚。
       voiceState: VoiceState.idle,
+      // ⚠️ **上一段那已经不成立的旧错 ⇒ ⇒ 收走**（2026-12-19 这一刀）——
+      // 视频那一档**已经关了** ⇒ ⇒ 那句「相机不可用」**已经不成立**了
+      // ⇒ ⇒ 留着 ⇒ ⇒ 界面说了一个**已经不成立的失败**（说假话那一族）。
+      // ⇒ ⇒ 而视频**还开着**的时候**不许**清 ⇒ ⇒ 那一句**现在**还成立。
+      errorMessage: state.videoState == VideoState.off
+          ? null
+          : state.errorMessage,
     );
   }
 
@@ -318,8 +325,27 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
     state = state.copyWith(voiceState: VoiceState.listening);
   }
 
-  Future<void> startMessageMode() async {
-    await _audioService?.stopListening();
+  /// **退出陪伴模式** ⇒ ⇒ 换回打字输入框 ⇒ ⇒ 对话内容**留在原处**。
+  ///
+  /// ⚠️ **返回值** ＝ 「**干净**退出了没」（`true` ＝ 干净；
+  /// `false` ＝ 有一段没收拾干净 ⇒ ⇒ 那一格**说真话**）。
+  ///
+  /// ⚠️ **退出不许被任何一段卡死**（2026-12-19 这一刀）⇒ ⇒ 每一段自己
+  /// ⇒ ⇒ 兜住 ⇒ ⇒ 失败**说真话**（写进 `errorMessage`）⇒ ⇒ 但
+  /// ⇒ ⇒ **一定**翻回打字态 ⇒ ⇒ 不许把人**卡在陪伴模式**里（点了「退出」
+  /// ⇒ ⇒ 没反应、零提示 ⇒ ⇒ 失败长得像成功那一族）。
+  Future<bool> startMessageMode() async {
+    var clean = true;
+    try {
+      await _audioService?.stopListening();
+    } catch (e) {
+      clean = false;
+      if (!_disposed) {
+        state = state.copyWith(
+          errorMessage: currentL10n().companionModeExitFailed(e.toString()),
+        );
+      }
+    }
     // ⚠️ **退出陪伴 ⇒ ⇒ 视频那一档要**真的**关掉**（相机还回去）。
     //
     // ⚠️ **以前这里判的是 `videoState == VideoState.streaming`** ⇒ ⇒
@@ -327,15 +353,19 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
     // 腿上 —— 大脑压根没有 `/api/sessions/{id}/audio` 那条路由）⇒ ⇒
     // ⇒ 这一段**从来没跑过** ⇒ ⇒ 退出陪伴时**相机一直没还**。
     if (state.videoState != VideoState.off) {
-      await closeVideoConversation();
+      // ⚠️ `closeVideoConversation()` **自己**兜住（它不许把异常甩
+      // ⇒ ⇒ 出来）⇒ ⇒ 这一段**不再**能把「退出陪伴」整个顶掉。
+      clean = await closeVideoConversation() && clean;
     }
-    if (_disposed) return;
+    if (_disposed) return clean;
     state = state.copyWith(
       mode: ConversationMode.message,
-      videoState: VideoState.off,
-      // ⚠️ **退出长对话 ⇒ 阶段也归零** ⇒ ⇒ 下一轮从「空闲」起。
+      // ⚠️ **不许在这里无条件写 `videoState: off`**（2026-12-19 这一刀）
+      // ⇒ ⇒ 相机没还回去的时候那一档**不许**写「已关」（说假话）⇒ ⇒ ⇒
+      // ⇒ ⇒ 真相由 `closeVideoConversation` 按**实际结果**写。
       voiceState: VoiceState.idle,
     );
+    return clean;
   }
 
   /// **把「视频对话」这一档**真的**关掉** —— 相机**必须**还回去。
@@ -351,16 +381,42 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
   /// **一颗**相机（真机 `Open count: 1 (Max allowed: 1)`）⇒ ⇒ 前一颗
   /// 被**直接关掉** ⇒ ⇒ **视频对话静默死掉**（界面还写着「摄像头就绪」）
   /// ⇒ ⇒ **失败长得像成功**。
-  Future<void> closeVideoConversation() async {
+  Future<bool> closeVideoConversation() async {
     // ⚠️ **推帧先停**（不许一边还相机一边推帧）。
     _snapshotPusher?.stop();
-    await _videoCollector.stopCapturing();
-    // ⚠️ **相机还回去** —— 占位是「聊天自视」那一档 ⇒ ⇒ 只放**自己占的**
-    // （监控那一档占着 ⇒ ⇒ 这里放不掉 ⇒ ⇒ 也不该放）。
-    await _videoCollector.releaseCamera(holder: CameraHolder.chat);
-    if (_disposed) return;
-    if (state.videoState == VideoState.off) return;
+    Object? failure;
+    try {
+      await _videoCollector.stopCapturing();
+    } catch (e) {
+      failure = e;
+    }
+    try {
+      // ⚠️ **相机还回去** —— 占位是「聊天自视」那一档 ⇒ ⇒ 只放**自己占的**
+      // （监控那一档占着 ⇒ ⇒ 这里放不掉 ⇒ ⇒ 也不该放）。
+      await _videoCollector.releaseCamera(holder: CameraHolder.chat);
+    } catch (e) {
+      failure ??= e;
+    }
+    if (_disposed) return failure == null;
+    if (failure != null) {
+      // ⚠️ **失败要说真话 ＋ 不许把异常甩出去**（2026-12-19 这一刀）——
+      // 这一段以前**裸 await** ⇒ ⇒ 相机插件一抛 ⇒ ⇒ 异常一路甩给调用方
+      // ⇒ ⇒ 而调用方（`startMessageMode`）**没有** try/catch ⇒ ⇒ ⇒
+      // ⇒ ⇒ `mode` 那一行**永远执行不到** ⇒ ⇒ **用户被卡在陪伴
+      // ⇒ ⇒ 模式里**（点了「退出」没反应、零提示）⇒ ⇒ 失败长得像成功。
+      // ⇒ ⇒ 现在**逐段兜住** ⇒ ⇒ **不甩异常** ⇒ ⇒ 而且**按实际结果**写态
+      // ⇒ ⇒ 相机没还回去 ⇒ ⇒ `videoState` **保持原样**（不许写
+      // ⇒ ⇒ 「已关」—— 那一格说假话）⇒ ⇒ 失败**说真话**。
+      state = state.copyWith(
+        errorMessage: currentL10n().companionModeCameraReleaseFailed(
+          failure.toString(),
+        ),
+      );
+      return false;
+    }
+    if (state.videoState == VideoState.off) return true;
     state = state.copyWith(videoState: VideoState.off, errorMessage: null);
+    return true;
   }
 
   /// **一帧真的到了大脑** ⇒ ⇒ 视频那一档从「就绪」翻成「采集中」。

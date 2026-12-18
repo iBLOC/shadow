@@ -522,6 +522,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get companionModeBrainStopped => '大脑被停掉了 —— 先把大脑开起来，陪伴模式才能接上';
 
   @override
+  String companionModeCameraReleaseFailed(String reason) {
+    return '摄像头没能还回去 —— 相机可能还占着（$reason）';
+  }
+
+  @override
+  String companionModeExitFailed(String reason) {
+    return '没能干净退出陪伴模式（$reason）';
+  }
+
+  @override
+  String get micPermissionDenied => '麦克风权限被拒';
+
+  @override
   String get takePhoto => '拍照';
 
   @override

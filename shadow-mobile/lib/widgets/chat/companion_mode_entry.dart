@@ -6,6 +6,7 @@ import '../../providers/chat_provider.dart';
 import '../../providers/conversation_mode_provider.dart';
 import '../../theme/app_colors.dart';
 import 'avatar_face.dart';
+import 'companion_mode_exit.dart';
 
 /// **陪伴模式的入口** —— 聊天页右上角那一枚**头像**。
 ///
@@ -72,23 +73,25 @@ class CompanionModeEntry extends ConsumerWidget {
           child: IconButton(
             // ⚠️ **判据用的锚点** —— 这一枚钮**不是** `Icon`（是品牌脸图）
             // ⇒ ⇒ 按图标找它是**找不着的** ⇒ ⇒ 给一枚稳定的 Key。
-            key: entryKey,
+            key: CompanionModeEntry.entryKey,
             // ⚠️ **IconButton 把图标钉死在 24×24**（它自己 `SizedBox.square`）
             // ⇒ ⇒ 脸那一枚是 34 ⇒ ⇒ 显式把 iconSize 提上去 ⇒ ⇒ 不然被裁一截。
             iconSize: CompanionModeFace.outerSize,
             // ⚠️ **tooltip 由外面那个给** ⇒ ⇒ 这里**不许**再给一份。
             tooltip: null,
-            onPressed: () {
+            onPressed: () async {
               if (on) {
                 // ⚠️ **退出陪伴** ⇒ ⇒ 换回打字输入框 ⇒ ⇒ 对话内容**留在原处**
                 // ⇒ ⇒ 那一轮要是还在飞，它**照样跑完**（回复照样落进消息流）。
-                convNotifier.startMessageMode();
+                // ⇒ ⇒ **走那一份**（失败说真话、异常不外泄、且**一定**翻回
+                // ⇒ ⇒ 打字态 ⇒ ⇒ 不许把人卡在陪伴模式里）。
+                await exitCompanionMode(ref);
                 return;
               }
               // ⚠️ **进陪伴** —— 问候那一句**照旧**（它是这一枚钮的既有行为，
               // 不在这一刀的口径反转范围里）。
               chatNotifier.sendGreeting();
-              convNotifier.startConversationMode();
+              await convNotifier.startConversationMode();
             },
             icon: ExcludeSemantics(
               // ⚠️ 脸**只是图标** ⇒ ⇒ 语义**由外面那一层**给 ⇒ ⇒ 这里不許它再

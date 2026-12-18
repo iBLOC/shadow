@@ -547,6 +547,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'The brain was stopped - start it again so companion mode can reach it';
 
   @override
+  String companionModeCameraReleaseFailed(String reason) {
+    return 'The camera could not be released - it may still be held ($reason)';
+  }
+
+  @override
+  String companionModeExitFailed(String reason) {
+    return 'Could not exit companion mode cleanly ($reason)';
+  }
+
+  @override
+  String get micPermissionDenied => 'Microphone permission denied';
+
+  @override
   String get takePhoto => 'Take photo';
 
   @override

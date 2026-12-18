@@ -199,6 +199,23 @@
     }
   },
   "companionModeBrainStopped": "大脑被停掉了 —— 先把大脑开起来，陪伴模式才能接上",
+  "companionModeCameraReleaseFailed": "摄像头没能还回去 —— 相机可能还占着（{reason}）",
+  "@companionModeCameraReleaseFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "companionModeExitFailed": "没能干净退出陪伴模式（{reason}）",
+  "@companionModeExitFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "micPermissionDenied": "麦克风权限被拒",
   "takePhoto": "拍照",
   "retry": "重试",
   "manage": "管理",

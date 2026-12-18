@@ -1081,6 +1081,24 @@ abstract class AppLocalizations {
   /// **'The brain was stopped - start it again so companion mode can reach it'**
   String get companionModeBrainStopped;
 
+  /// No description provided for @companionModeCameraReleaseFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera could not be released - it may still be held ({reason})'**
+  String companionModeCameraReleaseFailed(String reason);
+
+  /// No description provided for @companionModeExitFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not exit companion mode cleanly ({reason})'**
+  String companionModeExitFailed(String reason);
+
+  /// No description provided for @micPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone permission denied'**
+  String get micPermissionDenied;
+
   /// No description provided for @takePhoto.
   ///
   /// In en, this message translates to:

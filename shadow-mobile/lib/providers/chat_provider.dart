@@ -793,7 +793,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
   Future<void> startAudioRecording() async {
     final hasPermission = await _multimodalManager.hasAudioPermission();
     if (!hasPermission) {
-      state = state.copyWith(errorMessage: 'Microphone permission denied');
+      // ⚠️ **不许写死英文**（2026-12-19 这一刀）—— 这一句以前是硬编码的
+      // ⇒ ⇒ `Microphone permission denied` ⇒ ⇒ 中文界面下顶部那条
+      // ⇒ ⇒ 红横幅冒的是**英文** ⇒ ⇒ 违反本仓既有规矩「说真话也要说对语言
+      // ⇒ ⇒ 的真话」（同一族：2026-12-13 那一刀把陪伴模式的失败文案全改成
+      // ⇒ ⇒ l10n；这一格是**漏网**的那一条）。
+      state = state.copyWith(errorMessage: currentL10n().micPermissionDenied);
       return;
     }
     // ⚠️ **打断朗读** —— 用户开始语音输入 ⇒ ⇒ 正在播的那一记立刻掐掉
@@ -2557,6 +2562,24 @@ class ChatNotifier extends StateNotifier<ChatState> {
     // ⚠️ **对话清空 ⇒ ⇒ 带过的图也不属于下一段** ⇒ ⇒ 清掉。
     _conversationMedia.clear();
     state = const ChatState();
+  }
+
+  /// **把一条失败写进横幅**（说真话）—— 陪伴模式「退出」那一格用。
+  ///
+  /// ⚠️ **为什么需要它**（2026-12-19 这一刀）—— 退出陪伴时相机若没能还
+  /// ⇒ ⇒ 那句失败写在 `conversationModeProvider.errorMessage` 里 ⇒ ⇒
+  /// ⇒ ⇒ 而**陪伴条已经拆了** ⇒ ⇒ 那一格**没人看了** ⇒ ⇒ 写那儿＝没写
+  /// ⇒ ⇒ ⇒ 失败又变成**静默**（失败长得像成功那一族）⇒ ⇒ 这一格把失败
+  /// ⇒ ⇒ **递到聊天那条的横幅**上 ⇒ ⇒ 横幅**留着**（能手动关）。
+  void reportFailure(String message) {
+    state = state.copyWith(
+      errorMessage: message,
+      // ⚠️ **族码要一起清** —— 不许拿**上一次**的族去说这一次的因
+      // ⇒ ⇒ （`displayErrorMessage` 只在有族时才用自己的文案 ⇒ ⇒
+      // ⇒ ⇒ 族留着 ⇒ ⇒ 这一次的原文会被族文案盖掉 ⇒ ⇒ 说错因）。
+      errorMessageL10nKey: null,
+      errorMessageArg: null,
+    );
   }
 
   void clearError() {

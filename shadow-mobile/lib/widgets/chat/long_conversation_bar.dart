@@ -12,6 +12,7 @@ import '../../providers/companion_loop_provider.dart';
 import '../../utils/failure_kind.dart';
 import 'avatar_face.dart';
 import 'chat_input_attachments.dart';
+import 'companion_mode_exit.dart';
 
 /// **长对话条** —— 长对话模式下**替换输入框**的那一条。
 ///
@@ -125,8 +126,10 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
   }
 
   /// **退出长对话** ⇒ ⇒ 换回打字输入框 ⇒ ⇒ 对话内容**留在原处**。
-  void _onExit() {
-    ref.read(conversationModeProvider.notifier).startMessageMode();
+  Future<void> _onExit() async {
+    // ⚠️ **走那一份**（2026-12-19 这一刀）⇒ ⇒ 失败说真话、异常不外泄、
+    // ⇒ ⇒ 且**一定**翻回打字态（不许把人卡在陪伴模式里）。
+    await exitCompanionMode(ref);
   }
 
   /// **切换视频对话**（开／关摄像头出流）⇒ ⇒ 大脑**看得见**。
@@ -160,7 +163,7 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
     );
     // ⚠️ **回路自己的失败**（麦克风没开起来／VAD 打不通）⇒ ⇒ **要说真话**
     // ⇒ ⇒ 不许吞成「在听」（那会静默失灵）。
-    final anyError = convError ?? loop.error;
+    final loopError = loop.error;
     // ⚠️ **按族分因**（2026-12-03）—— 这一格原来只有一句「原文」
     // ⇒ ⇒ 「没配」「没有」「不成立」「坏了」分不开 ⇒ ⇒ 现在**有族就按族说**
     // ⇒ ⇒ 没有码 ⇒ ⇒ **不编一族** ⇒ ⇒ 保留老句子（老行为一字不改）。
@@ -230,6 +233,16 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
       ),
     };
 
+    // ⚠️ **失败清单**（2026-12-19 这一刀）—— 相机 ＋ 回路 ＋ 大脑 ⇒ ⇒
+    // ⇒ ⇒ **互不吞** ⇒ ⇒ 哪一格失败都说真话 ⇒ ⇒ 界面**不再**只剩一句
+    // ⇒ ⇒ 「相机不可用」而把「麦克风哑了」藏起来。
+    final errorLines = <String>[
+      ?convErrorLabel,
+      ?convError,
+      ?loopError,
+      ?brainMessage,
+    ];
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       // ⚠️ **与下面那一条同宽** ⇒ ⇒ 标识条不会比条窄一截（视觉齐平）。
@@ -273,26 +286,27 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: convErrorLabel == null
+                // ⚠️ **失败要一句一行，互不吞**（2026-12-19 这一刀）—— 这一格
+                // ⇒ ⇒ 以前是 `anyError ?? brainMessage ?? phase` ⇒ ⇒
+                // ⇒ ⇒ **只有一句** ⇒ ⇒ 相机那一处错一存在 ⇒ ⇒ 「麦克风哑了」
+                // ⇒ ⇒ 「VAD 打不通」「大脑没在服务」**三样全被吞掉** ⇒ ⇒ 界面
+                // ⇒ ⇒ 写着「相机不可用」⇒ ⇒ 而陪伴模式其实**已经失聪**
+                // ⇒ ⇒ ⇒ 失败长得像成功。
+                // ⇒ ⇒ 而且**有族码**的那条分支里**只**画了相机 ⇒ ⇒ 连回路
+                // ⇒ ⇒ 自己的失败**都不显示**。
+                // ⇒ ⇒ 现在**逐句列出**（族文案 ＋ 原文 ＋ 回路 ＋ 大脑）。
+                child: errorLines.isEmpty
                     ? Text(
-                        // ⚠️ **失败要说真话** —— 相机那一档的失败（相机被监控占着等）
-                        // **只有这一格**会显示 ⇒ ⇒ 不许把它吞成「没反应」。
-                        //
-                        // ⚠️ **没有码 ⇒ ⇒ 保留老句子**（一个字符都不改）⇒ ⇒ 零破坏面。
-                        // ⚠️ **失败要说真话** —— 优先级：**这一格自己的错** >
-                        // ⇒ ⇒ **大脑没在服务** > 阶段文案。
-                        anyError ?? brainMessage ?? phase,
+                        phase,
                         // ⚠️ **窄屏不许把话截断**（2026-12-13 页面分析）⇒ ⇒ 两行
                         // ⇒ ⇒ 320dp 屏上「我在听 —— 你说完我就回」不会被砍成
                         // ⇒ ⇒ 「我在听 —— 你说…」⇒ ⇒ 大钮是 48px ⇒ ⇒ 两行放得下。
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: anyError != null || brainMessage != null
-                              ? scheme.error
-                              : (isRecording
-                                    ? scheme.primary
-                                    : scheme.onSurfaceVariant),
+                          color: isRecording
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
                           fontWeight: FontWeight.w500,
                         ),
                       )
@@ -303,22 +317,19 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            convErrorLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.error,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          if (convError != null)
-                            Text(
-                              convError,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.error,
+                          for (int i = 0; i < errorLines.length; i++)
+                            Padding(
+                              padding: EdgeInsets.only(
+                                bottom: i == errorLines.length - 1 ? 0 : 2,
+                              ),
+                              child: Text(
+                                errorLines[i],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.error,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ),
                         ],
