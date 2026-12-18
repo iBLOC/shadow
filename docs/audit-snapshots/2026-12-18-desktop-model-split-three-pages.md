@@ -140,5 +140,18 @@
 ### ❿-3 圈码撞车（跨会话）
 
 取号闸的家族根默认＝**仓根的父目录** ⇒ ⇒ 在工作树里跑**只扫到 `.worktrees`** ⇒ ⇒ **主检出里并行会话已占的 U+3C28**（启动画面那一刀）**没进扫面** ⇒ ⇒ 第一遍双查报了「CLEAN（0／0）」⇒ ⇒ 改成家族根 `C:\Projects\iBLOC`（411 本 AGENTS.md）重扫 ⇒ ⇒ U+3C28 **已被占用** ⇒ ⇒ 上延窗口逐枚双查 ⇒ ⇒ 本条取 **U+3C36（㰶）**（窗口内最高的一枚双零）。
+## ❿❶ 合线与推送读回（2026-12-18）
+
+| 环节 | 读数 |
+|---|---|
+| **保全在飞面** | 主检出 41 条在飞改动（44 个文件）先逐字节落指纹，再 `git stash push -u` ⇒ 工作树清零 |
+| **合 master** | `git merge --no-ff feat/desktop-model-split-20261218` ⇒ master `140257cc` → **`694a3cce`**（EXIT=0） |
+| **贴回在飞面** | `git stash apply` ⇒ **只有 `shadow-desktop/AGENTS.md` 一处冲突**（两刀都在顶部插条目）⇒ 手工合并，两条都留 |
+| **逐字节核对** | 44 个文件里 **42 个完全一致**；只有两处重叠文件变成「两刀合一」（`AppInitializer.tsx`：StartupScreen ＋ `MODEL_SETUP_PATHS` 含 `/models/defaults` 都在；`AGENTS.md`：㰨 ＋ 㰶 两条都在） |
+| **推送** | `git push --no-follow-tags origin master` ⇒ **EXIT=0**（`140257cc..694a3cce`）；⚠ **远端标签一个都没推**（仍是原来 3 条） |
+| **读回①（ls-remote）** | 远端 master ＝ **`694a3cce…`** ＝ 本地 master（逐字相同） |
+| **读回②（全新 clone）** | clone HEAD ＝ `694a3cce…`；**tree 哈希 ＝ `58879382759d1ea8938e32ac1b7153992ce9765a` ＝ 本地 `master^{tree}`** ⇒ 逐字节一致；11 份关键文件 **blob 哈希 11/11 相同**；新三页／legacy 面板／本快照**都在**，旧 `ModelsPage.tsx`／`ModelDownloadPage.tsx`／`LocalEnginePanel/` **都不在** |
+
+⇒ ⇒ 另有一笔**第二提交**只带台账 ⑦ 节与本节（合线读数只能事后写 ⇒ ⇒ 追加节，不另占号、不改写原文）⇒ ⇒ 那笔同样走上面这套流程，最终远端 sha 见交付回复。
 
 
