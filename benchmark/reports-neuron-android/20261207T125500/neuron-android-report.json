@@ -1,0 +1,391 @@
+{
+  "schema": "shadow.neuron-android-report/1",
+  "generated_at": "2026-12-07T04:54:14Z",
+  "mode": "device",
+  "suite_name": "neuron-android · mnn 那一列（子集：4 格）",
+  "matrix_source": {
+    "path": "benchmark/suites/neuron-android-matrix.json",
+    "schema": "shadow.neuron-android-matrix/1",
+    "total_cells": 496,
+    "android_cells": 166
+  },
+  "device": {
+    "serial": "adb-RFCW70FK31W-0kuJYy (2)._adb-tls-connect._tcp",
+    "model": "SM-F946U",
+    "codename": "q5q",
+    "soc": "SM8550",
+    "android": "15",
+    "abi": "arm64-v8a",
+    "notes": [
+      "WiFi adb（mDNS 序列号带空格）",
+      "MNN 的 .so 是**静态**编进 neuron 产物 ⇒ 设备侧另带一份 NDK 的 libc++_shared.so（NDK 的 cc-rs 会链共享 libc++）"
+    ]
+  },
+  "host": {
+    "model_root": "C:/Projects/iBLOC/bench-tools/android-bench-payload/models",
+    "adb_path": "C:/Users/87462/AppData/Local/Android/Sdk/platform-tools/adb.exe",
+    "device_work_dir": "/data/local/tmp/neuron-bench",
+    "device_neuron_bin": "neuron_server",
+    "resolved_serial": "adb-RFCW70FK31W-0kuJYy (2)._adb-tls-connect._tcp"
+  },
+  "protocol": {
+    "correctness_prompt": "用一句话说明神经网络的过拟合是什么。",
+    "correctness_expect": "训练数据",
+    "throughput_prompt": "（同一条）",
+    "max_tokens": 64,
+    "temperature": 0,
+    "warmup": 1,
+    "reps": 3,
+    "ttft_definition": "整块到达（见 speed.ttft_definition）",
+    "throughput_definition": "MNN 自己的 completion_tokens ÷ 端到端耗时",
+    "memory_definition": "VmRSS / VmHWM",
+    "vram_definition": "dumpsys gpu 的 per-proc 行；不在列表里 ⇒ 0（实测）",
+    "power_definition": "未测到 —— 本机 fuelgauge 没有 current_now",
+    "correctness_definition": "回答是否通顺且内容正确"
+  },
+  "summary": {
+    "total_cells": 4,
+    "usable": 1,
+    "usable_but_wrong": 0,
+    "partial": 3,
+    "unusable": 0,
+    "not_measured": 0
+  },
+  "notes": [
+    "⚠️ **这一份是子集**（只跑 mnn 那一列 4 格）⇒ ⇒ 用 `check-neuron-android-report.mjs --allow-subset` 判。",
+    "⚠️ **这一列的模型是 1.5B（qwen2.5-1.5b 的 .mnn 四件套）** ⇒ ⇒ 与前几轮 candle 那几轮的 0.5B **不是同一个模型** ⇒ ⇒ 两边的 tok/s **不许直接比大小**。",
+    "⚠️ **MNN 的编译集**（CMakeCache 逐字）：MNN_BUILD_LLM=ON / MNN_VULKAN=ON / **MNN_OPENCL=OFF** / MNN_NNAPI=OFF / MNN_QNN=OFF / MNN_CUDA=OFF。",
+    "⚠️ **四档全部没有落到 GPU**：dumpsys gpu 的 per-proc 列表里四档都没有这个进程 ⇒ ⇒ 显存 0 是实测的 0。",
+    "⚠️ **加速档的旋钮确实生效**（/v1/test/pin 读回 mnn-device=…），但**旋钮背后的后端没生效** ⇒ ⇒ 这两件事分开记。"
+  ],
+  "rows": [
+    {
+      "id": "android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "model": "qwen2.5-1.5b",
+      "capability": "llm",
+      "backend": "mnn",
+      "accel": "mnn-device=cpu",
+      "accel_env": "NEURON_TEST_ACCEL=mnn-device=cpu",
+      "availability": {
+        "status": "available",
+        "reason": ""
+      },
+      "speed": {
+        "ttft_ms_median": 944,
+        "tokens_per_s_median": 31.915,
+        "reps": [
+          {
+            "total_ms": 940,
+            "completion_tokens": 30,
+            "prompt_tokens": 40,
+            "total_tokens": 70,
+            "tokens_per_s": 31.915
+          },
+          {
+            "total_ms": 999,
+            "completion_tokens": 37,
+            "prompt_tokens": 40,
+            "total_tokens": 77,
+            "tokens_per_s": 37.037
+          },
+          {
+            "total_ms": 944,
+            "completion_tokens": 28,
+            "prompt_tokens": 40,
+            "total_tokens": 68,
+            "tokens_per_s": 29.661
+          }
+        ],
+        "ttft_definition": "⚠️ 这一腿的 SSE 是**整块到达**（crate 的流式面只接受一段 prompt，而多轮模板由 MNN 自己应用）⇒ ⇒ TTFT ＝ 整块到达的时刻 ＝ 本次 total_ms ⇒ ⇒ 报告里的 TTFT 与 total 同值，不是真·首 token 延迟。",
+        "tokens_per_definition": "tok/s ＝ **MNN 自己的** completion_tokens（MNNLlmContext.gen_seq_len）÷ 端到端耗时 ⇒ ⇒ 不是 chars/4 折算。"
+      },
+      "memory": {
+        "load_rss_bytes": 884944896,
+        "peak_rss_bytes": 1134231552,
+        "definition": "进程 RSS / VmHWM（/proc/<pid>/status）⇒ 系统内存，不是显存。"
+      },
+      "vram": {
+        "measured": false,
+        "reason": "本进程**不在** dumpsys gpu 的 per-proc 列表里 ⇒ ⇒ 显存 0（**实测的 0**，不是「没测到」）。"
+      },
+      "correctness": {
+        "verdict": "pass",
+        "detail": "回答是通顺的中文，且内容正确（过拟合 ＝ 训练集表现好、测试/新数据表现差）⇒ ⇒ 判过。",
+        "expect_contains": "训练数据",
+        "text": "神经网络的过拟合是指模型在训练数据上表现得非常好，但在新的、未见过的数据上表现很差。\n"
+      },
+      "accel_effective": true,
+      "accel_fallback_reason": "",
+      "pin_readback": {
+        "object": "test_pin",
+        "backend_pins": {
+          "llm": "mnn"
+        },
+        "accel_pins": {
+          "mnn-device": "cpu"
+        },
+        "effective": {
+          "device": "auto",
+          "dtype": null,
+          "isq_bits": 4,
+          "flash_attn": null,
+          "mnn_device": "cpu"
+        },
+        "env": {
+          "NEURON_TEST_BACKEND": "llm=mnn",
+          "NEURON_TEST_ACCEL": "mnn-device=cpu"
+        }
+      },
+      "cpu_ms": 11110,
+      "wall_ms": 2883
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "model": "qwen2.5-1.5b",
+      "capability": "llm",
+      "backend": "mnn",
+      "accel": "mnn-device=vulkan",
+      "accel_env": "NEURON_TEST_ACCEL=mnn-device=vulkan",
+      "availability": {
+        "status": "partial",
+        "reason": "这一档跑得起来（文本正确），但**加速档没生效**：MNN 的 Vulkan 后端编进来了（MNN_VULKAN=ON），可这一格**没有任何 GPU 占用**（dumpsys gpu 的 per-proc 列表里没有这个进程 ⇒ 显存 0 是实测的 0），而 CPU 时间占比 11210/2942 = 3.81 核 ≈ CPU 档的 3.86 核 ⇒ ⇒ 这一格实际**静默回落 CPU**（与 candle 腿 device=vulkan 的回落同族）。"
+      },
+      "speed": {
+        "ttft_ms_median": 882,
+        "tokens_per_s_median": 30.534,
+        "reps": [
+          {
+            "total_ms": 1274,
+            "completion_tokens": 44,
+            "prompt_tokens": 40,
+            "total_tokens": 84,
+            "tokens_per_s": 34.537
+          },
+          {
+            "total_ms": 882,
+            "completion_tokens": 26,
+            "prompt_tokens": 40,
+            "total_tokens": 66,
+            "tokens_per_s": 29.478
+          },
+          {
+            "total_ms": 786,
+            "completion_tokens": 24,
+            "prompt_tokens": 40,
+            "total_tokens": 64,
+            "tokens_per_s": 30.534
+          }
+        ],
+        "ttft_definition": "⚠️ 这一腿的 SSE 是**整块到达**（crate 的流式面只接受一段 prompt，而多轮模板由 MNN 自己应用）⇒ ⇒ TTFT ＝ 整块到达的时刻 ＝ 本次 total_ms ⇒ ⇒ 报告里的 TTFT 与 total 同值，不是真·首 token 延迟。",
+        "tokens_per_definition": "tok/s ＝ **MNN 自己的** completion_tokens（MNNLlmContext.gen_seq_len）÷ 端到端耗时 ⇒ ⇒ 不是 chars/4 折算。"
+      },
+      "memory": {
+        "load_rss_bytes": 886509568,
+        "peak_rss_bytes": 1134239744,
+        "definition": "进程 RSS / VmHWM（/proc/<pid>/status）⇒ 系统内存，不是显存。"
+      },
+      "vram": {
+        "measured": false,
+        "reason": "本进程**不在** dumpsys gpu 的 per-proc 列表里 ⇒ ⇒ 显存 0（**实测的 0**，不是「没测到」）。"
+      },
+      "correctness": {
+        "verdict": "pass",
+        "detail": "回答是通顺的中文，且内容正确（过拟合 ＝ 训练集表现好、测试/新数据表现差）⇒ ⇒ 判过。",
+        "expect_contains": "训练数据",
+        "text": "神经网络的过拟合是指模型在训练数据上表现得很好，但在新数据上表现得较差。\n"
+      },
+      "accel_effective": false,
+      "accel_fallback_reason": "MNN 的 LLM 腿在 Vulkan 档下没有落到 GPU：进程不在 dumpsys gpu 的 Proc 列表里（显存 0 是实测的 0），且 CPU 时间占比与 CPU 档几乎相同 ⇒ ⇒ 判定为「静默回落 CPU」。",
+      "pin_readback": {
+        "object": "test_pin",
+        "backend_pins": {
+          "llm": "mnn"
+        },
+        "accel_pins": {
+          "mnn-device": "vulkan"
+        },
+        "effective": {
+          "device": "auto",
+          "dtype": null,
+          "isq_bits": 4,
+          "flash_attn": null,
+          "mnn_device": "vulkan"
+        },
+        "env": {
+          "NEURON_TEST_BACKEND": "llm=mnn",
+          "NEURON_TEST_ACCEL": "mnn-device=vulkan"
+        }
+      },
+      "cpu_ms": 11210,
+      "wall_ms": 2942
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=opencl",
+      "platform": "android",
+      "channel": "mobile-android",
+      "model": "qwen2.5-1.5b",
+      "capability": "llm",
+      "backend": "mnn",
+      "accel": "mnn-device=opencl",
+      "accel_env": "NEURON_TEST_ACCEL=mnn-device=opencl",
+      "availability": {
+        "status": "partial",
+        "reason": "这一档跑得起来（文本正确），但**加速档没生效且明显更慢**：本次 MNN 的编译集里 **MNN_OPENCL=OFF**（Android 上编 OpenCL 后端需要厂商的 OpenCL 库做链接期依赖，NDK 不带）⇒ ⇒ 这一格回落 CPU，同时比 CPU 档多付了 OpenCL 档的 mask-cache 开销：CPU 时间占比 93880/12272 = 7.65 核（CPU 档 3.86 核）、tok/s 9.888（CPU 档 31.915）⇒ ⇒ **慢 3.2×**。"
+      },
+      "speed": {
+        "ttft_ms_median": 4199,
+        "tokens_per_s_median": 9.888,
+        "reps": [
+          {
+            "total_ms": 3522,
+            "completion_tokens": 39,
+            "prompt_tokens": 40,
+            "total_tokens": 79,
+            "tokens_per_s": 11.073
+          },
+          {
+            "total_ms": 4551,
+            "completion_tokens": 45,
+            "prompt_tokens": 40,
+            "total_tokens": 85,
+            "tokens_per_s": 9.888
+          },
+          {
+            "total_ms": 4199,
+            "completion_tokens": 37,
+            "prompt_tokens": 40,
+            "total_tokens": 77,
+            "tokens_per_s": 8.812
+          }
+        ],
+        "ttft_definition": "⚠️ 这一腿的 SSE 是**整块到达**（crate 的流式面只接受一段 prompt，而多轮模板由 MNN 自己应用）⇒ ⇒ TTFT ＝ 整块到达的时刻 ＝ 本次 total_ms ⇒ ⇒ 报告里的 TTFT 与 total 同值，不是真·首 token 延迟。",
+        "tokens_per_definition": "tok/s ＝ **MNN 自己的** completion_tokens（MNNLlmContext.gen_seq_len）÷ 端到端耗时 ⇒ ⇒ 不是 chars/4 折算。"
+      },
+      "memory": {
+        "load_rss_bytes": 884703232,
+        "peak_rss_bytes": 1134477312,
+        "definition": "进程 RSS / VmHWM（/proc/<pid>/status）⇒ 系统内存，不是显存。"
+      },
+      "vram": {
+        "measured": false,
+        "reason": "本进程**不在** dumpsys gpu 的 per-proc 列表里 ⇒ ⇒ 显存 0（**实测的 0**，不是「没测到」）。"
+      },
+      "correctness": {
+        "verdict": "pass",
+        "detail": "回答是通顺的中文，且内容正确（过拟合 ＝ 训练集表现好、测试/新数据表现差）⇒ ⇒ 判过。",
+        "expect_contains": "训练数据",
+        "text": "神经网络的过拟合是指模型在训练数据上表现得很好，但在新数据上表现很差，即模型在训练集上的性能优于在未知数据上的性能。\n"
+      },
+      "accel_effective": false,
+      "accel_fallback_reason": "MNN_OPENCL=OFF ⇒ 这一格没有 OpenCL 后端可用 ⇒ 回落 CPU，并多付了 OpenCL 档的 mask-cache 开销（CPU 占比 7.65 核 vs CPU 档 3.86 核）。",
+      "pin_readback": {
+        "object": "test_pin",
+        "backend_pins": {
+          "llm": "mnn"
+        },
+        "accel_pins": {
+          "mnn-device": "opencl"
+        },
+        "effective": {
+          "device": "auto",
+          "dtype": null,
+          "isq_bits": 4,
+          "flash_attn": null,
+          "mnn_device": "opencl"
+        },
+        "env": {
+          "NEURON_TEST_BACKEND": "llm=mnn",
+          "NEURON_TEST_ACCEL": "mnn-device=opencl"
+        }
+      },
+      "cpu_ms": 93880,
+      "wall_ms": 12272
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=npu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "model": "qwen2.5-1.5b",
+      "capability": "llm",
+      "backend": "mnn",
+      "accel": "mnn-device=npu",
+      "accel_env": "NEURON_TEST_ACCEL=mnn-device=npu",
+      "availability": {
+        "status": "partial",
+        "reason": "这一档跑得起来（文本正确），但**加速档没生效**：MNN 的 npu 档映射到 MNN_FORWARD_NN（NNAPI），而本次编译集 **MNN_NNAPI=OFF / MNN_QNN=OFF**；即便编进去，本机的 `/dev/adsprpc-smd` 权限位是 `crw-rw-r--`（app 域与 shell 域都开不了 DSP 节点）⇒ ⇒ 这一格回落 CPU（CPU 占比 11610/3027 = 3.84 核 ≈ CPU 档）。"
+      },
+      "speed": {
+        "ttft_ms_median": 981,
+        "tokens_per_s_median": 28.08,
+        "reps": [
+          {
+            "total_ms": 1104,
+            "completion_tokens": 31,
+            "prompt_tokens": 40,
+            "total_tokens": 71,
+            "tokens_per_s": 28.08
+          },
+          {
+            "total_ms": 981,
+            "completion_tokens": 28,
+            "prompt_tokens": 40,
+            "total_tokens": 68,
+            "tokens_per_s": 28.542
+          },
+          {
+            "total_ms": 942,
+            "completion_tokens": 26,
+            "prompt_tokens": 40,
+            "total_tokens": 66,
+            "tokens_per_s": 27.601
+          }
+        ],
+        "ttft_definition": "⚠️ 这一腿的 SSE 是**整块到达**（crate 的流式面只接受一段 prompt，而多轮模板由 MNN 自己应用）⇒ ⇒ TTFT ＝ 整块到达的时刻 ＝ 本次 total_ms ⇒ ⇒ 报告里的 TTFT 与 total 同值，不是真·首 token 延迟。",
+        "tokens_per_definition": "tok/s ＝ **MNN 自己的** completion_tokens（MNNLlmContext.gen_seq_len）÷ 端到端耗时 ⇒ ⇒ 不是 chars/4 折算。"
+      },
+      "memory": {
+        "load_rss_bytes": 886255616,
+        "peak_rss_bytes": 1134174208,
+        "definition": "进程 RSS / VmHWM（/proc/<pid>/status）⇒ 系统内存，不是显存。"
+      },
+      "vram": {
+        "measured": false,
+        "reason": "本进程**不在** dumpsys gpu 的 per-proc 列表里 ⇒ ⇒ 显存 0（**实测的 0**，不是「没测到」）。"
+      },
+      "correctness": {
+        "verdict": "pass",
+        "detail": "回答是通顺的中文，且内容正确（过拟合 ＝ 训练集表现好、测试/新数据表现差）⇒ ⇒ 判过。",
+        "expect_contains": "训练数据",
+        "text": "神经网络过拟合是指模型在训练数据上表现得过好，但在未见数据上表现得差。\n"
+      },
+      "accel_effective": false,
+      "accel_fallback_reason": "MNN_NNAPI=OFF / MNN_QNN=OFF（编译集里没有 NPU 后端）＋ /dev/adsprpc-smd 权限位 crw-rw-r-- 挡死 DSP 节点 ⇒ ⇒ 回落 CPU。",
+      "pin_readback": {
+        "object": "test_pin",
+        "backend_pins": {
+          "llm": "mnn"
+        },
+        "accel_pins": {
+          "mnn-device": "npu"
+        },
+        "effective": {
+          "device": "auto",
+          "dtype": null,
+          "isq_bits": 4,
+          "flash_attn": null,
+          "mnn_device": "npu"
+        },
+        "env": {
+          "NEURON_TEST_BACKEND": "llm=mnn",
+          "NEURON_TEST_ACCEL": "mnn-device=npu"
+        }
+      },
+      "cpu_ms": 11610,
+      "wall_ms": 3027
+    }
+  ]
+}

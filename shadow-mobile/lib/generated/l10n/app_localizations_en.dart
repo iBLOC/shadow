@@ -3103,56 +3103,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Older-generation models: no longer recommended, still downloadable.';
 
   @override
-  String get neuronFailureInsufficientDiskSpace => 'Not enough disk space';
-
-  @override
-  String get neuronFailureNetwork => 'Network failure';
-
-  @override
-  String get neuronFailureVerification =>
-      'Verification failed (sha256 mismatch)';
-
-  @override
-  String get neuronFailureSourceUnavailable => 'Download source unavailable';
-
-  @override
-  String get neuronFailureOther => 'Other failure';
-
-  @override
-  String get neuronRemovalDeleted => 'Removed';
-
-  @override
-  String get neuronRemovalNotInstalled =>
-      'Was not installed (idempotent success)';
-
-  @override
-  String get neuronRemovalPartial => 'Only partially removed';
-
-  @override
-  String get neuronDownloadPickSource => 'Pick a download source';
-
-  @override
-  String get neuronDownloadSourceAuto => 'Automatic (fall back by priority)';
-
-  @override
-  String get neuronDownloadSourceUnreachable =>
-      'This source is unreachable right now';
-
-  @override
-  String get neuronUnavailableTitle =>
-      'Models that cannot be downloaded / used right now (neuron says why)';
-
-  @override
-  String get neuronUnavailableUnsupported => 'Explicitly unsupported by neuron';
-
-  @override
-  String get neuronUnavailableRuntimeOnly =>
-      'Supported, but there is no one-click download';
-
-  @override
-  String get neuronUnavailableUnknown => 'neuron gave no reason';
-
-  @override
   String clientToolsImageGenerated(int count, String size) {
     return 'Generated $count image(s) ($size) and showed them to the user.';
   }
@@ -4250,4 +4200,60 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lanPairIdentityUnavailableHint =>
       'The Wi-Fi name cannot be read (Android 12 and below need the location permission) => peers whose whitelist entry requires the Wi-Fi name cannot connect; make the entry subnet-only instead.';
+
+  @override
+  String get layoutBrandName => 'Shadow';
+
+  @override
+  String get layoutBrandSubtitle => '影';
+
+  @override
+  String get neuronFailureInsufficientDiskSpace => 'Not enough disk space';
+
+  @override
+  String get neuronFailureNetwork => 'Network failure';
+
+  @override
+  String get neuronFailureVerification =>
+      'Verification failed (sha256 mismatch)';
+
+  @override
+  String get neuronFailureSourceUnavailable => 'Download source unavailable';
+
+  @override
+  String get neuronFailureOther => 'Other failure';
+
+  @override
+  String get neuronRemovalDeleted => 'Removed';
+
+  @override
+  String get neuronRemovalNotInstalled =>
+      'Was not installed (idempotent success)';
+
+  @override
+  String get neuronRemovalPartial => 'Only partially removed';
+
+  @override
+  String get neuronDownloadPickSource => 'Pick a download source';
+
+  @override
+  String get neuronDownloadSourceAuto => 'Automatic (fall back by priority)';
+
+  @override
+  String get neuronDownloadSourceUnreachable =>
+      'This source is unreachable right now';
+
+  @override
+  String get neuronUnavailableTitle =>
+      'Models that cannot be downloaded / used right now (neuron says why)';
+
+  @override
+  String get neuronUnavailableUnsupported => 'Explicitly unsupported by neuron';
+
+  @override
+  String get neuronUnavailableRuntimeOnly =>
+      'Supported, but there is no one-click download';
+
+  @override
+  String get neuronUnavailableUnknown => 'neuron gave no reason';
 }

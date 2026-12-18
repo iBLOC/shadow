@@ -1,8 +1,40 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/in_app_camera_service.dart';
 import 'in_app_camera_view.dart';
+
+/// **相机一上来 ⇒ ⇒ 键盘必须收掉** —— 这一格是**必须**的，不是锦上添花。
+///
+/// ⚠️ 为什么（真机形态，不是推测）：键盘是**系统窗口** ⇒ ⇒ 它压在 Flutter
+/// 视图**上面** ⇒ ⇒ 而**快门在面板底边**（`in_app_camera_view.dart` 的
+/// `_buildBottomBar`：`Positioned(bottom: 0)`）⇒ ⇒ 键盘不收 ⇒ ⇒ **快门就在
+/// 键盘底下** ⇒ ⇒ 用户「按了 📷 却拍不了」⇒ ⇒ 失败长得像「相机坏了」。
+///
+/// ⚠️ 为什么走**焦点**那一格而不是「命令键盘收起来」：**IME 是跟着
+/// `TextInputConnection` 走的** ⇒ ⇒ 焦点一走 ⇒ ⇒ 连接关 ⇒ ⇒ 键盘自己退
+/// ⇒ ⇒ 而且**输入框里已经打的字不丢**（`TextEditingController` 不受焦点影响）
+/// ⇒ ⇒ 「一体化」那一条（打字中也能拍照）不破。
+///
+/// ⚠️ `unfocus()` 的**默认** disposition 是 `UnfocusDisposition.scope`
+/// （Flutter 源码 `focus_manager.dart`）⇒ ⇒ 那个 scope 的「上次聚焦的孩子」
+/// 会被清掉 ⇒ ⇒ **不会**又把同一个输入框叫回来（那才叫「收不掉」）。
+void dismissKeyboardForCamera() {
+  // ⚠️ `primaryFocus` ＝ 此刻真正拿着焦点的那个节点（输入框那个 focus node）。
+  FocusManager.instance.primaryFocus?.unfocus();
+  // ⚠️ 兜底：Android 上 IME 偶尔在焦点走掉之后还赖着 ⇒ ⇒ 直接叫平台收键盘
+  // （`TextInput.hide` 是 Flutter **自己的**通道，不是我们私造协议）。
+  unawaited(
+    SystemChannels.textInput
+        .invokeMethod<void>('TextInput.hide')
+        .catchError((Object error) {
+      // ⚠️ 失败也要**出声**（在日志里）—— 不许静悄悄吞掉。
+      debugPrint('InAppCameraOverlay: 收键盘失败（TextInput.hide）: $error');
+    }),
+  );
+}
 
 /// **相机叠加层** —— 挂在**根 Overlay**上的一层（不是聊天页 body 里的一块）。
 ///
@@ -56,6 +88,14 @@ class _InAppCameraOverlayState extends State<InAppCameraOverlay> {
 
   /// 半屏占屏高多少 —— 上面的聊天要**留着**。
   static const double _compactFraction = 0.58;
+
+  @override
+  void initState() {
+    super.initState();
+    // ⚠️ **相机一上屏 ⇒ ⇒ 键盘收掉** —— 落在**这一层**（不是聊天页那个漏斗）
+    // ⇒ ⇒ 谁把相机挂上来都算 ⇒ ⇒ 这一族病在结构上不会复发。
+    dismissKeyboardForCamera();
+  }
 
   @override
   void didChangeDependencies() {

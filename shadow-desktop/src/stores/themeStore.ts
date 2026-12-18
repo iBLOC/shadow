@@ -11,6 +11,16 @@ import { recallAccent, rememberAccent } from '../lib/appearanceMemory';
 type Theme = 'dark' | 'light';
 
 /**
+ * 本地存储的键 ＋ 默认主题 —— **两处读同一个值**：
+ * 这里的 `persist`，与 `index.html` 里那段「首帧主题引导」的内联脚本
+ * （它在 React 起来**之前**给 `<html>` 打上 `.dark`，否则暗色用户每次启动
+ * 先看到一帧亮色页）。内联脚本 import 不了模块 ⇒ 那边只能是字面量
+ * ⇒ 判据钉着两处逐字相等（`src/lib/__tests__/bootTheme.test.ts`）。
+ */
+export const THEME_STORAGE_KEY = 'theme-storage';
+export const DEFAULT_THEME: Theme = 'dark';
+
+/**
  * 用户的外观偏好 —— 「每个人的影子有自己的样子」。
  *
  * 设计数值在 `styles/tokens.css`（由仓根 design-tokens.json 生成），
@@ -137,7 +147,7 @@ export const useThemeStore = create<ThemeState>()(
       };
 
       return {
-        theme: 'dark',
+        theme: DEFAULT_THEME,
         appearance: DEFAULT_APPEARANCE,
 
         setTheme: (theme) => {
@@ -177,7 +187,7 @@ export const useThemeStore = create<ThemeState>()(
       };
     },
     {
-      name: 'theme-storage',
+      name: THEME_STORAGE_KEY,
       onRehydrateStorage: () => (state) => {
         if (state) {
           applyTheme(state.theme);

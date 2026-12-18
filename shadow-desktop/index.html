@@ -2,6 +2,28 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      /* THEME-BOOT-START —— 首帧主题引导。
+         ⚠️ 必须是**同步的经典脚本**、且在任何绘制之前跑完：模块脚本 / async /
+         defer 都可能晚于第一次绘制 ⇒ ⇒ 暗色用户先看到一帧亮色页（白闪）。
+         ⚠️ 这里的键与默认值必须与 src/stores/themeStore.ts 逐字相同 ——
+         那边导出 THEME_STORAGE_KEY / DEFAULT_THEME，判据钉着这里的字面量。
+         读不到 / 坏 JSON ⇒ 保持默认（与商店 persist 的兜底同一个口径）。 */
+      (function () {
+        var theme = 'dark';
+        try {
+          var raw = window.localStorage.getItem('theme-storage');
+          var saved = raw ? JSON.parse(raw) : null;
+          if (saved && saved.state && typeof saved.state.theme === 'string') {
+            theme = saved.state.theme;
+          }
+        } catch (error) {
+          /* 读不到 ⇒ 保持默认 */
+        }
+        document.documentElement.classList.toggle('dark', theme === 'dark');
+      })();
+      /* THEME-BOOT-END */
+    </script>
     <link rel="icon" type="image/svg+xml" href="/pwa-icon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -29,13 +51,40 @@
     />
 
     <title>Shadow 影</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600;700&family=Orbitron:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- ⚠️ 这里**不许**再挂渲染阻塞的外链样式表。
+         以前挂着一条 Google Fonts（Orbitron / Exo 2）：全仓零使用（规范
+         2026-06-30 已裁定「用系统默认」），却卡在首帧之前 —— 浏览器要等样式表
+         加载完或失败才画第一帧 ⇒ 连不上谷歌的网络下，启动画面得等它超时。 -->
+    <style>
+      /* 第一帧启动画面 —— React 挂载之前先画一枚蚀标，不空屏。
+         位置与尺寸必须与 components/StartupScreen.tsx 接手后画的那一枚逐字相同
+         ⇒ 两张之间看不到「换了一张」：
+           · 尺寸 80px（＝ STARTUP_MARK_PX）；
+           · 位置：视口正中偏上 56px —— 这里用 padding-bottom: 112px 表达
+             （112 ÷ 2），那边是 .startup-stage 的 top: calc(50% - 56px)。
+         颜色不在这里写：蚀标的明暗两套读 index.css 的 .shadow-mark。 */
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding-bottom: 112px;
+        pointer-events: none;
+      }
+    </style>
   </head>
 
   <body>
     <div id="root"></div>
+    <!-- 第一帧启动画面：StartupScreen 一上就把它摘掉（见 BOOT_SPLASH_ID）。
+         几何与 components/brand/ShadowMark.tsx 逐字相同 —— 判据钉着。 -->
+    <div id="boot-splash" aria-hidden="true">
+      <svg class="shadow-mark" viewBox="0 0 512 512" width="80" height="80" focusable="false">
+        <path data-part="front" d="M 83 256 A 150 150 0 1 1 383 256 A 150 150 0 1 1 83 256 Z" />
+        <path data-part="back" d="M 256 107.77 A 150 150 0 1 1 256 404.23 A 150 150 0 0 0 256 107.77 Z" />
+      </svg>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

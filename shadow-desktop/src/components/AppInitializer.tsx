@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { AlertTriangle, Loader2 } from 'lucide-react';
 import { isTauri } from '../lib/platform';
+import {
+  STARTUP_EXIT_MS,
+  StartupScreen,
+  prefersReducedMotion,
+  type StartupPhase,
+} from './StartupScreen';
 import { useEncephalonStore } from '../stores/encephalonStore';
 import { probeBrain, BRAIN_PROBE_TIMEOUT_MS } from '../lib/brainProbe';
 import {
@@ -197,7 +201,6 @@ async function hasConfiguredModelsWeb(): Promise<ModelConfigState> {
 }
 
 export function AppInitializer({ children }: AppInitializerProps) {
-  const { t } = useTranslation();
   const location = useLocation();
   const [isChecking, setIsChecking] = useState(true);
   // ⚠️ **大脑就绪没？** —— 这一格管的是**页面能不能被渲染**。
@@ -346,80 +349,44 @@ export function AppInitializer({ children }: AppInitializerProps) {
   // ⚠️ **两道门** —— 大脑就绪 ＋ 模型配置检查。
   // ⇒ ⇒ 大脑没起来之前，**页面根本不渲染** ⇒ ⇒ 那些接口请求
   // **压根没发出去**（不是「发了再失败、再遮住」⇒ ⇒ 那还是骗人）。
-  if (!brainReady || isChecking) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground">
-          {!brainReady ? (
-            brainPhase === 'starting' ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin" />
-                <span>{t('brainStartup.starting')}</span>
-                <span className="max-w-md text-center text-xs opacity-70">
-                  {t('brainStartup.hint')}
-                </span>
-                {/* ⚠️ **等了多久写出来** —— 用户有权知道自己在等多久。 */}
-                <span className="text-xs opacity-60" data-testid="brain-waiting">
-                  {t('brainStartup.waiting', {
-                    seconds: Math.floor(brainWaitedMs / 1000),
-                  })}
-                </span>
-                {/* ⚠️ **上一次探活的原话** —— 「问不到」也要说清楚。 */}
-                {brainMessage ? (
-                  <span
-                    className="max-w-md break-all text-center text-xs opacity-60"
-                    data-testid="brain-last-probe"
-                  >
-                    {t('brainStartup.lastProbe', { message: brainMessage })}
-                  </span>
-                ) : null}
-                {/* ⚠️ **逃生门**：过了窗口 ⇒ ⇒ 让**用户自己**决定
-                // ⇒ ⇒ 替代旧那个「到点自动放行」（那是替用户做的决定）。 */}
-                {brainWaitedMs >= BRAIN_ESCAPE_AFTER_MS ? (
-                  <button
-                    type="button"
-                    data-testid="brain-skip"
-                    className="rounded border px-3 py-1 text-xs opacity-80 hover:opacity-100"
-                    onClick={() => setBrainBypass(true)}
-                  >
-                    {t('brainStartup.skip')}
-                  </button>
-                ) : null}
-              </>
-            ) : (
-              <>
-                <AlertTriangle className="h-5 w-5 text-destructive" />
-                <span>
-                  {brainPhase === 'unauthorized'
-                    ? t('brainStartup.unauthorized')
-                    : t('brainStartup.failed')}
-                </span>
-                {/* ⚠️ **原话** —— 不许换成一句自己编的文案。 */}
-                {brainMessage ? (
-                  <span
-                    className="max-w-md break-all text-center text-xs opacity-80"
-                    data-testid="brain-failure-message"
-                  >
-                    {brainMessage}
-                  </span>
-                ) : null}
-                <button
-                  type="button"
-                  data-testid="brain-retry"
-                  className="rounded border px-3 py-1 text-xs opacity-80 hover:opacity-100"
-                  onClick={() => setBrainAttempt((n) => n + 1)}
-                >
-                  {t('brainStartup.retry')}
-                </button>
-              </>
-            )
-          ) : (
-            <span>{t('modelSetup.checkingConfig')}</span>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const gateOpen = brainReady && !isChecking;
 
-  return children ? <>{children}</> : <Outlet />;
+  // ⚠️ **门开了 ⇒ ⇒ 启动画面不是「啪」地消失，是在已经挂载的页面之上淡出** ——
+  // 页面**立刻**挂载（请求立刻发出去，不等动画）⇒ ⇒ 启动画面盖在上面
+  // 演完那一下退场才摘 ⇒ ⇒ 所以这里只多花**视觉**上的几百毫秒，不多花功能上的。
+  // ⚠️ **系统要求减少动效 ⇒ ⇒ 不演，直接摘**（判据：那一下不许留）。
+  const [splashGone, setSplashGone] = useState(false);
+  useEffect(() => {
+    if (!gateOpen || splashGone) return;
+    const ms = prefersReducedMotion() ? 0 : STARTUP_EXIT_MS;
+    const id = window.setTimeout(() => setSplashGone(true), ms);
+    return () => window.clearTimeout(id);
+  }, [gateOpen, splashGone]);
+
+  // ⚠️ **画面怎么画交给 StartupScreen** —— 这一层只管「门开没开」。
+  // （`brainReady` 而门还关着 ⇒ ⇒ 大脑好了、正在问「配没配模型」⇒ ⇒ 那是
+  // `checking` 那张脸；`brainReady` 为假时 `brainPhase` **不可能是** `ready`
+  // —— `brainReady` 的定义里已经含着它，TS 也据此收窄。）
+  const splashPhase: StartupPhase = brainReady ? 'checking' : brainPhase;
+  const splash = (leaving: boolean) => (
+    <StartupScreen
+      phase={splashPhase}
+      message={brainMessage}
+      waitedMs={brainWaitedMs}
+      leaving={leaving}
+      // ⚠️ **逃生门**：过了窗口 ⇒ ⇒ 让**用户自己**决定 ⇒ ⇒ 替代旧那个
+      // 「到点自动放行」（那是替用户做的决定）。
+      onSkip={brainWaitedMs >= BRAIN_ESCAPE_AFTER_MS ? () => setBrainBypass(true) : undefined}
+      onRetry={() => setBrainAttempt((n) => n + 1)}
+    />
+  );
+
+  if (!gateOpen) return splash(false);
+
+  return (
+    <>
+      {children ? <>{children}</> : <Outlet />}
+      {splashGone ? null : splash(true)}
+    </>
+  );
 }
