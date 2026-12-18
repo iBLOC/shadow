@@ -132,33 +132,45 @@ Widget buildOpenUiAgentStatusIndicator(BuildContext context, OpenUiNode node) {
     ),
     decoration: BoxDecoration(
       color: statusColor.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(AppTokens.radiusPill),
+      // ⚠️ **不许用 pill 半径** —— 这一格**会换行**（message 常常是好几行）
+      // ⇒ ⇒ `radiusPill`（9999）会被 Flutter **按比例缩**到短边的一半
+      // ⇒ ⇒ 边框于是变成一个大椭圆 ⇒ ⇒ **边线横穿正文**（真机实测：
+      // ⇒ ⇒ 手机上一条 OpenUI 回复整块看着是坏的，文字从椭圆里探出去）。
+      // ⇒ ⇒ 这一格是**多行块** ⇒ ⇒ 用普通圆角（与 `TaskCard` 同一档）。
+      borderRadius: BorderRadius.circular(AppTokens.radiusMd),
       border: Border.all(color: statusColor.withValues(alpha: 0.3)),
     ),
-    child: Row(
+    // ⚠️ **名字与正文分两行** —— 以前它们**并排**（`Row` ＋ 两个 `Flexible`）
+    // ⇒ ⇒ 正文长 ⇒ ⇒ 那一行被撑得极高 ⇒ ⇒ 名字被顶到中间、并且
+    // ⇒ ⇒ 正文**横向溢出**盒子 ⇒ ⇒ 边框与正文交叠。
+    // ⇒ ⇒ 现在：名字是**上面那一枚芯片**，正文是**它下面的一段**。
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Icon(statusIcon, color: statusColor, size: 16),
-        const SizedBox(width: AppTokens.spaceSm),
-        Flexible(
-          child: Text(
-            agentName,
-            style: TextStyle(
-              fontWeight: FontWeight.w500,
-              color: statusColor,
-              fontSize: AppTokens.fontSizeSm,
+        Row(
+          children: <Widget>[
+            Icon(statusIcon, color: statusColor, size: 16),
+            const SizedBox(width: AppTokens.spaceSm),
+            Expanded(
+              child: Text(
+                agentName,
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  color: statusColor,
+                  fontSize: AppTokens.fontSizeSm,
+                ),
+              ),
             ),
-          ),
+          ],
         ),
         if (message != null && message.isNotEmpty) ...<Widget>[
-          const SizedBox(width: AppTokens.spaceSm),
-          Flexible(
-            child: Text(
-              '- $message',
-              style: TextStyle(
-                fontSize: AppTokens.fontSizeXs,
-                color: scheme.onSurfaceVariant,
-              ),
+          const SizedBox(height: AppTokens.spaceXs),
+          Text(
+            '- $message',
+            style: TextStyle(
+              fontSize: AppTokens.fontSizeXs,
+              color: scheme.onSurfaceVariant,
             ),
           ),
         ],

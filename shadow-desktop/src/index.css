@@ -52,6 +52,8 @@
 @import '@astryxdesign/core/reset.css';
 @import '@astryxdesign/core/astryx.css';
 @import '@astryxdesign/theme-neutral/theme.css';
+/* 启动画面的表现层（蚀标 ＋ 轨道 ＋ 光晕 ＋ 动效）—— 只被 StartupScreen 用。 */
+@import './styles/startup.css';
 
 @config '../tailwind.config.ts';
 @custom-variant dark (&:is(.dark *));
@@ -139,15 +141,22 @@
    *
    * 同一份几何，只换颜色 —— 影子形态不变，观者自己读出昼夜。
    * 几何在仓根 brand/geom.mjs，这里只挂颜色。
+   *
+   * ⚠️⚠️ **主题色那一笔必须包 `hsl()`** —— `--shadow-accent` 是 HSL **三元组**
+   * （`240 3.8% 46.1%`，2026-10-29 视觉语言统一那一刀改的）⇒ ⇒ 裸写
+   * `fill: var(--shadow-accent)` 是一个**非法的 fill 值** ⇒ ⇒ 浏览器落回初始的
+   * **纯黑** ⇒ ⇒ 亮色下整枚蚀标退化成一个黑圆片（日月的层次没了）、暗色下
+   * 月盘是黑的（落在近黑底上等于看不见）。这一笔从那天起一直是黑的，
+   * 直到启动画面把它放到正中央才被真渲染量出来。
    * ------------------------------------------------------------ */
   .shadow-mark [data-part='front'] {
     fill: var(--logo-ink);
   }
   .shadow-mark [data-part='back'] {
-    fill: var(--shadow-accent);
+    fill: hsl(var(--shadow-accent));
   }
   .dark .shadow-mark [data-part='front'] {
-    fill: var(--shadow-accent);
+    fill: hsl(var(--shadow-accent));
   }
   .dark .shadow-mark [data-part='back'] {
     fill: var(--logo-ink);

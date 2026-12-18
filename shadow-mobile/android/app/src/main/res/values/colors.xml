@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动底图的三个色（昼）—— 数值来自仓根 design-tokens.json 的同一栏
+     （= lib/theme/app_tokens.g.dart：surfaceLightBase / textLightPrimary / accentSeed）。
+     夜间那一份在 values-night/colors.xml。 -->
+<resources>
+    <color name="shadow_launch_background">#FFFFFF</color>
+    <color name="shadow_launch_moon">#09090B</color>
+    <color name="shadow_launch_crescent">#71717A</color>
+</resources>
