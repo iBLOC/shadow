@@ -91,6 +91,7 @@ export function judgeWiring(sources) {
   const rustCore = sources.rustCore || '';
   const probe = sources.probe || '';
   const probeCargo = sources.probeCargo || '';
+  const probeScript = sources.probeScript || '';
   const libRs = sources.libRs || '';
   const ts = sources.ts || '';
   const comp = sources.comp || '';
@@ -187,6 +188,11 @@ export function judgeWiring(sources) {
     probeCargo.includes('mirage-embed = { path = "../../../../../mirage/crates/mirage-embed", features = ["vrm"] }') &&
       probeCargo.includes('mirage-render = { path = "../../../../../mirage/crates/mirage-render", features = ["vrm"] }'),
     '探针那三条与 src-tauri 的逐字不一致 ⇒ ⇒ 两边会各编一份 Bevy',
+  );
+  check(
+    '❾ 探针脚本默认值**不许指工作树**（工作树一删 ⇒ ⇒ 脚本默认就跑不通）',
+    !probeScript.includes('.worktrees'),
+    'run-probe.ps1 的默认值仍指着某个工作树 ⇒ ⇒ 那棵工作树被清理掉之后脚本默认就跑不通',
   );
 
   // ❸ **命令注册** —— 五个命令都得挂在 generate_handler! 上。
@@ -522,6 +528,12 @@ function fixture() {
     comp:
       'useAvatarFrames(canvasRef, ready)\nAvatarFace\nmirage-reason\n' +
       'mirage-natural-now\nmirage-natural-switches\nmirage-natural-counters\n',
+    probeScript:
+      "param(\n" +
+      "  [string]$MirageRoot = 'C:\\Projects\\iBLOC\\mirage',\n" +
+      "  [string]$Model = 'C:\\Projects\\iBLOC\\mirage\\crates\\mirage-render\\assets\\anna.vrm'\n" +
+      ")\n" +
+      "$env:CARGO_TARGET_DIR = Join-Path $MirageRoot 'target'\n",
     zh: i18n,
     en: i18n,
     conf: JSON.stringify({
@@ -654,6 +666,13 @@ function selfTest() {
     const v = with_({ fetcher: "const MANIFEST = join(HERE, 'neuron-bundled-models.json');" });
     return v.errors.some((e) => e.includes('拉取器'));
   });
+  add('探针脚本默认值又指回工作树 ⇒ ⇒ 必须拦下', () => {
+    const v = with_({
+      probeScript: good.probeScript.replace('C:\\Projects\\iBLOC\\mirage', 'C:\\Projects\\iBLOC\\mirage\\.worktrees\\feat-desktop-host-wire-20261216'),
+    });
+    return v.errors.some((e) => e.includes('脚本默认值'));
+  });
+
   add('探针的 mirage path 又指回工作树 ⇒ ⇒ 必须拦下', () => {
     const v = with_({
       probeCargo: good.probeCargo.replace('../../../../../mirage/crates/', '../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/'),
@@ -782,6 +801,7 @@ const FILES = {
   rustCore: 'shadow-desktop/src-tauri/src/mirage_avatar_core.rs',
   probe: 'shadow-desktop/mirage-probe/src/main.rs',
   probeCargo: 'shadow-desktop/mirage-probe/Cargo.toml',
+  probeScript: 'shadow-desktop/mirage-probe/run-probe.ps1',
   libRs: 'shadow-desktop/src-tauri/src/lib.rs',
   ts: 'shadow-desktop/src/lib/mirageAvatar.ts',
   comp: 'shadow-desktop/src/components/chat/MirageAvatarDialog.tsx',

@@ -1,14 +1,16 @@
 ﻿param(
-  # mirage 的在飞工作树 —— 探针复用它 target 里的 Bevy 产物（省一整轮重编）
-  [string]$MirageWorktree = 'C:\Projects\iBLOC\mirage\.worktrees\feat-desktop-host-wire-20261216',
+  # mirage 的**canonical 仓根** —— 探针现在编的就是它那三个 crate（path 依赖已改回 canonical）
+  # ⇒ ⇒ 产物落它自己的 target ⇒ ⇒ 复用 mirage 那一侧已经编好的 Bevy 产物（省一整轮重编）。
+  # ⚠️ **不再指任何工作树** —— 2026-12-18 那一刀：工作树按纪律迟早要删 ⇒ ⇒ 删了这里就跑不通。
+  [string]$MirageRoot = 'C:\Projects\iBLOC\mirage',
   # 真模型（开发期从源码仓取；出包后走 exe 同级 models/）
   [string]$Model = 'C:\Projects\iBLOC\mirage\crates\mirage-render\assets\anna.vrm'
 )
 
 $ErrorActionPreference = 'Continue'
 
-# ① 产物落哪：复用 mirage 工作树的 target（Bevy 那份产物在那儿）
-$env:CARGO_TARGET_DIR = Join-Path $MirageWorktree 'target'
+# ① 产物落哪：复用 mirage **canonical 仓根**的 target（Bevy 那份产物在那儿）
+$env:CARGO_TARGET_DIR = Join-Path $MirageRoot 'target'
 
 # ② rustflags 必须与 mirage 那一侧逐字同档。
 #    shadow 仓的 .cargo/config.toml 给桌面端加了 -C link-arg=/DEBUG
