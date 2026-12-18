@@ -3055,6 +3055,12 @@ abstract class AppLocalizations {
   /// **'Failed to open the camera'**
   String get cameraOpenFailed;
 
+  /// No description provided for @cameraFrameNotDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera frames are not reaching the brain'**
+  String get cameraFrameNotDelivered;
+
   /// No description provided for @captureFailed.
   ///
   /// In en, this message translates to:

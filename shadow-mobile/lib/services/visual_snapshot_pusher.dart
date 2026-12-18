@@ -39,6 +39,19 @@ class VisualSnapshotPusher {
   int _failed = 0;
   String? _lastError;
 
+  /// **推成功过一帧** ⇒ ⇒ 界面可以说「采集中」。
+  ///
+  /// ⚠️ **为什么要有这一格**（2026-12-18 这一刀）：**推帧器是唯一知道
+  /// 「帧到底到没到大脑」的那一档** ⇒ ⇒ 界面不许自己猜（「摄像头就绪」
+  /// **不等于**「大脑看得见」）⇒ ⇒ 推成功了才许说「采集中」。
+  ///
+  /// ⚠️ **参数＝已经推成功的帧数**（不是 bool）⇒ ⇒ 调用方能分得清
+  /// 「第一帧到了」与「又到了一帧」。
+  void Function(int pushedCount)? onDelivered;
+
+  /// **推帧失败** ⇒ ⇒ **失败要说真话**（界面要看得见 ⇒ ⇒ 不许静默）。
+  void Function(String error)? onFailed;
+
   VisualSnapshotPusher({
     required this._grabFrame,
     required this._post,
@@ -97,11 +110,17 @@ class VisualSnapshotPusher {
       });
       _pushed += 1;
       _lastError = null;
+      // ⚠️ **报出去**（2026-12-18 这一刀）—— 帧**真的**到了大脑 ⇒ ⇒
+      // ⇒ 界面才许说「采集中」⇒ ⇒ 「摄像头就绪」与「大脑看得见」**不再
+      // ⇒ ⇒ 同形**（失败长得像成功那一族）。
+      onDelivered?.call(_pushed);
       return true;
     } catch (e) {
       // ⚠️ **失败长得像成功**的那一族 ⇒ ⇒ 记下来，不静默。
       _failed += 1;
       _lastError = e.toString();
+      // ⚠️ **也说出去**（不许只记在计数器里 ⇒ ⇒ 界面看不见）。
+      onFailed?.call(_lastError!);
       return false;
     }
   }

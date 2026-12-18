@@ -1605,6 +1605,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cameraOpenFailed => '相机打开失败';
 
   @override
+  String get cameraFrameNotDelivered => '摄像头画面没送到大脑';
+
+  @override
   String get captureFailed => '拍摄失败';
 
   @override

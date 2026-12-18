@@ -364,7 +364,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   /// 「Force finishing activity com.android.camera/.OneShotCamera」）
   /// ⇒ ⇒ 用户只看到「按了没反应」，候选里什么都没有。
   /// ⇒ ⇒ 自己拍 ⇒ ⇒ 拍完直接进附件。
-  void _openInAppCamera(InAppCameraMode mode) {
+  Future<void> _openInAppCamera(InAppCameraMode mode) async {
+    // ⚠️ **相机独占**（真机读数：`Open count: 1 (Max allowed: 1)` ⇒ ⇒
+    // 同一台机**一次只允许一颗**相机开着）⇒ ⇒ 先把「视频对话」那一档
+    // **真的关掉**（相机还回去）⇒ ⇒ 否则内建相机会把采集器那一档**顶掉**
+    // （平台层直接把前一颗关掉）⇒ ⇒ **视频对话静默死掉**（界面还写着
+    // 「摄像头就绪」⇒ ⇒ 大脑那一头一帧也收不到）⇒ ⇒ **失败长得像成功**。
+    await ref
+        .read(conversationModeProvider.notifier)
+        .closeVideoConversation();
+    if (!mounted) return;
     // ⚠️ **不再跳页** —— 相机是**叠在聊天页自己身上的一层**（一体化）。
     setState(() => _cameraMode = mode);
   }
