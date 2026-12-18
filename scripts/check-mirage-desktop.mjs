@@ -39,7 +39,37 @@ const COMMANDS = [
   'mirage_avatar_reset',
 ];
 
-const I18N_KEYS = ['title', 'open', 'raiseArm', 'playMotion', 'reset', 'fallback'];
+const I18N_KEYS = [
+  'title',
+  'open',
+  'raiseArm',
+  'playMotion',
+  'reset',
+  'fallback',
+  // ⚠️ **自然动作层那 7 个**（2026-12-18 那一刀加的）——
+  //    用户可见的词不许只在一端有。
+  'naturalToggle',
+  'naturalSpeaking',
+  'naturalIdle',
+  'naturalNowPlaying',
+  'naturalIdleNow',
+  'naturalSwitches',
+  'naturalCounters',
+];
+
+/** 自然动作层那三条命令（宿主↔自然动作层的接线面）。 */
+const NATURAL_COMMANDS = [
+  'mirage_avatar_natural_enabled',
+  'mirage_avatar_natural_speaking',
+  'mirage_avatar_natural_state',
+];
+
+/** 前端那三个入口（界面上要调得到）。 */
+const NATURAL_FNS = [
+  'setAvatarNaturalEnabled',
+  'setAvatarNaturalSpeaking',
+  'fetchAvatarNaturalState',
+];
 
 /** 取「含有某个标记的那一行」。 */
 function lineWith(src, needle) {
@@ -363,6 +393,67 @@ export function judgeWiring(sources) {
     capPet.includes('core:window:allow-start-dragging') && capPet.includes('"pet"'),
     'capabilities/pet.json 里没有 start-dragging 权限 ⇒ ⇒ 桌宠拖不动',
   );
+  // ❾ **自然动作层**（一小套自然动作 ＋ 会挑动作的触发策略）——
+  //    这一节只管「接线在不在」，**不管画面好不好看**（那是真机那一格）。
+  //
+  // ⚠️ **为什么单开一节** —— 这一刀之前，这道闸的 34 条**一条都没提自然动作**
+  //    ⇒ ⇒ 「闸全绿」与「这一刀的接线在不在」**两回事** ⇒ ⇒ 绿灯会骗人。
+  for (const cmd of NATURAL_COMMANDS) {
+    check(
+      '❾ 命令 ' + cmd + ' 已注册',
+      libRs.includes(cmd),
+      'lib.rs 的 generate_handler! 里没有 ' + cmd + ' ⇒ ⇒ 前端调不到自然动作层',
+    );
+  }
+  for (const fn of NATURAL_FNS) {
+    check(
+      '❾ 前端调得到 ' + fn,
+      ts.includes(fn),
+      'src/lib/mirageAvatar.ts 里没有 ' + fn + ' ⇒ ⇒ 界面调不到',
+    );
+  }
+  check(
+    '❾ 核心层**默认把自然动作层开着**（待机也要有活气）',
+    /set_natural_enabled\s*\(\s*true\s*\)/.test(rustCore),
+    '核心层没有把自然动作层默认打开 ⇒ ⇒ 形象只剩 idle 呼吸',
+  );
+  check(
+    '❾ 动作层**步长是非零**（零 ⇒ ⇒ 动作层冻住，永远不换动作）',
+    /NATURAL_STEP_MS\s*:\s*u32\s*=\s*([1-9][0-9]*)/.test(rustCore) &&
+      rustCore.includes('set_motion_step(NATURAL_STEP_MS)'),
+    '步长常量不是正数，或没被 set_motion_step 用上 ⇒ ⇒ 自然动作层不会自己走',
+  );
+  check(
+    '❾ 读数走 **rlib 那一路**（⚠️ 不是那个正式的场景报告通道）',
+    /mirage\s*\.\s*natural_state\(\s*\)/.test(rustCore),
+    '核心层没从 mirage_embed 那一路问 natural_state ⇒ ⇒ 「现在在播哪条」这条读数不是它',
+  );
+  check(
+    '❾ 弹窗挂了「**现在在播哪条**」读数面',
+    comp.includes('mirage-natural-now'),
+    '弹窗没有 mirage-natural-now ⇒ ⇒ 界面上看不到在播哪条',
+  );
+  check(
+    '❾ 弹窗挂了「**动作切换时间戳序列**」',
+    comp.includes('mirage-natural-switches'),
+    '弹窗没有 mirage-natural-switches ⇒ ⇒ 「它在换动作」这句话没有证据',
+  );
+  check(
+    '❾ 弹窗挂了 **counters**（冷却／防抖／去重各拒了几次）',
+    comp.includes('mirage-natural-counters'),
+    '弹窗没有 mirage-natural-counters ⇒ ⇒ 触发策略的读数看不见',
+  );
+  check(
+    '❾ 宿主手动播的那条动作**来自内置动作库**（不再写死）',
+    /mirage_core::natural::builtin|builtin_motion_library/.test(rustCore) &&
+      rustCore.includes('greet_wave'),
+    '桌面端的手动动作还在源码里写死 ⇒ ⇒ 与自然动作层各有一份 ⇒ ⇒ 两边会漂',
+  );
+  check(
+    '❾ 命令层**不许把内层 Result 再包一层**（Ok(r) => Ok(r) ⇒ ⇒ 编译不过）',
+    !/\bOk\(r\)\s*=>\s*Ok\(r\)/.test(rust),
+    '命令层出现了「Ok(r) => Ok(r)」⇒ ⇒ spawn_blocking 那层的 Result 被又包了一层 ⇒ ⇒ 编译不过',
+  );
 
   return { errors, checks };
 }
@@ -377,6 +468,13 @@ function fixture() {
       playMotion: 'x',
       reset: 'x',
       fallback: 'x',
+      naturalToggle: 'x',
+      naturalSpeaking: 'x',
+      naturalIdle: 'x',
+      naturalNowPlaying: 'x',
+      naturalIdleNow: 'x',
+      naturalSwitches: 'x',
+      naturalCounters: 'x',
     },
   });
   return {
@@ -387,13 +485,17 @@ function fixture() {
       'use super::mirage_avatar_core::{Avatar, AvatarError, AvatarPose};\n' +
       'tauri::ipc::Response::new(encode_frame(&frame))\n',
     rustCore:
-      'use mirage_embed::Mirage;\nVrmShot::FullBody\nSHADOW_MIRAGE_VRM\ndir.join("models").join("anna.vrm")\n',
+      'use mirage_embed::Mirage;\nVrmShot::FullBody\nSHADOW_MIRAGE_VRM\ndir.join("models").join("anna.vrm")\n' +
+      'set_natural_enabled(true)\nNATURAL_STEP_MS: u32 = 100\nset_motion_step(NATURAL_STEP_MS)\n' +
+      'mirage.natural_state()\nbuiltin_motion_library\ngreet_wave\n',
     probe: '#[path = "../../src-tauri/src/mirage_avatar_core.rs"]\nmod core;\n',
     libRs:
-      COMMANDS.map((c) => 'mirage_avatar::' + c + ',').join('\n') +
+      COMMANDS.concat(NATURAL_COMMANDS).map((c) => 'mirage_avatar::' + c + ',').join('\n') +
       '\npet_window::enter_pet_mode\npet_window::enter_app_mode\n"pet"\nCloseRequested\n',
-    ts: COMMANDS.join(' ') + '\nputImageData\nArrayBuffer\nFRAME_HEADER_BYTES\n',
-    comp: 'useAvatarFrames(canvasRef, ready)\nAvatarFace\nmirage-reason\n',
+    ts: COMMANDS.concat(NATURAL_FNS).join(' ') + '\nputImageData\nArrayBuffer\nFRAME_HEADER_BYTES\n',
+    comp:
+      'useAvatarFrames(canvasRef, ready)\nAvatarFace\nmirage-reason\n' +
+      'mirage-natural-now\nmirage-natural-switches\nmirage-natural-counters\n',
     zh: i18n,
     en: i18n,
     conf: JSON.stringify({
@@ -470,9 +572,9 @@ function selfTest() {
     const v = with_({ en: JSON.stringify({ mirage: { title: 'x' } }) });
     return v.errors.some((e) => e.includes('文案'));
   });
-  add('前端不调命令 ⇒ ⇒ 五条红', () => {
+  add('前端不调命令 ⇒ ⇒ 八条红（5 条旧 ＋ 3 条自然动作）', () => {
     const v = with_({ ts: 'putImageData\n' });
-    return v.errors.filter((e) => e.includes('前端调得到')).length === 5;
+    return v.errors.filter((e) => e.includes('前端调得到')).length === COMMANDS.length + NATURAL_FNS.length;
   });
   add('画帧函数没被调用 ⇒ ⇒ 红', () => {
     const v = with_({ hookTs: good.hookTs.replace('drawAvatarFrame(', 'void 0; (') });
@@ -529,6 +631,34 @@ function selfTest() {
   add('探针没引桌面端那份文件 ⇒ ⇒ 红', () => {
     const v = with_({ probe: 'mod core;\n' });
     return v.errors.some((e) => e.includes('真正用的那份文件'));
+  });
+  add('自然动作命令没注册 ⇒ ⇒ 红', () => {
+    const v = with_({ libRs: good.libRs.replace('mirage_avatar_natural_state', '') });
+    return v.errors.some((e) => e.includes('mirage_avatar_natural_state'));
+  });
+  add('前端调不到自然动作 ⇒ ⇒ 红', () => {
+    const v = with_({ ts: good.ts.replace('fetchAvatarNaturalState', '') });
+    return v.errors.some((e) => e.includes('fetchAvatarNaturalState'));
+  });
+  add('动作层步长是零 ⇒ ⇒ 红（动作层会冻住）', () => {
+    const v = with_({ rustCore: good.rustCore.replace('NATURAL_STEP_MS: u32 = 100', 'NATURAL_STEP_MS: u32 = 0') });
+    return v.errors.some((e) => e.includes('步长'));
+  });
+  add('自然动作层默认没开 ⇒ ⇒ 红', () => {
+    const v = with_({ rustCore: good.rustCore.replace('set_natural_enabled(true)', 'set_natural_enabled(yes)') });
+    return v.errors.some((e) => e.includes('默认把自然动作层开着'));
+  });
+  add('读数面没挂 ⇒ ⇒ 红', () => {
+    const v = with_({ comp: good.comp.replace('mirage-natural-now', 'x') });
+    return v.errors.some((e) => e.includes('现在在播哪条'));
+  });
+  add('手动动作又写死了 ⇒ ⇒ 红（两边会漂）', () => {
+    const v = with_({ rustCore: good.rustCore.replace('greet_wave', 'wave') });
+    return v.errors.some((e) => e.includes('内置动作库'));
+  });
+  add('命令层把 Result 又包一层 ⇒ ⇒ 红（编译不过那一族）', () => {
+    const v = with_({ rust: good.rust + 'Ok(r) => Ok(r),\n' });
+    return v.errors.some((e) => e.includes('再包一层'));
   });
 
   add('桌宠窗不透明 ⇒ ⇒ 红', () => {

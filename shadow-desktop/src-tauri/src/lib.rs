@@ -565,6 +565,10 @@ pub fn run() {
             pet_window::pet_window_open,
             pet_window::pet_window_close,
             pet_window::pet_window_toggle,
+            // ── 自然动作层（2026-12-18）—— 会挑动作 ＋ 「现在在播哪条」 ──
+            mirage_avatar::mirage_avatar_natural_enabled,
+            mirage_avatar::mirage_avatar_natural_speaking,
+            mirage_avatar::mirage_avatar_natural_state,
             // ── 局域网大脑共享（第 1 刀）───────────────────────────────
             lan_shared_pair_begin,
             lan_shared_pair_claims,

@@ -190,6 +190,59 @@ export function resetAvatar(): Promise<AvatarCall<boolean>> {
 }
 
 /**
+ * 一次动作切换（**单调毫秒** ＋ 动作 id）。
+ *
+ * ⚠️ **为什么要有它** —— 「形象在做自然动作」这句话要有**证据**
+ * ⇒ ⇒ 宿主侧记下每一次换动作的时刻 ⇒ ⇒ 截图旁边能贴出时间戳序列。
+ */
+export interface AvatarNaturalSwitch {
+  atMs: number;
+  id: string;
+  nameZh: string;
+}
+
+/**
+ * 自然动作层的状态读数 —— 与 Rust 侧 AvatarNaturalState 一一对应。
+ *
+ * ⚠️ **这不是那个正式的场景报告通道** —— C ABI 场景报告的欠账没修
+ * ⇒ ⇒ 这一格是桌面端**自己**从 rlib 那一路问出来的。
+ */
+export interface AvatarNaturalState {
+  enabled: boolean;
+  speaking: boolean;
+  currentId: string | null;
+  currentNameZh: string | null;
+  positionMs: number;
+  durationMs: number | null;
+  playing: boolean;
+  libraryLen: number;
+  seed: number;
+  played: number;
+  rejectedDebounce: number;
+  rejectedGap: number;
+  rejectedDuplicate: number;
+  rejectedCooldown: number;
+  rejectedNoCandidate: number;
+  cooldownSkipped: number;
+  switches: AvatarNaturalSwitch[];
+}
+
+/** 开／关**自然动作层**。 */
+export function setAvatarNaturalEnabled(enabled: boolean): Promise<AvatarCall<boolean>> {
+  return callAvatar<boolean>('mirage_avatar_natural_enabled', { enabled });
+}
+
+/** 切自然动作的**状态**（待机／说话）—— 两档的动作倾向不同。 */
+export function setAvatarNaturalSpeaking(speaking: boolean): Promise<AvatarCall<boolean>> {
+  return callAvatar<boolean>('mirage_avatar_natural_speaking', { speaking });
+}
+
+/** **「现在在播哪条」** —— 可核读数。 */
+export function fetchAvatarNaturalState(): Promise<AvatarCall<AvatarNaturalState>> {
+  return callAvatar<AvatarNaturalState>('mirage_avatar_natural_state');
+}
+
+/**
  * 帧 → canvas —— **真的把它画出来**（不是「拿到帧就算数」）。
  *
  * ⚠️ **alpha 留着** —— 桌宠是**透明背景**的 ⇒ ⇒ 画布的底色要透出来

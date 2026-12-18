@@ -158,7 +158,14 @@
     "raiseArm": "抬右臂",
     "playMotion": "播动作",
     "reset": "回中性",
-    "fallback": "数字人起不来 —— 退回那张 2D 脸"
+    "fallback": "数字人起不来 —— 退回那张 2D 脸",
+    "naturalToggle": "自然动作",
+    "naturalSpeaking": "说话中",
+    "naturalIdle": "待机",
+    "naturalNowPlaying": "现在在播",
+    "naturalIdleNow": "此刻没在播",
+    "naturalSwitches": "动作切换",
+    "naturalCounters": "计数"
   },
   "nav": {
     "tasks": "任务看板",

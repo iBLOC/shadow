@@ -17,7 +17,11 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use mirage_core::motion::{Keyframe, MotionClip, MotionSource};
+use std::collections::VecDeque;
+use std::time::Instant;
+
+use mirage_core::motion::MotionClip;
+use mirage_core::natural::{builtin as builtin_motion_library, NaturalStateReport};
 use mirage_core::pose::{BoneName, BoneRotation, PoseFrame};
 use mirage_embed::Mirage;
 use mirage_render::{BevyRenderer, VrmShot};
@@ -37,6 +41,12 @@ pub const FRAME_WIDTH: u32 = 360;
 /// 帧的高。
 pub const FRAME_HEIGHT: u32 = 640;
 
+/// 自然动作层每帧走多少毫秒。
+///
+/// ⚠️ **为什么是 100** —— 桌面端帧循环是 **10 fps**（前端 `FRAME_INTERVAL_MS`）
+/// ⇒ ⇒ 动作每帧走 100 ms ⇒ ⇒ 动作**按真实时间**走（不是半速）。
+pub const NATURAL_STEP_MS: u32 = 100;
+
 /// 数字人**此刻**的状态 —— 界面照它说。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,6 +60,8 @@ pub struct AvatarStatus {
     pub height: u32,
     /// 用的**哪个**模型文件（说得出「用的是哪一个」）。
     pub model: Option<String>,
+    /// 自然动作层**开着吗**。
+    pub natural_enabled: bool,
 }
 
 /// 一帧像素 —— **RGBA8**，**第 0 行是图像的上**（帧契约）。
@@ -147,6 +159,67 @@ pub struct Avatar {
     error: Option<String>,
     /// 用的哪个模型文件。
     model: Option<String>,
+    /// 进程起点的时钟（**动作切换时间戳**用它 ⇒ ⇒ 单调递增）。
+    started: Instant,
+    /// 动作切换的**时间戳序列**（真机读数用 —— 「它在换动作」这句话要有证据）。
+    switches: VecDeque<AvatarSwitch>,
+    /// 上一帧看到的「在播哪条」（用来发现切换）。
+    last_natural_id: Option<String>,
+}
+
+/// 一次动作切换（**单调毫秒** ＋ 动作 id）。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AvatarSwitch {
+    /// 距进程起点的毫秒数。
+    pub at_ms: u64,
+    /// 换成了哪条动作。
+    pub id: String,
+    /// 那条动作的中文名。
+    pub name_zh: String,
+}
+
+/// 自然动作层的**状态读数**（宿主侧的可核读数）。
+///
+/// ⚠️ **这不是那个正式的场景报告通道** —— C ABI 场景报告的欠账**没修**
+/// ⇒ ⇒ 这一格是**桌面端自己**从 rlib 那一路问出来的（mirage_avatar_natural_state）。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AvatarNaturalState {
+    /// 这一层开着吗。
+    pub enabled: bool,
+    /// 说话中吗（两档的动作倾向不同）。
+    pub speaking: bool,
+    /// **现在在播哪条**（None ＝ 此刻没在播）。
+    pub current_id: Option<String>,
+    /// 在播那条的中文名。
+    pub current_name_zh: Option<String>,
+    /// 播到哪了（毫秒）。
+    pub position_ms: u32,
+    /// 在播那条的时长（毫秒）。
+    pub duration_ms: Option<u32>,
+    /// 正在播吗。
+    pub playing: bool,
+    /// 库里有几条动作。
+    pub library_len: usize,
+    /// 随机种子（复现的入口）。
+    pub seed: u64,
+    /// 已播了多少条。
+    pub played: u32,
+    /// 因防抖被拒的次数。
+    pub rejected_debounce: u32,
+    /// 因空档被拒的次数。
+    pub rejected_gap: u32,
+    /// 因同动作去重被拒的次数。
+    pub rejected_duplicate: u32,
+    /// 因冷却被拒的次数。
+    pub rejected_cooldown: u32,
+    /// 因没有候选被拒的次数。
+    pub rejected_no_candidate: u32,
+    /// 被冷却跳过的候选条数。
+    pub cooldown_skipped: u32,
+    /// 动作切换的**时间戳序列**（最近若干条）。
+    pub switches: Vec<AvatarSwitch>,
 }
 
 impl Avatar {
@@ -160,7 +233,20 @@ impl Avatar {
         static AVATAR: OnceLock<Arc<Mutex<Avatar>>> = OnceLock::new();
         AVATAR.get_or_init(|| {
             let (mirage, error, model) = build();
-            Arc::new(Mutex::new(Avatar { mirage, error, model }))
+            let mut avatar = Avatar {
+                mirage,
+                error,
+                model,
+                started: Instant::now(),
+                switches: VecDeque::new(),
+                last_natural_id: None,
+            };
+            // ⚠️ **默认把自然动作层开着** —— 桌面端形象**待机时也要有活气**
+            // ⇒ ⇒ 宿主随时能关（`mirage_avatar_natural_enabled`）。
+            if let Err(e) = avatar.set_natural_enabled(true) {
+                tracing::warn!(error = %e, "自然动作层开不起来（形象会只剩 idle 呼吸）");
+            }
+            Arc::new(Mutex::new(avatar))
         })
     }
 
@@ -172,11 +258,65 @@ impl Avatar {
             width: FRAME_WIDTH,
             height: FRAME_HEIGHT,
             model: self.model.clone(),
+            natural_enabled: self.mirage.is_some(),
         }
     }
 
     /// 画一帧 —— 拿到的是**真像素**。
     pub fn frame(&mut self) -> Result<AvatarFrame, AvatarError> {
+        let (desc, rgba) = {
+            let Some(mirage) = self.mirage.as_mut() else {
+                return Err(AvatarError::Unavailable(
+                    self
+                        .error
+                        .clone()
+                        .unwrap_or_else(|| "数字人还没起来".to_string()),
+                ));
+            };
+            let desc = mirage.desc();
+            let mut rgba = vec![0u8; desc.byte_len()];
+            mirage
+                .render(0.0, &mut rgba)
+                .map_err(|e| AvatarError::Render(e.to_string()))?;
+            (desc, rgba)
+        };
+        // ⚠️ **动作切换日志** —— 「它在换动作」这句话要有证据
+        // ⇒ ⇒ 在借用作用域**之外**问（否则可变借用冲突）。
+        let natural = self.mirage.as_mut().and_then(|m| m.natural_state().ok());
+        self.note_switch(natural.as_ref());
+        Ok(AvatarFrame {
+            width: desc.width,
+            height: desc.height,
+            rgba,
+        })
+    }
+
+    /// 记一次动作切换（**只在真的换了那条时记**）。
+    fn note_switch(&mut self, st: Option<&NaturalStateReport>) {
+        let Some(st) = st else {
+            return;
+        };
+        let current = st.current_id.clone();
+        if current == self.last_natural_id {
+            return;
+        }
+        if let Some(id) = &current {
+            let name_zh = st.current_name_zh.clone().unwrap_or_else(|| id.clone());
+            self.switches.push_back(AvatarSwitch {
+                at_ms: self.started.elapsed().as_millis() as u64,
+                id: id.clone(),
+                name_zh,
+            });
+            // ⚠️ **只留最近 32 条** —— 免得日志无上限地长。
+            while self.switches.len() > 32 {
+                self.switches.pop_front();
+            }
+        }
+        self.last_natural_id = current;
+    }
+
+    /// 开／关**自然动作层**。
+    pub fn set_natural_enabled(&mut self, yes: bool) -> Result<(), AvatarError> {
         let Some(mirage) = self.mirage.as_mut() else {
             return Err(AvatarError::Unavailable(
                 self
@@ -185,15 +325,77 @@ impl Avatar {
                     .unwrap_or_else(|| "数字人还没起来".to_string()),
             ));
         };
-        let desc = mirage.desc();
-        let mut rgba = vec![0u8; desc.byte_len()];
+        // ⚠️ **步长必须 > 0** —— 否则动作层**冻住**（自然动作层不会自己走）。
         mirage
-            .render(0.0, &mut rgba)
+            .set_motion_step(NATURAL_STEP_MS)
             .map_err(|e| AvatarError::Render(e.to_string()))?;
-        Ok(AvatarFrame {
-            width: desc.width,
-            height: desc.height,
-            rgba,
+        // ⚠️ **呼吸也开着** —— 自然动作只覆盖它点名的骨
+        // ⇒ ⇒ 呼吸那一层在底下继续走（两层不互相踩坏）。
+        mirage
+            .set_idle_enabled(true)
+            .map_err(|e| AvatarError::Render(e.to_string()))?;
+        mirage
+            .set_idle_step(NATURAL_STEP_MS)
+            .map_err(|e| AvatarError::Render(e.to_string()))?;
+        mirage
+            .set_natural_enabled(yes)
+            .map_err(|e| AvatarError::Render(e.to_string()))?;
+        if !yes {
+            self.last_natural_id = None;
+        }
+        Ok(())
+    }
+
+    /// 切自然动作的**状态**（待机／说话）—— 两档的动作倾向不同。
+    pub fn set_natural_speaking(&mut self, speaking: bool) -> Result<(), AvatarError> {
+        let Some(mirage) = self.mirage.as_mut() else {
+            return Err(AvatarError::Unavailable(
+                self
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| "数字人还没起来".to_string()),
+            ));
+        };
+        mirage
+            .set_natural_speaking(speaking)
+            .map_err(|e| AvatarError::Render(e.to_string()))
+    }
+
+    /// **「现在在播哪条」** —— 宿主侧的可核读数。
+    ///
+    /// ⚠️ **这不是那个正式的场景报告通道** —— C ABI 场景报告的欠账**没修**
+    /// ⇒ ⇒ 这一格是**桌面端走 rlib 那一路**自己问出来的。
+    pub fn natural_state(&mut self) -> Result<AvatarNaturalState, AvatarError> {
+        let Some(mirage) = self.mirage.as_mut() else {
+            return Err(AvatarError::Unavailable(
+                self
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| "数字人还没起来".to_string()),
+            ));
+        };
+        let st = mirage
+            .natural_state()
+            .map_err(|e| AvatarError::Render(e.to_string()))?;
+        self.note_switch(Some(&st));
+        Ok(AvatarNaturalState {
+            enabled: st.enabled,
+            speaking: st.state == mirage_core::natural::NaturalState::Speaking,
+            current_id: st.current_id.clone(),
+            current_name_zh: st.current_name_zh.clone(),
+            position_ms: st.position_ms,
+            duration_ms: st.duration_ms,
+            playing: st.playing,
+            library_len: st.library_len,
+            seed: st.seed,
+            played: st.counters.played,
+            rejected_debounce: st.counters.rejected_debounce,
+            rejected_gap: st.counters.rejected_gap,
+            rejected_duplicate: st.counters.rejected_duplicate,
+            rejected_cooldown: st.counters.rejected_cooldown,
+            rejected_no_candidate: st.counters.rejected_no_candidate,
+            cooldown_skipped: st.counters.cooldown_skipped,
+            switches: self.switches.iter().cloned().collect(),
         })
     }
 
@@ -225,7 +427,11 @@ impl Avatar {
             .map_err(|e| AvatarError::Pose(e.to_string()))
     }
 
-    /// 播一段动作 —— **下一帧**生效；步长 50 ms／帧（走多快由宿主定）。
+    /// 播一段动作 —— **下一帧**生效。
+    ///
+    /// ⚠️ **动作不再写死在这一份源码里** —— 它来自 mirage 的**内置动作库**
+    /// ⇒ ⇒ 「打招呼」这一条与自然动作层用的是**同一套资产**
+    /// ⇒ ⇒ 改一处，桌面端与自然动作层一起变。
     pub fn play_motion(&mut self) -> Result<(), AvatarError> {
         let Some(mirage) = self.mirage.as_mut() else {
             return Err(AvatarError::Unavailable(
@@ -236,10 +442,11 @@ impl Avatar {
             ));
         };
         mirage
-            .set_motion_step(50)
+            .set_motion_step(NATURAL_STEP_MS)
             .map_err(|e| AvatarError::Render(e.to_string()))?;
+        let clip = wave_clip()?;
         mirage
-            .play_motion(&wave_clip())
+            .play_motion(&clip)
             .map_err(|e| AvatarError::Render(e.to_string()))
     }
 
@@ -325,27 +532,17 @@ pub fn find_model() -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.is_file())
 }
 
-/// 一段「抬手」动作 —— 右臂绕 Z +70 度（[实测] 看画面才定下来的那一档）。
-pub fn wave_clip() -> MotionClip {
-    let mut clip = MotionClip::new(1000, 30, MotionSource::Library);
-    clip.set_track(
-        BoneName::RightUpperArm,
-        vec![
-            Keyframe {
-                t_ms: 0,
-                rot: BoneRotation::IDENTITY,
-            },
-            Keyframe {
-                t_ms: 500,
-                rot: BoneRotation::from_euler_xyz([0.0, 0.0, 70.0]),
-            },
-            Keyframe {
-                t_ms: 1000,
-                rot: BoneRotation::IDENTITY,
-            },
-        ],
-    );
-    clip
+/// 一段「打招呼」动作 —— **来自 mirage 的内置动作库**（greet_wave）。
+///
+/// ⚠️ **为什么不再在这儿写死** —— 早先那版在桌面端源码里手搓了三条关键帧
+/// ⇒ ⇒ 桌面端与自然动作层**各有一份动作** ⇒ ⇒ 两边会漂
+/// ⇒ ⇒ 现在统一从库里取。
+pub fn wave_clip() -> Result<MotionClip, AvatarError> {
+    let lib = builtin_motion_library()
+        .map_err(|e| AvatarError::Render(format!("内置动作库读不出来：{e}")))?;
+    lib.get("greet_wave")
+        .map(|m| m.clip.clone())
+        .ok_or_else(|| AvatarError::Render("动作库里没有 greet_wave".to_string()))
 }
 
 #[cfg(test)]
@@ -361,15 +558,93 @@ mod tests {
     }
 
     #[test]
-    fn the_wave_clip_moves_the_right_upper_arm() {
-        let clip = wave_clip();
-        let track = clip.track(BoneName::RightUpperArm).expect("要有名");
-        assert_eq!(track.keys.len(), 3);
-        assert_eq!(track.keys[1].t_ms, 500);
-        // Z ＋70 度 ⇒ z 分量约 0.5736、w 约 0.8192。
-        let rot = track.keys[1].rot;
-        assert!(rot.z > 0.57 && rot.z < 0.58, "z 分量是 {rot:?}");
-        assert!(rot.w > 0.81 && rot.w < 0.83, "w 分量是 {rot:?}");
+    fn the_wave_clip_comes_from_the_builtin_motion_library() {
+        // ⚠️ **动作不再写死在桌面端** —— 它来自 mirage 的内置动作库
+        // ⇒ ⇒ 桌面端与自然动作层用的是**同一套资产**。
+        let clip = wave_clip().expect("内置动作库里要有 greet_wave");
+        assert_eq!(clip.duration_ms, 2000, "greet_wave 的时长变了");
+        let track = clip
+            .track(BoneName::RightUpperArm)
+            .expect("greet_wave 要动右大臂");
+        assert!(!track.keys.is_empty());
+        // ⚠️ **它确实抬了臂** —— 有一帧的 Z 分量够大。
+        let max_z = track
+            .keys
+            .iter()
+            .map(|k| k.rot.z.abs())
+            .fold(0.0f32, f32::max);
+        assert!(max_z > 0.5, "右大臂抬得不够（z 最大 {max_z}）");
+        assert!(
+            clip.tags.iter().any(|t| t == "greet"),
+            "greet_wave 少了 greet 标签：{:?}",
+            clip.tags
+        );
+    }
+
+    #[test]
+    fn the_builtin_library_has_at_least_four_motions() {
+        // ⚠️ **桌面端拿到的那份库**也得有若干条彼此可分辨的动作
+        // ⇒ ⇒ 不然「自然动作」在宿主侧就是空的。
+        let lib = builtin_motion_library().expect("内置动作库必须读得出来");
+        assert!(lib.len() >= 4, "动作库只有 {} 条", lib.len());
+        let mut ids: Vec<&str> = lib.ids().collect();
+        ids.sort_unstable();
+        let n = ids.len();
+        ids.dedup();
+        assert_eq!(ids.len(), n, "动作库里有重名的 id");
+        for m in lib.motions() {
+            assert!(m.duration_ms() > 0, "{} 的时长是 0", m.id);
+        }
+    }
+
+    #[test]
+    fn the_switch_log_records_every_motion_change() {
+        // ⚠️ **没有 mirage 也要能测** —— 这一格是**纯逻辑**（切记录）
+        // ⇒ ⇒ 不需要 GPU ⇒ ⇒ 到处都能跑。
+        let mut avatar = Avatar {
+            mirage: None,
+            error: None,
+            model: None,
+            started: Instant::now(),
+            switches: VecDeque::new(),
+            last_natural_id: None,
+        };
+        let st = |id: Option<&str>| NaturalStateReport {
+            enabled: true,
+            state: mirage_core::natural::NaturalState::Idle,
+            current_id: id.map(|s| s.to_string()),
+            current_name_zh: id.map(|s| s.to_string()),
+            position_ms: 0,
+            duration_ms: Some(900),
+            blend: 1.0,
+            playing: id.is_some(),
+            manual: false,
+            seed: 1,
+            library_len: 6,
+            counters: Default::default(),
+        };
+        avatar.note_switch(Some(&st(Some("nod"))));
+        avatar.note_switch(Some(&st(Some("nod"))));
+        avatar.note_switch(Some(&st(Some("gaze_sway"))));
+        assert_eq!(
+            avatar.switches.len(),
+            2,
+            "同一条动作不该记两次 ⇒ ⇒ 切记录坏了"
+        );
+        assert_eq!(avatar.switches[0].id, "nod");
+        assert_eq!(avatar.switches[1].id, "gaze_sway");
+        // ⚠️ **时间戳必须单调** —— 真机读数靠它排序。
+        assert!(
+            avatar.switches[0].at_ms <= avatar.switches[1].at_ms,
+            "切换时间戳没有单调递增"
+        );
+    }
+
+    #[test]
+    fn the_natural_step_matches_the_desktop_frame_interval() {
+        // ⚠️ **动作步长必须等于帧间隔** —— 否则动作按**半速**走
+        // ⇒ ⇒ 桌面上看着「慢半拍」。
+        assert_eq!(NATURAL_STEP_MS, 100, "桌面端帧循环是 10 fps");
     }
 
     #[test]

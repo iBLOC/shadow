@@ -20,7 +20,7 @@
 use super::mirage_avatar_core::{encode_error, encode_frame, Avatar, AvatarError, AvatarPose};
 use std::sync::{Arc, Mutex};
 
-pub use super::mirage_avatar_core::{AvatarFrame, AvatarStatus};
+pub use super::mirage_avatar_core::{AvatarFrame, AvatarNaturalState, AvatarStatus};
 
 /// 进程里那**一份**数字人（第一次访问时才建 —— 建它要 GPU 冷启动 ＋ 着色器编译）。
 fn avatar() -> &'static Arc<Mutex<Avatar>> {
@@ -100,6 +100,61 @@ pub async fn mirage_avatar_play_motion() -> Result<bool, AvatarError> {
     match out {
         Ok(r) => r,
         Err(e) => Err(AvatarError::Render(format!("动作任务没跑完：{e}"))),
+    }
+}
+
+/// 开／关**自然动作层**（一小套自然动作 ＋ 会挑动作的触发策略）。
+///
+/// ⚠️ **这一格走的是 rlib 主路**（规格 §3.1）⇒ ⇒ **不过 C ABI**
+/// ⇒ ⇒ 「现在在播哪条」也是这一条命令问出来的。
+#[tauri::command]
+pub async fn mirage_avatar_natural_enabled(enabled: bool) -> Result<bool, AvatarError> {
+    let out = tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = avatar().lock().unwrap_or_else(|e| e.into_inner());
+        guard.set_natural_enabled(enabled)?;
+        Ok::<bool, AvatarError>(true)
+    })
+    .await;
+    match out {
+        // ⚠️ **双层 Result** —— 阻塞线程里那层是 `Result<bool, AvatarError>`
+        // ⇒ ⇒ 原样交出去（拆不掉就当失败说清楚，别吞）。
+        Ok(r) => r,
+        Err(e) => Err(AvatarError::Render(format!("自然动作开关任务没跑完：{e}"))),
+    }
+}
+
+/// 切自然动作的**状态**（待机／说话）—— 两档的动作倾向不同。
+#[tauri::command]
+pub async fn mirage_avatar_natural_speaking(speaking: bool) -> Result<bool, AvatarError> {
+    let out = tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = avatar().lock().unwrap_or_else(|e| e.into_inner());
+        guard.set_natural_speaking(speaking)?;
+        Ok::<bool, AvatarError>(true)
+    })
+    .await;
+    match out {
+        // ⚠️ **双层 Result** —— 同上（原样交出内层那层 Result）。
+        Ok(r) => r,
+        Err(e) => Err(AvatarError::Render(format!("自然动作状态任务没跑完：{e}"))),
+    }
+}
+
+/// **「现在在播哪条」** —— 宿主侧的可核读数。
+///
+/// ⚠️ **这不是那个正式的场景报告通道** —— C ABI 场景报告的欠账**没修**
+/// ⇒ ⇒ 这一格是桌面端**自己**从 rlib 那一路问出来的。
+#[tauri::command]
+pub async fn mirage_avatar_natural_state() -> Result<AvatarNaturalState, AvatarError> {
+    let out = tauri::async_runtime::spawn_blocking(|| {
+        let mut guard = avatar().lock().unwrap_or_else(|e| e.into_inner());
+        guard.natural_state()
+    })
+    .await;
+    match out {
+        // ⚠️ **双层 Result** —— 阻塞线程里那层是 `Result<_, AvatarError>`
+        // ⇒ ⇒ 用 `?` 把它拆出来（拆不掉就当失败说清楚，别吞）。
+        Ok(r) => Ok(r?),
+        Err(e) => Err(AvatarError::Render(format!("自然动作读数没拿到：{e}"))),
     }
 }
 
