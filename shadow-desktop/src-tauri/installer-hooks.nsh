@@ -25,7 +25,7 @@
 !macro NSIS_HOOK_POSTINSTALL
   SetShellVarContext current
   CreateDirectory "$APPDATA\shadow"
-  FileOpen $0 "$SHADOW_DATA_NOTICE" w
+  FileOpen $0 "${SHADOW_DATA_NOTICE}" w
   FileWriteUTF16LE $0 "Shadow Desktop 的用户数据（记忆／身份／密钥／供应商配置）保存在：$APPDATA\shadow\"
   FileWriteUTF16LE $0 "$\r$\n"
   FileWriteUTF16LE $0 "· 升级安装不会删除这个目录里的东西。"
@@ -48,8 +48,13 @@
   ;   旗标只应活到「本次卸载」结束 ⇒ ⇒ 静默／更新模式（不弹窗）时若留着
   ;   旧旗标 ⇒ ⇒ 卸完后会**误删**用户数据 ⇒ ⇒ 这里先无条件清一次。
   Delete "$SHADOW_DELETE_FLAG"
-  ${If} $PassiveMode != 1
-  ${AndIf} $UpdateMode != 1
+  ; ⚠️ **静默（/S）判定用 `IfSilent`** —— NSIS 的 `$PassiveMode` 是**安装器**的变量，
+  ;   卸载器壳**不给它赋值** ⇒ ⇒ 旧写法 `$PassiveMode != 1` **恒真** ⇒ ⇒
+  ;   每次 `uninstall.exe /S` 都会弹那个「是否一并删除用户数据？」的框
+  ;   ⇒ ⇒ 「静默卸载」根本不静默。`IfSilent` 读的是 NSIS **自己的**静默标志
+  ;   （/S 会置位，卸载器里也一样）⇒ ⇒ 静默时直接跳过弹窗。
+  IfSilent shadow_silent_skip
+  ${If} $UpdateMode != 1
     MessageBox MB_YESNO|MB_ICONQUESTION "是否一并删除 Shadow 的用户数据？$\r$\n$\r$\n$APPDATA\shadow\$\r$\n$\r$\n选择「否」将保留它（推荐：记忆、身份与密钥都在里面）。" IDYES shadow_delete_userdata IDNO shadow_keep_userdata
     shadow_delete_userdata:
       FileOpen $0 "$SHADOW_DELETE_FLAG" w
@@ -60,6 +65,7 @@
       Delete "$SHADOW_DELETE_FLAG"
     shadow_userdata_decided:
   ${EndIf}
+  shadow_silent_skip:
 !macroend
 
 ; ── 卸完后：**只有用户说了「是」**才删 ─────────────────────────────────────
