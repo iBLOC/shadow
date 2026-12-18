@@ -1,0 +1,134 @@
+{
+  "samples": 10,
+  "okCount": 10,
+  "protocolRate": 1,
+  "rootTypes": {
+    "TaskCard": 6,
+    "AgentStatusIndicator": 4
+  },
+  "firstFrameFromFirstDeltaMs": {
+    "p50": 1,
+    "p90": 4,
+    "max": 110
+  },
+  "firstFrameFromRequestMs": {
+    "p50": 2331,
+    "p90": 4378
+  },
+  "modelTtftMs": {
+    "p50": 2329,
+    "p90": 4374
+  },
+  "readings": [
+    {
+      "ask": "帮我建一个任务：明天上午把发布说明写完，优先级高",
+      "ok": true,
+      "errorCount": 0,
+      "rootType": "TaskCard",
+      "replyChars": 57,
+      "ttftMs": 2329,
+      "firstFrameFromFirstDeltaMs": 2,
+      "firstFrameFromRequestMs": 2331,
+      "raw": "root = TaskCard(\"写完发布说明\", \"截止时间：明天上午\", \"pending\", \"high\")"
+    },
+    {
+      "ask": "把「修掉登录页那个白屏」记成一个待办，状态是进行中",
+      "ok": true,
+      "errorCount": 0,
+      "rootType": "TaskCard",
+      "replyChars": 49,
+      "ttftMs": 1460,
+      "firstFrameFromFirstDeltaMs": 3,
+      "firstFrameFromRequestMs": 1463,
+      "raw": "root = TaskCard(\"修掉登录页那个白屏\", null, \"in_progress\")"
+    },
+    {
+      "ask": "我现在有哪些待办？给我看最重要的那一条",
+      "ok": true,
+      "errorCount": 0,
+      "rootType": "TaskCard",
+      "replyChars": 83,
+      "ttftMs": 6668,
+      "firstFrameFromFirstDeltaMs": 1,
+      "firstFrameFromRequestMs": 6669,
+      "raw": "root = TaskCard(\"查看并处理最重要的待办\", \"打开你的待办清单，优先选择高优先级、临近截止或已逾期的任务。\", \"pending\", \"high\")"
+    },
+    {
+      "ask": "前额叶现在在做什么？给我看它的状态",
+      "ok": true,
+      "errorCount": 0,
+      "rootType": "AgentStatusIndicator",
+      "replyChars": 63,
+      "ttftMs": 3771,
+      "firstFrameFromFirstDeltaMs": 110,
+      "firstFrameFromRequestMs": 3881,
+      "raw": "root = AgentStatusIndicator(\"前额叶\", \"unknown\", \"正在获取前额叶的实时活动状态\")"
+    },
+    {
+      "ask": "海马体那边跑得怎么样？显示一下状态",
+      "ok": true,
+      "errorCount": 0,
+      "rootType": "AgentStatusIndicator",
+      "replyChars": 65,
+      "ttftMs": 2252,
+      "firstFrameFromFirstDeltaMs": 1,
+      "firstFrameFromRequestMs": 2253,
+      "raw": "root = AgentStatusIndicator(\"海马体\", \"unknown\", \"暂时无法获取海马体的实时运行状态\")"
+    },
+    {
+      "ask": "颞叶是不是卡住了？看看它现在的状态和一句话说明",
+      "ok": true,
+      "errorCount": 0,
+      "rootType": "AgentStatusIndicator",
+      "replyChars": 80,
+      "ttftMs": 4374,
+      "firstFrameFromFirstDeltaMs": 4,
+      "firstFrameFromRequestMs": 4378,
+      "raw": "root = AgentStatusIndicator(\"颞叶\", \"unknown\", \"暂未读取到实时状态，无法确认是否卡住；请检查监控面板或最新日志。\")"
+    },
+    {
+      "ask": "记一个任务：下周把回归测试补齐，中等优先级",
+      "ok": true,
+      "errorCount": 0,
+      "rootType": "TaskCard",
+      "replyChars": 55,
+      "ttftMs": 2630,
+      "firstFrameFromFirstDeltaMs": 0,
+      "firstFrameFromRequestMs": 2630,
+      "raw": "root = TaskCard(\"下周把回归测试补齐\", null, \"pending\", \"medium\")"
+    },
+    {
+      "ask": "把「给客户发报价单」列为逾期任务",
+      "ok": true,
+      "errorCount": 0,
+      "rootType": "TaskCard",
+      "replyChars": 43,
+      "ttftMs": 2198,
+      "firstFrameFromFirstDeltaMs": 0,
+      "firstFrameFromRequestMs": 2198,
+      "raw": "root = TaskCard(\"给客户发报价单\", null, \"overdue\")"
+    },
+    {
+      "ask": "端脑的叶区现在谁在干活？给我看状态",
+      "ok": true,
+      "errorCount": 0,
+      "rootType": "AgentStatusIndicator",
+      "replyChars": 70,
+      "ttftMs": 2556,
+      "firstFrameFromFirstDeltaMs": 0,
+      "firstFrameFromRequestMs": 2556,
+      "raw": "root = AgentStatusIndicator(\"端脑·叶区\", \"executing\", \"正在处理：查看端脑叶区当前执行状态\")"
+    },
+    {
+      "ask": "列一个任务：更新依赖版本，低优先级",
+      "ok": true,
+      "errorCount": 0,
+      "rootType": "TaskCard",
+      "replyChars": 49,
+      "ttftMs": 1225,
+      "firstFrameFromFirstDeltaMs": 0,
+      "firstFrameFromRequestMs": 1225,
+      "raw": "root = TaskCard(\"更新依赖版本\", null, \"pending\", \"low\")"
+    }
+  ]
+}

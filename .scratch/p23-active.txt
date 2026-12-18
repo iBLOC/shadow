@@ -1,0 +1,65 @@
+=== NOW 2026-12-18T09:53:31.5432492+08:00 C_FREE=790839537664
+=== 20260717 path existence ===
+C:\Projects\iBLOC\shadow\.worktrees\camera-fullbleed-20260717 exists=False
+C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20260717 exists=False
+C:\Projects\iBLOC\shadow\.worktrees\camera-fullbleed-20261217 exists=True
+C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20261217 exists=True
+=== mirage-probe Cargo.toml on master ===
+  L2: name = "mirage-probe"
+  L13: name = "mirage-probe"
+  L17: # ⚠️ **path 指向 mirage 的在飞工作树**（feat-desktop-host-wire-20261216）
+  L21: #    ② 桌面端 Cargo.toml 用的是 **canonical** 路径（../../../../../mirage/crates/…）
+  L26: mirage-core = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-core" }
+  L27: mirage-embed = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-embed", features = ["vrm"] }
+  L28: mirage-render = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-render", features = ["vrm"] }
+  L37: # ⚠️ **profile 必须与 mirage 工作树逐字同档**（lto ＋ codegen-units）
+  L41: #    ⇒ ⇒ 这里抄 mirage 仓根 Cargo.toml 的那一段。
+=== master tracked file referencing host-wire ===
+  master:shadow-desktop/AGENTS.md:52:④ **⚠️ 仍然欠着的** —— ❶ **GUI 级** —— 真 Tauri 窗口里点开那张脸 ⇒ ⇒ **看见**数字人 ⇒ ⇒ 驱骨／播动作**看得见**。❷ **桌面端整包编译级**（`cargo check -p shadow-desktop`）—— 需要 Bevy ＋ `encephalon`／`neuron` 全树 ⇒ ⇒ 本刀**没跑**，**不冒充绿**。❸ **模型随包走** —— 这一刀**不动打包流程** ⇒ ⇒ 出包后模型得由 `tauri.conf.json` 的 `bundle.resources` 带（或放 exe 同级 `models/`）⇒ ⇒ 现在只有「开发期从源码仓取」与 `SHADOW_MIRAGE_VRM` 两条能用 ⇒ ⇒ 两条都落空 ⇒ ⇒ **明确失败** ⇒ ⇒ 前端退回 2D 脸。❹ **全屏档的零拷贝帧** —— 每帧一次 IPC（JSON 约 0.9 MB/帧）只够**小窗档**。❺ **合线顺序** —— mirage 那一侧（vrm 档产物 ＋ 「渲染线程停机才准卸载」那个修复）**未合 master、未推远端** ⇒ ⇒ **mirage 先落**，本仓这一侧再落（path 依赖指着 mirage 仓那三个 crate）。❻ **探针的 mirage path 指着工作树** —— 探针 `Cargo.toml` 里那三个 path 指 `mirage/.worktrees/feat-desktop-host-wire-20261216/...`（为了复用 Bevy 产物 ＋ 那一支带线程停机修复）⇒ ⇒ **合线后**改成 canonical 路径即可复用同一套读数。❼ **本仓未推远端**；⚠️ 台账条目**与代码同命** ⇒ ⇒ 合线时**连条目一起搬**。
+  master:shadow-desktop/mirage-probe/Cargo.toml:17:# ⚠️ **path 指向 mirage 的在飞工作树**（feat-desktop-host-wire-20261216）
+  master:shadow-desktop/mirage-probe/Cargo.toml:26:mirage-core = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-core" }
+  master:shadow-desktop/mirage-probe/Cargo.toml:27:mirage-embed = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-embed", features = ["vrm"] }
+  master:shadow-desktop/mirage-probe/Cargo.toml:28:mirage-render = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-render", features = ["vrm"] }
+  master:shadow-desktop/mirage-probe/run-probe.ps1:3:  [string]$MirageWorktree = 'C:\Projects\iBLOC\mirage\.worktrees\feat-desktop-host-wire-20261216',
+=== fix-mirage-probe-paths worktree contents ===
+  .cargo len=DIR mtime=09:41:45
+  .githooks len=DIR mtime=09:41:45
+  .github len=DIR mtime=09:41:45
+  a2ui len=DIR mtime=09:41:45
+  bench-helper-apk len=DIR mtime=09:41:45
+  benchmark len=DIR mtime=09:41:45
+  brand len=DIR mtime=09:41:45
+  captures len=DIR mtime=09:41:45
+  docs len=DIR mtime=09:41:45
+  fixtures len=DIR mtime=09:41:45
+  landing len=DIR mtime=09:41:45
+  scripts len=DIR mtime=09:41:45
+  shadow-desktop len=DIR mtime=09:41:46
+  shadow-esp32 len=DIR mtime=09:41:46
+  shadow-mobile len=DIR mtime=09:41:47
+  state len=DIR mtime=09:41:47
+  tools len=DIR mtime=09:41:47
+  .git len=80 mtime=09:41:44
+  .gitattributes len=2857 mtime=09:41:45
+  .gitignore len=6645 mtime=09:41:45
+  agent-surface.json len=32495 mtime=09:41:45
+  AGENTS.md len=9606212 mtime=09:41:45
+  ARCHITECTURE.md len=26665 mtime=09:41:45
+  design-tokens.json len=11424 mtime=09:41:45
+  README.md len=17462 mtime=09:41:45
+=== local menu-redesign dir ===
+  C:\Projects\iBLOC\.local\menu-redesign-20261217 exists=True
+=== shadow-desktop/src-tauri/target presence in candidate worktrees ===
+  build-release-master-20261217 target mtime=2026-12-17 18:50:39
+  feat-auto-20261217-43208410 target mtime=2026-12-17 16:28:33
+  feat-natural-motion-host-20261218 target mtime=2026-12-18 00:31:02
+  image-context-desktop-20261217 target mtime=2026-12-17 14:31:57
+=== files modified in last 6 min under shadow worktrees (top 40) ===
+  RECENT|C:\Projects\iBLOC\shadow\.worktrees\fix-mirage-probe-paths-20261218\shadow-desktop\AGENTS.md|09:49:23
+  RECENT|C:\Projects\iBLOC\shadow\.worktrees\fix-mirage-probe-paths-20261218\shadow-desktop\src-tauri\gen\schemas\acl-manifests.json|09:49:23
+  RECENT|C:\Projects\iBLOC\shadow\.worktrees\fix-mirage-probe-paths-20261218\shadow-desktop\src-tauri\gen\schemas\capabilities.json|09:49:24
+  RECENT|C:\Projects\iBLOC\shadow\.worktrees\fix-mirage-probe-paths-20261218\shadow-desktop\src-tauri\gen\schemas\desktop-schema.json|09:49:23
+  RECENT|C:\Projects\iBLOC\shadow\.worktrees\fix-mirage-probe-paths-20261218\shadow-desktop\src-tauri\gen\schemas\windows-schema.json|09:49:23
+=== .tgt subdir sizes ===
+  TGT|nm-desktop-fix|6598595441|mtime=2026-12-18 09:48:39
+  TGT|nm-probe|921571617|mtime=2026-12-18 09:45:54

@@ -1,0 +1,25 @@
+
+=== mirage .worktrees NOW ===
+   feat-abi-motion-pose-20261216 exists
+   feat-desktop-host-wire-20261216 exists
+   feat-host-artifact-20261216 exists
+   feat-motion-format-20261215 exists
+   feat-natural-motion-20261218 exists
+=== mirage worktree list NOW ===
+C:/Projects/iBLOC/mirage                                            3697bfb [master]
+C:/Projects/iBLOC/mirage/.worktrees/feat-abi-motion-pose-20261216   24c672f [feat/abi-motion-pose-20261216]
+C:/Projects/iBLOC/mirage/.worktrees/feat-desktop-host-wire-20261216 80310db [feat/desktop-host-wire-20261216]
+C:/Projects/iBLOC/mirage/.worktrees/feat-host-artifact-20261216     697bf0c [feat/host-artifact-20261216]
+C:/Projects/iBLOC/mirage/.worktrees/feat-motion-format-20261215     c72d352 [feat/motion-format-20261215]
+C:/Projects/iBLOC/mirage/.worktrees/feat-natural-motion-20261218    3697bfb [feat/natural-motion-20261218]
+=== host-wire direct checks ===
+   Test-Path=True
+   Get-ChildItem count=1
+=== build-release-master shadow-mobile direct ===
+   wt exists=False
+   shadow-mobile exists=False
+   children count=0
+=== .worktrees dir count NOW ===
+   shadow/.worktrees dirs=68
+=== free space NOW ===
+   Free=798772146176

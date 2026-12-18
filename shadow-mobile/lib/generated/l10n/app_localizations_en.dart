@@ -4196,4 +4196,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lanPairIdentityUnavailableHint =>
       'The Wi-Fi name cannot be read (Android 12 and below need the location permission) => peers whose whitelist entry requires the Wi-Fi name cannot connect; make the entry subnet-only instead.';
+
+  @override
+  String get layoutBrandName => 'Shadow';
+
+  @override
+  String get layoutBrandSubtitle => '影';
 }

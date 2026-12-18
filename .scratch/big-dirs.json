@@ -1,0 +1,202 @@
+[
+  {
+    "GB": 19.17,
+    "MB": 19627.7,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\image-context-desktop-20261217\\shadow-desktop\\src-tauri\\target"
+  },
+  {
+    "GB": 19.17,
+    "MB": 19627.7,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\image-context-desktop-20261217\\shadow-desktop\\src-tauri\\target\\release"
+  },
+  {
+    "GB": 19.17,
+    "MB": 19627.7,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\image-context-desktop-20261217\\shadow-desktop\\src-tauri\\target"
+  },
+  {
+    "GB": 12.88,
+    "MB": 13189.7,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-natural-motion-host-20261218\\shadow-desktop\\src-tauri\\target\\debug"
+  },
+  {
+    "GB": 12.88,
+    "MB": 13189.7,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-natural-motion-host-20261218\\shadow-desktop\\src-tauri\\target"
+  },
+  {
+    "GB": 12.88,
+    "MB": 13189.7,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-natural-motion-host-20261218\\shadow-desktop\\src-tauri\\target"
+  },
+  {
+    "GB": 7.64,
+    "MB": 7823.9,
+    "P": "C:\\Projects\\iBLOC\\shadow\\shadow-mobile\\build"
+  },
+  {
+    "GB": 4.54,
+    "MB": 4648.9,
+    "P": "C:\\Projects\\iBLOC\\shadow\\shadow-mobile\\.dart_tool"
+  },
+  {
+    "GB": 3.87,
+    "MB": 3966.7,
+    "P": "C:\\Projects\\iBLOC\\neuron\\.worktrees\\feat-lowvram-h3-design-20261214\\.target-lowvram\\debug"
+  },
+  {
+    "GB": 2.9,
+    "MB": 2970.7,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\camera-fullbleed-20261217\\shadow-mobile\\build"
+  },
+  {
+    "GB": 2.9,
+    "MB": 2970.7,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\camera-fullbleed-20261217\\shadow-mobile\\build"
+  },
+  {
+    "GB": 2.48,
+    "MB": 2538.0,
+    "P": "C:\\Projects\\iBLOC\\neuron\\.worktrees\\feat-lowvram-h3-design-20261214\\.target-lowvram\\debug\\build"
+  },
+  {
+    "GB": 1.98,
+    "MB": 2025.0,
+    "P": "C:\\Projects\\iBLOC\\shadow\\benchmark\\target"
+  },
+  {
+    "GB": 1.98,
+    "MB": 2025.0,
+    "P": "C:\\Projects\\iBLOC\\shadow\\benchmark\\target\\debug"
+  },
+  {
+    "GB": 1.74,
+    "MB": 1782.4,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-mobile-openui-20261210\\shadow-mobile\\build"
+  },
+  {
+    "GB": 1.74,
+    "MB": 1782.4,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-mobile-openui-20261210\\shadow-mobile\\build"
+  },
+  {
+    "GB": 1.67,
+    "MB": 1713.4,
+    "P": "C:\\Projects\\iBLOC\\shadow\\benchmark\\target\\debug\\build"
+  },
+  {
+    "GB": 1.1,
+    "MB": 1127.8,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\build-release-master-20261217\\shadow-desktop\\src-tauri\\target"
+  },
+  {
+    "GB": 1.1,
+    "MB": 1127.8,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\build-release-master-20261217\\shadow-desktop\\src-tauri\\target\\release"
+  },
+  {
+    "GB": 1.1,
+    "MB": 1127.8,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\build-release-master-20261217\\shadow-desktop\\src-tauri\\target"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\verify-wt5\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\verify-wt4\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\baseline-menu-master-20261217\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\verify-wt5-old\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-brain-endpoint-fix-20261215\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261217-ea7282a9\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-desktop-mirage-wire-20261216\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-endbrain-residue-20261216\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-natural-motion-host-20261218\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\fix-menu-width-20261217\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\image-context-desktop-20261217\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\menu-redesign-20261217\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\openui-tts-20261217\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261214-95b9d4b1\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\baseline-menu-master-20261217\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261214-95b9d4b1\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261217-ea7282a9\\captures\\desktop-menu-native\\probe\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261217-ea7282a9\\shadow-desktop\\node_modules"
+  },
+  {
+    "GB": 1.04,
+    "MB": 1067.6,
+    "P": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-brain-endpoint-fix-20261215\\shadow-desktop\\node_modules"
+  }
+]

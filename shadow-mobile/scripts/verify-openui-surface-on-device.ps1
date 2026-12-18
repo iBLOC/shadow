@@ -43,6 +43,22 @@
     要跑的集成测试目标（默认 `integration_test/openui_surface_device_test.dart`）；
     首帧延迟那一格用 `integration_test/openui_first_frame_latency_device_test.dart`。
 
+.PARAMETER Driver
+    主机侧驱动脚本（默认 `test_driver/openui_surface_device_test.dart`）——
+    那个驱动**通用**：它只认 `shadow_verdict` ＋ 把回包里的截图落盘。
+
+.PARAMETER ScreenshotName
+    app 侧 `takeScreenshot` 用的名字（默认 `openui_surface`）⇒ ⇒ 主机侧据此
+    找那张 PNG ⇒ ⇒ 像素证据与那一轮**对得上**。
+
+.PARAMETER ApplicationBinary
+    **预编译 APK**（默认空 ⇒ ⇒ 走 `--target` 那条：工具自己编自己装）。
+    ⚠️ **真机读数一律走这一条** —— 工具自己装包时，包名取自 **namespace**
+    ⇒ ⇒ 与 APK 的真实 applicationId 不一致时，它那条「装不上就卸载再装」的
+    兜底会**卸掉正式包**（2026-12-18 实测踩到：`com.ibloc.shadow` 被卸，
+    事后用同一把钥匙重装回去）⇒ ⇒ 这一条让工具读的包名来自 **APK 本身**
+    ⇒ ⇒ 它要卸载也只卸得掉**测试包**。
+
 .PARAMETER SelfCheck
     只跑判据内核的**离线自检**（**不碰设备**）⇒ ⇒ CI 里没真机也能验这些判据。
 
@@ -52,6 +68,9 @@
 param(
     [string]$DeviceId = '',
     [string]$Target = 'integration_test/openui_surface_device_test.dart',
+    [string]$Driver = 'test_driver/openui_surface_device_test.dart',
+    [string]$ScreenshotName = 'openui_surface',
+    [string]$ApplicationBinary = '',
     [int]$TimeoutSeconds = 1800,
     [switch]$SelfCheck
 )
@@ -414,7 +433,24 @@ $runStart = Get-Date
 Write-Host ("== 起 flutter drive（日志：{0}）==" -f $logPath)
 Push-Location $mobileRoot
 try {
-    & flutter drive --driver=test_driver/openui_surface_device_test.dart --target=$Target -d $DeviceId --no-pub 2>&1 |
+    # ⚠️ **两条装包的路，选哪一条会决定「正式包会不会被误伤」** ——
+    #    · 默认那条（--target）：`flutter drive` **自己**编**自己**装 ⇒ ⇒ 它的包名
+    #      取自 **namespace**（flutter_tools/lib/src/android/application_package.dart:202）
+    #      ⇒ ⇒ 而 APK 的真实 applicationId **可以**与它不同（本仓的 debug 变体带
+    #      后缀）⇒ ⇒ 两边不一致 ⇒ ⇒ 它那条「装不上就卸载再装」的兜底
+    #      （android_device.dart:419）会**卸掉 namespace 那个包** ⇒ ⇒ **正式包被误伤**。
+    #    · 预编译那条（--use-application-binary）：工具读的包名来自 **APK 本身**
+    #      （aapt）⇒ ⇒ 与装出来的**一致** ⇒ ⇒ 它要卸载也只卸得掉**测试包**。
+    # ⇒ ⇒ 真机读数一律走**预编译那条**（先 `flutter build apk --debug` 出包，
+    #    自己 `adb install -r` 装上，再让工具接管）⇒ ⇒ **正式包一个字都不碰**。
+    $driveArgs = @('drive', "--driver=$Driver")
+    if ($ApplicationBinary) {
+        $driveArgs += "--use-application-binary=$ApplicationBinary"
+    } else {
+        $driveArgs += "--target=$Target"
+    }
+    $driveArgs += @('-d', $DeviceId, '--no-pub')
+    & flutter @driveArgs 2>&1 |
         Tee-Object -FilePath $logPath | Out-Null
     $driveExit = $LASTEXITCODE
 } finally {
@@ -425,7 +461,7 @@ $logText = if (Test-Path -LiteralPath $logPath) { Get-Content -LiteralPath $logP
 
 # ── 像素证据 ────────────────────────────────────────────────────
 $pngSize = $null
-$pngPath = Join-Path $shotDir 'openui_surface.png'
+$pngPath = Join-Path $shotDir ($ScreenshotName + '.png')
 if (Test-Path -LiteralPath $pngPath) {
     $pngAge = (Get-Item -LiteralPath $pngPath).LastWriteTime
     if ($pngAge -lt $runStart) {

@@ -1,0 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire('C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261216-cb17bd38/shadow-desktop/package.json');
+const { chromium } = require('@playwright/test');
+const SHADOW_KEY = readFileSync('C:\\Projects\\iBLOC\\encephalon\\target\\a2ui-proof\\shadow.key', 'utf8').trim();
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+await context.addInitScript(([key]) => {
+  localStorage.setItem('shadow-encephalon-store', JSON.stringify({ state: { connection: { baseUrl: '', apiKey: key, userConfigured: false } }, version: 3 }));
+}, [SHADOW_KEY]);
+const page = await context.newPage();
+const reqs = [];
+page.on('request', (r) => { const u = r.url(); if (!u.includes('127.0.0.1:5173/@') && !u.includes('/@vite') && !u.includes('/src/') && !u.includes('/node_modules/')) reqs.push(r.method() + ' ' + u); });
+page.on('response', async (r) => { const u = r.url(); if (u.includes('60101') || u.includes('60091')) { let ct = r.headers()['content-type']; reqs.push('  -> ' + r.status() + ' ' + ct + ' ' + u); } });
+await page.goto('http://127.0.0.1:5173/chat', { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(10000);
+console.log('REQS:');
+for (const l of reqs.slice(0, 60)) console.log(' ', l);
+console.log('LS store:', await page.evaluate(() => localStorage.getItem('shadow-encephalon-store')));
+await browser.close();

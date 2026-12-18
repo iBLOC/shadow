@@ -1,0 +1,23 @@
+fix(mobile): 手机上的 VAD 初始化失败 —— 先分清「模型没装」与「大脑没起来」，前者自己把它下下来
+
+根因（真机取到，不是猜的）：Redmi（ee6b4832／arm64）上 App **一个本地模型都没装**
+⇒ ⇒ 大脑那枚 silero-vad 登记不上 ⇒ ⇒ 陪伴模式的端点判定那一跳直接回错 ⇒ ⇒ 界面写
+「VAD 那一面打不通：CompanionVadException: …」。而「引擎在不在二进制里」与「那枚模型
+在不在盘上」是两件事：APK 里确实有 libsherpa-onnx-c-api.so（4.26 MB），缺的只是那
+1.7 MB 权重。
+
+修法：
+① 失败先分类（modelNotRegistered／provisioning／unreachable／rejected／decodeFailed）
+   —— 「模型没装」能自愈（把它下下来），「大脑没起来」重试只是白等 ⇒ ⇒ 不许压成同一句；
+② 自愈层 CompanionVadAutoProbe：撞上「没装」⇒ ⇒ 后台走产品链把那枚模型下下来 ⇒ ⇒ 下好了
+   **重问一次** ⇒ ⇒ 新装手机第一次进陪伴模式不用用户自己去设置页找；
+③ 界面那一格按病因**说人话**，不再把原始异常怼到用户脸上；
+④ VAD 状态那一行会自己收走（下载完了不挂着「正在下载…」，但**别的**失败不许被顺手抹掉）。
+
+判据：test/unit/companion_vad_autoprovision_test.dart 10 条（分类 2 ＋ 自愈 3 ＋ 备货器 5）；
+存量 companion_loop_test.dart 14 条零回归；flutter analyze（本刀 4 文件）零 issue；
+flutter gen-l10n EXIT=0；父仓 check-i18n-key-completeness EXIT=0。
+
+本笔＝把 2026-12-16 那一刀在主检出的在飞面**正式落成提交**（逐路径 add；别的会话的
+在飞面——父仓根 AGENTS.md 与 .scratch/ 一律未进暂存区）。真机级读数见移动端台账那一刀。
+未改任何版本号、未改 API 契约。

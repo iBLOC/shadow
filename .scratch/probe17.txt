@@ -1,0 +1,228 @@
+
+=== 1. shadow MASTER version of shadow-desktop/mirage-probe/Cargo.toml ===
+   [package]
+   name = "mirage-probe"
+   version = "0.0.1"
+   edition = "2021"
+   description = "桌面端数字人核心层的承载级探针：真 VRM 真跑（帧指纹 ＋ 字节差）"
+   
+   # ⚠️ **独立 workspace** —— 这个探针夹在 shadow-desktop 目录里
+   #    ⇒ ⇒ 不许被桌面端 src-tauri 那个 workspace 吸进去
+   #    ⇒ ⇒ 空表就是「我自己的根」。
+   [workspace]
+   
+   [[bin]]
+   name = "mirage-probe"
+   path = "src/main.rs"
+   
+   [dependencies]
+   # ⚠️ **path 指向 mirage 的在飞工作树**（feat-desktop-host-wire-20261216）
+   #    —— 理由有两条，都不是图省事：
+   #    ① 那一支带着**渲染线程停机修复**（Drop 里断通道 ＋ 等线程退出）
+   #       ⇒ ⇒ 探针跑的就是**修好之后**的库；
+   #    ② 桌面端 Cargo.toml 用的是 **canonical** 路径（../../../../../mirage/crates/…）
+   #       ⇒ ⇒ 改 master 之后，Bevy 那份产物要**整树重编**（本机磁盘不够）
+   #       ⇒ ⇒ 探针用**工作树**的 crate ＋ 复用工作树 target 里的 Bevy 产物。
+   #    ⇒ ⇒ **合线后**：桌面端那条 canonical 路径不动（那是合线顺序的要求），
+   #       探针这一行可以改成 canonical 复用同一套读数。
+   mirage-core = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-core" }
+   mirage-embed = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-embed", features = ["vrm"] }
+   mirage-render = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-render", features = ["vrm"] }
+   # 桌面端核心层用到的那几个：serde（类型可序列化）／thiserror（错误族）／tracing（两行日志）。
+   serde = { version = "1", features = ["derive"] }
+   serde_json = "1"
+   thiserror = "1"
+   tracing = "0.1"
+   # 帧落成 PNG —— 人眼能看一眼「画面真的变了」。
+   image = { version = "0.25", default-features = false, features = ["png"] }
+   
+   # ⚠️ **profile 必须与 mirage 工作树逐字同档**（lto ＋ codegen-units）
+   #    —— cargo 1.100 的新布局把产物按 **metadata hash** 放在
+   #    target/release/build/<pkg>/<hash>/out/ ⇒ ⇒ profile 一差 ⇒ hash 就变
+   #    ⇒ ⇒ Bevy 那 10 GB 产物**一个都用不上** ⇒ ⇒ 整树重编（本机磁盘不够）。
+   #    ⇒ ⇒ 这里抄 mirage 仓根 Cargo.toml 的那一段。
+   [profile.release]
+   lto = "thin"
+   codegen-units = 1
+   
+=== 2. any TRACKED file in shadow master referencing .worktrees paths ===
+   master:benchmark/reports-neuron-android/20261207-rust-rerun-v4/run.json:48:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data",
+   master:benchmark/reports-neuron-android/20261207-rust-rerun-v4/run.json:53:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron",
+   master:benchmark/reports-neuron-android/20261207-rust-rerun-v5/run.json:48:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data",
+   master:benchmark/reports-neuron-android/20261207-rust-rerun-v6/run.json:48:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data",
+   master:benchmark/reports-neuron-android/20261207-rust-rerun/run.json:48:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data",
+   master:benchmark/reports-neuron-android/20261207-rust-rerun/run.json:53:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v10/neuron-android-report.json:19:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json"
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v10/run.json:9:  "suite_path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-e2e.json",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v10/run.json:48:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v10/run.json:58:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v11/neuron-android-report.json:19:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json"
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v11/run.json:9:  "suite_path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-e2e.json",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v11/run.json:48:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v11/run.json:58:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v12/neuron-android-report.json:19:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json"
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v12/run.json:9:  "suite_path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-e2e.json",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v12/run.json:48:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v12/run.json:58:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v7/neuron-android-report.json:19:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json"
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v7/run.json:9:  "suite_path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-e2e.json",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v7/run.json:48:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v7/run.json:58:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v8/neuron-android-report.json:19:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json"
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v8/run.json:9:  "suite_path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-e2e.json",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v8/run.json:48:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v8/run.json:58:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v9/neuron-android-report.json:19:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json"
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v9/run.json:9:  "suite_path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-e2e.json",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v9/run.json:48:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data",
+   master:benchmark/reports-neuron-android/20261208-mnn-rerun-v9/run.json:58:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json",
+   master:benchmark/reports-neuron-android/_dryrun/run.json:48:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data",
+   master:benchmark/reports-neuron-android/_dryrun/run.json:53:    "repo": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron",
+   master:benchmark/src/neuron_android_bridge.rs:310:/// ⚠️ 为什么要规范化：跑测常在 `.worktrees/` 下的 junction 里跑（兄弟仓是指过去的）
+   master:benchmark/src/neuron_android_bridge.rs:311:///    ⇒ ⇒ 不解析就落 `..\\.worktrees\\neuron` 这种**指向别的仓的假路径**
+   master:benchmark/suites/neuron-unified-table.json:22:    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261208-bc66d014\\benchmark/suites/neuron-android-matrix.json",
+   master:benchmark/suites/neuron-unified-table.json:5200:        "读数出处：run mage-vl（C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261208-a2378122\\benchmark\\reports-neuron-android\\mage-vl）",
+   master:benchmark/suites/neuron-unified-table.json:5258:        "读数出处：run mage-vl-cpu（C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261208-a2378122\\benchmark\\reports-neuron-windows\\mage-vl-cpu）",
+   master:benchmark/suites/neuron-unified-table.json:5391:        "读数出处：run mage-vl-gpu（C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261208-a2378122\\benchmark\\reports-neuron-windows\\mage-vl-gpu）",
+   master:benchmark/suites/neuron-unified-table.json:7732:        "读数出处：run 20261207-rust-rerun-v6（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261207-rust-rerun-v6）",
+   master:benchmark/suites/neuron-unified-table.json:8093:        "读数出处：run 20261207-rust-rerun-v6（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261207-rust-rerun-v6）",
+   master:benchmark/suites/neuron-unified-table.json:13895:        "读数出处：run 20261207-rust-rerun-v6（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261207-rust-rerun-v6）",
+   master:benchmark/suites/neuron-unified-table.json:14714:        "读数出处：run 20261207-rust-rerun-v6（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261207-rust-rerun-v6）",
+   master:benchmark/suites/neuron-unified-table.json:15075:        "读数出处：run 20261207-rust-rerun-v6（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261207-rust-rerun-v6）",
+   master:benchmark/suites/neuron-unified-table.json:15436:        "读数出处：run 20261207-rust-rerun-v6（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261207-rust-rerun-v6）",
+   master:benchmark/suites/neuron-unified-table.json:15932:        "读数出处：run 20261208-mnn-rerun-v8（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261208-mnn-rerun-v8）",
+   master:benchmark/suites/neuron-unified-table.json:16143:        "读数出处：run 20261208-mnn-rerun-v8（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261208-mnn-rerun-v8）",
+   master:benchmark/suites/neuron-unified-table.json:16355:        "读数出处：run 20261208-mnn-rerun-v8（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261208-mnn-rerun-v8）",
+   master:benchmark/suites/neuron-unified-table.json:16567:        "读数出处：run 20261208-mnn-rerun-v8（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261208-mnn-rerun-v8）",
+   master:benchmark/suites/neuron-unified-table.json:16776:        "读数出处：run 20261207-rust-rerun-v6（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261207-rust-rerun-v6）",
+   master:benchmark/suites/neuron-unified-table.json:17137:        "读数出处：run 20261207-rust-rerun-v6（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261207-rust-rerun-v6）",
+   master:benchmark/suites/neuron-unified-table.json:17956:        "读数出处：run 20261207-rust-rerun-v6（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261207-rust-rerun-v6）",
+   master:benchmark/suites/neuron-unified-table.json:18317:        "读数出处：run 20261207-rust-rerun-v6（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261207-rust-rerun-v6）",
+   master:benchmark/suites/neuron-unified-table.json:18913:        "读数出处：run 20261207-rust-rerun-v6（C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261207-rust-rerun-v6）",
+   master:benchmark/suites/neuron-unified-table.json:26502:      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261207-rust-rerun-v6",
+   master:benchmark/suites/neuron-unified-table.json:26508:      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261208-evidence-mnn-tiers",
+   master:benchmark/suites/neuron-unified-table.json:26514:      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261208-mnn-rerun-v12",
+   master:benchmark/suites/neuron-unified-table.json:26520:      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\neuron\\docs\\benchmarks\\data\\android\\20261208-mnn-rerun-v8",
+   master:benchmark/suites/neuron-unified-table.json:26526:      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261208-a2378122\\benchmark\\reports-neuron-windows\\mage-vl-cpu",
+   master:benchmark/suites/neuron-unified-table.json:26532:      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261208-a2378122\\benchmark\\reports-neuron-windows\\mage-vl-gpu",
+   master:benchmark/suites/neuron-unified-table.json:26538:      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261208-a2378122\\benchmark\\reports-neuron-android\\mage-vl",
+   master:captures/desktop-menu-native/launch-built.ps1:2:$tauri = 'C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-menu-native-20261216\shadow-desktop\src-tauri\target'
+   master:captures/desktop-menu-native/launch-built.ps1:7:$res = 'C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-menu-native-20261216\shadow-desktop\src-tauri\resources'
+   master:scripts/check-family-version-align.mjs:281: *    （`shadow/.worktrees/<分支>/scripts/`）⇒ ⇒ 那样会算成
+   master:scripts/check-family-version-align.mjs:282: *    `shadow/.worktrees` ⇒ ⇒ **家族根就找错了** ⇒ ⇒ 全部仓都「不在位」。
+   master:scripts/check-family-version-align.mjs:1532:  const wtMeta = join(hippo, '.git', 'worktrees');
+   master:scripts/check-neuron-accel-chain.mjs:72://   ⇒ ⇒ 工作树旁边正好躺着 **.worktrees/neuron**（兄弟会话留下的**副本**）
+   master:scripts/lib/accel-family.mjs:10: * 工作树旁边正好躺着 **.worktrees/neuron**（兄弟会话留下的**副本**）⇒ ⇒
+   master:scripts/lib/accel-family.mjs:132:  T('② isAncestorOrSelf：祖先对后代＝真', isAncestorOrSelf('/w/shadow', '/w/shadow/.worktrees/wt'));
+   master:scripts/lib/accel-family.mjs:134:    !isAncestorOrSelf('/w/shadow/.worktrees/wt', '/w/shadow'));
+   master:scripts/lib/accel-family.mjs:137:  // ③ **工作树布局** ⇒ ⇒ 候选里**不许**出现 .worktrees（那是副本窝）
+   master:scripts/lib/accel-family.mjs:138:  const wt = familyCandidates({ root: '/w/shadow/.worktrees/wt', shadowCheckout: '/w/shadow' });
+   master:scripts/lib/accel-family.mjs:140:  T('③ 工作树布局：候选**不含** .worktrees 目录',
+   master:scripts/lib/accel-family.mjs:141:    !wt.some((c) => String(c.path).includes('.worktrees')), JSON.stringify(wt.map((c) => c.path)));
+   master:scripts/lib/accel-family.mjs:169:    desktopPlan({ root: '/w/shadow/.worktrees/wt', familyRoot: '/w' }) === 'mirror');
+   master:scripts/lib/accel-family.mjs:171:    desktopPlan({ root: '/w/shadow/.worktrees/wt', familyRoot: null }) === 'unavailable');
+   master:scripts/lib/endbrain-residue-registry.mjs:76:// ⚠️ **`.worktrees` 必须排除**（2026-12-15 补）：隔离工作树就住在本仓的
+   master:scripts/lib/endbrain-residue-registry.mjs:77://   `.worktrees/` 下面 ⇒ ⇒ 文档面那族**从仓根走** ⇒ ⇒ 不排它 ⇒ ⇒
+   master:scripts/lib/endbrain-residue-registry.mjs:79:export const EXCLUDE_DIRS = ['.git', '.worktrees', 'node_modules', 'target', 'dist', 'build', 'out', 'coverage', 'l10n_gen'];
+   master:scripts/lib/endbrain-residue.mjs:674:  // ⚠️ 三层：工作树在 <仓>/.worktrees/<名字> ⇒ ⇒ 家族根在三层之外
+   master:scripts/openui-parity/official-dump.mjs:27:  // ⚠️ **兄弟 worktree 在「主检出」的 .worktrees 下** —— 本仓自己是主检出的
+   master:scripts/openui-parity/official-dump.mjs:28:  // 一个 worktree ⇒ ⇒ dirname(repoRoot) 才是主检出的 .worktrees ⇒ ⇒ 两边都找。
+   master:scripts/openui-parity/official-dump.mjs:30:    join(repoRoot, '.worktrees'),
+   master:scripts/openui-parity/official-dump.mjs:31:    // ⚠️ 本仓自己就在主检出的 .worktrees 里 ⇒ ⇒ dirname(repoRoot) **就是**那个目录。
+   master:scripts/openui-parity/official-dump.mjs:34:  for (const worktrees of worktreeRoots) {
+   master:scripts/openui-parity/official-dump.mjs:35:    if (!existsSync(worktrees)) continue;
+   master:scripts/openui-parity/official-dump.mjs:36:    for (const name of readdirSync(worktrees)) {
+   master:scripts/openui-parity/official-dump.mjs:37:      candidates.push(join(worktrees, name, 'shadow-desktop', 'node_modules'));
+   master:shadow-desktop/mirage-probe/Cargo.toml:26:mirage-core = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-core" }
+   master:shadow-desktop/mirage-probe/Cargo.toml:27:mirage-embed = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-embed", features = ["vrm"] }
+   master:shadow-desktop/mirage-probe/Cargo.toml:28:mirage-render = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-render", features = ["vrm"] }
+   master:shadow-desktop/mirage-probe/run-probe.ps1:3:  [string]$MirageWorktree = 'C:\Projects\iBLOC\mirage\.worktrees\feat-desktop-host-wire-20261216',
+   master:shadow-desktop/src-tauri/Cargo.toml:248:# `C:/Projects/iBLOC/synapse`）⇒ ⇒ 若这里走 `.worktrees/synapse` 那个 Junction
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:16:    worktrees: Arc<Mutex<HashMap<String, WorktreeInfo>>>,
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:30:        let worktree_path = format!("{}/.shadow/worktrees/task-{}", repo_path, task_id);
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:65:        let mut worktrees = self.worktrees.lock().await;
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:66:        worktrees.insert(task_id.to_string(), info.clone());
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:72:        let worktrees = self.worktrees.lock().await;
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:73:        let info = worktrees.get(task_id).ok_or("Worktree not found")?;
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:85:        drop(worktrees);
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:87:        let mut worktrees = self.worktrees.lock().await;
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:88:        worktrees.remove(task_id);
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:94:        let worktrees = self.worktrees.lock().await;
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:95:        worktrees.get(task_id).cloned()
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:100:        let worktrees = self.worktrees.lock().await;
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:101:        worktrees.values().cloned().collect()
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:108:            worktrees: Arc::new(Mutex::new(HashMap::new())),
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:135:            path: "/repo/.shadow/worktrees/task-456".to_string(),
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:141:        assert!(json.contains("/repo/.shadow/worktrees/task-456"));
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:150:        let worktrees = manager.list().await;
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:151:        assert!(worktrees.is_empty());
+   master:shadow-desktop/src-tauri/src/worktree_manager.rs:164:        assert!(manager.worktrees.try_lock().is_ok());
+=== 3. main checkout mirage-probe/Cargo.toml (in-flight version) ===
+   [package]
+   name = "mirage-probe"
+   version = "0.0.1"
+   edition = "2021"
+   description = "桌面端数字人核心层的承载级探针：真 VRM 真跑（帧指纹 ＋ 字节差）"
+   
+   # ⚠️ **独立 workspace** —— 这个探针夹在 shadow-desktop 目录里
+   #    ⇒ ⇒ 不许被桌面端 src-tauri 那个 workspace 吸进去
+   #    ⇒ ⇒ 空表就是「我自己的根」。
+   [workspace]
+   
+   [[bin]]
+   name = "mirage-probe"
+   path = "src/main.rs"
+   
+   [dependencies]
+   # ⚠️ **path 指向 mirage 的在飞工作树**（feat-desktop-host-wire-20261216）
+   #    —— 理由有两条，都不是图省事：
+   #    ① 那一支带着**渲染线程停机修复**（Drop 里断通道 ＋ 等线程退出）
+   #       ⇒ ⇒ 探针跑的就是**修好之后**的库；
+   #    ② 桌面端 Cargo.toml 用的是 **canonical** 路径（../../../../../mirage/crates/…）
+   #       ⇒ ⇒ 改 master 之后，Bevy 那份产物要**整树重编**（本机磁盘不够）
+   #       ⇒ ⇒ 探针用**工作树**的 crate ＋ 复用工作树 target 里的 Bevy 产物。
+   #    ⇒ ⇒ **合线后**：桌面端那条 canonical 路径不动（那是合线顺序的要求），
+   #       探针这一行可以改成 canonical 复用同一套读数。
+   mirage-core = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-core" }
+   mirage-embed = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-embed", features = ["vrm"] }
+   mirage-render = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-render", features = ["vrm"] }
+   # 桌面端核心层用到的那几个：serde（类型可序列化）／thiserror（错误族）／tracing（两行日志）。
+   serde = { version = "1", features = ["derive"] }
+   serde_json = "1"
+   thiserror = "1"
+   tracing = "0.1"
+   # 帧落成 PNG —— 人眼能看一眼「画面真的变了」。
+   image = { version = "0.25", default-features = false, features = ["png"] }
+   
+   # ⚠️ **profile 必须与 mirage 工作树逐字同档**（lto ＋ codegen-units）
+   #    —— cargo 1.100 的新布局把产物按 **metadata hash** 放在
+   #    target/release/build/<pkg>/<hash>/out/ ⇒ ⇒ profile 一差 ⇒ hash 就变
+   #    ⇒ ⇒ Bevy 那 10 GB 产物**一个都用不上** ⇒ ⇒ 整树重编（本机磁盘不够）。
+   #    ⇒ ⇒ 这里抄 mirage 仓根 Cargo.toml 的那一段。
+   [profile.release]
+   lto = "thin"
+   codegen-units = 1
+   
+=== 4. does anything reference feat-desktop-host-wire? ===
+   master:shadow-desktop/AGENTS.md:52:④ **⚠️ 仍然欠着的** —— ❶ **GUI 级** —— 真 Tauri 窗口里点开那张脸 ⇒ ⇒ **看见**数字人 ⇒ ⇒ 驱骨／播动作**看得见**。❷ **桌面端整包编译级**（`cargo check -p shadow-desktop`）—— 需要 Bevy ＋ `encephalon`／`neuron` 全树 ⇒ ⇒ 本刀**没跑**，**不冒充绿**。❸ **模型随包走** —— 这一刀**不动打包流程** ⇒ ⇒ 出包后模型得由 `tauri.conf.json` 的 `bundle.resources` 带（或放 exe 同级 `models/`）⇒ ⇒ 现在只有「开发期从源码仓取」与 `SHADOW_MIRAGE_VRM` 两条能用 ⇒ ⇒ 两条都落空 ⇒ ⇒ **明确失败** ⇒ ⇒ 前端退回 2D 脸。❹ **全屏档的零拷贝帧** —— 每帧一次 IPC（JSON 约 0.9 MB/帧）只够**小窗档**。❺ **合线顺序** —— mirage 那一侧（vrm 档产物 ＋ 「渲染线程停机才准卸载」那个修复）**未合 master、未推远端** ⇒ ⇒ **mirage 先落**，本仓这一侧再落（path 依赖指着 mirage 仓那三个 crate）。❻ **探针的 mirage path 指着工作树** —— 探针 `Cargo.toml` 里那三个 path 指 `mirage/.worktrees/feat-desktop-host-wire-20261216/...`（为了复用 Bevy 产物 ＋ 那一支带线程停机修复）⇒ ⇒ **合线后**改成 canonical 路径即可复用同一套读数。❼ **本仓未推远端**；⚠️ 台账条目**与代码同命** ⇒ ⇒ 合线时**连条目一起搬**。
+   master:shadow-desktop/mirage-probe/Cargo.toml:17:# ⚠️ **path 指向 mirage 的在飞工作树**（feat-desktop-host-wire-20261216）
+   master:shadow-desktop/mirage-probe/Cargo.toml:26:mirage-core = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-core" }
+   master:shadow-desktop/mirage-probe/Cargo.toml:27:mirage-embed = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-embed", features = ["vrm"] }
+   master:shadow-desktop/mirage-probe/Cargo.toml:28:mirage-render = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-render", features = ["vrm"] }
+   master:shadow-desktop/mirage-probe/run-probe.ps1:3:  [string]$MirageWorktree = 'C:\Projects\iBLOC\mirage\.worktrees\feat-desktop-host-wire-20261216',
+=== 5. mirage natural-motion worktree mtime (in-flight?) ===
+   12/18/2026 02:24:35 MANIFEST.sha256
+   12/18/2026 02:24:32 mirage_jni_sample.o
+   12/18/2026 02:24:32 abi_min_host
+   12/18/2026 02:24:32 libmirage_embed.so
+   now = 12/18/2026 09:41:14
+=== 6. shadow feat-natural-motion-host worktree mtime ===
+   12/18/2026 08:33:47 Cargo.toml
+   12/18/2026 02:26:14 AGENTS.md
+   12/18/2026 01:52:01 Cargo.lock
+   12/18/2026 01:20:07 check-mirage-desktop.mjs
+=== 7. build-release-master shadow-mobile contents ===
+=== 8. mirage host-wire worktree: what does mirage-probe depend on ===
+   host-wire exists=False
+=== 9. free space (same cmd) ===
+   Free=798772011008

@@ -1,0 +1,81 @@
+
+=== 1. verify-r6 agent-memory-benchmark: data/outputs vs REAL repo ===
+   real repo exists=True
+   REAL/data entries=7 -> beam,lifebench,locomo,longmemeval,personamem
+   REAL/outputs entries=7 -> beam,lifebench,locomo,longmemeval,personamem
+   clone .git is real dir=True
+=== 2. feat-mobile-openui build/ contents ===
+   app
+   camera_android_camerax
+   cb8d3164cd49c65a01e2b9cc81f4f0c2
+   connectivity_plus
+   f05bfb3d5907fd0115f5797e28554b94
+   file_picker
+   file_selector_android
+   firebase_ai
+   firebase_app_check
+   firebase_auth
+   firebase_core
+   flutter_blue_plus_android
+   flutter_foreground_task
+   flutter_plugin_android_lifecycle
+   image_picker_android
+   integration_test
+   jni
+   jni_flutter
+   native_assets
+   permission_handler_android
+   record_android
+   reports
+   shared_preferences_android
+   speech_to_text
+   sqflite_android
+   test_cache
+   unit_test_assets
+   url_launcher_android
+   usb_serial
+   vad
+   video_player_android
+   webview_flutter_android
+   .last_build_id
+   251733b308a8fb9bcf2c518854f5939b.cache.dill.track.dill
+   APK count=2
+     \app\outputs\apk\debug\app-debug.apk  97.7MB
+     \app\outputs\flutter-apk\app-debug.apk  97.7MB
+=== 3. merge-inventory obj/obj2/siblinggate content types ===
+   -- C:\Projects\iBLOC\.local\merge-inventory-20261217\obj
+      ae7f6e8bd97438bd110ab0cdd87de3144e94f8 0MB
+      507b0dcd898f002231d27497190c13022aae53 0.01MB
+      c405de8a6322f86929c544fd61dbbfabe874bf 0.01MB
+      a2982072b74959afe9e3366460a173aa067a19 0MB
+   -- C:\Projects\iBLOC\.local\merge-inventory-20261217\obj2
+      ae7f6e8bd97438bd110ab0cdd87de3144e94f8 0MB
+      507b0dcd898f002231d27497190c13022aae53 0.01MB
+      c405de8a6322f86929c544fd61dbbfabe874bf 0.01MB
+      a2982072b74959afe9e3366460a173aa067a19 0MB
+   -- C:\Projects\iBLOC\.local\merge-inventory-20261217\siblinggate
+      config 0MB
+      description 0MB
+      FETCH_HEAD 0MB
+      HEAD 0MB
+=== 4. mirage target reality check: any target dir with >20GB anywhere named target under iBLOC ===
+   C:\Projects\iBLOC\.local\mirage-window-check-20261217\target link=
+   C:\Projects\iBLOC\encephalon\target link=
+   C:\Projects\iBLOC\mirage\target link=
+   C:\Projects\iBLOC\neuron\target link=
+   C:\Projects\iBLOC\shadow\benchmark\target link=
+=== 5. mirage main target size + live? ===
+   mirage\target newest=12/18/2026 08:32:40
+=== 6. brain-live exes: are they copies of repo build outputs? ===
+   repo target has server exe? 1
+=== 7. stray .obj ===
+   
+   Length LastWriteTime
+   ------ -------------
+336998400 2026/11/9 12:24:52
+
+
+=== 8. mirage-window-check exe vs evidence files ===
+   PNG=12 JSON=8 log=47 md=3
+=== 9. free space ===
+   Free=766818500608

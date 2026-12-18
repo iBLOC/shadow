@@ -1,0 +1,133 @@
+=== NOW 2026-12-18T09:43:45.6858551+08:00 C_FREE=797982011392
+=== WT DIR LISTINGS ===
+-- C:\Projects\iBLOC\shadow\.worktrees
+DIR|amygdala|junction=True|children=0
+DIR|baseline-companion-20261217|junction=False|children=25
+DIR|baseline-master-20261216|junction=False|children=1
+DIR|baseline-menu-master-20261217|junction=False|children=25
+DIR|baseline-premerge-20261213|junction=False|children=1
+DIR|bench-rust-data|junction=False|children=24
+DIR|build-apk-master-20261217|junction=False|children=25
+DIR|build-desktop-astryx-20261216|junction=False|children=26
+DIR|build-desktop-nsis|junction=False|children=25
+DIR|build-installers-20261215|junction=False|children=26
+DIR|build-mobile-test-20261212|junction=False|children=26
+DIR|build-release-0.0.1-20261213|junction=False|children=24
+DIR|build-release-master-20261217|junction=False|children=25
+DIR|camera-baseline-20261217|junction=False|children=26
+DIR|camera-fullbleed-20261217|junction=False|children=27
+DIR|ci-mirage-checkout-20261216|junction=False|children=26
+DIR|companion-audio-feed-20261217|junction=False|children=26
+DIR|diencephalon|junction=True|children=0
+DIR|encephalon|junction=True|children=0
+DIR|endbrain-family-20261216|junction=False|children=25
+DIR|endbrain-family-gate-20261216|junction=False|children=25
+DIR|engine-readiness-tier-20261213|junction=False|children=1
+DIR|feat-android-apk-20261216|junction=False|children=26
+DIR|feat-assistant-20261209|junction=False|children=23
+DIR|feat-auto-20261214-95b9d4b1|junction=False|children=25
+DIR|feat-auto-20261214-befaf470|junction=False|children=26
+DIR|feat-auto-20261215-12db82b8|junction=False|children=26
+DIR|feat-auto-20261215-c22b6927|junction=False|children=25
+DIR|feat-auto-20261216-3cada399|junction=False|children=25
+DIR|feat-auto-20261216-785ee37b|junction=False|children=37
+DIR|feat-auto-20261216-97eb63fd|junction=False|children=25
+DIR|feat-auto-20261216-cb17bd38|junction=False|children=26
+DIR|feat-auto-20261217-43208410|junction=False|children=27
+DIR|feat-auto-20261217-9b4b19f9|junction=False|children=26
+DIR|feat-auto-20261217-ddbe8c7e|junction=False|children=25
+DIR|feat-auto-20261217-ea7282a9|junction=False|children=25
+DIR|feat-brain-endpoint-fix-20261215|junction=False|children=1
+DIR|feat-desktop-menu-native-20261216|junction=False|children=25
+DIR|feat-desktop-menu-overlay-20261215|junction=False|children=26
+DIR|feat-desktop-mirage-wire-20261216|junction=False|children=26
+DIR|feat-endbrain-residue-20261216|junction=False|children=26
+DIR|feat-ledger-drafts-20261211|junction=False|children=25
+DIR|feat-mobile-brain-transport-20261216|junction=False|children=25
+DIR|feat-mobile-openui-20261210|junction=False|children=24
+DIR|feat-natural-motion-host-20261218|junction=False|children=26
+DIR|fix-api-contract-live-20261214|junction=False|children=25
+DIR|fix-menu-width-20261217|junction=False|children=25
+DIR|fix-mirage-probe-paths-20261218|junction=False|children=25
+DIR|fix-nsis-packaging-20261214|junction=False|children=25
+DIR|gate-tally-20261217|junction=False|children=26
+DIR|hippocampus|junction=True|children=0
+DIR|image-context-20261217|junction=False|children=25
+DIR|image-context-desktop-20261217|junction=False|children=25
+DIR|kws-apk-20261209|junction=False|children=23
+DIR|lan-shared-auth-20261213|junction=False|children=1
+DIR|menu-redesign-20261217|junction=False|children=25
+DIR|merge-master-20261216|junction=False|children=29
+DIR|merge-mobile-official-signing-20261216|junction=False|children=25
+DIR|neuron|junction=True|children=0
+DIR|occipital|junction=True|children=0
+DIR|openui-lang-20261217|junction=False|children=27
+DIR|openui-tts-20261217|junction=False|children=26
+DIR|parietal|junction=True|children=0
+DIR|prefrontal|junction=True|children=0
+DIR|synapse|junction=True|children=0
+DIR|temporal|junction=True|children=0
+DIR|visual-pull-20261217|junction=False|children=26
+DIR|wip-inflight-legacy-residue-20261217|junction=False|children=25
+DIR|ziti-rust|junction=True|children=0
+-- C:\Projects\iBLOC\mirage\.worktrees
+DIR|feat-abi-motion-pose-20261216|junction=False|children=10
+DIR|feat-desktop-host-wire-20261216|junction=False|children=10
+DIR|feat-host-artifact-20261216|junction=False|children=10
+DIR|feat-motion-format-20261215|junction=False|children=10
+DIR|feat-natural-motion-20261218|junction=False|children=10
+-- C:\Projects\iBLOC\neuron\.worktrees
+DIR|endbrain-residue-20261216|junction=False|children=25
+DIR|feat-lowvram-h3-design-20261214|junction=False|children=27
+DIR|feat-model-store|junction=False|children=1
+DIR|feat-music-probe-20261211|junction=False|children=1
+DIR|feat-skeleton-20261211|junction=False|children=21
+DIR|shadow|junction=True|children=0
+DIR|synapse|junction=True|children=0
+DIR|wevisone-vl-smoke-20261213|junction=False|children=25
+=== CANDIDATE SIZES ===
+SZ|C:\Projects\iBLOC\shadow\.worktrees\build-release-0.0.1-20261213|505266774|mtime=2026-12-13 11:47:19
+SZ|C:\Projects\iBLOC\shadow\.worktrees\ci-mirage-checkout-20261216|96352724|mtime=2026-12-17 00:10:30
+SZ|C:\Projects\iBLOC\shadow\.worktrees\endbrain-family-gate-20261216|96341114|mtime=2026-12-16 22:23:22
+SZ|C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261214-befaf470|95554293|mtime=2026-12-17 13:31:28
+SZ|C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261216-3cada399|151365167|mtime=2026-12-16 22:13:07
+SZ|C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261216-97eb63fd|95463088|mtime=2026-12-16 00:07:19
+SZ|C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261216-cb17bd38|97269721|mtime=2026-12-16 00:14:03
+SZ|C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261217-9b4b19f9|96758680|mtime=2026-12-17 18:27:59
+SZ|C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261217-ddbe8c7e|97729779|mtime=2026-12-17 18:51:53
+SZ|C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-menu-native-20261216|151196197|mtime=2026-12-16 21:06:13
+SZ|C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-menu-overlay-20261215|143180627|mtime=2026-12-15 16:35:53
+SZ|C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-mirage-wire-20261216|152101137|mtime=2026-12-16 22:28:32
+SZ|C:\Projects\iBLOC\shadow\.worktrees\feat-endbrain-residue-20261216|95591864|mtime=2026-12-16 19:35:25
+SZ|C:\Projects\iBLOC\shadow\.worktrees\gate-tally-20261217|96758672|mtime=2026-12-17 00:33:30
+SZ|C:\Projects\iBLOC\shadow\.worktrees\image-context-desktop-20261217|20750029418|mtime=2026-12-17 13:37:34
+SZ|C:\Projects\iBLOC\shadow\.worktrees\menu-redesign-20261217|97600568|mtime=2026-12-17 15:37:41
+SZ|C:\Projects\iBLOC\shadow\.worktrees\merge-master-20261216|118278771|mtime=2026-12-16 18:54:51
+SZ|C:\Projects\iBLOC\shadow\.worktrees\visual-pull-20261217|96944452|mtime=2026-12-17 13:27:16
+SZ|C:\Projects\iBLOC\neuron\.worktrees\endbrain-residue-20261216|27401719|mtime=2026-12-16 20:48:27
+SZ|C:\Projects\iBLOC\neuron-head-20261217|27405756|mtime=2026-12-17 19:45:58
+SZ|C:\Projects\iBLOC\shadow\.worktrees\feat-mobile-openui-20260710|-1|mtime=-
+SZ|C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20260717|-1|mtime=-
+SZ|C:\Projects\iBLOC\shadow\.worktrees\feat-natural-motion-host-20261218|13992025675|mtime=2026-12-18 01:52:01
+SZ|C:\Projects\iBLOC\shadow\.worktrees\camera-fullbleed-20261217|3498978698|mtime=2026-12-17 10:20:59
+SZ|C:\Projects\iBLOC\shadow\.worktrees\build-release-master-20261217|2749094717|mtime=2026-12-17 18:46:32
+SZ|C:\Projects\iBLOC\shadow\.worktrees\fix-mirage-probe-paths-20261218|162478625|mtime=2026-12-18 09:41:47
+=== TARGET DIRS ===
+TG|C:\Projects\iBLOC\shadow\.worktrees\image-context-desktop-20261217\shadow-desktop\src-tauri\target|20581084972|mtime=2026-12-17 14:31:57
+TG|C:\Projects\iBLOC\shadow\.worktrees\build-release-master-20261217\shadow-desktop\src-tauri\target|1182623123|mtime=2026-12-17 18:50:39
+TG|C:\Projects\iBLOC\shadow\.worktrees\camera-fullbleed-20261217\shadow-mobile\build|3115000781|mtime=2026-12-17 10:08:53
+TG|C:\Projects\iBLOC\shadow\.worktrees\feat-mobile-openui-20260710\shadow-mobile\build|-1|mtime=-
+TG|C:\Projects\iBLOC\shadow\.worktrees\feat-mobile-openui-20261210\shadow-mobile\build|1868950031|mtime=2026-12-10 20:26:17
+TG|C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214\.target-lowvram|4159366711|mtime=2026-12-14 00:44:40
+TG|C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214\.target-lowvram-nofeat|1094646803|mtime=2026-12-14 00:38:35
+TG|C:\Projects\iBLOC\shadow\.local\armv7-probe-target|728785599|mtime=2026-12-15 14:28:43
+TG|C:\Projects\iBLOC\shadow\.local\openssl-repro-target|32156161|mtime=2026-12-15 14:28:57
+TG|C:\Projects\iBLOC\shadow\benchmark\target|2123346146|mtime=2026-12-17 16:58:41
+TG|C:\Projects\iBLOC\shadow\shadow-mobile\build|8304225950|mtime=2026-12-17 18:35:00
+TG|C:\Projects\iBLOC\shadow\shadow-mobile\.dart_tool|4875212988|mtime=2026-11-09 00:04:48
+TG|C:\Projects\iBLOC\neuron\target|14617966882|mtime=2026-12-17 19:57:27
+TG|C:\Projects\iBLOC\mirage\target|-1|mtime=-
+TG|C:\Projects\iBLOC\.tgt\nm-shadow|-1|mtime=-
+TG|C:\Projects\iBLOC\mirage\.worktrees\feat-motion-format-20261215\target|-1|mtime=-
+TG|C:\Projects\iBLOC\mirage\.worktrees\feat-abi-motion-pose-20261216\target|-1|mtime=-
+TG|C:\Projects\iBLOC\mirage\.worktrees\feat-host-artifact-20261216\target|-1|mtime=-

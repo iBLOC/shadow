@@ -181,6 +181,16 @@ jobs:
       # ⚠️ 能力面的凭据：每一处打这面的请求都带门认的凭据
       - name: agent-surface-credentials
         run: node scripts/run-gate-once.mjs scripts/check-agent-surface-credentials.mjs
+      # ⚠️ **release 构建别被 dev 插件绊倒**（2026-12-18 那一刀）—— 判「源码树里
+      #   那份插件注册表」里有没有 **dev 依赖**的插件（`integration_test` 就是）
+      #   ⇒ ⇒ 有的话 release 变体**编不出**那个类 ⇒ ⇒ **包出不来**。
+      # ⚠️ CI 上那个文件是**生成物**（不进仓）⇒ ⇒ 那一格是「判不了」⇒ ⇒
+      #   ⇒ 由 run-gate-once 转成「显眼但不阻断」⇒ ⇒ 不会因**无关原因**让 CI 变红。
+      - name: android-release-registrant
+        run: node scripts/run-gate-once.mjs scripts/check-android-release-registrant.mjs
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
+      - name: android-release-registrant (self-test)
+        run: node scripts/check-android-release-registrant.mjs --self-test
       # ⚠️ 后门：放行分支 / 字面量默认凭据 / 前端硬编码
       - name: auth-backdoors
         run: node scripts/run-gate-once.mjs scripts/check-auth-backdoors.mjs

@@ -1,0 +1,126 @@
+闸的治理闸：137 道闸 ｜ 已接进 CI：131 ｜ 本轮量了 137 道
+⚠ 闸「laya-prompt-baseline-parity」的自检退出码 2 ⇒ ⇒ 本机判不了（环境缺）⇒ ⇒ 不算纪律违规
+⚠ 闸「neuron-android-data」的自检退出码 2 ⇒ ⇒ 本机判不了（环境缺）⇒ ⇒ 不算纪律违规
+⚠ [存量债] [no-cannot-judge-exit] 闸「client-tools」没有退出码 2 的调用点 ⇒ ⇒ 分不开「源没读全」与「真有问题」
+❌ [no-self-test] 闸「asr-baseline-parity」没有 --self-test ⇒ ⇒ 它证明不了自己会红
+   规则：闸必须支持 --self-test ⇒ ⇒ 否则它证明不了自己会红
+❌ [no-reading-in-wired] 闸「asr-baseline-parity」的自检没印可数读数（N/N）⇒ ⇒ 读数不可比
+   规则：接进 CI 的闸，其自检必须印出可数读数（N/N）⇒ ⇒ 否则「读数不可比」
+❌ [no-reading-in-wired] 闸「baseline-families」的自检没印可数读数（N/N）⇒ ⇒ 读数不可比
+   规则：接进 CI 的闸，其自检必须印出可数读数（N/N）⇒ ⇒ 否则「读数不可比」
+❌ [no-self-test] 闸「device-embedding」没有 --self-test ⇒ ⇒ 它证明不了自己会红
+   规则：闸必须支持 --self-test ⇒ ⇒ 否则它证明不了自己会红
+❌ [not-wired-into-ci] 闸「device-embedding」没有接进 .github/workflows/ 下的任何一个 workflow ⇒ ⇒ 有闸但没人跑
+   规则：闸必须接进 .github/workflows/ 下的某个 workflow ⇒ ⇒ 否则「有闸但没人跑」
+❌ [no-self-test] 闸「device-rerank」没有 --self-test ⇒ ⇒ 它证明不了自己会红
+   规则：闸必须支持 --self-test ⇒ ⇒ 否则它证明不了自己会红
+❌ [not-wired-into-ci] 闸「device-rerank」没有接进 .github/workflows/ 下的任何一个 workflow ⇒ ⇒ 有闸但没人跑
+   规则：闸必须接进 .github/workflows/ 下的某个 workflow ⇒ ⇒ 否则「有闸但没人跑」
+❌ [no-self-test] 闸「embedding-baseline-parity」没有 --self-test ⇒ ⇒ 它证明不了自己会红
+   规则：闸必须支持 --self-test ⇒ ⇒ 否则它证明不了自己会红
+❌ [no-reading-in-wired] 闸「embedding-baseline-parity」的自检没印可数读数（N/N）⇒ ⇒ 读数不可比
+   规则：接进 CI 的闸，其自检必须印出可数读数（N/N）⇒ ⇒ 否则「读数不可比」
+❌ [no-self-test] 闸「gemma2-baseline-parity」没有 --self-test ⇒ ⇒ 它证明不了自己会红
+   规则：闸必须支持 --self-test ⇒ ⇒ 否则它证明不了自己会红
+❌ [no-reading-in-wired] 闸「gemma2-baseline-parity」的自检没印可数读数（N/N）⇒ ⇒ 读数不可比
+   规则：接进 CI 的闸，其自检必须印出可数读数（N/N）⇒ ⇒ 否则「读数不可比」
+❌ [not-wired-into-ci] 闸「language-vocabulary-cross-repo」没有接进 .github/workflows/ 下的任何一个 workflow ⇒ ⇒ 有闸但没人跑
+   规则：闸必须接进 .github/workflows/ 下的某个 workflow ⇒ ⇒ 否则「有闸但没人跑」
+❌ [no-self-test] 闸「laya-decision-baseline-parity」没有 --self-test ⇒ ⇒ 它证明不了自己会红
+   规则：闸必须支持 --self-test ⇒ ⇒ 否则它证明不了自己会红
+❌ [no-reading-in-wired] 闸「laya-decision-baseline-parity」的自检没印可数读数（N/N）⇒ ⇒ 读数不可比
+   规则：接进 CI 的闸，其自检必须印出可数读数（N/N）⇒ ⇒ 否则「读数不可比」
+❌ [no-self-test] 闸「laya-prompt-baseline-parity」没有 --self-test ⇒ ⇒ 它证明不了自己会红
+   规则：闸必须支持 --self-test ⇒ ⇒ 否则它证明不了自己会红
+❌ [not-wired-into-ci] 闸「legacy-mobile-migration」没有接进 .github/workflows/ 下的任何一个 workflow ⇒ ⇒ 有闸但没人跑
+   规则：闸必须接进 .github/workflows/ 下的某个 workflow ⇒ ⇒ 否则「有闸但没人跑」
+❌ [self-test-broken] 闸「memory-reset-surface」的 --self-test 退出码 1 ⇒ ⇒ 闸自己坏了
+   规则：闸的 --self-test 必须绿 ⇒ ⇒ 红了就是「闸自己坏了」
+❌ [not-wired-into-ci] 闸「mobile-logging-choke-point」没有接进 .github/workflows/ 下的任何一个 workflow ⇒ ⇒ 有闸但没人跑
+   规则：闸必须接进 .github/workflows/ 下的某个 workflow ⇒ ⇒ 否则「有闸但没人跑」
+❌ [no-self-test] 闸「moss-baseline-parity」没有 --self-test ⇒ ⇒ 它证明不了自己会红
+   规则：闸必须支持 --self-test ⇒ ⇒ 否则它证明不了自己会红
+❌ [no-reading-in-wired] 闸「moss-baseline-parity」的自检没印可数读数（N/N）⇒ ⇒ 读数不可比
+   规则：接进 CI 的闸，其自检必须印出可数读数（N/N）⇒ ⇒ 否则「读数不可比」
+❌ [self-test-broken] 闸「neuron-accel-chain」的 --self-test 退出码 1 ⇒ ⇒ 闸自己坏了
+   规则：闸的 --self-test 必须绿 ⇒ ⇒ 红了就是「闸自己坏了」
+❌ [no-self-test] 闸「neuron-android-data」没有 --self-test ⇒ ⇒ 它证明不了自己会红
+   规则：闸必须支持 --self-test ⇒ ⇒ 否则它证明不了自己会红
+❌ [no-self-test] 闸「neuron-android-report」没有 --self-test ⇒ ⇒ 它证明不了自己会红
+   规则：闸必须支持 --self-test ⇒ ⇒ 否则它证明不了自己会红
+❌ [not-wired-into-ci] 闸「neuron-android-report」没有接进 .github/workflows/ 下的任何一个 workflow ⇒ ⇒ 有闸但没人跑
+   规则：闸必须接进 .github/workflows/ 下的某个 workflow ⇒ ⇒ 否则「有闸但没人跑」
+❌ [no-reading-in-wired] 闸「openui-port-parity」的自检没印可数读数（N/N）⇒ ⇒ 读数不可比
+   规则：接进 CI 的闸，其自检必须印出可数读数（N/N）⇒ ⇒ 否则「读数不可比」
+❌ [no-reading-in-wired] 闸「probe-model-parity」的自检没印可数读数（N/N）⇒ ⇒ 读数不可比
+   规则：接进 CI 的闸，其自检必须印出可数读数（N/N）⇒ ⇒ 否则「读数不可比」
+❌ [no-reading-in-wired] 闸「python-residue」的自检没印可数读数（N/N）⇒ ⇒ 读数不可比
+   规则：接进 CI 的闸，其自检必须印出可数读数（N/N）⇒ ⇒ 否则「读数不可比」
+❌ [no-self-test] 闸「qwen3asr-baseline-parity」没有 --self-test ⇒ ⇒ 它证明不了自己会红
+   规则：闸必须支持 --self-test ⇒ ⇒ 否则它证明不了自己会红
+❌ [no-reading-in-wired] 闸「qwen3asr-baseline-parity」的自检没印可数读数（N/N）⇒ ⇒ 读数不可比
+   规则：接进 CI 的闸，其自检必须印出可数读数（N/N）⇒ ⇒ 否则「读数不可比」
+❌ [self-test-broken] 闸「state-surface」的 --self-test 退出码 1 ⇒ ⇒ 闸自己坏了
+   规则：闸的 --self-test 必须绿 ⇒ ⇒ 红了就是「闸自己坏了」
+❌ [debt-missing] 闸「asr-baseline-parity」有新的「no-self-test」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「device-embedding」有新的「no-self-test」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「device-rerank」有新的「no-self-test」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「embedding-baseline-parity」有新的「no-self-test」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「gemma2-baseline-parity」有新的「no-self-test」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「laya-decision-baseline-parity」有新的「no-self-test」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「laya-prompt-baseline-parity」有新的「no-self-test」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「moss-baseline-parity」有新的「no-self-test」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「neuron-android-data」有新的「no-self-test」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「neuron-android-report」有新的「no-self-test」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「qwen3asr-baseline-parity」有新的「no-self-test」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「asr-baseline-parity」有新的「no-reading-in-wired」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「baseline-families」有新的「no-reading-in-wired」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「embedding-baseline-parity」有新的「no-reading-in-wired」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「gemma2-baseline-parity」有新的「no-reading-in-wired」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「laya-decision-baseline-parity」有新的「no-reading-in-wired」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「moss-baseline-parity」有新的「no-reading-in-wired」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「openui-port-parity」有新的「no-reading-in-wired」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「probe-model-parity」有新的「no-reading-in-wired」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「python-residue」有新的「no-reading-in-wired」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「qwen3asr-baseline-parity」有新的「no-reading-in-wired」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「device-embedding」有新的「not-wired-into-ci」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「device-rerank」有新的「not-wired-into-ci」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「language-vocabulary-cross-repo」有新的「not-wired-into-ci」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「legacy-mobile-migration」有新的「not-wired-into-ci」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「mobile-logging-choke-point」有新的「not-wired-into-ci」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「neuron-android-report」有新的「not-wired-into-ci」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「memory-reset-surface」有新的「self-test-broken」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「neuron-accel-chain」有新的「self-test-broken」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ [debt-missing] 闸「state-surface」有新的「self-test-broken」缺口 ⇒ ⇒ **没登记** ⇒ ⇒ 新增即错（要么补上，要么显式登记成存量债）
+   规则：（债对账）
+❌ 共 60 条违规（另有存量债 1 条）
+EXIT=False

@@ -1,0 +1,74 @@
+=== .tgt contents (brief said 0.9MB, measured says 7.4GB)
+   - nm-shadow [D] MB=8536.87 link=False
+   - canvas_03.png [F] MB=0.03 link=False
+   - canvas_04.png [F] MB=0.03 link=False
+   - canvas_series_a.jsonl [F] MB=0.05 link=False
+   - cv_01.png [F] MB=0.03 link=False
+   - cv_02.png [F] MB=0.03 link=False
+   - cv_03.png [F] MB=0.03 link=False
+   - cv_04.png [F] MB=0.03 link=False
+   - cv_05.png [F] MB=0.03 link=False
+   - cv_06.png [F] MB=0.03 link=False
+   - cv_greet.png [F] MB=0.03 link=False
+   - gatedisc_base.log [F] MB=0.01 link=False
+   - gatedisc_branch.log [F] MB=0.01 link=False
+   - mirage_tiers_branch.log [F] MB=0.01 link=False
+   - real_03_dialog_open.png [F] MB=0.11 link=False
+   - real_04_final.png [F] MB=0.13 link=False
+   - real_04_readout.png [F] MB=0.01 link=False
+   - real_seq_01.png [F] MB=0.13 link=False
+   - real_seq_04.png [F] MB=0.13 link=False
+=== verify-r6 agent-memory-benchmark internals
+   - .git [D] MB=769.1 link=False
+   - data [D] MB=316.5 link=False
+   - outputs [D] MB=509.7 link=False
+=== flutter build dirs inside worktrees (kept ones) ===
+--- C:\Projects\iBLOC\shadow\.worktrees\feat-mobile-openui-20261210\shadow-mobile\build
+     app [D]
+     camera_android_camerax [D]
+     cb8d3164cd49c65a01e2b9cc81f4f0c2 [D]
+     connectivity_plus [D]
+     f05bfb3d5907fd0115f5797e28554b94 [D]
+     file_picker [D]
+     file_selector_android [D]
+     firebase_ai [D]
+     firebase_app_check [D]
+     firebase_auth [D]
+     firebase_core [D]
+     flutter_blue_plus_android [D]
+--- C:\Projects\iBLOC\shadow\.worktrees\camera-fullbleed-20261217\shadow-mobile\build
+     app [D]
+     camera_android_camerax [D]
+     connectivity_plus [D]
+     f05bfb3d5907fd0115f5797e28554b94 [D]
+     file_picker [D]
+     file_selector_android [D]
+     firebase_ai [D]
+     firebase_app_check [D]
+     firebase_auth [D]
+     firebase_core [D]
+     flutter_blue_plus_android [D]
+     flutter_foreground_task [D]
+--- C:\Projects\iBLOC\shadow\.worktrees\build-release-master-20261217\shadow-desktop\src-tauri\target
+     release [D]
+     CACHEDIR.TAG [F]
+=== mirage three protected: any target anywhere (depth5) ===
+   feat-motion-format-20261215 targetdirs=0 totalMB=8.5
+   feat-abi-motion-pose-20261216 targetdirs=0 totalMB=8.6
+   feat-host-artifact-20261216 targetdirs=0 totalMB=22.3
+=== mirage main target in use? cargo procs ===
+"C:\Users\87462\.cargo\bin\cargo.exe" build --manifest-path C:/Projects/iBLOC/shadow/.worktrees/feat-natural-motion-host
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\cargo.exe" build --manifest-path C:/Projects/iBLOC
+"C:\Users\87462\.cargo\bin\cargo.exe" test --offline --locked --lib
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\cargo.exe" test --offline --locked --lib
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name neuron_lib --edition=2024 
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name tokenizers --edition=2018 
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name lance_bitpacking --edition
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name bevy_ui --edition=2024 C:\
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name bevy_gltf --edition=2024 C
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name geoarrow_expr_geo --editio
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name tauri_codegen --edition=20
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\rustc.exe" @C:\Users\87462\AppData\Local\Temp\carg
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name wry --edition=2021 C:\User
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name datafusion --edition=2024 
+"C:\Users\87462\.rustup\toolchains\1.100.1-x86_64-pc-windows-msvc\bin\rustc.exe" --crate-name wasmtime_internal_unwinder

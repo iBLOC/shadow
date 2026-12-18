@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
+<!-- 启动底图 —— Flutter 首帧之前的那一帧：先画一枚**静态蚀标**，不空屏。
+     ⚠️ 蚀标的位置与尺寸必须与 Flutter 那张逐字对齐
+        （lib/widgets/brain/startup_face.dart）：
+        · 蚀标 80dp（drawable/shadow_launch_mark.xml）；
+        · 舞台中心在「视口正中再上提 56dp」⇒ 这里写的是 android:bottom="112dp"
+          （112 ÷ 2 = 56）—— 把可用区域从底边收上来，再居中。
+     两张不同位 ⇒ ⇒ Flutter 一接手蚀标会「跳」一下（判据钉着这两个数）。
+     ⚠️ minSdk 24 ⇒ 实际生效的是 drawable-v21/ 那一份；这一份是它的低位镜像，
+        两份必须同字（判据钉着）。 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
-
-    <!-- You can insert your own image assets here -->
-    <!-- <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@mipmap/launch_image" />
-    </item> -->
+    <item android:drawable="@color/shadow_launch_background" />
+    <item
+        android:bottom="112dp"
+        android:drawable="@drawable/shadow_launch_mark"
+        android:gravity="center" />
 </layer-list>

@@ -1,0 +1,61 @@
+{
+  "conversationId": "971a1112-6cab-4362-a8a0-046da7e93661",
+  "taskId": "task-1",
+  "taskTitle": "活体联调探针 1797351037466",
+  "status": 200,
+  "frames": [
+    {
+      "type": "RUN_STARTED",
+      "threadId": "971a1112-6cab-4362-a8a0-046da7e93661",
+      "runId": "7e3fbd33-8a70-4bc6-bcd3-8199a2e87508",
+      "timestamp": 1797351037666,
+      "protocolVersion": "1.0"
+    },
+    {
+      "type": "ACTIVITY_SNAPSHOT",
+      "messageId": "a2ui-surface-shadow.tasks",
+      "activityType": "a2ui-surface",
+      "content": [
+        {
+          "version": "1.0",
+          "createSurface": {
+            "surfaceId": "shadow.tasks",
+            "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+            "components": [
+              {
+                "id": "root",
+                "component": "Column",
+                "children": [
+                  "title",
+                  "task0"
+                ]
+              },
+              {
+                "id": "title",
+                "component": "Text",
+                "text": "# Tasks (1)"
+              },
+              {
+                "id": "task0",
+                "component": "TaskCard",
+                "@catalogId": "https://raw.githubusercontent.com/iBLOC/shadow/main/a2ui/catalogs/v1/catalog.json",
+                "title": "活体联调探针 1797351037466",
+                "description": "本周进展汇总",
+                "status": "in_progress",
+                "priority": "high"
+              }
+            ]
+          }
+        }
+      ],
+      "replace": true
+    },
+    {
+      "type": "RUN_ERROR",
+      "message": "neuron returned 404 Not Found: {\"error\":{\"type\":\"no_engine_for_model\",\"message\":\"no engine registered for model 'llm/Qwen/Qwen3.5-4B'\"}}",
+      "metadata": {
+        "runId": "7e3fbd33-8a70-4bc6-bcd3-8199a2e87508"
+      }
+    }
+  ]
+}

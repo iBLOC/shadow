@@ -1,0 +1,97 @@
+
+##### SHADOW  default=master  sha=65c9f23eaf983993d951f03e31787d47c57d5668
+   C:\Projects\iBLOC\.local\merge-exec-20261217\wt-mutation-probe | br= | dirty=0 merged=True uniq=0 | MB=93.1
+   C:\Projects\iBLOC\.local\merge-exec-20261217\wt-rehearse | br= | dirty=8 merged=True uniq=0 | MB=93.2
+   C:\Projects\iBLOC\.local\merge-exec-20261217\wt-shadow-base | br= | dirty=0 merged=True uniq=0 | MB=92.4
+   C:\Projects\iBLOC\.local\merge-exec-20261217\wt-shadow-master | br= | dirty=0 merged=True uniq=0 | MB=93
+   C:\Projects\iBLOC\.local\merge-exec-20261217\wt-shadow-merge | br=merge/menu-redesign-20261217 | dirty=1 merged=True uniq=0 | MB=93.1
+   C:\Projects\iBLOC\.local\natural-merge-20261218\wt-base | br= | dirty=0 merged=True uniq=0 | MB=97.8
+   C:\Projects\iBLOC\.local\natural-merge-20261218\wt-merge | br=merge/natural-motion-20261218 | dirty=1 merged=False uniq=4 | MB=94.4
+   C:\Projects\iBLOC\.local\pet-merge-20261218\wt-master-after | br= | dirty=0 merged=True uniq=0 | MB=93.4
+   C:\Projects\iBLOC\.local\pet-merge-20261218\wt-master-baseline | br= | dirty=0 merged=True uniq=0 | MB=93.3
+   C:\Projects\iBLOC\.local\pet-merge-20261218\wt-merge | br=merge/pet-20261218 | dirty=0 merged=True uniq=0 | MB=93.4
+   C:\Projects\iBLOC\shadow\.worktrees\baseline-companion-20261217 | br= | dirty=8 merged=True uniq=0 | MB=92.3
+   C:\Projects\iBLOC\shadow\.worktrees\baseline-menu-master-20261217 | br= | dirty=1 merged=True uniq=0 | MB=92.5
+   C:\Projects\iBLOC\shadow\.worktrees\bench-rust-data | br=wip/bench-rust-data-20261213 | dirty=0 merged=False uniq=1 | MB=76.6
+   C:\Projects\iBLOC\shadow\.worktrees\build-apk-master-20261217 | br= | dirty=8 merged=True uniq=0 | MB=469
+   C:\Projects\iBLOC\shadow\.worktrees\build-desktop-astryx-20261216 | br=build/desktop-astryx-20261216 | dirty=0 merged=False uniq=3 | MB=91.5
+   C:\Projects\iBLOC\shadow\.worktrees\build-desktop-nsis | br=feat/build-desktop-nsis-20261214 | dirty=7 merged=True uniq=0 | MB=140.6
+   C:\Projects\iBLOC\shadow\.worktrees\build-installers-20261215 | br=build/installers-20261215 | dirty=11 merged=False uniq=1 | MB=543.2
+   C:\Projects\iBLOC\shadow\.worktrees\build-mobile-test-20261212 | br=build/mobile-test-20261212 | dirty=11 merged=False uniq=2 | MB=511.6
+   C:\Projects\iBLOC\shadow\.worktrees\build-release-0.0.1-20261213 | br=build/release-0.0.1-20261213 | dirty=0 merged=True uniq=0 | MB=481.9
+   C:\Projects\iBLOC\shadow\.worktrees\build-release-master-20261217 | br=build/release-master-20261217 | dirty=4 merged=False uniq=1 | MB=2621.7
+   C:\Projects\iBLOC\shadow\.worktrees\camera-baseline-20261217 | br= | dirty=9 merged=True uniq=0 | MB=92.3
+   C:\Projects\iBLOC\shadow\.worktrees\camera-fullbleed-20261217 | br=feat/camera-fullbleed-20261217 | dirty=9 merged=True uniq=0 | MB=3336.9
+   C:\Projects\iBLOC\shadow\.worktrees\ci-mirage-checkout-20261216 | br=feat/ci-mirage-checkout-20261216 | dirty=0 merged=True uniq=0 | MB=91.9
+   C:\Projects\iBLOC\shadow\.worktrees\companion-audio-feed-20261217 | br=feat/companion-audio-feed-20261217 | dirty=0 merged=False uniq=1 | MB=92.4
+   C:\Projects\iBLOC\shadow\.worktrees\endbrain-family-20261216 | br=feat/endbrain-family-residue-20261216 | dirty=4 merged=True uniq=0 | MB=91.1
+   C:\Projects\iBLOC\shadow\.worktrees\endbrain-family-gate-20261216 | br=feat/endbrain-family-gate-20261216 | dirty=0 merged=True uniq=0 | MB=91.9
+   C:\Projects\iBLOC\shadow\.worktrees\feat-android-apk-20261216 | br=feat-android-apk-20261216 | dirty=0 merged=False uniq=2 | MB=485.4
+   C:\Projects\iBLOC\shadow\.worktrees\feat-assistant-20261209 | br= | dirty=7 merged=True uniq=0 | MB=442.6
+   C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261214-95b9d4b1 | br=feat/auto-20261214-95b9d4b1 | dirty=2 merged=True uniq=0 | MB=88.2
+   C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261214-befaf470 | br=feat/auto-20261214-befaf470 | dirty=0 merged=True uniq=0 | MB=91.1
+   C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261215-12db82b8 | br=feat/auto-20261215-12db82b8 | dirty=5 merged=True uniq=0 | MB=143.7
+   C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261215-c22b6927 | br=feat/auto-20261215-c22b6927 | dirty=8 merged=True uniq=0 | MB=483.1
+   C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261216-3cada399 | br=feat/auto-20261216-3cada399 | dirty=0 merged=True uniq=0 | MB=144.4
+   C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261216-785ee37b | br=feat/auto-20261216-785ee37b | dirty=13 merged=True uniq=0 | MB=210.6
+   C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261216-97eb63fd | br=feat/auto-20261216-97eb63fd | dirty=0 merged=True uniq=0 | MB=91
+   C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261216-cb17bd38 | br=feat/auto-20261216-cb17bd38 | dirty=0 merged=True uniq=0 | MB=92.8
+   C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261217-43208410 | br=feat/auto-20261217-43208410 | dirty=6 merged=True uniq=0 | MB=982.2
+   C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261217-9b4b19f9 | br=feat/auto-20261217-9b4b19f9 | dirty=0 merged=True uniq=0 | MB=92.3
+   C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261217-ddbe8c7e | br=feat/legacy-residue-cleanup-20261217 | dirty=0 merged=True uniq=0 | MB=93.2
+   C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261217-ea7282a9 | br=feat/menu-surface-shadow-20261217 | dirty=0 merged=False uniq=1 | MB=111.8
+   C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-menu-native-20261216 | br=feat-desktop-menu-native-20261216 | dirty=0 merged=True uniq=0 | MB=144.2
+   C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-menu-overlay-20261215 | br=feat/desktop-menu-overlay-20261215 | dirty=0 merged=True uniq=0 | MB=136.5
+   C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-mirage-wire-20261216 | br=feat/desktop-mirage-wire-20261216 | dirty=0 merged=True uniq=0 | MB=145.1
+   C:\Projects\iBLOC\shadow\.worktrees\feat-endbrain-residue-20261216 | br=feat-endbrain-residue-20261216 | dirty=0 merged=True uniq=0 | MB=91.2
+   C:\Projects\iBLOC\shadow\.worktrees\feat-ledger-drafts-20261211 | br=wip/ledger-drafts-scratch-20261213 | dirty=0 merged=False uniq=1 | MB=80.8
+   C:\Projects\iBLOC\shadow\.worktrees\feat-mobile-brain-transport-20261216 | br=feat/mobile-brain-transport-20261216 | dirty=8 merged=True uniq=0 | MB=91.2
+   C:\Projects\iBLOC\shadow\.worktrees\feat-mobile-openui-20261210 | br=feat/mobile-openui-20261210 | dirty=0 merged=False uniq=1 | MB=2024.4
+   C:\Projects\iBLOC\shadow\.worktrees\feat-natural-motion-host-20261218 | br=feat/natural-motion-host-20261218 | dirty=3 merged=False uniq=3 | MB=13343.8
+   C:\Projects\iBLOC\shadow\.worktrees\fix-api-contract-live-20261214 | br=feat/fix-api-contract-live-20261214 | dirty=1 merged=True uniq=0 | MB=88.2
+   C:\Projects\iBLOC\shadow\.worktrees\fix-menu-width-20261217 | br=fix/menu-width-20261217 | dirty=1 merged=True uniq=0 | MB=96.5
+   C:\Projects\iBLOC\shadow\.worktrees\fix-nsis-packaging-20261214 | br=feat/fix-nsis-packaging-master-20261214 | dirty=3 merged=True uniq=0 | MB=140.8
+   C:\Projects\iBLOC\shadow\.worktrees\gate-tally-20261217 | br=feat/gate-tally-20261217 | dirty=0 merged=True uniq=0 | MB=92.3
+   C:\Projects\iBLOC\shadow\.worktrees\image-context-20261217 | br=feat/image-context-20261217 | dirty=8 merged=True uniq=0 | MB=92.4
+   C:\Projects\iBLOC\shadow\.worktrees\image-context-desktop-20261217 | br=feat/image-context-desktop-20261217 | dirty=0 merged=True uniq=0 | MB=19788.8
+   C:\Projects\iBLOC\shadow\.worktrees\kws-apk-20261209 | br= | dirty=24 merged=True uniq=0 | MB=465.8
+   C:\Projects\iBLOC\shadow\.worktrees\menu-redesign-20261217 | br=feat/menu-redesign-20261217 | dirty=0 merged=True uniq=0 | MB=93.1
+   C:\Projects\iBLOC\shadow\.worktrees\merge-master-20261216 | br=merge/master-20261216 | dirty=0 merged=True uniq=0 | MB=112.8
+   C:\Projects\iBLOC\shadow\.worktrees\merge-mobile-official-signing-20261216 | br= | dirty=7 merged=True uniq=0 | MB=91
+   C:\Projects\iBLOC\shadow\.worktrees\openui-lang-20261217 | br=feat/openui-lang-20261217 | dirty=1 merged=True uniq=0 | MB=92.4
+   C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20261217 | br=feat/openui-tts-20261217 | dirty=0 merged=True uniq=0 | MB=227.8
+   C:\Projects\iBLOC\shadow\.worktrees\visual-pull-20261217 | br=feat/visual-pull-20261217 | dirty=0 merged=True uniq=0 | MB=92.5
+   C:\Projects\iBLOC\shadow\.worktrees\wip-inflight-legacy-residue-20261217 | br=wip/inflight-legacy-residue-merge-20261217 | dirty=0 merged=False uniq=1 | MB=93.2
+   C:\Users\87462\.minimax\bunny\_wt_pre | br= | dirty=0 merged=True uniq=0 | MB=87.6
+   C:\Users\87462\.minimax\tmp\wt-fix | br= | dirty=0 merged=True uniq=0 | MB=36.9
+   C:\Users\87462\.minimax\tmp\wt-verify | br= | dirty=0 merged=True uniq=0 | MB=37
+   C:\Users\87462\AppData\Local\Temp\shadow-ledger\baseline-head | br= | dirty=0 merged=True uniq=0 | MB=82.2
+##### MIRAGE  default=master  sha=3697bfbdae6588033e0833456605b46a68439dda
+   C:\Projects\iBLOC\mirage\.worktrees\feat-abi-motion-pose-20261216 | br=feat/abi-motion-pose-20261216 | dirty=0 merged=True uniq=0 | MB=8.6
+   C:\Projects\iBLOC\mirage\.worktrees\feat-desktop-host-wire-20261216 | br=feat/desktop-host-wire-20261216 | dirty=0 merged=True uniq=0 | MB=89.9
+   C:\Projects\iBLOC\mirage\.worktrees\feat-host-artifact-20261216 | br=feat/host-artifact-20261216 | dirty=0 merged=True uniq=0 | MB=22.3
+   C:\Projects\iBLOC\mirage\.worktrees\feat-motion-format-20261215 | br=feat/motion-format-20261215 | dirty=0 merged=True uniq=0 | MB=8.5
+   C:\Projects\iBLOC\mirage\.worktrees\feat-natural-motion-20261218 | br=feat/natural-motion-20261218 | dirty=0 merged=True uniq=0 | MB=84.1
+##### NEURON  default=main  sha=fbd0edb745de4ca85aefcbe55015760f85e8770c
+   C:\Projects\iBLOC\neuron\.worktrees\endbrain-residue-20261216 | br=feat/endbrain-residue-20261216 | dirty=0 merged=True uniq=0 | MB=26.1
+   C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214 | br=feat/lowvram-h3-design-20261214 | dirty=3 merged=True uniq=0 | MB=5037
+   C:\Projects\iBLOC\neuron\.worktrees\feat-skeleton-20261211 | br=feat/skeleton-20261211 | dirty=0 merged=False uniq=4 | MB=29.6
+   C:\Projects\iBLOC\neuron\.worktrees\wevisone-vl-smoke-20261213 | br=feat/wevisone-vl-smoke-20261213 | dirty=1 merged=True uniq=0 | MB=25.7
+   C:\Projects\iBLOC\neuron-head-20261217 | br= | dirty=0 merged=True uniq=0 | MB=26.1
+=== mirage .worktrees dir actual contents ===
+   feat-abi-motion-pose-20261216 exists MB=8.6
+   feat-desktop-host-wire-20261216 exists MB=89.9
+   feat-host-artifact-20261216 exists MB=22.3
+   feat-motion-format-20261215 exists MB=8.5
+   feat-natural-motion-20261218 exists MB=84.1
+=== neuron .worktrees dir actual contents ===
+   endbrain-residue-20261216 exists MB=26.1
+   feat-lowvram-h3-design-20261214 exists MB=5037
+   feat-model-store exists MB=0
+   feat-music-probe-20261211 exists MB=0
+   feat-skeleton-20261211 exists MB=29.6
+   shadow exists MB=118448.5
+   synapse exists MB=12.6
+   wevisone-vl-smoke-20261213 exists MB=25.7
+=== free space ===
+   Free=754640322560

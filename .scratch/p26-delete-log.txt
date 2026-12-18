@@ -1,0 +1,61 @@
+=== CLEANUP START 2026-12-18T09:58:41.6858049+08:00
+C_FREE_BEFORE=791565676544
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\build-release-0.0.1-20261213|rc=0|force=no|before=505266774|after=0|freed=505266774
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\ci-mirage-checkout-20261216|rc=0|force=no|before=96352724|after=0|freed=96352724
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\endbrain-family-gate-20261216|rc=0|force=no|before=96341114|after=0|freed=96341114
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261214-befaf470|rc=0|force=no|before=95554293|after=0|freed=95554293
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261216-3cada399|rc=0|force=no|before=151365167|after=0|freed=151365167
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261216-97eb63fd|rc=0|force=no|before=95463088|after=0|freed=95463088
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261216-cb17bd38|rc=0|force=no|before=97269721|after=0|freed=97269721
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261217-9b4b19f9|rc=0|force=no|before=96758680|after=0|freed=96758680
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261217-ddbe8c7e|rc=0|force=no|before=97729779|after=0|freed=97729779
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-menu-overlay-20261215|rc=0|force=no|before=143180627|after=0|freed=143180627
+SKIP-LINK|C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-mirage-wire-20261216|C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-mirage-wire-20261216\shadow-desktop\node_modules => C:\Projects\iBLOC\shadow\shadow-desktop\node_modules
+SKIP-LINK|C:\Projects\iBLOC\shadow\.worktrees\feat-endbrain-residue-20261216|C:\Projects\iBLOC\shadow\.worktrees\feat-endbrain-residue-20261216\shadow-desktop\node_modules => C:\Projects\iBLOC\shadow\shadow-desktop\node_modules
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\gate-tally-20261217|rc=0|force=no|before=96758672|after=0|freed=96758672
+SKIP-LINK|C:\Projects\iBLOC\shadow\.worktrees\image-context-desktop-20261217|C:\Projects\iBLOC\shadow\.worktrees\image-context-desktop-20261217\shadow-desktop\node_modules => C:\Projects\iBLOC\shadow\shadow-desktop\node_modules
+SKIP-LINK|C:\Projects\iBLOC\shadow\.worktrees\menu-redesign-20261217|C:\Projects\iBLOC\shadow\.worktrees\menu-redesign-20261217\shadow-desktop\node_modules => C:\Projects\iBLOC\shadow\shadow-desktop\node_modules
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\merge-master-20261216|rc=0|force=no|before=118278771|after=0|freed=118278771
+SKIP-LINK|C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20261217|C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20261217\shadow-desktop\node_modules => C:\Projects\iBLOC\shadow\shadow-desktop\node_modules
+WT-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\visual-pull-20261217|rc=0|force=no|before=96944452|after=0|freed=96944452
+WT-REMOVE|C:\Projects\iBLOC\.local\pet-merge-20261218\wt-master-after|rc=0|force=no|before=97936147|after=0|freed=97936147
+WT-REMOVE|C:\Projects\iBLOC\.local\pet-merge-20261218\wt-master-baseline|rc=0|force=no|before=97877416|after=0|freed=97877416
+WT-REMOVE|C:\Projects\iBLOC\.local\pet-merge-20261218\wt-merge|rc=0|force=no|before=97936108|after=0|freed=97936108
+WT-REMOVE|C:\Projects\iBLOC\neuron\.worktrees\endbrain-residue-20261216|rc=0|force=no|before=27401719|after=0|freed=27401719
+WT-REMOVE|C:\Projects\iBLOC\neuron-head-20261217|rc=0|force=no|before=27405756|after=0|freed=27405756
+GROUP_A_FREED=2135821008
+TG-CLEAN|C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214\.target-lowvram|rc=0|manifest=C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214\Cargo.toml|before=4159366711|after=0
+TG-CLEAN|C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214\.target-lowvram-nofeat|rc=0|manifest=C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214\Cargo.toml|before=1094646803|after=0
+TG-CLEAN|C:\Projects\iBLOC\shadow\.local\armv7-probe-target|rc=0|manifest=C:\Projects\iBLOC\shadow\.local\armv7-probe\Cargo.toml|before=728785599|after=0
+TG-CLEAN|C:\Projects\iBLOC\shadow\.local\openssl-repro-target|rc=0|manifest=C:\Projects\iBLOC\shadow\.local\openssl-repro\Cargo.toml|before=32156161|after=0
+GROUP_B_FREED=6014955274
+FL-CLEAN-NOOP|C:\Projects\iBLOC\shadow\.worktrees\feat-mobile-openui-20261210\shadow-mobile\build|rc=64
+GROUP_C_FREED=0
+PRUNE|C:\Projects\iBLOC\shadow|rc=0
+PRUNE|C:\Projects\iBLOC\mirage|rc=0
+PRUNE|C:\Projects\iBLOC\neuron|rc=0
+TRASH|C:\Projects\iBLOC\.local\stray|rc=0|before=336998400|after=0
+TRASH|C:\Projects\iBLOC\shadow\.local\app-debug-good.apk|rc=0|before=259790014|after=0
+TRASH|C:\Projects\iBLOC\shadow\.local\app-debug-knife2.apk|rc=0|before=259860575|after=0
+TRASH|C:\Projects\iBLOC\shadow\.local\apk|rc=0|before=144401873|after=0
+TRASH|C:\Projects\iBLOC\shadow\.local\tmp-hf|rc=0|before=12515608|after=0
+TRASH|C:\Projects\iBLOC\shadow\.local\tmp-hf2|rc=0|before=90875099|after=0
+TRASH|C:\Projects\iBLOC\shadow\.local\probe-incr|rc=0|before=64128327|after=0
+TRASH|C:\Projects\iBLOC\shadow\.local\tmp-commit|rc=0|before=54082927|after=0
+TRASH|C:\Projects\iBLOC\shadow\.local\commit_claim|rc=0|before=37996858|after=0
+TR-ABSENT|C:\Projects\iBLOC\shadow\.worktrees\baseline-master-20260716
+TRASH|C:\Projects\iBLOC\shadow\.worktrees\baseline-premerge-20261213|rc=0|before=0|after=0
+TRASH|C:\Projects\iBLOC\shadow\.worktrees\engine-readiness-tier-20261213|rc=0|before=0|after=0
+TR-ABSENT|C:\Projects\iBLOC\shadow\.worktrees\feat-brain-endpoint-fix-20260715
+TR-ABSENT|C:\Projects\iBLOC\shadow\.worktrees\lan-shared-auth-20260713
+TRASH|C:\Projects\iBLOC\neuron\.worktrees\feat-model-store|rc=0|before=0|after=0
+TRASH|C:\Projects\iBLOC\neuron\.worktrees\feat-music-probe-20261211|rc=0|before=0|after=0
+GROUP_D_TO_RECYCLE=1260649681
+GROUP_A_FREED=2135821008
+GROUP_B_FREED=6014955274
+GROUP_C_FREED=0
+GROUP_D_TO_RECYCLE=1260649681
+C_FREE_AFTER=799749255168
+C_FREE_DELTA=8183578624
+PERMANENT_FREED_SUM=8150776282
+=== CLEANUP END 2026-12-18T10:00:29.1901111+08:00

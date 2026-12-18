@@ -1,0 +1,33 @@
+=== PHASE3 VERIFY 2026-12-18T10:08:46.3672686+08:00
+LEFTOVER-EXISTS|size=22987
+  LEF|shadow-mobile|DIR
+  LEF|state|DIR
+  LEF|tools|DIR
+  NOT-REGISTERED (registration already pruned)
+LEFTOVER-TRASHED|rc=1|before=22987|after=22987
+WTREG|C:\Projects\iBLOC\shadow|count=0
+WTREG|C:\Projects\iBLOC\mirage|count=0
+WTREG|C:\Projects\iBLOC\neuron|count=0
+--- shadow worktree list ---
+MAIN-CHECKOUT dirty items=51
+NEURON-MAIN dirty items=13
+MAIN-CHECKOUT head=15673341828370872c85d633fccede88e0f0a3e3
+SHARED-NODE_MODULES exists=True|size=1119541878
+PROTECTED|C:\Projects\iBLOC\shadow\.worktrees\feat-natural-motion-host-20261218|exists=True|size=13992025675
+PROTECTED|C:\Projects\iBLOC\shadow\.worktrees\fix-mirage-probe-paths-20261218|exists=True|size=162873461
+PROTECTED|C:\Projects\iBLOC\mirage\.worktrees\feat-desktop-host-wire-20261216|exists=True|size=94239627
+PROTECTED|C:\Projects\iBLOC\mirage\.worktrees\feat-natural-motion-20261218|exists=True|size=88197480
+PROTECTED|C:\Projects\iBLOC\mirage\.worktrees\feat-motion-format-20261215|exists=True|size=8919586
+PROTECTED|C:\Projects\iBLOC\mirage\.worktrees\feat-abi-motion-pose-20261216|exists=True|size=9005387
+PROTECTED|C:\Projects\iBLOC\mirage\.worktrees\feat-host-artifact-20261216|exists=True|size=23384761
+PROTECTED|C:\Projects\iBLOC\.tgt\nm-desktop-fix|exists=False|size=-1
+PROTECTED|C:\Projects\iBLOC\.local\merge-exec-20261217|exists=True|size=534154157
+PROTECTED|C:\Projects\iBLOC\.local\natural-merge-20261218|exists=True|size=377928365
+PROTECTED|C:\Users\87462\AppData\Local\Temp\shadow-ledger\baseline-head|exists=True|size=86161328
+PROTECTED|C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214|exists=True|size=27626836
+SHADOW-WT-DIRS=52
+NEURON-WT-DIRS=5
+LOCAL-TOTAL-NOW=10072808441
+SHADOW-LOCAL-TOTAL-NOW=6384007906
+C_FREE_NOW=827290718208
+=== PHASE3 END 2026-12-18T10:11:33.3316655+08:00

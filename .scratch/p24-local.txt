@@ -1,0 +1,89 @@
+-- C:\Projects\iBLOC\.local\stray exists=True
+   F|prefrontal-NONE-20261213.obj|336998400|mtime=11-09 12:24
+-- C:\Projects\iBLOC\.local\mirage-window-check-20260717 exists=False
+-- C:\Projects\iBLOC\.local\pet-merge-20261218 exists=True
+   F|fix-bytes.mjs|3229|mtime=12-18 00:46
+   F|fix-space.mjs|440|mtime=12-18 00:30
+   D|inflight-backup|11797971|j=False|mtime=12-18 00:46
+   F|inflight-manifest.json|5879|mtime=12-18 00:46
+   F|inflight-snapshot-sha256.txt|2083|mtime=12-18 00:20
+   F|insert-sec62.mjs|650|mtime=12-18 01:07
+   F|merge-commit-msg.txt|1863|mtime=12-18 00:28
+   F|renumber-commit-msg.txt|2536|mtime=12-18 00:34
+   F|renumber.mjs|1955|mtime=12-18 00:29
+   F|report-pet-merge-20261218.md|25553|mtime=12-18 01:09
+   F|resolve-agents.mjs|1129|mtime=12-18 00:28
+   F|rewrite-lines.mjs|1960|mtime=12-18 00:34
+   F|verify-agents.mjs|1358|mtime=12-18 01:05
+   F|verify-inflight.mjs|770|mtime=12-18 01:04
+   F|window.mjs|7086|mtime=12-18 00:46
+   F|window2.mjs|6889|mtime=12-18 00:46
+   F|wip-commit-msg.txt|0|mtime=12-18 00:21
+   F|wip-msg-2.txt|1662|mtime=12-18 00:46
+   D|wt-master-after|97936147|j=False|mtime=12-18 01:03
+   D|wt-master-baseline|97877416|j=False|mtime=12-18 01:08
+   D|wt-merge|97936108|j=False|mtime=12-18 00:28
+-- C:\Projects\iBLOC\.local\build-installers-20251215-target exists=False
+-- C:\Projects\iBLOC\.local\build-desktop-268b67ef exists=False
+-- C:\Projects\iBLOC\.local\build-image-context-20260717 exists=False
+-- C:\Projects\iBLOC\.local\verify-tally-20260717 exists=False
+-- C:\Projects\iBLOC\.local\res-commit exists=True
+   F|agent-surface.json|17753|mtime=11-17 08:48
+   F|agents-merged.md|4607098|mtime=11-17 12:48
+   F|agents-merged2.md|4609427|mtime=11-17 13:59
+   F|agents-merged3.md|4611462|mtime=11-17 14:10
+   F|AGENTS.md|4590462|mtime=11-17 08:49
+   F|commit-docs-face.js|2647|mtime=11-17 12:48
+   F|commit-docs-face2.js|1392|mtime=11-17 12:49
+   F|commit-docs-face3.js|2308|mtime=11-17 13:59
+   F|commit-docs-face4.js|1215|mtime=11-17 14:11
+   F|index|215518|mtime=11-17 08:50
+   F|index-docs-face|216086|mtime=11-17 12:49
+   F|index-docs-face2|216086|mtime=11-17 13:59
+   F|index-docs-face3|216086|mtime=11-17 14:11
+   D|shadow-desktop|305884|j=False|mtime=11-17 08:46
+   D|shadow-mobile|734509|j=False|mtime=11-17 08:46
+   D|worktree-arb|95053|j=False|mtime=11-17 08:40
+   D|worktree-l10n|249754|j=False|mtime=11-17 08:40
+-- C:\Projects\iBLOC\.local\endbrain-family-20260716 exists=False
+-- C:\Projects\iBLOC\.local\synapse-android-tls exists=False
+-- C:\Projects\iBLOC\.local\preserved-20261213 exists=True
+   D|neuron-cohere2-probe|3509|j=False|mtime=12-13 10:52
+   D|neuron-llamacpp-probe|399873|j=False|mtime=12-13 10:52
+   D|shadow-brain-random-port|594690|j=False|mtime=12-13 10:58
+   D|shadow-build-desktop-pkg|599432|j=False|mtime=12-13 10:58
+   D|shadow-feat-assistant|154764|j=False|mtime=12-13 11:32
+   D|shadow-icon-unify-probe|4443880|j=False|mtime=12-13 10:52
+   D|shadow-kws-apk|33589073|j=False|mtime=12-13 11:32
+   D|synapse-wip|507806|j=False|mtime=12-13 11:32
+   D|trial-dlfix-encephalon|386097|j=False|mtime=12-13 10:58
+   D|trial-dlfix-shadow|468217|j=False|mtime=12-13 10:58
+   D|trial-dlfix-synapse|14373|j=False|mtime=12-13 10:58
+-- C:\Projects\iBLOC\.local\sherpa-md exists=False
+-- C:\Projects\iBLOC\.local\baseline-0.0.1-en exists=True
+   F|Shadow Desktop_0.0.1_x64-setup.EN-only.exe|140550246|mtime=12-13 02:12
+-- C:\Projects\iBLOC\.local\ort-1.28.2 exists=True
+   F|fetch-ort.ps1|1257|mtime=12-13 01:20
+   F|get-ort.ps1|2173|mtime=12-13 01:31
+   F|get-ort2.ps1|2139|mtime=12-13 01:32
+   F|get-ort3.ps1|2234|mtime=12-13 01:33
+   F|onnxruntime-win-x64-1.28.2.zip|6599286|mtime=12-13 01:30
+   F|ort.whl|13752539|mtime=12-13 01:33
+   D|wheel|40449258|j=False|mtime=12-13 01:33
+=== shadow\.local real dirs ===
+  SL|armv7-probe-target|size=728785599|Cargo.toml=False|CACHEDIR.TAG=True
+  SL|openssl-repro-target|size=32156161|Cargo.toml=False|CACHEDIR.TAG=True
+  SL|tmp-commit|size=54082927|Cargo.toml=False|CACHEDIR.TAG=False
+  SL|commit_claim|size=37996858|Cargo.toml=False|CACHEDIR.TAG=False
+  SL|probe-incr|size=64128327|Cargo.toml=False|CACHEDIR.TAG=False
+  SL|tmp-hf2|size=90875099|Cargo.toml=False|CACHEDIR.TAG=False
+  SL|asr-probe|size=152749064|Cargo.toml=False|CACHEDIR.TAG=False
+  SL|apk|size=144401873|Cargo.toml=False|CACHEDIR.TAG=False
+  SL|jni-android-tls-20251215|size=-1|Cargo.toml=False|CACHEDIR.TAG=False
+  SL|asr-ref-venv|size=155348101|Cargo.toml=False|CACHEDIR.TAG=False
+=== extra sizes ===
+  X|C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20261217|238882821|exists=True
+  X|C:\Projects\iBLOC\shadow\.worktrees\feat-mobile-openui-20261210\shadow-mobile\.dart_tool|159065724|exists=True
+  X|C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214\target|-1|exists=False
+  X|C:\Projects\iBLOC\shadow\.local\armv7-probe-target\Cargo.toml|-1|exists=False
+=== NOW 2026-12-18T09:55:40.5224551+08:00 C_FREE=791675461632

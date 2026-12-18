@@ -1,0 +1,28 @@
+
+=== main checkout dirty status (is AGENTS.md dirty?) ===
+   total dirty entries=46
+   AGENTS.md dirty? 2
+=== shadow/benchmark crate? ===
+   benchmark/Cargo.toml exists=True
+   benchmark/target ignored? benchmark/.gitignore:1:/target	benchmark/target
+   benchmark/target MB=2025
+=== build-release-master shadow-mobile build parts ===
+=== mirage 4th worktree re-verify vs NEW master 3697bfb ===
+   mirage master=3697bfbdae6588033e0833456605b46a68439dda
+   feat-desktop-host-wire-20260716 merged=False dirty=0 uniq=0 MB=0
+   feat-motion-format-20260715 merged=False dirty=0 uniq=0 MB=0
+   feat-abi-motion-pose-20260716 merged=False dirty=0 uniq=0 MB=0
+   feat-host-artifact-20260716 merged=False dirty=0 uniq=0 MB=0
+   feat-natural-motion-20260718 merged=False dirty=0 uniq=0 MB=0
+=== neuron re-verify vs NEW main fbd0edb ===
+   neuron main=fbd0edb745de4ca85aefcbe55015760f85e8770c
+   endbrain-residue-20260716 merged=False dirty=0 MB=0
+   feat-lowvram-h3-design-20260714 merged=False dirty=0 MB=0
+   feat-skeleton-20260711 merged=False dirty=0 MB=0
+   wevisone-vl-smoke-20260713 merged=False dirty=0 MB=0
+   neuron-head-20261217 merged=True dirty=0 MB=26.1
+=== shadow re-verify vs master 65c9f23e (dirty + merged + uniq) ===
+   shadow master=65c9f23eaf983993d951f03e31787d47c57d5668
+   (full per-wt re-verify in next step)
+=== free space (same cmd as baseline) ===
+   Free=766196023296

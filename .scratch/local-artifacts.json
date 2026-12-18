@@ -1,0 +1,302 @@
+[
+  {
+    "MB": 73285.5,
+    "Top": "encephalon",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\encephalon\\target-android\\aarch64-linux-android\\release"
+  },
+  {
+    "MB": 39869.2,
+    "Top": "encephalon",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\encephalon\\target-android\\aarch64-linux-android\\release\\build"
+  },
+  {
+    "MB": 28077.4,
+    "Top": "encephalon",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\encephalon\\target"
+  },
+  {
+    "MB": 28077.4,
+    "Top": "encephalon",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\encephalon\\target\\debug"
+  },
+  {
+    "MB": 21235.6,
+    "Top": "encephalon",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\encephalon\\target\\debug\\build"
+  },
+  {
+    "MB": 9572.4,
+    "Top": "neuron",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\neuron\\target"
+  },
+  {
+    "MB": 9546.0,
+    "Top": "neuron",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\neuron\\target\\debug"
+  },
+  {
+    "MB": 8921.1,
+    "Top": "encephalon",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\encephalon\\target-android\\release"
+  },
+  {
+    "MB": 7837.2,
+    "Top": "neuron",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\neuron\\target\\debug\\build"
+  },
+  {
+    "MB": 5970.6,
+    "Top": "encephalon",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\encephalon\\target-android\\release\\build"
+  },
+  {
+    "MB": 5182.3,
+    "Top": "mirage",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\mirage\\target\\debug"
+  },
+  {
+    "MB": 5182.3,
+    "Top": "mirage",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\mirage\\target"
+  },
+  {
+    "MB": 5120.4,
+    "Top": "mirage",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\mirage\\target\\debug\\build"
+  },
+  {
+    "MB": 3966.7,
+    "Top": "neuron",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\neuron\\.worktrees\\feat-lowvram-h3-design-20261214\\.target-lowvram\\debug"
+  },
+  {
+    "MB": 3883.9,
+    "Top": "encephalon",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\encephalon\\target-android\\debug"
+  },
+  {
+    "MB": 1626.7,
+    "Top": "encephalon",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\encephalon\\target-android\\debug\\build"
+  },
+  {
+    "MB": 1524.2,
+    "Top": "encephalon",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\encephalon\\target-android\\aarch64-linux-android\\debug"
+  },
+  {
+    "MB": 1067.6,
+    "Top": "verify-wt5",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\verify-wt5\\shadow-desktop\\node_modules"
+  },
+  {
+    "MB": 1067.6,
+    "Top": "verify-wt5-old",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\verify-wt5-old\\shadow-desktop\\node_modules"
+  },
+  {
+    "MB": 1067.6,
+    "Top": "verify-wt4",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\verify-wt4\\shadow-desktop\\node_modules"
+  },
+  {
+    "MB": 1043.9,
+    "Top": "neuron",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\neuron\\.worktrees\\feat-lowvram-h3-design-20261214\\.target-lowvram-nofeat\\debug"
+  },
+  {
+    "MB": 529.2,
+    "Top": "armv7-probe-target",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\armv7-probe-target\\debug"
+  },
+  {
+    "MB": 223.7,
+    "Top": "armv7-probe-target",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\armv7-probe-target\\debug\\build"
+  },
+  {
+    "MB": 165.8,
+    "Top": "armv7-probe-target",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\armv7-probe-target\\armv7-linux-androideabi\\debug"
+  },
+  {
+    "MB": 77.9,
+    "Top": "encephalon",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\encephalon\\target-android\\aarch64-linux-android\\debug\\build"
+  },
+  {
+    "MB": 57.5,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\echarts@6.1.0\\node_modules"
+  },
+  {
+    "MB": 50.7,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\echarts@5.6.0\\node_modules"
+  },
+  {
+    "MB": 34.9,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\lucide-react@0.575.0_react@19.3.1\\node_modules"
+  },
+  {
+    "MB": 34.7,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\lucide-react@1.81.0_@types+react@19.3.0_react@19.3.1\\node_modules"
+  },
+  {
+    "MB": 32.1,
+    "Top": "armv7-probe-target",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\armv7-probe-target\\armv7-linux-androideabi\\debug\\build"
+  },
+  {
+    "MB": 31.4,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@astryxdesign+core@0.7.17_@_e4fd1a72aef38cbae32d1ba6813bc4d4\\node_modules"
+  },
+  {
+    "MB": 27.3,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\lucide-react@0.469.0_react@19.3.1\\node_modules"
+  },
+  {
+    "MB": 26.3,
+    "Top": "neuron",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\neuron\\target\\release"
+  },
+  {
+    "MB": 26.3,
+    "Top": "neuron",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\neuron\\target\\release\\build"
+  },
+  {
+    "MB": 25.7,
+    "Top": "openssl-repro-target",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\openssl-repro-target\\debug\\build"
+  },
+  {
+    "MB": 25.7,
+    "Top": "openssl-repro-target",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\openssl-repro-target\\debug"
+  },
+  {
+    "MB": 24.5,
+    "Top": ".local",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\.local\\cleanup-audit-20261217\\scripts\\out"
+  },
+  {
+    "MB": 24.5,
+    "Top": "cleanup-audit-20261217",
+    "P": "C:\\Projects\\iBLOC\\.local\\cleanup-audit-20261217\\scripts\\out"
+  },
+  {
+    "MB": 22.9,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@univerjs+engine-render@0.6_8a78aa8785e86a55e9a9a5f7e455f346\\node_modules"
+  },
+  {
+    "MB": 22.1,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@rolldown+binding-win32-x64-msvc@1.2.19\\node_modules"
+  },
+  {
+    "MB": 21.8,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\typescript@5.8.3\\node_modules"
+  },
+  {
+    "MB": 17.1,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\chromedriver@131.0.5\\node_modules"
+  },
+  {
+    "MB": 15.7,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@tauri-apps+cli-win32-x64-msvc@2.12.6\\node_modules"
+  },
+  {
+    "MB": 14.4,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@tauri-apps+cli-win32-x64-msvc@2.11.5\\node_modules"
+  },
+  {
+    "MB": 13.3,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\playwright-core@1.65.1\\node_modules"
+  },
+  {
+    "MB": 12.9,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@univerjs+sheets-formula-ui_a88e27f7fe82627c4083e5e67a9d04ba\\node_modules"
+  },
+  {
+    "MB": 12.4,
+    "Top": ".local",
+    "P": "C:\\Projects\\iBLOC\\shadow\\.local\\.local\\synapse-android-tls-20261213\\docs\\.vitepress\\dist"
+  },
+  {
+    "MB": 12.4,
+    "Top": "synapse-android-tls-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\synapse-android-tls-20261213\\docs\\.vitepress\\dist"
+  },
+  {
+    "MB": 11.2,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@esbuild+win32-x64@0.28.2\\node_modules"
+  },
+  {
+    "MB": 10.9,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@univerjs-pro+sheets-chart-_be91c003112a6efe6b6d8c1c9f34c01e\\node_modules"
+  },
+  {
+    "MB": 10.8,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@a2ui+web_core@0.16.1\\node_modules"
+  },
+  {
+    "MB": 10.4,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\date-fns@4.4.0\\node_modules"
+  },
+  {
+    "MB": 10.1,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@univerjs-pro+engine-chart@_b03dc1cb6df3739b63eb5ef3753ea435\\node_modules"
+  },
+  {
+    "MB": 9.1,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\lightningcss-win32-x64-msvc@1.33.0\\node_modules"
+  },
+  {
+    "MB": 8.6,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\ai@7.0.177_zod@3.25.76\\node_modules"
+  },
+  {
+    "MB": 8.3,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@zip.js+zip.js@2.25.0\\node_modules"
+  },
+  {
+    "MB": 8.2,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@a2ui+web_core@0.15.0\\node_modules"
+  },
+  {
+    "MB": 7.7,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\dmn-js@17.13.0\\node_modules"
+  },
+  {
+    "MB": 7.7,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\react-dom@19.3.1_react@19.3.1\\node_modules"
+  },
+  {
+    "MB": 7.6,
+    "Top": "node_modules-shared-main-20261213",
+    "P": "C:\\Projects\\iBLOC\\.local\\node_modules-shared-main-20261213\\.pnpm\\@univerjs+presets@0.6.10_@g_15958d4bb935b055ef89d78b2ac32d74\\node_modules"
+  }
+]

@@ -1,0 +1,1 @@
+inner called state={"connection":{"baseUrl":"","apiKey":"K","userConfigured":false},"status":"stopped","encephalonId":null,"defaultAgent":null,"lobes":[],"flows":[],"lastCheck":null,"error":null,"supervisor":{"enabled":true,"restartCount":0},"engineTier":{"state":"unknown","slot":"llm"}} | THREW ReferenceError: Cannot access 'useEncephalonStore' before initialization

@@ -1,0 +1,51 @@
+
+=== 1. live cargo test cwd: which neuron dir? (fingerprint mtimes) ===
+   C:\Projects\iBLOC\neuron\target newest=12/18/2026 09:01:52
+   C:\Projects\iBLOC\neuron-head-20261217 ABSENT
+   C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214\.target-lowvram newest=12/14/2026 01:04:42
+   C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214\.target-lowvram-nofeat newest=12/14/2026 00:40:06
+=== 2. verify-r6 ci-layout / agent-memory-benchmark outputs+data ===
+   -- data
+      beam [D]
+      lifebench [D]
+      locomo [D]
+      longmemeval [D]
+      personamem [D]
+      precisionmembench [D]
+      sdebench [D]
+   -- outputs
+      beam [D]
+      lifebench [D]
+      locomo [D]
+      longmemeval [D]
+      personamem [D]
+      precisionmembench [D]
+      sdebench [D]
+=== 3. brain-live exes: referenced anywhere in repo? ===
+AGENTS.md:8677:　❻ 探针租户里那几条残留文档（前两轮真变异提前返回、没走到删除）躺在 `.local/brain-live/hippo-data2` ⇒ ⇒ 草稿级落点，**不在仓里**。
+=== 4. mirage-window-check ab/same-exe + probe contents ===
+   -- C:\Projects\iBLOC\.local\mirage-window-check-20261217\ab\same-exe
+      English.nsh [F] 0MB
+      FileAssociation.nsh [F] 0MB
+      SimpChinese.nsh [F] 0MB
+      utils.nsh [F] 0MB
+      with-model.exe [F] 155.9MB
+      with-model.nsi [F] 0MB
+      without-model.exe [F] 150.3MB
+      without-model.nsi [F] 0MB
+   -- C:\Projects\iBLOC\.local\mirage-window-check-20261217\ab\with-model
+      installer.nsi [F] 0MB
+      setup.exe [F] 155.9MB
+=== 5. build-release-master src-tauri/node_modules: junction? ===
+=== 6. orphan .worktrees dirs file counts ===
+   baseline-master-20261216 files=0 bytes=
+   baseline-premerge-20261213 files=0 bytes=
+   engine-readiness-tier-20261213 files=0 bytes=
+   feat-brain-endpoint-fix-20261215 files=0 bytes=
+   lan-shared-auth-20261213 files=0 bytes=
+=== 7. mirage-window-check target dir ===
+   target MB=0
+=== 8. neuron-head-20261217 identity ===
+   git=True status=0 head=b368e55a2975a1bc3c6713e1fcd016a1521c8256
+=== 9. free space NOW (same command as baseline) ===
+   Free=767082422272 bytes

@@ -1,0 +1,23 @@
+import { mkdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire('C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261216-cb17bd38/shadow-desktop/package.json');
+const { chromium } = require('@playwright/test');
+const SHADOW_KEY = readFileSync('C:\\Projects\\iBLOC\\encephalon\\target\\a2ui-proof\\shadow.key', 'utf8').trim();
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+await context.addInitScript(([key]) => {
+  localStorage.setItem('shadow-encephalon-store', JSON.stringify({ state: { connection: { baseUrl: 'http://127.0.0.1:60101', apiKey: key, userConfigured: true } }, version: 3 }));
+}, [SHADOW_KEY]);
+const page = await context.newPage();
+const logs = [];
+page.on('console', (m) => logs.push(m.type() + ': ' + m.text().slice(0, 300)));
+page.on('pageerror', (e) => logs.push('PAGEERROR: ' + String(e).slice(0, 500)));
+page.on('requestfailed', (r) => logs.push('REQFAIL: ' + r.url() + ' ' + (r.failure()?.errorText || '')));
+await page.goto('http://127.0.0.1:5173/chat', { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(12000);
+console.log('URL:', page.url());
+console.log('BODY:', (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 1500));
+console.log('LOGS:');
+for (const l of logs.slice(0, 40)) console.log(' ', l);
+await page.screenshot({ path: 'C:/Projects/iBLOC/shadow/.scratch/debug-page.png', fullPage: true });
+await browser.close();

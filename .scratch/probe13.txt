@@ -1,0 +1,70 @@
+
+=== ming-ref contents (is .venv needed?) ===
+   __pycache__ [D]
+   .git [D]
+   .mimosa [D]
+   .venv [D]
+   audio_tokenizer [D]
+   ckpt [D]
+   cookbooks [D]
+   data [D]
+   docker [D]
+   examples [D]
+   figures [D]
+   fm [D]
+   frontend [D]
+   ming_tiny [D]
+   sft [D]
+   tools [D]
+   .gitignore [F]
+   bench_ref.py [F]
+   configuration_bailingmm.py [F]
+   infer_tiny.py [F]
+   infer.py [F]
+   LEGAL.md [F]
+   LICENSE [F]
+   ming_tts.py [F]
+   modeling_bailingmm.py [F]
+   prompt_contract.py [F]
+   README.md [F]
+   ref-out.wav [F]
+   requirements-sft.txt [F]
+   requirements-tiny.txt [F]
+   requirements.txt [F]
+   spkemb_extractor.py [F]
+   tts_tasks.py [F]
+=== verify-r6 clone data/outputs vs REAL repo: identical? ===
+   data: clone files=55 bytes=331839572 | real files=55 bytes=331839572
+      clone newest: 12/17/2026 00:42:45 info.json.gz
+      real  newest: 09/27/2026 16:52:44 info.json.gz
+   outputs: clone files=63 bytes=534466525 | real files=225 bytes=765492492
+      clone newest: 12/17/2026 00:42:47 boltons.json.gz
+      real  newest: 10/31/2026 00:30:50 s.json.gz
+=== CANDIDATE worktree re-verify (now) ===
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\image-context-desktop-20260717
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\build-release-0.0.1-20260713
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\ci-mirage-checkout-20260716
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\endbrain-family-gate-20260716
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20260714-befaf470
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20260716-3cada399
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20260716-97eb63fd
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20260716-cb17bd38
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20260717-9b4b19f9
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20260717-ddbe8c7e
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-menu-native-20260716
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-menu-overlay-20260715
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-mirage-wire-20260716
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\feat-endbrain-residue-20260716
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\gate-tally-20260717
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\menu-redesign-20260717
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\merge-master-20260716
+   MISSING C:\Projects\iBLOC\shadow\.worktrees\visual-pull-20260717
+   MISSING C:\Projects\iBLOC\.local\merge-exec-20260717\wt-mutation-probe
+   MISSING C:\Projects\iBLOC\.local\merge-exec-20260717\wt-shadow-base
+   MISSING C:\Projects\iBLOC\.local\merge-exec-20260717\wt-shadow-master
+   MISSING C:\Projects\iBLOC\.local\pet-merge-20260718\wt-master-after
+   MISSING C:\Projects\iBLOC\.local\pet-merge-20260718\wt-master-baseline
+   MISSING C:\Projects\iBLOC\.local\pet-merge-20260718\wt-merge
+   C:\Users\87462\AppData\Local\Temp\shadow-ledger\baseline-head | reg=True merged=True dirty=0
+=== free space (same cmd) ===
+   Free=766653693952

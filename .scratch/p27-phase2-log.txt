@@ -1,0 +1,28 @@
+=== PHASE2 START 2026-12-18T10:01:06.2623785+08:00
+C_FREE_BEFORE_P2=799746338816
+P2-CRITERIA|C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-mirage-wire-20261216|def=755bdf0afda832d0b50fc0447d9c2a90d059ff63|merged=True|dirty=0|uniq=0
+  LINKDETACH|C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-mirage-wire-20261216\shadow-desktop\node_modules|type=Junction|target=C:\Projects\iBLOC\shadow\shadow-desktop\node_modules|targetExistsBefore=True|targetExistsAfter=True|targetSizeBefore=1119541878|targetSizeAfter=1119541878
+P2-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-mirage-wire-20261216|rc=0|force=no|before=152101137|after=0
+P2-CRITERIA|C:\Projects\iBLOC\shadow\.worktrees\feat-endbrain-residue-20261216|def=15673341828370872c85d633fccede88e0f0a3e3|merged=True|dirty=0|uniq=0
+  LINKDETACH|C:\Projects\iBLOC\shadow\.worktrees\feat-endbrain-residue-20261216\shadow-desktop\node_modules|type=Junction|target=C:\Projects\iBLOC\shadow\shadow-desktop\node_modules|targetExistsBefore=True|targetExistsAfter=True|targetSizeBefore=1119541878|targetSizeAfter=1119541878
+P2-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\feat-endbrain-residue-20261216|rc=0|force=no|before=95591864|after=0
+P2-CRITERIA|C:\Projects\iBLOC\shadow\.worktrees\image-context-desktop-20261217|def=15673341828370872c85d633fccede88e0f0a3e3|merged=True|dirty=0|uniq=0
+  LINKDETACH|C:\Projects\iBLOC\shadow\.worktrees\image-context-desktop-20261217\shadow-desktop\node_modules|type=Junction|target=C:\Projects\iBLOC\shadow\shadow-desktop\node_modules|targetExistsBefore=True|targetExistsAfter=True|targetSizeBefore=1119541878|targetSizeAfter=1119541878
+P2-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\image-context-desktop-20261217|rc=0|force=no|before=20750029418|after=0
+P2-CRITERIA|C:\Projects\iBLOC\shadow\.worktrees\menu-redesign-20261217|def=15673341828370872c85d633fccede88e0f0a3e3|merged=True|dirty=0|uniq=0
+  LINKDETACH|C:\Projects\iBLOC\shadow\.worktrees\menu-redesign-20261217\shadow-desktop\node_modules|type=Junction|target=C:\Projects\iBLOC\shadow\shadow-desktop\node_modules|targetExistsBefore=True|targetExistsAfter=True|targetSizeBefore=1119541878|targetSizeAfter=1119541878
+P2-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\menu-redesign-20261217|rc=0|force=no|before=97600568|after=0
+P2-CRITERIA|C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20261217|def=15673341828370872c85d633fccede88e0f0a3e3|merged=True|dirty=0|uniq=0
+  LINKDETACH|C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20261217\shadow-desktop\node_modules|type=Junction|target=C:\Projects\iBLOC\shadow\shadow-desktop\node_modules|targetExistsBefore=True|targetExistsAfter=True|targetSizeBefore=1119541878|targetSizeAfter=1119541878
+P2-REMOVE|C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20261217|rc=128|force=yes-status-clean|before=238882821|after=22987
+  out: fatal: 'C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20261217' is not a working tree
+GROUP_A2_FREED=21095322987
+SHARED_NM_EXISTS=True|size=1119541878
+FL2-CLEAN|C:\Projects\iBLOC\shadow\.worktrees\feat-mobile-openui-20261210\shadow-mobile\build|rc=0|before=1868950031|after=0
+GROUP_C_FREED=1868950031
+PRUNE2|C:\Projects\iBLOC\shadow|rc=0
+PRUNE2|C:\Projects\iBLOC\mirage|rc=0
+PRUNE2|C:\Projects\iBLOC\neuron|rc=0
+C_FREE_AFTER_P2=828913385472
+C_FREE_DELTA_P2=29167046656
+=== PHASE2 END 2026-12-18T10:08:31.8731822+08:00

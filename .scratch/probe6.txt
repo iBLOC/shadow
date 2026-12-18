@@ -1,0 +1,84 @@
+=== verify-r6 ci-layout shadow internals
+   - agent-memory-benchmark [D] MB=1597.7
+   - neuron [D] MB=26.2
+   - resonance [D] MB=37
+   - shadow-mobile [D] MB=48.5
+=== rust build mass in main checkouts (RETAIN scope check)
+   C:\Projects\iBLOC\encephalon\target exists=True MB=28077.4
+   C:\Projects\iBLOC\encephalon\target-android exists=True MB=90521.6
+   C:\Projects\iBLOC\mirage\target exists=True MB=5182.3
+   C:\Projects\iBLOC\neuron\target exists=True MB=10524.1
+   C:\Projects\iBLOC\shadow\shadow-mobile\build exists=True MB=7824.4
+   C:\Projects\iBLOC\shadow\shadow-mobile\.dart_tool exists=True MB=4648.9
+   C:\Projects\iBLOC\shadow\benchmark\target exists=True MB=2025
+=== .minimax/tmp breakdown (REPORT ONLY)
+   - neuron-asr-probe-target MB=2225.7
+   - neuron-bf1e154-clean-target MB=2726.9
+   - neuron-clippy-target MB=459
+   - neuron-old-baseline-target MB=2720.3
+   - neuron-old-clippy-target MB=458.7
+   - neuron-tts-old-target MB=2224.2
+   - neuron-tts-probe-target MB=2225.3
+=== .tgt (KEEP)
+   C:\Projects\iBLOC\.tgt MB=7437.09
+=== mavis-trash.js usage contract (head)
+#!/usr/bin/env node
+'use strict';
+
+const { execFileSync } = require('child_process');
+const os = require('os');
+const path = require('path');
+const fs = require('fs');
+
+// Strip rm-style flags
+const RM_FLAGS = new Set(['-r', '-f', '-rf', '-fr', '--recursive', '--force', '-R', '--']);
+const files = process.argv.slice(2).filter((arg) => !RM_FLAGS.has(arg));
+
+if (files.length === 0) {
+  process.stderr.write('mavis-trash: no files specified\n');
+  process.exit(1);
+}
+
+function safeReadlink(absPath) {
+  try {
+    return fs.readlinkSync(absPath);
+  } catch {
+    return null;
+  }
+}
+
+function safeRealpath(absPath) {
+  try {
+    return fs.realpathSync.native(absPath);
+  } catch {
+    try {
+      return fs.realpathSync(absPath);
+    } catch {
+      return null;
+    }
+  }
+}
+
+function pathContains(parentPath, childPath) {
+  const relative = path.relative(path.resolve(parentPath), path.resolve(childPath));
+  return (
+    relative === '' ||
+    (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative))
+  );
+}
+
+function findProtectedWindowsPath(absPath) {
+  const driveRoot = path.parse(absPath).root;
+  if (path.resolve(absPath).toLowerCase() === path.resolve(driveRoot).toLowerCase()) {
+    return 'drive root';
+  }
+
+  const systemDrive = process.env.SystemDrive || driveRoot.slice(0, 2) || 'C:';
+  const protectedTrees = [
+    ['Windows directory', process.env.SystemRoot || path.join(systemDrive + path.sep, 'Windows')],
+    [
+      'Program Files directory',
+      process.env.ProgramFiles || path.join(systemDrive + path.sep, 'Program Files'),
+    ],
+    [
+      'Program Files (x86) directory',

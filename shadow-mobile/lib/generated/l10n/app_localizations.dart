@@ -7460,6 +7460,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The Wi-Fi name cannot be read (Android 12 and below need the location permission) => peers whose whitelist entry requires the Wi-Fi name cannot connect; make the entry subnet-only instead.'**
   String get lanPairIdentityUnavailableHint;
+
+  /// No description provided for @layoutBrandName.
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow'**
+  String get layoutBrandName;
+
+  /// No description provided for @layoutBrandSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'影'**
+  String get layoutBrandSubtitle;
 }
 
 class _AppLocalizationsDelegate

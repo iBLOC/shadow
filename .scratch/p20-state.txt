@@ -1,0 +1,94 @@
+=== NOW === 2026-12-18T09:42:48.4423350+08:00
+=== C_FREE === 798663954432
+=== REPO C:\Projects\iBLOC\shadow def=master
+defSha=755bdf0afda832d0b50fc0447d9c2a90d059ff63
+WT|C:/Projects/iBLOC/shadow|exists=True|dirty=46|merged=true|uniq=0|branch=refs/heads/master|head=755bdf0afda832d0b50fc0447d9c2a90d059ff63
+WT|C:/Projects/iBLOC/.local/merge-exec-20261217/wt-mutation-probe|exists=True|dirty=0|merged=true|uniq=0|branch=|head=e9bf7e2f049f2ddf73e64ae7f6c8780b11df65c6
+WT|C:/Projects/iBLOC/.local/merge-exec-20261217/wt-rehearse|exists=True|dirty=8|merged=true|uniq=0|branch=|head=e9bf7e2f049f2ddf73e64ae7f6c8780b11df65c6
+WT|C:/Projects/iBLOC/.local/merge-exec-20261217/wt-shadow-base|exists=True|dirty=0|merged=true|uniq=0|branch=|head=390e437ad6f95fd94c3512183add7c4932685925
+WT|C:/Projects/iBLOC/.local/merge-exec-20261217/wt-shadow-master|exists=True|dirty=0|merged=true|uniq=0|branch=|head=b8289da00b2a1d89838d9f4c3f1a078a069f7c39
+WT|C:/Projects/iBLOC/.local/merge-exec-20261217/wt-shadow-merge|exists=True|dirty=1|merged=true|uniq=0|branch=refs/heads/merge/menu-redesign-20261217|head=e9bf7e2f049f2ddf73e64ae7f6c8780b11df65c6
+WT|C:/Projects/iBLOC/.local/natural-merge-20261218/wt-base|exists=True|dirty=0|merged=true|uniq=0|branch=|head=65c9f23eaf983993d951f03e31787d47c57d5668
+WT|C:/Projects/iBLOC/.local/natural-merge-20261218/wt-merge|exists=True|dirty=1|merged=true|uniq=0|branch=refs/heads/merge/natural-motion-20261218|head=755bdf0afda832d0b50fc0447d9c2a90d059ff63
+WT|C:/Projects/iBLOC/.local/pet-merge-20261218/wt-master-after|exists=True|dirty=0|merged=true|uniq=0|branch=|head=b302de6e84620ffd9ef8f4b2d2e5a91a4daa18c6
+WT|C:/Projects/iBLOC/.local/pet-merge-20261218/wt-master-baseline|exists=True|dirty=0|merged=true|uniq=0|branch=|head=d343c9c6ecbcc591325a192e512a6379c1907424
+WT|C:/Projects/iBLOC/.local/pet-merge-20261218/wt-merge|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/merge/pet-20261218|head=b302de6e84620ffd9ef8f4b2d2e5a91a4daa18c6
+WT|C:/Projects/iBLOC/shadow/.worktrees/baseline-companion-20261217|exists=True|dirty=8|merged=true|uniq=0|branch=|head=57f4f1f537c623f41e43500ee15568b71defc950
+WT|C:/Projects/iBLOC/shadow/.worktrees/baseline-menu-master-20261217|exists=True|dirty=1|merged=true|uniq=0|branch=|head=49992bffaff49879c3b64dfdab2a07974be4ccd0
+WT|C:/Projects/iBLOC/shadow/.worktrees/bench-rust-data|exists=True|dirty=0|merged=false|uniq=1|branch=refs/heads/wip/bench-rust-data-20261213|head=88e23d17e5f8be37211f86a82a83bdbccbbd2bb5
+WT|C:/Projects/iBLOC/shadow/.worktrees/build-apk-master-20261217|exists=True|dirty=8|merged=true|uniq=0|branch=|head=390e437ad6f95fd94c3512183add7c4932685925
+WT|C:/Projects/iBLOC/shadow/.worktrees/build-desktop-astryx-20261216|exists=True|dirty=0|merged=false|uniq=3|branch=refs/heads/build/desktop-astryx-20261216|head=43ef7015f2c41b57bf774319b1ce2fa2f4b630b3
+WT|C:/Projects/iBLOC/shadow/.worktrees/build-desktop-nsis|exists=True|dirty=7|merged=true|uniq=0|branch=refs/heads/feat/build-desktop-nsis-20261214|head=976be86df3de191bbc9628757ac67513750a155b
+WT|C:/Projects/iBLOC/shadow/.worktrees/build-installers-20261215|exists=True|dirty=11|merged=false|uniq=1|branch=refs/heads/build/installers-20261215|head=c7f4de9ca00ddab3c0eb91094a5c257a0a71b705
+WT|C:/Projects/iBLOC/shadow/.worktrees/build-mobile-test-20261212|exists=True|dirty=11|merged=false|uniq=2|branch=refs/heads/build/mobile-test-20261212|head=9f7e06bb15bab28844cb9a8071f176b046faae22
+WT|C:/Projects/iBLOC/shadow/.worktrees/build-release-0.0.1-20261213|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/build/release-0.0.1-20261213|head=6be7e985ec5ee49db8c013fcb61bfd1f7424b856
+WT|C:/Projects/iBLOC/shadow/.worktrees/build-release-master-20261217|exists=True|dirty=4|merged=false|uniq=1|branch=refs/heads/build/release-master-20261217|head=0a3ad74389dbac574440324a92f959ee867eaa69
+WT|C:/Projects/iBLOC/shadow/.worktrees/camera-baseline-20261217|exists=True|dirty=9|merged=true|uniq=0|branch=|head=57f4f1f537c623f41e43500ee15568b71defc950
+WT|C:/Projects/iBLOC/shadow/.worktrees/camera-fullbleed-20261217|exists=True|dirty=9|merged=true|uniq=0|branch=refs/heads/feat/camera-fullbleed-20261217|head=426f2259977fd8e0fe7200cdfb4eb07a9dffb37d
+WT|C:/Projects/iBLOC/shadow/.worktrees/ci-mirage-checkout-20261216|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/ci-mirage-checkout-20261216|head=fc68c79bf7abbdb067736e421769cee138e0a4e5
+WT|C:/Projects/iBLOC/shadow/.worktrees/companion-audio-feed-20261217|exists=True|dirty=0|merged=false|uniq=1|branch=refs/heads/feat/companion-audio-feed-20261217|head=8228c6c63c4095180c77c7345060f10e1617a7ee
+WT|C:/Projects/iBLOC/shadow/.worktrees/endbrain-family-20261216|exists=True|dirty=4|merged=true|uniq=0|branch=refs/heads/feat/endbrain-family-residue-20261216|head=54e21659aae8ac65f6689fa8b01bd934ea9732ad
+WT|C:/Projects/iBLOC/shadow/.worktrees/endbrain-family-gate-20261216|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/endbrain-family-gate-20261216|head=2caad93f325f39f6cb2bce95613e4d0ba364b4ea
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-android-apk-20261216|exists=True|dirty=0|merged=false|uniq=2|branch=refs/heads/feat-android-apk-20261216|head=48344a387f1c1423bb757b895e80f2caa365c0a0
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-assistant-20261209|exists=True|dirty=7|merged=true|uniq=0|branch=|head=816cab91584e0af137e26a28f12921417b2a3c60
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261214-95b9d4b1|exists=True|dirty=2|merged=true|uniq=0|branch=refs/heads/feat/auto-20261214-95b9d4b1|head=4cd69dd95bb629e007a00e60c6da85634107eabe
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261214-befaf470|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/auto-20261214-befaf470|head=79da43a1bc137ac172abe0299c807487bb88d620
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261215-12db82b8|exists=True|dirty=5|merged=true|uniq=0|branch=refs/heads/feat/auto-20261215-12db82b8|head=d230401436d3c14ed81b05c232427915873e821f
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261215-c22b6927|exists=True|dirty=8|merged=true|uniq=0|branch=refs/heads/feat/auto-20261215-c22b6927|head=a8a291ea0189d72904094dee022a093d72b9dd0b
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261216-3cada399|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/auto-20261216-3cada399|head=268b67eff10d7659bec9ce97c4179453eb73d1b6
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261216-785ee37b|exists=True|dirty=13|merged=true|uniq=0|branch=refs/heads/feat/auto-20261216-785ee37b|head=9be18892627d58bf7cdf73b58299dc202fe21cc8
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261216-97eb63fd|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/auto-20261216-97eb63fd|head=93d9efdd2c52716eb0766cb2fa601dcd93fae9b8
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261216-cb17bd38|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/auto-20261216-cb17bd38|head=6a9a7a29e29359eb18d01eb6a43b400916b5bbce
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261217-43208410|exists=True|dirty=6|merged=true|uniq=0|branch=refs/heads/feat/auto-20261217-43208410|head=ca756df2652eab7ad8bb400769583b003ff23ae2
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261217-9b4b19f9|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/auto-20261217-9b4b19f9|head=57f4f1f537c623f41e43500ee15568b71defc950
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261217-ddbe8c7e|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/legacy-residue-cleanup-20261217|head=39b3f73d0ee6220d0f71dfcdb07e6097af72c99d
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-auto-20261217-ea7282a9|exists=True|dirty=0|merged=false|uniq=1|branch=refs/heads/feat/menu-surface-shadow-20261217|head=fd8786e54082d1c84ce42a4edccd3bebee13c0b9
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-desktop-menu-native-20261216|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat-desktop-menu-native-20261216|head=268b67eff10d7659bec9ce97c4179453eb73d1b6
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-desktop-menu-overlay-20261215|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/desktop-menu-overlay-20261215|head=d230401436d3c14ed81b05c232427915873e821f
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-desktop-mirage-wire-20261216|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/desktop-mirage-wire-20261216|head=914de5ac45fa133832661c117be1a675a0ebe812
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-endbrain-residue-20261216|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat-endbrain-residue-20261216|head=54e21659aae8ac65f6689fa8b01bd934ea9732ad
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-ledger-drafts-20261211|exists=True|dirty=0|merged=false|uniq=1|branch=refs/heads/wip/ledger-drafts-scratch-20261213|head=112f854816648191629bc3b3ae4fc8c93a864fd1
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-mobile-brain-transport-20261216|exists=True|dirty=8|merged=true|uniq=0|branch=refs/heads/feat/mobile-brain-transport-20261216|head=184e9b155427c20068ac19fcc2b2f0513427f950
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-mobile-openui-20261210|exists=True|dirty=0|merged=false|uniq=1|branch=refs/heads/feat/mobile-openui-20261210|head=f838ab8bec8232fcfe68055c48e05f520eddd0f4
+WT|C:/Projects/iBLOC/shadow/.worktrees/feat-natural-motion-host-20261218|exists=True|dirty=3|merged=true|uniq=0|branch=refs/heads/feat/natural-motion-host-20261218|head=00025e2992be7bf5601857e9f9fa90c96761f4ba
+WT|C:/Projects/iBLOC/shadow/.worktrees/fix-api-contract-live-20261214|exists=True|dirty=1|merged=true|uniq=0|branch=refs/heads/feat/fix-api-contract-live-20261214|head=c88716399bb792d7ed577847ee6e903c023db7ff
+WT|C:/Projects/iBLOC/shadow/.worktrees/fix-menu-width-20261217|exists=True|dirty=1|merged=true|uniq=0|branch=refs/heads/fix/menu-width-20261217|head=2bd61832a83ea883176f7c1f8e9e12991b77129f
+WT|C:/Projects/iBLOC/shadow/.worktrees/fix-mirage-probe-paths-20261218|exists=True|dirty=1|merged=true|uniq=0|branch=refs/heads/fix/mirage-probe-canonical-paths-20261218|head=755bdf0afda832d0b50fc0447d9c2a90d059ff63
+WT|C:/Projects/iBLOC/shadow/.worktrees/fix-nsis-packaging-20261214|exists=True|dirty=3|merged=true|uniq=0|branch=refs/heads/feat/fix-nsis-packaging-master-20261214|head=b532d005da8c6f2173dc73bfc6b95f0b0a731de0
+WT|C:/Projects/iBLOC/shadow/.worktrees/gate-tally-20261217|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/gate-tally-20261217|head=57f4f1f537c623f41e43500ee15568b71defc950
+WT|C:/Projects/iBLOC/shadow/.worktrees/image-context-20261217|exists=True|dirty=8|merged=true|uniq=0|branch=refs/heads/feat/image-context-20261217|head=f7d03f7d4f5eda9f45513c6b556a49a8b30b06bb
+WT|C:/Projects/iBLOC/shadow/.worktrees/image-context-desktop-20261217|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/image-context-desktop-20261217|head=2d8225687a0eaf853b8584fa826d07823576b227
+WT|C:/Projects/iBLOC/shadow/.worktrees/kws-apk-20261209|exists=True|dirty=24|merged=true|uniq=0|branch=|head=a957bb4f5c521c21c5188717096632dfddd86ae9
+WT|C:/Projects/iBLOC/shadow/.worktrees/menu-redesign-20261217|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/menu-redesign-20261217|head=955d567d232667d40f7468f73672c0da7f8c86f8
+WT|C:/Projects/iBLOC/shadow/.worktrees/merge-master-20261216|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/merge/master-20261216|head=a6d915ac32aa92722ecafe2fd92e545a9ac5e5d7
+WT|C:/Projects/iBLOC/shadow/.worktrees/merge-mobile-official-signing-20261216|exists=True|dirty=7|merged=true|uniq=0|branch=|head=720609933aa3b98ca90cdaf828ae3b4e379f1b60
+WT|C:/Projects/iBLOC/shadow/.worktrees/openui-lang-20261217|exists=True|dirty=1|merged=true|uniq=0|branch=refs/heads/feat/openui-lang-20261217|head=a6d7a025e3f66ab47278342edb02758592fdf2ce
+WT|C:/Projects/iBLOC/shadow/.worktrees/openui-tts-20261217|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/openui-tts-20261217|head=fd8d7de9e5435236276a998583c25976fd2c6601
+WT|C:/Projects/iBLOC/shadow/.worktrees/visual-pull-20261217|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/visual-pull-20261217|head=2d5dcb5a13476fab0d57a2611188ef26fe4d4d41
+WT|C:/Projects/iBLOC/shadow/.worktrees/wip-inflight-legacy-residue-20261217|exists=True|dirty=0|merged=false|uniq=1|branch=refs/heads/wip/inflight-legacy-residue-merge-20261217|head=af7554fb0a505a39239538706cc4fc02a5cb6bfd
+WT|C:/Users/87462/.minimax/bunny/_wt_pre|exists=True|dirty=0|merged=true|uniq=0|branch=|head=46805104b013a9514fb29da6f1f1b7fda6b4be5b
+WT|C:/Users/87462/.minimax/tmp/wt-fix|exists=True|dirty=0|merged=true|uniq=0|branch=|head=0cc3489b206eadfd43cc8833ef8d5d022160ea85
+WT|C:/Users/87462/.minimax/tmp/wt-verify|exists=True|dirty=0|merged=true|uniq=0|branch=|head=4e54af705e3b825ea19a7a2a1382ed7e93f9c1fd
+WT|C:/Users/87462/AppData/Local/Temp/shadow-ledger/baseline-head|exists=True|dirty=0|merged=true|uniq=0|branch=|head=e614cc6f476b05ffb8fd691b3d90262e6e23465a
+=== REPO C:\Projects\iBLOC\mirage def=master
+defSha=3697bfbdae6588033e0833456605b46a68439dda
+WT|C:/Projects/iBLOC/mirage|exists=True|dirty=2|merged=true|uniq=0|branch=refs/heads/master|head=3697bfbdae6588033e0833456605b46a68439dda
+WT|C:/Projects/iBLOC/mirage/.worktrees/feat-abi-motion-pose-20261216|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/abi-motion-pose-20261216|head=24c672ff303842c41ea00cd3b17cf12c97102bfd
+WT|C:/Projects/iBLOC/mirage/.worktrees/feat-desktop-host-wire-20261216|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/desktop-host-wire-20261216|head=80310db7263d8aa3a7b630b52a9099904501461a
+WT|C:/Projects/iBLOC/mirage/.worktrees/feat-host-artifact-20261216|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/host-artifact-20261216|head=697bf0c60681d15c6287e594a4340573bf0ca851
+WT|C:/Projects/iBLOC/mirage/.worktrees/feat-motion-format-20261215|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/motion-format-20261215|head=c72d352645f105cba9dc66ad2f8230839f25d17c
+WT|C:/Projects/iBLOC/mirage/.worktrees/feat-natural-motion-20261218|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/natural-motion-20261218|head=3697bfbdae6588033e0833456605b46a68439dda
+=== REPO C:\Projects\iBLOC\neuron def=main
+defSha=fbd0edb745de4ca85aefcbe55015760f85e8770c
+WT|C:/Projects/iBLOC/neuron|exists=True|dirty=13|merged=true|uniq=0|branch=refs/heads/main|head=fbd0edb745de4ca85aefcbe55015760f85e8770c
+WT|C:/Projects/iBLOC/neuron/.worktrees/endbrain-residue-20261216|exists=True|dirty=0|merged=true|uniq=0|branch=refs/heads/feat/endbrain-residue-20261216|head=9971f861c67d75ac648b1bd5c92f5dee62f9496d
+WT|C:/Projects/iBLOC/neuron/.worktrees/feat-lowvram-h3-design-20261214|exists=True|dirty=3|merged=true|uniq=0|branch=refs/heads/feat/lowvram-h3-design-20261214|head=99261753b44458c8ba55f43b463ac8697e120fae
+WT|C:/Projects/iBLOC/neuron/.worktrees/feat-skeleton-20261211|exists=True|dirty=0|merged=false|uniq=4|branch=refs/heads/feat/skeleton-20261211|head=5f9be3f423c483d344768e88529a05c966dbe7c3
+WT|C:/Projects/iBLOC/neuron/.worktrees/wevisone-vl-smoke-20261213|exists=True|dirty=1|merged=true|uniq=0|branch=refs/heads/feat/wevisone-vl-smoke-20261213|head=17ce198ca753e23cae78df595d2ae68205e70cc1
+WT|C:/Projects/iBLOC/neuron-head-20261217|exists=True|dirty=0|merged=true|uniq=0|branch=|head=b368e55a2975a1bc3c6713e1fcd016a1521c8256
+=== PROCS ===
+PROC|35608|node.exe|"C:\Users\87462\AppData\Local\pnpm\node.exe" C:\Users\87462\AppData\Local\Temp\ibloc-repro\upstream.mjs 8099 ok
+PROC|46760|flutter_tester.exe|C:\src\flutter\bin\cache\artifacts\engine\windows-x64\flutter_tester.exe --disable-vm-service --enable-checked-mode --verify-entry-points --enable-software-rendering --skia-deterministic-rendering --enable-dart-profiling --non-interactive --use-test-fonts --disable-asset-fonts --packages=C:\Projects\iBLOC\shadow\.worktrees\camera-fullbleed-20261217\shadow-mobile\.dart_tool\package_config.json --flutter-assets-dir=C:\Projects\iBLOC\shadow\.worktrees\camera-fullbleed-20261217\shadow-mobile\build\unit_test_assets C:\Users\87462\AppData\Local\Temp\flutter_tools.16342a6c\flutter_test_listener.ae50d1e2\listener.dart.dill
+PROC|27288|flutter_tester.exe|C:\src\flutter\bin\cache\artifacts\engine\windows-x64\flutter_tester.exe --disable-vm-service --enable-checked-mode --verify-entry-points --enable-software-rendering --skia-deterministic-rendering --enable-dart-profiling --non-interactive --use-test-fonts --disable-asset-fonts --packages=C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20261217\shadow-mobile\.dart_tool\package_config.json --flutter-assets-dir=C:\Projects\iBLOC\shadow\.worktrees\openui-tts-20261217\shadow-mobile\build\unit_test_assets C:\Users\87462\AppData\Local\Temp\flutter_tools.1bbbb141\flutter_test_listener.b0fe8519\listener.dart.dill
+PROC|27540|ssh.exe|ssh -T -o BatchMode=no -o PreferredAuthentications=password -o PubkeyAuthentication=no -o KbdInteractiveAuthentication=no -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=yes -o FingerprintHash=sha256 -o ConnectTimeout=10 -o ControlMaster=no -o ControlPath=none -o ControlPersist=no -o RemoteCommand=none -o StdinNull=no -o ForkAfterAuthentication=no -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -l ibloc -o HostName=192.168.31.170 -o CanonicalizeHostname=no ibloc@192.168.31.170
+PROC|21828|pwsh.exe|"C:\Users\87462\AppData\Local\Microsoft\WindowsApps\Microsoft.PowerShell_8wekyb3d8bbwe\pwsh.exe" -NoProfile -File C:\Projects\iBLOC\shadow\.scratch\p20-state.ps1

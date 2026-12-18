@@ -1,0 +1,125 @@
+
+=== 1. manifests for cargo clean ===
+   C:\Projects\iBLOC\shadow\.worktrees\image-context-desktop-20261217\shadow-desktop\src-tauri\Cargo.toml exists=True
+   C:\Projects\iBLOC\shadow\.worktrees\build-release-master-20261217\shadow-desktop\src-tauri\Cargo.toml exists=True
+   C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214\Cargo.toml exists=True
+=== 2. neuron lowvram target dirs ===
+   C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214\.target-lowvram exists=True MB=3966.7 cachedir=True
+   C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214\.target-lowvram-nofeat exists=True MB=1043.9 cachedir=True
+=== 3. clone-wt2 cwt-* plain dirs or junctions? ===
+   amygdala link=Junction MB=1.4
+   baseline-master-clean link= MB=92.4
+   cwt-backup_desktop-overlay-20261215-pre-rebase-a8a291ea link= MB=91
+   cwt-keep_pre-ledger-renumber-20261213 link= MB=83.4
+   cwt-keep_wip-shadow-main-20261212 link= MB=84.8
+   cwt-keep_wip-shadow-main-20261213 link= MB=82.9
+   cwt-wip_mobile-brain-transport-20261216 link= MB=91
+   diencephalon link=Junction MB=1.6
+   encephalon link=Junction MB=122486.1
+   hippocampus link=Junction MB=173.2
+   neuron link=Junction MB=65129.3
+   occipital link=Junction MB=0.8
+   parietal link=Junction MB=1.2
+   prefrontal link=Junction MB=67.6
+   synapse link=Junction MB=12.6
+   temporal link=Junction MB=3.2
+   ziti-rust link=Junction MB=12.6
+=== 4. verify-wt4/5 real sizes (junction-follow?) ===
+   verify-wt4 REAL_MB=0
+   verify-wt5 REAL_MB=0
+   verify-wt5-old REAL_MB=0
+=== 5. shadow .worktrees orphan non-junction dirs (empty?) ===
+   baseline-companion-20261217 files=3012 MB=92.32
+   baseline-master-20261216 files=0 MB=0
+   baseline-menu-master-20261217 files=3026 MB=92.49
+   baseline-premerge-20261213 files=0 MB=0
+   bench-rust-data files=2568 MB=76.61
+   build-apk-master-20261217 files=3034 MB=468.99
+   build-desktop-astryx-20261216 files=2922 MB=91.47
+   build-desktop-nsis files=2906 MB=140.62
+   build-installers-20261215 files=2932 MB=543.21
+   build-mobile-test-20261212 files=2791 MB=511.59
+   build-release-0.0.1-20261213 files=2775 MB=481.86
+   build-release-master-20261217 files=88387 MB=2621.74
+   camera-baseline-20261217 files=3014 MB=92.32
+   camera-fullbleed-20261217 files=9633 MB=3336.89
+   ci-mirage-checkout-20261216 files=2967 MB=91.89
+   companion-audio-feed-20261217 files=3015 MB=92.36
+   endbrain-family-20261216 files=2918 MB=91.13
+   endbrain-family-gate-20261216 files=2966 MB=91.88
+   engine-readiness-tier-20261213 files=0 MB=0
+   feat-android-apk-20261216 files=2995 MB=485.39
+   feat-assistant-20261209 files=2566 MB=442.59
+   feat-auto-20261214-95b9d4b1 files=2874 MB=88.22
+   feat-auto-20261214-befaf470 files=2884 MB=91.13
+   feat-auto-20261215-12db82b8 files=2941 MB=143.71
+   feat-auto-20261215-c22b6927 files=2907 MB=483.07
+   feat-auto-20261216-3cada399 files=2983 MB=144.35
+   feat-auto-20261216-785ee37b files=2968 MB=210.55
+   feat-auto-20261216-97eb63fd files=2915 MB=91.04
+   feat-auto-20261216-cb17bd38 files=2948 MB=92.76
+   feat-auto-20261217-43208410 files=84096 MB=982.15
+   feat-auto-20261217-9b4b19f9 files=3000 MB=92.28
+   feat-auto-20261217-ddbe8c7e files=3039 MB=93.2
+   feat-auto-20261217-ea7282a9 files=3106 MB=111.81
+   feat-brain-endpoint-fix-20261215 files=0 MB=0
+   feat-desktop-menu-native-20261216 files=2987 MB=144.19
+   feat-desktop-menu-overlay-20261215 files=2945 MB=136.55
+   feat-desktop-mirage-wire-20261216 files=3030 MB=145.05
+   feat-endbrain-residue-20261216 files=2931 MB=91.16
+   feat-ledger-drafts-20261211 files=2551 MB=80.75
+   feat-mobile-brain-transport-20261216 files=2931 MB=91.16
+   feat-mobile-openui-20261210 files=9100 MB=2024.38
+   feat-natural-motion-host-20261218 files=21998 MB=13343.84
+   fix-api-contract-live-20261214 files=2870 MB=88.19
+   fix-menu-width-20261217 files=3097 MB=96.47
+   fix-nsis-packaging-20261214 files=2894 MB=140.84
+   gate-tally-20261217 files=3000 MB=92.28
+   image-context-20261217 files=3019 MB=92.42
+   image-context-desktop-20261217 files=24681 MB=19788.77
+   kws-apk-20261209 files=2582 MB=465.8
+   lan-shared-auth-20261213 files=0 MB=0
+   menu-redesign-20261217 files=3034 MB=93.08
+   merge-master-20261216 files=2933 MB=112.8
+   merge-mobile-official-signing-20261216 files=2923 MB=91.03
+   openui-lang-20261217 files=3019 MB=92.4
+   openui-tts-20261217 files=3099 MB=227.82
+   visual-pull-20261217 files=3019 MB=92.45
+   wip-inflight-legacy-residue-20261217 files=3043 MB=93.25
+=== 6. mirage 3 protected: any target anywhere (full depth) ===
+   feat-motion-format-20260715 targetdirs=0 REAL_MB=-0
+   feat-abi-motion-pose-20261216 targetdirs=0 REAL_MB=8.6
+   feat-host-artifact-20261216 targetdirs=0 REAL_MB=22.3
+=== 7. image-context-desktop: what is big inside ===
+   .cargo REAL_MB=0
+   .githooks REAL_MB=0
+   .github REAL_MB=0.4
+   a2ui REAL_MB=0
+   bench-helper-apk REAL_MB=0.1
+   benchmark REAL_MB=6.9
+   brand REAL_MB=5
+   captures REAL_MB=2.1
+   docs REAL_MB=4.2
+   fixtures REAL_MB=0.1
+   landing REAL_MB=0.1
+   scripts REAL_MB=6.2
+   shadow-desktop REAL_MB=19705.4
+   shadow-esp32 REAL_MB=0.5
+   shadow-mobile REAL_MB=48.6
+   state REAL_MB=0
+   tools REAL_MB=0
+     shadow-desktop/dist REAL_MB=15.9
+     shadow-desktop/e2e-tests REAL_MB=0
+     shadow-desktop/mirage-probe REAL_MB=0
+     shadow-desktop/node_modules REAL_MB=1067.7
+     shadow-desktop/playwright-report REAL_MB=0.5
+     shadow-desktop/public REAL_MB=0.6
+     shadow-desktop/scripts REAL_MB=0.2
+     shadow-desktop/src REAL_MB=3.4
+     shadow-desktop/src-tauri REAL_MB=19682.8
+     shadow-desktop/tests REAL_MB=0.9
+     shadow-desktop/web REAL_MB=0
+=== 8. trash launcher ===
+   mavis-trash-f474ea6c95d1.cmd exists=True
+=== 9. free space ===
+   Free=798773846016

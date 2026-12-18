@@ -1,0 +1,179 @@
+##### ROOT C:\Projects\iBLOC\.local
+  DIR apk-sig-20261213 | MB=383 | link=False | target=
+      - installed-base-after.apk [F] MB=191.5 link=False
+      - installed-base.apk [F] MB=191.5 link=False
+  DIR baseline-0.0.1-en | MB=134 | link=False | target=
+      - Shadow Desktop_0.0.1_x64-setup.EN-only.exe [F] MB=134 link=False
+  DIR brain-live | MB=670.4 | link=False | target=
+      - encephalon-server-real.exe [F] MB=424 link=False
+      - encephalon-server-with-door.exe [F] MB=235.2 link=False
+  DIR build-android-apk-20261216-r2 | MB=491 | link=False | target=
+      - _verify-base.apk [F] MB=163.6 link=False
+      - installed-after.apk [F] MB=163.6 link=False
+      - shadow-mobile-0.0.1+1-app-release.apk [F] MB=163.6 link=False
+  DIR build-desktop-268b67ef-20261216 | MB=134.8 | link=False | target=
+      - Shadow Desktop_0.0.1_x64-setup.exe [F] MB=134.4 link=False
+  DIR build-image-context-20261217 | MB=619.6 | link=False | target=
+      - app-debug.apk [F] MB=250.2 link=False
+      - libencephalon.so [F] MB=368.6 link=False
+  DIR build-installers-20261215-target | MB=163.6 | link=False | target=
+      - android [D] MB=163.6 link=False
+  DIR ci-log-20261217 | MB=314 | link=False | target=
+      - clone-new [D] MB=92.7 link=False
+      - clone-old [D] MB=92.6 link=False
+      - oldtree-29f01b25 [D] MB=92.3 link=False
+      - oldtree-29f01b25.zip [F] MB=35.5 link=False
+  DIR cleanup-audit-20261217 | MB=297.3 | link=False | target=
+      - preserve [D] MB=272.8 link=False
+      - scripts [D] MB=24.5 link=False
+  DIR desktop-appdata-backup-20261217 | MB=46.8 | link=False | target=
+      - logs [D] MB=46.7 link=False
+  DIR endbrain-family-20261216 | MB=48.4 | link=False | target=
+      - mutation-B-alwaystrue.txt [F] MB=47.9 link=False
+  DIR merge-exec-20261217 | MB=509.4 | link=False | target=
+      - obj2 [D] MB=22.6 link=False
+      - wt-mutation-probe [D] MB=93.1 link=False
+      - wt-rehearse [D] MB=93.2 link=False
+      - wt-shadow-base [D] MB=92.4 link=False
+      - wt-shadow-master [D] MB=93 link=False
+      - wt-shadow-merge [D] MB=93.1 link=False
+  DIR merge-inventory-20261217 | MB=668.7 | link=False | target=
+      - clone-wt2 [D] MB=525.5 link=False
+      - obj [D] MB=45.9 link=False
+      - obj2 [D] MB=46 link=False
+      - siblinggate [D] MB=45.8 link=False
+  DIR mirage-window-check-20261217 | MB=1513.9 | link=False | target=
+      - ab [D] MB=768.3 link=False
+      - probe [D] MB=577.6 link=False
+      - probe-setup.exe [F] MB=155.9 link=False
+  DIR natural-merge-20261218 | MB=188.7 | link=False | target=
+      - wt-base [D] MB=94.3 link=False
+      - wt-merge [D] MB=94.3 link=False
+  DIR node_modules-shared-main-20261213 | MB=1067.6 | link=True | target=C:\Projects\iBLOC\shadow\shadow-desktop\node_modules
+  DIR ort-1.28.2 | MB=58 | link=False | target=
+      - wheel [D] MB=38.6 link=False
+  DIR pet-merge-20261218 | MB=291.5 | link=False | target=
+      - wt-master-after [D] MB=93.4 link=False
+      - wt-master-baseline [D] MB=93.3 link=False
+      - wt-merge [D] MB=93.4 link=False
+  DIR preserved-20261213 | MB=39.3 | link=False | target=
+      - shadow-kws-apk [D] MB=32 link=False
+  DIR provider-recovery-20261213 | MB=1129.2 | link=False | target=
+      - LOCALAPPDATA-com.ibloc.shadow-desktop [D] MB=601.8 link=False
+      - LOCALAPPDATA-Shadow Desktop [D] MB=520.6 link=False
+  DIR sherpa-md-20261213 | MB=47 | link=False | target=
+      - shared-MD [D] MB=20.8 link=False
+  DIR stray | MB=321.4 | link=False | target=
+      - prefrontal-NONE-20261213.obj [F] MB=321.4 link=False
+  DIR synapse-android-tls-20261213 | MB=43 | link=False | target=
+      - .worktrees [D] MB=27.3 link=False
+  DIR verify-r6-20261217 | MB=1779.6 | link=False | target=
+      - ci-layout [D] MB=1779.6 link=False
+  DIR verify-tally-20261217 | MB=93 | link=False | target=
+      - clone [D] MB=92.7 link=False
+##### ROOT C:\Projects\iBLOC\shadow\.local
+  DIR .local | MB=10036 | link=True | target=C:\Projects\iBLOC\.local
+  DIR .pin | MB=0 | link=True | target=C:\Projects\iBLOC\.pin
+  DIR .shadow-pkg-wt | MB=0 | link=True | target=C:\Projects\iBLOC\.shadow-pkg-wt
+  DIR .tmp-agui2 | MB=35.8 | link=True | target=C:\Projects\iBLOC\.tmp-agui2
+  DIR .toolcache | MB=0 | link=True | target=C:\Projects\iBLOC\.toolcache
+  DIR .trial-dlfix | MB=0 | link=True | target=C:\Projects\iBLOC\.trial-dlfix
+  DIR agent-memory-benchmark | MB=4056 | link=True | target=C:\Projects\iBLOC\agent-memory-benchmark
+  DIR amb_runs | MB=0 | link=True | target=C:\Projects\iBLOC\amb_runs
+  DIR amygdala | MB=1.4 | link=True | target=C:\Projects\iBLOC\amygdala
+  DIR apk | MB=137.7 | link=False | target=
+      - head-only-app-release.apk [F] MB=137.7 link=False
+  DIR AppData | MB=0 | link=True | target=C:\Projects\iBLOC\AppData
+  DIR armv7-probe-target | MB=695 | link=False | target=
+      - armv7-linux-androideabi [D] MB=165.8 link=False
+      - debug [D] MB=529.2 link=False
+  DIR asr-probe | MB=145.7 | link=False | target=
+      - en-ckpt [D] MB=145.7 link=False
+  DIR asr-ref-venv | MB=148.2 | link=False | target=
+      - Lib [D] MB=146.8 link=False
+  DIR bench-tools | MB=15583.5 | link=True | target=C:\Projects\iBLOC\bench-tools
+  DIR clean-scan | MB=0 | link=True | target=C:\Projects\iBLOC\clean-scan
+  DIR commit_claim | MB=36.2 | link=False | target=
+  DIR diencephalon | MB=1.6 | link=True | target=C:\Projects\iBLOC\diencephalon
+  DIR encephalon | MB=122486.1 | link=True | target=C:\Projects\iBLOC\encephalon
+  DIR head-targets | MB=0 | link=True | target=C:\Projects\iBLOC\head-targets
+  DIR hengjian | MB=3 | link=True | target=C:\Projects\iBLOC\hengjian
+  DIR hippo-base | MB=3.8 | link=True | target=C:\Projects\iBLOC\hippo-base
+  DIR hippo-iso | MB=4 | link=True | target=C:\Projects\iBLOC\hippo-iso
+  DIR hippocampus | MB=173.2 | link=True | target=C:\Projects\iBLOC\hippocampus
+  DIR ibloc-hr-agent | MB=7.2 | link=True | target=C:\Projects\iBLOC\ibloc-hr-agent
+  DIR ibloc-hr-tools | MB=3.2 | link=True | target=C:\Projects\iBLOC\ibloc-hr-tools
+  DIR jni-android-tls-20261215 | MB=402.7 | link=False | target=
+      - arm64-v8a [D] MB=402.7 link=False
+  DIR lance-graph | MB=7.2 | link=True | target=C:\Projects\iBLOC\lance-graph
+  DIR mcp-wasm | MB=0.3 | link=True | target=C:\Projects\iBLOC\mcp-wasm
+  DIR mig-20261213 | MB=616.9 | link=False | target=
+      - bundle [D] MB=153.4 link=False
+      - bundle-v2 [D] MB=153.4 link=False
+      - raw [D] MB=153.1 link=False
+      - legacy-import.tar [F] MB=154.9 link=False
+  DIR ming-ref | MB=1754.2 | link=False | target=
+      - .venv [D] MB=1685.1 link=False
+      - ckpt [D] MB=48.5 link=False
+  DIR mirage | MB=5412.9 | link=True | target=C:\Projects\iBLOC\mirage
+  DIR models | MB=468.6 | link=False | target=
+      - qwen2.5-0.5b-instruct-q4_k_m.gguf [F] MB=468.6 link=False
+  DIR msrv-1.100 | MB=482.5 | link=False | target=
+      - libencephalon-1.100.1-stripped.so [F] MB=316.4 link=False
+      - mix4-base.apk [F] MB=163.9 link=False
+  DIR neuron | MB=60811.9 | link=True | target=C:\Projects\iBLOC\neuron
+  DIR neuron_index_check_kn16 | MB=0 | link=True | target=C:\Projects\iBLOC\neuron_index_check_kn16
+  DIR neuron-asrprobe | MB=0 | link=True | target=C:\Projects\iBLOC\neuron-asrprobe
+  DIR neuron-claimtree | MB=0 | link=True | target=C:\Projects\iBLOC\neuron-claimtree
+  DIR neuron-head-target | MB=0 | link=True | target=C:\Projects\iBLOC\neuron-head-target
+  DIR neuron-head-verify | MB=0 | link=True | target=C:\Projects\iBLOC\neuron-head-verify
+  DIR occipital | MB=0.8 | link=True | target=C:\Projects\iBLOC\occipital
+  DIR openssl-repro-target | MB=30.7 | link=False | target=
+      - debug [D] MB=25.7 link=False
+  DIR ort_aar_x | MB=72.4 | link=False | target=
+      - jni [D] MB=71.7 link=False
+  DIR parietal | MB=1.2 | link=True | target=C:\Projects\iBLOC\parietal
+  DIR prefrontal | MB=67.6 | link=True | target=C:\Projects\iBLOC\prefrontal
+  DIR probe-incr | MB=61.2 | link=False | target=
+      - mcp_basic-12q8c8j1dsuco [D] MB=61.2 link=False
+  DIR release-0.0.1-20261213 | MB=519.9 | link=False | target=
+      - Shadow Desktop_0.0.1_x64_en-US.msi [F] MB=194.4 link=False
+      - Shadow Desktop_0.0.1_x64-setup.exe [F] MB=134 link=False
+      - shadow-mobile-0.0.1+2-app-release.apk [F] MB=191.5 link=False
+  DIR release-legacy-migration-20261213 | MB=165.8 | link=False | target=
+      - shadow-mobile-0.0.1+1-app-release.apk [F] MB=165.8 link=False
+  DIR release-mobile-official-20261213 | MB=164.6 | link=False | target=
+      - shadow-mobile-0.0.1+1-app-release.apk [F] MB=164.6 link=False
+  DIR resonance | MB=50.2 | link=True | target=C:\Projects\iBLOC\resonance
+  DIR shadow-fullwt | MB=0 | link=True | target=C:\Projects\iBLOC\shadow-fullwt
+  DIR shadow-head | MB=0 | link=True | target=C:\Projects\iBLOC\shadow-head
+  DIR shadow-landwt | MB=0 | link=True | target=C:\Projects\iBLOC\shadow-landwt
+  DIR synapse | MB=12.6 | link=True | target=C:\Projects\iBLOC\synapse
+  DIR synapse-clean | MB=0 | link=True | target=C:\Projects\iBLOC\synapse-clean
+  DIR synapse-wip | MB=2.7 | link=True | target=C:\Projects\iBLOC\synapse-wip
+  DIR tel-oldwasm | MB=0 | link=True | target=C:\Projects\iBLOC\tel-oldwasm
+  DIR tel-wt-build | MB=0 | link=True | target=C:\Projects\iBLOC\tel-wt-build
+  DIR tele-iso | MB=0 | link=True | target=C:\Projects\iBLOC\tele-iso
+  DIR telencephalon | MB=0 | link=True | target=C:\Projects\iBLOC\telencephalon
+  DIR telencephalon-target-perlobe | MB=0 | link=True | target=C:\Projects\iBLOC\telencephalon-target-perlobe
+  DIR telencephalon-verify | MB=0 | link=True | target=C:\Projects\iBLOC\telencephalon-verify
+  DIR telencephalon-verify3 | MB=0 | link=True | target=C:\Projects\iBLOC\telencephalon-verify3
+  DIR temporal | MB=3.2 | link=True | target=C:\Projects\iBLOC\temporal
+  DIR tmp-commit | MB=51.6 | link=False | target=
+  DIR tmp-hf2 | MB=86.7 | link=False | target=
+      - model.safetensors [F] MB=86.7 link=False
+  DIR verify-head | MB=0 | link=True | target=C:\Projects\iBLOC\verify-head
+  DIR whisper-tiny | MB=146.7 | link=False | target=
+      - model.safetensors [F] MB=144.1 link=False
+  DIR wt-tel-verify | MB=0 | link=True | target=C:\Projects\iBLOC\wt-tel-verify
+  DIR ziti-rust | MB=12.6 | link=True | target=C:\Projects\iBLOC\ziti-rust
+  DIR ztiface-b-sandbox | MB=0 | link=True | target=C:\Projects\iBLOC\ztiface-b-sandbox
+##### is node_modules-shared-main linked from anywhere?
+
+FullName                               LinkType T
+--------                               -------- -
+C:\Projects\iBLOC\shadow\.local\.local Junction C:\Projects\iBLOC\.local
+
+
+##### C:\t and C:\shadow_build exist?
+C:\t=False C:\shadow_build=False

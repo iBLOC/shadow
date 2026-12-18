@@ -1,0 +1,196 @@
+=== dirty files in worktrees we keep but may clean artifacts in
+--- C:\Projects\iBLOC\neuron\.worktrees\feat-lowvram-h3-design-20261214
+?? .target-lowvram-nofeat/ ;; ?? .target-lowvram/ ;; ?? evidence/
+--- C:\Projects\iBLOC\shadow\.worktrees\build-release-master-20261217
+ M shadow-desktop/src-tauri/Cargo.lock ;;  M shadow-desktop/src-tauri/Cargo.toml ;;  M shadow-desktop/tests/api-contract/endpoints.json ;;  M shadow-mobile/pubspec.lock
+=== protected build-release-master worktree internals
+
+Name               Mode
+----               ----
+.cargo             d----
+.githooks          d----
+.github            d----
+a2ui               d----
+bench-helper-apk   d----
+benchmark          d----
+brand              d----
+captures           d----
+docs               d----
+fixtures           d----
+landing            d----
+scripts            d----
+shadow-desktop     d----
+shadow-esp32       d----
+shadow-mobile      d----
+state              d----
+tools              d----
+.git               -a-h-
+.gitattributes     -a---
+.gitignore         -a---
+agent-surface.json -a---
+AGENTS.md          -a---
+ARCHITECTURE.md    -a---
+design-tokens.json -a---
+README.md          -a---
+
+
+=== .local/build-release-master-20261217 contents
+
+Name             Mode  Length
+----             ----  ------
+probe            d---- 
+apk-build.log    -a--- 3371
+pnpm-install.log -a--- 8163
+tauri-build.log  -a--- 24806
+test-api.log     -a--- 2868
+
+
+=== mirage-window-check-20261217 contents
+
+Name                           Mode  Length
+----                           ----  ------
+ab                             d---- 
+evidence                       d---- 
+probe                          d---- 
+target                         d---- 
+app-01-in-app.png              -a--- 102425
+avatar-frame-baseline.png      -a--- 33035
+avatar-frame-motion-peak.png   -a--- 33267
+bundle-override.json           -a--- 50
+cargo-build-pet.log            -a--- 78891
+cargo-build-pet2.log           -a--- 19476
+cargo-build-pet3.log           -a--- 65812
+cargo-build-probe.log          -a--- 58040
+cargo-build-probe2.log         -a--- 58542
+cargo-build-probe3.log         -a--- 58040
+cargo-build-probe4.log         -a--- 58040
+cargo-build-probe5.log         -a--- 58040
+cargo-build-probe6.log         -a--- 58040
+cargo-build-probe7.log         -a--- 58041
+cargo-build-release-2.log      -a--- 365503
+cargo-build-release-3.log      -a--- 382049
+cargo-build-release-4.log      -a--- 382077
+cargo-build-release-5.log      -a--- 367618
+cargo-build-release-6.log      -a--- 118233
+cargo-build-release-7.log      -a--- 58205
+cargo-build-release.log        -a--- 436112
+cargo-vr-build.log             -a--- 2738
+cargo-vr-build2.log            -a--- 10934
+cargo-vr-build3.log            -a--- 1488
+cdp-dom.mjs                    -a--- 1823
+cdp-pet.mjs                    -a--- 8492
+cdp-pet2.mjs                   -a--- 9438
+cdp-probe-nav.mjs              -a--- 1641
+cdp-probe.mjs                  -a--- 5870
+cdp-probe2.mjs                 -a--- 5135
+cdp-summary.json               -a--- 2541
+cmp-gates-early.cjs            -a--- 977
+cmp-gates.cjs                  -a--- 1876
+commit-msg-2.txt               -a--- 2809
+commit-msg-20261217.txt        -a--- 1963
+commit-msg-mirage-fix.txt      -a--- 2124
+commit-msg-mirage-fix2.txt     -a--- 1478
+commit-msg-mirage-pet.txt      -a--- 1612
+commit-msg-pet3.txt            -a--- 2074
+commit-msg-shadow-pet.txt      -a--- 2700
+commit-msg-shadow-pet2.txt     -a--- 1995
+env-snapshot-after.json        -a--- 596
+env-snapshot-before.json       -a--- 5492
+eol.cjs                        -a--- 305
+fix-probe-line.ps1             -a--- 701
+frontend-build.log             -a--- 7799
+frontend-build2.log            -a--- 3408
+frontend-build3.log            -a--- 7800
+gate-battery-pet.log           -a--- 108
+gate-battery-rerun.ps1         -a--- 1089
+gate-battery-summary.txt       -a--- 6896
+gate-battery.json              -a--- 11272
+gate-battery.ps1               -a--- 1402
+gate-battery2.ps1              -a--- 1029
+gate-pet-selftest.log          -a--- 1431
+gate-pet.log                   -a--- 3472
+gate-pet2-selftest.log         -a--- 1543
+gate-pet2.log                  -a--- 3848
+gate-pet3-selftest.log         -a--- 1543
+gate-pet3.log                  -a--- 3635
+gate-results-pet.ndjson        -a--- 14769
+gate-results-rerun.ndjson      -a--- 14767
+gate-results.ndjson            -a--- 7318
+gate-stderr.tmp                -a--- 190
+gate-stdout.tmp                -a--- 0
+launch-and-shoot.ps1           -a--- 1560
+launch-mine.ps1                -a--- 1357
+launch-pet.ps1                 -a--- 1746
+launch-pet2.ps1                -a--- 1605
+launch-pet3.ps1                -a--- 3875
+ledger-entry-3C2B.md           -a--- 10103
+make-probe-nsi.ps1             -a--- 2338
+patch-probe-define.ps1         -a--- 930
+patch-probe-nsi.ps1            -a--- 1529
+pet-frame.png                  -a--- 110778
+pet-run.log                    -a--- 349
+pet-run2.log                   -a--- 3059
+pet-run3.log                   -a--- 3016
+pet-run4.log                   -a--- 21361
+pet-run5.log                   -a--- 21224
+pet-run6.log                   -a--- 21475
+pet-run7.log                   -a--- 23234
+pet-stderr.log                 -a--- 1412
+pet-stdout.log                 -a--- 66328
+pet-summary.json               -a--- 2727
+pet-window-cdp.png             -a--- 58172
+probe-build-override.json      -a--- 106
+probe-identifier-override.json -a--- 59
+probe-model-path.mjs           -a--- 3410
+probe-setup.exe                -a--- 163429023
+recoverable-remove.ps1         -a--- 707
+red-gates.txt                  -a--- 1002
+render-alpha-test.log          -a--- 5247
+render-check.log               -a--- 12785
+report-20261217.md             -a--- 41364
+report-pet-20261217.md         -a--- 15741
+restore-dist-crlf.mjs          -a--- 518
+restore-dist.mjs               -a--- 721
+run-vr-companion.ps1           -a--- 3860
+screen-01-boot.png             -a--- 264632
+screen-02-window.png           -a--- 264569
+screen-03-mybuild.png          -a--- 291801
+screen-pet-01-app.png          -a--- 300367
+screen-pet-03-desktop.png      -a--- 229864
+tauri-bundle.log               -a--- 58926
+vr-check.log                   -a--- 3107
+vr-check2.log                  -a--- 2853
+vr-check3.log                  -a--- 1487
+vr-run.log                     -a--- 1866
+vr-run2.log                    -a--- 1947
+window-01-baseline-frame.png   -a--- 85336
+window-02-after-motion.png     -a--- 86386
+
+
+=== pet-merge-20261218 contents
+
+Name                         Mode  Length
+----                         ----  ------
+inflight-backup              d---- 
+wt-master-after              d---- 
+wt-master-baseline           d---- 
+wt-merge                     d---- 
+fix-bytes.mjs                -a--- 3229
+fix-space.mjs                -a--- 440
+inflight-manifest.json       -a--- 5879
+inflight-snapshot-sha256.txt -a--- 2083
+insert-sec62.mjs             -a--- 650
+merge-commit-msg.txt         -a--- 1863
+renumber-commit-msg.txt      -a--- 2536
+renumber.mjs                 -a--- 1955
+report-pet-merge-20261218.md -a--- 25553
+resolve-agents.mjs           -a--- 1129
+rewrite-lines.mjs            -a--- 1960
+verify-agents.mjs            -a--- 1358
+verify-inflight.mjs          -a--- 770
+window.mjs                   -a--- 7086
+window2.mjs                  -a--- 6889
+wip-commit-msg.txt           -a--- 0
+wip-msg-2.txt                -a--- 1662
+
+

@@ -1,0 +1,8 @@
+test(a2ui): 承载级钉住这一刀的两半 —— 注入的指令不出面 ＋ 面文案随语言走
+
+- `the_agui_stream_carries_no_surface_for_an_injected_openui_prompt`：把客户端真发的
+  那段 OpenUI 提示词喂进**真 HTTP** 的 AG-UI 流 ⇒ ⇒ 流里**没有**
+  `ACTIVITY_SNAPSHOT`（以前每一轮 OpenUI 都附一张空任务板）。
+- `the_agui_surface_speaks_the_requested_language`：`Accept-Language: zh-CN` ⇒ ⇒
+  面上的文案必须是中文、不许出现英文 `Tasks (`（AG-UI 那条路此前**不带**这个头）。
+- 正控仍在：`a2ui:tasks` ⇒ ⇒ 面照样出面（能力没丢）。

@@ -1,0 +1,105 @@
+=== A. orphan dirs under shadow/.worktrees: real or junction? ===
+  amygdala | link=Junction | target=C:\Projects\iBLOC\amygdala
+  baseline-master-20261216 | link= | target=
+  baseline-premerge-20261213 | link= | target=
+  diencephalon | link=Junction | target=C:\Projects\iBLOC\diencephalon
+  encephalon | link=Junction | target=C:\projects\ibloc\encephalon
+  engine-readiness-tier-20261213 | link= | target=
+  feat-brain-endpoint-fix-20261215 | link= | target=
+  hippocampus | link=Junction | target=C:\Projects\iBLOC\hippocampus
+  lan-shared-auth-20261213 | link= | target=
+  neuron | link=Junction | target=C:\projects\ibloc\neuron
+  occipital | link=Junction | target=C:\Projects\iBLOC\occipital
+  parietal | link=Junction | target=C:\Projects\iBLOC\parietal
+  prefrontal | link=Junction | target=C:\Projects\iBLOC\prefrontal
+  synapse | link=Junction | target=C:\Projects\iBLOC\synapse
+  temporal | link=Junction | target=C:\Projects\iBLOC\temporal
+  ziti-rust | link=Junction | target=C:\Projects\iBLOC\ziti-rust
+=== B. node_modules in verify-wt4/5/5-old: link or real? ===
+  verify-wt4 link=Junction target=C:\Projects\iBLOC\shadow\shadow-desktop\node_modules
+  verify-wt5 link=Junction target=C:\Projects\iBLOC\shadow\shadow-desktop\node_modules
+  verify-wt5-old link=Junction target=C:\Projects\iBLOC\shadow\shadow-desktop\node_modules
+=== C. build-release-master-20261217 breakdown (protected dir body) ===
+  shadow-desktop MB=2005.2 link=
+  shadow-mobile MB=581.3 link=
+  -- shadow-desktop/src-tauri --
+    node_modules MB=800.1 link=
+    src-tauri MB=1182.4 link=
+=== D. feat-natural-motion-host target: mtime (stale vs live)? ===
+  exists=True
+    newest: 12/18/2026 00:31:02  \.rustc_info.json
+    newest: 12/18/2026 00:31:01  \debug\build\lance-index\f8a4cfd69012c1e7\fingerprint\lib-lance_index.json
+    newest: 12/18/2026 00:31:01  \debug\build\lance-index\f8a4cfd69012c1e7\fingerprint\lib-lance_index
+  .tgt/nm-shadow newest:
+    12/18/2026 08:46:18 ow\debug\build\zenoh-link-ws\2450e72883b9b34c\out\zenoh_link_ws-2450e72883b9b34c.zenoh_link_ws.1a5be8842112f6f3-cgu.5.rcgu.o
+    12/18/2026 08:46:17 ow\debug\build\zenoh-link-ws\2450e72883b9b34c\out\zenoh_link_ws-2450e72883b9b34c.zenoh_link_ws.1a5be8842112f6f3-cgu.3.rcgu.o
+=== E. any process running from brain-live / .local dirs? ===
+=== F. mig-20261213 = migration source? ===
+  bundle D 0MB
+  bundle-v2 D 0MB
+  raw D 0MB
+  analyze.log F 0MB
+  analyze.log.err F 0MB
+  analyze.py F 0MB
+  analyze2.log F 0MB
+  analyze2.log.err F 0MB
+  analyze3.log F 0MB
+  analyze3.log.err F 0MB
+  analyze4.log F 0MB
+  analyze4.log.err F 0MB
+  append_test.py F 0MB
+  build_final.log F 0MB
+  build_final.log.err F 0MB
+  build1.log F 0MB
+  build1.log.err F 0MB
+  build2.log F 0MB
+  build2.log.err F 0MB
+  debug_c4.py F 0MB
+  debug_match.py F 0MB
+  fix_gate.py F 0MB
+  fix_gate2.py F 0MB
+  fix_keyprops.py F 0MB
+  fix_mut.py F 0MB
+  genl10n.log F 0MB
+  genl10n.log.err F 0MB
+  genl10n2.log F 0MB
+  genl10n2.log.err F 0MB
+  inspect_db.py F 0MB
+  integrity_test.dart F 0MB
+  legacy-import.tar F 154.9MB
+  old_sunset.db F 0.4MB
+  old_voiceprint.wav F 1.7MB
+  patch_analyze.py F 0MB
+  patch_arb.py F 0MB
+  patch_gate.py F 0MB
+  patch_inject.py F 0MB
+  patch_integrity_ui.py F 0MB
+  patch_integrity.py F 0MB
+  patch_leak.py F 0MB
+  patch_stage.py F 0MB
+  patch_stage2.py F 0MB
+  patch_tool.py F 0MB
+  patch_tool2.py F 0MB
+  patch_tool3.py F 0MB
+  patch_tool4.py F 0MB
+  patch_ui.py F 0MB
+  patch_verify.py F 0MB
+  peek_gate.py F 0MB
+  peek_gate2.py F 0MB
+  pubget.log F 0MB
+  pubget.log.err F 0MB
+  pubget2.log F 0MB
+  pubget2.log.err F 0MB
+  test1.log F 0MB
+  test1.log.err F 0MB
+  test2.log F 0MB
+  test2.log.err F 0MB
+  test3.log F 0MB
+  test3.log.err F 0MB
+  test4.log F 0MB
+  test4.log.err F 0MB
+  test5.log F 0MB
+  test5.log.err F 0MB
+  verify_apk.py F 0MB
+=== G. total disk before ===
+  Free=784712351744 (730.82 GB)

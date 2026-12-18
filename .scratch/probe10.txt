@@ -1,0 +1,250 @@
+
+=== junction-safe sizes of .local top dirs ===
+ROOT C:\Projects\iBLOC\.local
+   apk-sig-20261213 REAL_MB=383 link=
+   baseline-0.0.1-en REAL_MB=134 link=
+   brain-live REAL_MB=670.4 link=
+   build-android-apk-20261216-r2 REAL_MB=491 link=
+   build-desktop-268b67ef-20261216 REAL_MB=134.8 link=
+   build-image-context-20261217 REAL_MB=619.6 link=
+   build-installers-20261215-target REAL_MB=163.6 link=
+   ci-log-20261217 REAL_MB=314 link=
+   cleanup-audit-20261217 REAL_MB=297.3 link=
+   desktop-appdata-backup-20261217 REAL_MB=46.8 link=
+   endbrain-family-20261216 REAL_MB=48.4 link=
+   merge-exec-20261217 REAL_MB=509.4 link=
+   merge-inventory-20261217 REAL_MB=668.7 link=
+   mirage-window-check-20261217 REAL_MB=1513.9 link=
+   natural-merge-20261218 REAL_MB=197.9 link=
+   node_modules-shared-main-20261213 REAL_MB=1067.6 link=Junction
+   ort-1.28.2 REAL_MB=58 link=
+   pet-merge-20261218 REAL_MB=291.5 link=
+   preserved-20261213 REAL_MB=39.3 link=
+   provider-recovery-20261213 REAL_MB=1129.2 link=
+   sherpa-md-20261213 REAL_MB=47 link=
+   stray REAL_MB=321.4 link=
+   synapse-android-tls-20261213 REAL_MB=43 link=
+   verify-r6-20261217 REAL_MB=1779.6 link=
+   verify-tally-20261217 REAL_MB=93 link=
+ROOT C:\Projects\iBLOC\shadow\.local
+   .local REAL_MB=10048.4 link=Junction
+   .tmp-agui2 REAL_MB=35.8 link=Junction
+   agent-memory-benchmark REAL_MB=4056 link=Junction
+   apk REAL_MB=137.7 link=
+   armv7-probe-target REAL_MB=695 link=
+   asr-probe REAL_MB=145.7 link=
+   asr-ref-venv REAL_MB=148.2 link=
+   bench-tools REAL_MB=15583.5 link=Junction
+   commit_claim REAL_MB=36.2 link=
+   encephalon REAL_MB=122486.1 link=Junction
+   hippocampus REAL_MB=173.2 link=Junction
+   jni-android-tls-20261215 REAL_MB=402.7 link=
+   mig-20261213 REAL_MB=616.9 link=
+   ming-ref REAL_MB=1754.2 link=
+   mirage REAL_MB=5412.9 link=Junction
+   models REAL_MB=468.6 link=
+   msrv-1.100 REAL_MB=482.5 link=
+   neuron REAL_MB=65182.4 link=Junction
+   openssl-repro-target REAL_MB=30.7 link=
+   ort_aar_x REAL_MB=72.4 link=
+   prefrontal REAL_MB=67.6 link=Junction
+   probe-incr REAL_MB=61.2 link=
+   release-0.0.1-20261213 REAL_MB=519.9 link=
+   release-legacy-migration-20261213 REAL_MB=165.8 link=
+   release-mobile-official-20261213 REAL_MB=164.6 link=
+   resonance REAL_MB=50.2 link=Junction
+   tmp-commit REAL_MB=51.6 link=
+   tmp-hf2 REAL_MB=86.7 link=
+   whisper-tiny REAL_MB=146.7 link=
+=== orphan real dirs under shadow/.worktrees ===
+   baseline-master-20261216 REAL_MB=0 hasGit=False
+   baseline-premerge-20261213 REAL_MB=0 hasGit=False
+   engine-readiness-tier-20261213 REAL_MB=0 hasGit=False
+   feat-brain-endpoint-fix-20261215 REAL_MB=0 hasGit=False
+   lan-shared-auth-20261213 REAL_MB=0 hasGit=False
+=== tops ===
+-- C:\Projects\iBLOC\.local\verify-r6-20261217
+   ci-layout REAL_MB=1779.6
+   log-after.txt REAL_MB=0
+   log-baseline.txt REAL_MB=0
+   log-legacy.txt REAL_MB=0
+   log-negative.txt REAL_MB=0
+   log-restored.txt REAL_MB=0
+   log-selftest.txt REAL_MB=0
+-- C:\Projects\iBLOC\.local\ci-log-20261217
+   clone-new REAL_MB=92.7
+   clone-old REAL_MB=92.6
+   oldtree-29f01b25 REAL_MB=92.3
+   checkruns-new.json REAL_MB=0.2
+   checkruns-old.json REAL_MB=0.2
+   ci-yml-diff.txt REAL_MB=0
+   diff-names.txt REAL_MB=0
+   diff-stat-gates.txt REAL_MB=0
+   job-153587260134-old-totdenom.log REAL_MB=0
+   job-153620036164.log REAL_MB=0.3
+   job-153622051971-new-totdenom.log REAL_MB=0
+   job-logs-err.txt REAL_MB=0
+   job-logs-err2.txt REAL_MB=0
+   legacy-residue.log REAL_MB=0
+   lr.log REAL_MB=0.3
+   oldtree-29f01b25.zip REAL_MB=35.5
+   runs-ci.json REAL_MB=0
+   td-new.log REAL_MB=0
+   td-old.log REAL_MB=0
+-- C:\Projects\iBLOC\.local\merge-inventory-20261217
+   clone-wt REAL_MB=0.3
+   clone-wt2 REAL_MB=525.5
+   gateclone REAL_MB=2.6
+   obj REAL_MB=45.9
+   obj2 REAL_MB=46
+   objtest REAL_MB=0
+   objtest2 REAL_MB=0
+   probe-clone.git REAL_MB=0
+   siblinggate REAL_MB=45.8
+   tmpdiff REAL_MB=0
+   analysis.json REAL_MB=0.2
+   analyze.mjs REAL_MB=0
+   c_fatal REAL_MB=0
+   c_Use '--'.patch REAL_MB=0
+   candidates-recheck.json REAL_MB=0
+   candidates.txt REAL_MB=0
+   cherry.json REAL_MB=0
+   cherry.mjs REAL_MB=0
+   classify-checks.mjs REAL_MB=0
+   classify-checks2.mjs REAL_MB=0
+   commit-detail.json REAL_MB=0
+   commit-detail.mjs REAL_MB=0
+   consolidate.mjs REAL_MB=0
+   consolidated.json REAL_MB=0.1
+   copy-artifacts.mjs REAL_MB=0
+   coverage.mjs REAL_MB=0
+   dbg-mb.mjs REAL_MB=0
+   dbg-mb2.mjs REAL_MB=0
+   dclass-proof.json REAL_MB=0
+   dclass.mjs REAL_MB=0
+   dclass2.mjs REAL_MB=0
+   dclass3.mjs REAL_MB=0
+   detail.json REAL_MB=0
+   detail.mjs REAL_MB=0
+   diag.mjs REAL_MB=0
+   dirty.json REAL_MB=0
+   discover.mjs REAL_MB=0
+   dproof-final.mjs REAL_MB=0
+   dproof.mjs REAL_MB=0
+   dproof2.mjs REAL_MB=0
+   dsweep.mjs REAL_MB=0
+   dump.mjs REAL_MB=0
+   equivalence.json REAL_MB=0.1
+   equivalence.mjs REAL_MB=0
+   final-conflicts.json REAL_MB=0
+   final-conflicts.mjs REAL_MB=0
+   final-conflicts2.json REAL_MB=0
+   final-conflicts2.mjs REAL_MB=0
+   final-rows.json REAL_MB=0
+   final-rows.mjs REAL_MB=0
+   fsck-final.json REAL_MB=0
+   fsck-final.mjs REAL_MB=0
+   fsck.mjs REAL_MB=0
+   gate-batch-clone.mjs REAL_MB=0
+   gate-batch.mjs REAL_MB=0
+   gate-fast.mjs REAL_MB=0
+   gate-one.mjs REAL_MB=0
+   gate-results-fast.jsonl REAL_MB=0
+   gate-results-parallel.jsonl REAL_MB=0
+   gate-results.jsonl REAL_MB=0.1
+   gate-run.mjs REAL_MB=0
+   gate-seq.mjs REAL_MB=0
+   gate-summary.json REAL_MB=0
+   gate-summary.mjs REAL_MB=0
+   gate-targets.json REAL_MB=0
+   gates-discover.mjs REAL_MB=0
+   integrity.mjs REAL_MB=0
+   merge-analysis.json REAL_MB=0.1
+   merge-analysis.mjs REAL_MB=0
+   merge-mode.mjs REAL_MB=0
+   mk-clone.mjs REAL_MB=0
+   mk-clone2.mjs REAL_MB=0
+   mk-clone3.mjs REAL_MB=0
+   mk-clone4.mjs REAL_MB=0
+   move-wt.mjs REAL_MB=0
+   move-wt2.mjs REAL_MB=0
+   neuron-baseline-gate.mjs REAL_MB=0
+   odb-audit.json REAL_MB=0
+   patch-tags.mjs REAL_MB=0
+   post-gate.mjs REAL_MB=0
+   probe-auto.mjs REAL_MB=0
+   probe-auto2.mjs REAL_MB=0
+   probe-auto3.mjs REAL_MB=0
+   probe-cj.mjs REAL_MB=0
+   q-checks.mjs REAL_MB=0
+   reanchor.mjs REAL_MB=0
+   rebuild.mjs REAL_MB=0
+   recheck-candidates.mjs REAL_MB=0
+   recs.json REAL_MB=0
+   recs.mjs REAL_MB=0
+   repo-diag.txt REAL_MB=0
+   report-final-part2.js REAL_MB=0
+   report-final-part3.js REAL_MB=0
+   report-final.md REAL_MB=0.1
+   report-final.mjs REAL_MB=0
+   report-p1.mjs REAL_MB=0
+   report-p2.mjs REAL_MB=0
+   report-p3.mjs REAL_MB=0
+   report-part1.md REAL_MB=0
+   report-part2.md REAL_MB=0
+   report-part3.md REAL_MB=0
+   repos.json REAL_MB=0
+   revapply.mjs REAL_MB=0
+   rp_0.patch REAL_MB=0
+   rp_1.patch REAL_MB=0
+   rp_10.patch REAL_MB=0.1
+   rp_11.patch REAL_MB=0
+   rp_12.patch REAL_MB=0
+   rp_13.patch REAL_MB=0
+   rp_14.patch REAL_MB=0
+   rp_15.patch REAL_MB=0.1
+   rp_16.patch REAL_MB=0
+   rp_17.patch REAL_MB=0
+   rp_2.patch REAL_MB=0
+   rp_3.patch REAL_MB=0
+   rp_4.patch REAL_MB=0.1
+   rp_5.patch REAL_MB=0
+   rp_6.patch REAL_MB=0
+   rp_7.patch REAL_MB=0.2
+   rp_8.patch REAL_MB=0
+   rp_9.patch REAL_MB=0.1
+   rv_backup_desktop_overlay_20261215_pre_rebase_a8a291ea.patch REAL_MB=0.2
+   rv_build_desktop_astryx_20261216.patch REAL_MB=0.2
+   rv_build_installers_20251215.patch REAL_MB=0
+   rv_build_mobile_test_20261212.patch REAL_MB=0
+   rv_feat_companion_audio_feed_20261217.patch REAL_MB=0.1
+   rv_feat_visual_pull_20261217.patch REAL_MB=0.1
+   rv_keep_pre_ledger_renumber_20261213.patch REAL_MB=0
+   rv_wip_mobile_brain_transport_20261216.patch REAL_MB=0
+   safety.mjs REAL_MB=0
+   setup-sibling-gates.mjs REAL_MB=0
+   sibling-gates.mjs REAL_MB=0
+   sibling-gates2.mjs REAL_MB=0
+   sibling-gates3.mjs REAL_MB=0
+   sibling-jobs.json REAL_MB=0
+   siblings.mjs REAL_MB=0
+   state-final.mjs REAL_MB=0
+   tags.json REAL_MB=0
+   test-mergetree.mjs REAL_MB=0
+   test2.mjs REAL_MB=0
+   test3.mjs REAL_MB=0
+   test4.mjs REAL_MB=0
+   verify-file.mjs REAL_MB=0
+   who-moved-master.mjs REAL_MB=0
+   who2.mjs REAL_MB=0
+   worktree-state-final.json REAL_MB=0
+   write-tags.mjs REAL_MB=0
+   wt-table.mjs REAL_MB=0
+-- C:\Projects\iBLOC\.local\verify-tally-20261217
+   clone REAL_MB=92.7
+   neg.mjs REAL_MB=0
+   neg.ps1 REAL_MB=0
+   sub.mjs REAL_MB=0
+   sub2.mjs REAL_MB=0
+   take-base.txt REAL_MB=0.1
+   take-wt.txt REAL_MB=0.1
