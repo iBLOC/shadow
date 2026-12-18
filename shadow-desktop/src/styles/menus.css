@@ -8,15 +8,21 @@
  * ⇒ ⇒ 桌面端**所有**菜单面（下拉／右键／子菜单／下拉选择／原生 select）
  *      必须共用**一把尺**，而不是一处一处打补丁。
  *
- * ## 四个菜单面 ＋ 谁画表面
+ * ## 四个菜单面 ＋ 谁画表面（2026-12-18 实测订正）
  *
- *   ① astryx DropdownMenu（下拉）    表面＝`.astryx-popover`（popover 宿主里那一层）
- *   ② astryx ContextMenu（右键）     表面＝popover 宿主的**直接子**（role=menu 那个 div）
- *   ③ astryx DropdownMenuSubMenu     表面＝同上（子菜单的 flyout 也是一个 role=menu）
- *   ④ Radix Select（下拉选择）        表面＝role=listbox 那个 div（我们自己挂类）
+ *   ① astryx DropdownMenu（下拉）    表面＝**内层 `[role=menu]` 那个 div**（挂 `.menu-surface`）
+ *   ② astryx ContextMenu（右键）     表面＝**内层 `[role=menu]` 那个 div**（挂 `.menu-surface`）
+ *   ③ astryx 子菜单 flyout            表面＝**内层 `[role=menu]` 那个 div**（**无类名钩子**）
+ *   ④ Radix Select（下拉选择）        表面＝`[role=listbox]` 那个 div（挂 `.menu-surface`）
  *
- *   ⇒ ⇒ ①③④ 用 `.menu-surface`（我们自己的类，挂在表面上）；
- *      ②③ 没有类名钩子（astryx 的子菜单 flyout 内部画）⇒ ⇒ 用结构选择器兜住。
+ *   ⇒ ⇒ 四个面的表面**都是 role=menu / role=listbox 那一层**（实测：包裹层透明、
+ *      0 内边距、0 圆角 ⇒ ⇒ 它不是表面）；
+ *      ①④ 有类名钩子 ⇒ ⇒ 挂 `.menu-surface`；②③ 只能靠结构选择器
+ *      `[popover] > [role='menu']` 兜住。
+ *
+ * ⚠️⚠️ **包裹层（`.astryx-popover`）不许再画阴影** —— 2026-12-18 实测：
+ *   包裹层与菜单面**各画一道**浮层档 ⇒ ⇒ **双影**（阴影比规格重一倍）
+ *   ⇒ ⇒ 这就是「菜单阴影看着比组件库方案重」的机理。
  *
  * ⚠️⚠️ **为什么这里自己写几何，不靠 astryx 的**
  *   实测（2026-12-17，Chromium 148 真渲染）：astryx 的样式里所有
@@ -149,11 +155,15 @@
   overscroll-behavior: contain;
 }
 
-/* ⚠️ 下拉面（①）的表面是外层那个 `.astryx-popover`，
- *    列表在它里面 ⇒ ⇒ 列表自己不再加一层内边距（否则 4px ＋ 4px ＝ 8px）。 */
-.astryx-popover > [role='menu'] {
-  padding: 0 !important;
-}
+/* ⚠⚠ **2026-12-18 实测改判：下面那条「宿主才是表面」的前提是错的** ——
+ *   真实 Chromium 实拍（Chromium 1255，`scripts/capture-menu-overlays.mjs`）量到：
+ *     · 下拉菜单的**直接父层**（`.astryx-popover`）＝ 透明底 ＋ 0 内边距 ＋ 0 圆角；
+ *     · 真正画表面的是**内层那个 `[role=menu]` 的 div**（底色／圆角／阴影都在它身上）。
+ *   ⇒ ⇒ 原来那条 `.astryx-popover > [role='menu'] { padding: 0 !important; }`
+ *      把**真正那个表面**的内边距清成了 0
+ *      ⇒ ⇒ 下拉菜单的行贴着圆角边缘（其余三个面都是 4px ⇒ 四面又不一致）。
+ *   ⇒ ⇒ 现在**删掉它**：四个面的内边距统一由上面那条表面规则给（4px）。
+ */
 
 /* ============================================================
  * ④ 行（row）

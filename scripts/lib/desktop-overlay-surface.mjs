@@ -67,6 +67,8 @@ import {
   MENU_SURFACE_ANCHORS,
   MENU_GEOMETRY_TOKENS,
   MENU_SCROLLBAR_FORBIDDEN,
+  MENU_SUBMENU_LIVE_MARKERS,
+  MENU_SUBMENU_EXCLUDED_PREFIX,
 } from './desktop-overlay-surface-registry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -506,27 +508,31 @@ export function ruleSingleScrollbarSource({ cssFiles }) {
 export function ruleOverlaySurfaceShadow({ indexCss, tokensCss, selectTsx }) {
   const violations = [];
 
-  // ---- (a) astryx 浮层表面（菜单 / 右键菜单） ----
+  // ---- (a) astryx 浮层的**包裹层不许再画阴影**（2026-12-18 实测改判）----
+  //   ⚠️ **为什么改判**：2026-12-16 那一族钉的是「`.astryx-popover` 要走浮层档」。
+  //   ⚠️ 2026-12-18 的真实 Chromium 实拍（scripts/capture-menu-overlays.mjs）证伪了
+  //      它的前提：astyx 的下拉菜单**有两层盒子** ——
+  //        ① 包裹层 `.astryx-popover`：透明底 ＋ 0 内边距 ＋ 0 圆角（**它不画表面**）；
+  //        ② 内层 `[role=menu]`：底色／圆角／阴影／内边距**都在它身上**。
+  //   ⇒ ⇒ 包裹层再画一道 ⇒ ⇒ 与菜单面自己那道**叠在一起**
+  //      ⇒ ⇒ **双影**（阴影比规格重一倍）
+  //      ⇒ ⇒ 这就是「菜单阴影看着比组件库方案重」的机理。
+  //   ⇒ ⇒ 这一族现在盯的是「**只许一道阴影**」；菜单面那道由 R11（menus.css）盯。
   if (indexCss == null) {
     violations.push(V(
       'astryx-overlay-shadow-unreadable', INDEX_CSS, 0,
       '读不到 ' + INDEX_CSS,
-      '⇒ ⇒ astryx 浮层表面的阴影读不到 ⇒ ⇒ 走哪一档**判不了** ⇒ ⇒ 不许当干净。',
+      '⇒ ⇒ astryx 浮层包裹层有没有多画阴影**判不了** ⇒ ⇒ 不许当干净。',
     ));
   } else {
     const code = stripCssComments(indexCss);
     const m = new RegExp('\\.' + ASTRYX_POPOVER_CLASS + '\\s*\\{[^}]*\\}').exec(code);
-    if (!m) {
+    const bs = m ? /box-shadow\s*:\s*([^;]+)/.exec(m[0]) : null;
+    if (bs && !/^\s*none\b/i.test(bs[1])) {
       violations.push(V(
-        'astryx-overlay-shadow-missing', INDEX_CSS, 0,
-        '没有 .' + ASTRYX_POPOVER_CLASS + ' 的阴影覆盖',
-        '⇒ ⇒ astryx 的浮层表面回到它自己的 --shadow-low（一档 2px 虚线）⇒ ⇒ 暗色下肉眼零分层 ⇒ ⇒ 真机实测就是这个形状（菜单像贴纸）。',
-      ));
-    } else if (!new RegExp('box-shadow:\\s*var\\(' + OVERLAY_SHADOW_TOKEN + '\\)').test(m[0])) {
-      violations.push(V(
-        'astryx-overlay-shadow-not-overlay-tier', INDEX_CSS, 0,
+        'astryx-overlay-double-shadow', INDEX_CSS, 0,
         m[0].slice(0, 160),
-        '⇒ ⇒ astryx 浮层表面没走浮层档 ' + OVERLAY_SHADOW_TOKEN + ' ⇒ ⇒ 它的阴影档位不由我们定 ⇒ ⇒ 暗色下等于没有分层。',
+        '⇒ ⇒ astryx 浮层的**包裹层**又画了一道阴影（' + bs[1].trim() + '）⇒ ⇒ 与菜单面自己那道浮层档**叠在一起** ⇒ ⇒ **双影**（暗色下是一道黑硬边叠在浮层档上 ⇒ ⇒ 用户看到的「菜单仍有阴影」就是它）⇒ ⇒ 2026-12-18 真机实拍就是这个形状。',
       ));
     }
   }
@@ -836,6 +842,24 @@ export function ruleMenuSurfaceUnified({ menusCss, tokensCss, designTokensJson, 
       ));
     }
   }
+
+  // ---- (d) 子菜单必须有**活体调用点**（2026-12-18）----
+  //   为什么：子菜单那一面（flyout）是 astryx **内部**画的（没有类名钩子）
+  //   => => 它的长相靠结构选择器 `[popover] > [role=menu]` 兜住
+  //   => => 但结构选择器兜的是「**形状**」，不是「它有没有真的被打开过」
+  //   => => 若产品零调用点 => => 那一面永远是「组件在、无调用点」
+  //   => => 它的阴影档 / 圆角 / 描边**永远量不到**
+  //   => => 「四个菜单面同一把尺」在第四个面上就是空话。
+  const liveSubmenuFiles = (sources || [])
+    .filter((f) => typeof f.rel === 'string' && !f.rel.startsWith(MENU_SUBMENU_EXCLUDED_PREFIX))
+    .filter((f) => MENU_SUBMENU_LIVE_MARKERS.some((m) => new RegExp('\\b' + m + '\\b').test(f.text || '')));
+  if (liveSubmenuFiles.length === 0) {
+    violations.push(V(
+      'menu-submenu-no-live-callsite', 'shadow-desktop/src', 0,
+      '产品里零子菜单调用点',
+      '=> => 子菜单那一面（flyout）永远不会被真正打开 => => 它的阴影档 / 圆角 / 描边**永远量不到** => => 「四个菜单面同一把尺」在第四个面上是空话。',
+    ));
+  }
   return violations;
 }
 
@@ -1123,14 +1147,50 @@ export const POSITIVE_CONTROLS = [
   },
   {
     rule: 'R8',
-    name: '负控 R8：astryx 浮层表面回到 --shadow-low ⇒ 必须判红',
+    name: '负控 R8：astryx 浮层**包裹层**又画一道阴影 ⇒ 必须判红（双影）',
+    run: () => {
+      const r = ruleOverlaySurfaceShadow({
+        indexCss: '.astryx-popover { box-shadow: var(--shadow-overlay) !important; }',
+        tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+      });
+      return r.some((x) => x.kind === 'astryx-overlay-double-shadow');
+    },
+  },
+  {
+    rule: 'R8',
+    name: '负控 R8：包裹层留着 astryx 自己的 --shadow-low（黑硬边）⇒ 必须判红',
     run: () => {
       const r = ruleOverlaySurfaceShadow({
         indexCss: '.astryx-popover { box-shadow: var(--shadow-low) !important; }',
         tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
         selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
       });
-      return r.some((x) => x.kind === 'astryx-overlay-shadow-not-overlay-tier');
+      return r.some((x) => x.kind === 'astryx-overlay-double-shadow');
+    },
+  },
+  {
+    rule: 'R8',
+    name: '正控 R8：包裹层阴影已清零 ⇒ 不许判红（尺子不许误伤）',
+    run: () => {
+      const r = ruleOverlaySurfaceShadow({
+        indexCss: '.astryx-popover { box-shadow: none !important; }',
+        tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+      });
+      return r.length === 0;
+    },
+  },
+  {
+    rule: 'R8',
+    name: '负控 R8：包裹层回到 --shadow-low（另一档）⇒ 同样必须判红',
+    run: () => {
+      const r = ruleOverlaySurfaceShadow({
+        indexCss: '.astryx-popover { box-shadow: var(--shadow-low) !important; }',
+        tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+      });
+      return r.some((x) => x.kind === 'astryx-overlay-double-shadow');
     },
   },
   {
@@ -1138,7 +1198,7 @@ export const POSITIVE_CONTROLS = [
     name: '负控 R8：下拉浮层回到 shadow-md ⇒ 必须判红',
     run: () => {
       const r = ruleOverlaySurfaceShadow({
-        indexCss: '.astryx-popover { box-shadow: var(--shadow-overlay) !important; }',
+        indexCss: '',
         tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
         selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-md'",
       });
@@ -1150,7 +1210,7 @@ export const POSITIVE_CONTROLS = [
     name: '负控 R8：浮层档令牌不来自 elevation ⇒ 必须判红',
     run: () => {
       const r = ruleOverlaySurfaceShadow({
-        indexCss: '.astryx-popover { box-shadow: var(--shadow-overlay) !important; }',
+        indexCss: '',
         tokensCss: ':root { --shadow-overlay: 0 4px 8px rgba(0,0,0,0.3); }',
         selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
       });
@@ -1240,6 +1300,39 @@ export const POSITIVE_CONTROLS = [
         sources: [],
       });
       return r.some((x) => x.kind === 'menu-geometry-token-missing');
+    },
+  },
+  {
+    rule: 'R11',
+    name: '负控 R11：产品里零子菜单调用点 ⇒ 必须判红（子菜单面永远量不到）',
+    run: () => {
+      const r = ruleMenuSurfaceUnified({
+        menusCss: GOOD_MENUS_CSS,
+        tokensCss: GOOD_TOKENS_CSS,
+        designTokensJson: GOOD_TOKENS_JSON,
+        anchors: [],
+        sources: [],
+      });
+      return r.some((x) => x.kind === 'menu-submenu-no-live-callsite');
+    },
+  },
+  {
+    rule: 'R11',
+    name: '负控 R11：子菜单只在原语封装里出现 ⇒ 必须判红（封装不算产品调用点）',
+    run: () => {
+      const r = ruleMenuSurfaceUnified({
+        menusCss: GOOD_MENUS_CSS,
+        tokensCss: GOOD_TOKENS_CSS,
+        designTokensJson: GOOD_TOKENS_JSON,
+        anchors: [],
+        sources: [
+          {
+            rel: 'shadow-desktop/src/components/ui/dropdown-menu.tsx',
+            text: 'export function DropdownMenuSub() { return null; }',
+          },
+        ],
+      });
+      return r.some((x) => x.kind === 'menu-submenu-no-live-callsite');
     },
   },
   {
@@ -1337,6 +1430,22 @@ export function runGate({ root = REPO_ROOT } = {}) {
   }));
   violations.push(...ruleScrollbarEngineIsolation({ scrollbarCss }));
   violations.push(...ruleOverlayContentBorder({ anchors: OVERLAY_CONTENT_ANCHORS, sources }));
+
+  // R11/R12 **真正接线**（2026-12-18 那一刀）。
+  //   此前这两族的判据函数写好了，但 runGate **没有调用它们**
+  //   => => 闸只拿它们自己的合成夹具自测（变异用例会跑）
+  //   => => **真实仓从来没有被这两族扫过**
+  //   => => 闸自称「12 族全过」，实际只有 10 族在扫真仓 => => 失败长得像成功。
+  //   => => 现在两族都吃**真仓**的输入：menus.css / tokens.css / design-tokens.json
+  //      / 三个原语锚点 / 产品面（子菜单活体调用点）。
+  violations.push(...ruleMenuSurfaceUnified({
+    menusCss: readRel(root, MENU_CSS),
+    tokensCss: readRel(root, TOKENS_CSS),
+    designTokensJson: tjText,
+    anchors: MENU_SURFACE_ANCHORS,
+    sources,
+  }));
+  violations.push(...ruleMenuScrollSingleSource({ menusCss: readRel(root, MENU_CSS) }));
 
   // ⚠️ **变异用例并入普通跑** ⇒ ⇒ 判据被掏空时，普通路径就红。
   const controls = runPositiveControls();

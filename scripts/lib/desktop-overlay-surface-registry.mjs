@@ -259,6 +259,39 @@ export const MENU_GEOMETRY_TOKENS = [
 ];
 
 /**
+ * **子菜单必须有活体调用点**（2026-12-18 那一刀）。
+ *
+ * ⚠️ **为什么要有这一格**：子菜单那一面（flyout）是 astryx **内部**画的
+ *   （它没有类名钩子）⇒ ⇒ 它的长相靠结构选择器 `[popover] > [role=menu]` 兜住
+ *   ⇒ ⇒ 但结构选择器兜的是「**形状**」，不是「它有没有真的被打开过」
+ *   ⇒ ⇒ 若产品零调用点 ⇒ ⇒ 那一面永远是「组件在、无调用点」
+ *   ⇒ ⇒ 它的阴影档／圆角／描边**永远量不到**
+ *   ⇒ ⇒ 「四个菜单面同一把尺」在第四个面上就是空话。
+ *
+ * ⚠️ **为什么排除 `components/ui/`**：那一层是**原语封装**
+ *   （它自己定义 `DropdownMenuSub` 这些符号）⇒ ⇒ 它不算产品调用点。
+ */
+/**
+ * ⚠️ **为什么列全六个符号名，而不是一个前缀** —— 2026-12-18 的接线证据钻实测：
+ *   把产品里的 `DropdownMenuSub` **改名**成 `DropdownMenuSubX`
+ *   ⇒ ⇒ 若按前缀 `includes()` 判 ⇒ ⇒ **仍然命中** ⇒ ⇒ 闸放行
+ *   ⇒ ⇒ 那把尺子被改个名就失效 ⇒ ⇒ 失败长得像成功。
+ *   ⇒ ⇒ 所以这里列**完整符号名**，且匹配时带**词边界**（`\b...\b`）
+ *   ⇒ ⇒ 改名 ⇒ ⇒ 立刻判红。
+ */
+export const MENU_SUBMENU_LIVE_MARKERS = [
+  'DropdownMenuSub',
+  'DropdownMenuSubTrigger',
+  'DropdownMenuSubContent',
+  'ContextMenuSub',
+  'ContextMenuSubTrigger',
+  'ContextMenuSubContent',
+];
+
+/** 原语封装目录前缀 —— 它的定义不算产品调用点。 */
+export const MENU_SUBMENU_EXCLUDED_PREFIX = 'shadow-desktop/src/components/ui/';
+
+/**
  * **菜单内不许自带滚动条规则**。
  *
  * ⚠️ 为什么：滚动条的真身是 styles/scrollbar.css（标准属性给不认私有伪元素的

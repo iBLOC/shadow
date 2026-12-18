@@ -241,8 +241,24 @@
    ⚠️ `astryx-popover` 是 astryx 自己文档里写明的**画出来的那层表面**的规范类名
       （Popover.doc.mjs："Canonical broad target for the painted Popover surface"）
       ⇒ ⇒ 菜单、右键菜单、astryx 的 popover 一次全覆盖。 */
+/* ⚠️⚠️ **2026-12-18 实测改判：astryx 浮层的阴影不再在这里画** ——
+ *   原来这里有一条 `.astryx-popover { box-shadow: var(--shadow-overlay) !important; }`
+ *   ⇒ ⇒ 实测（Chromium 1255 真渲染）：astyx 的下拉菜单**有两层盒子**：
+ *      ① 包裹层 `.astryx-popover`（透明 ＋ 0 内边距 ＋ 0 圆角）
+ *      ② 内层 `[role=menu]`（真正画表面：底色／圆角／阴影／内边距）
+ *   ⇒ ⇒ 那条规则让**包裹层**又画了一道浮层档阴影 ⇒ ⇒ 与菜单面自己那道
+ *      **叠在一起** ⇒ ⇒ **双影**（阴影比规格重一倍）。
+ *   ⇒ ⇒ 实测又查出一层：把上面那条**删掉**之后，包裹层**自己那道**
+ *      astryx `--shadow-low`（一档 2px 虚线）就露出来了
+ *      ⇒ ⇒ 暗色下是一道**黑硬边**叠在浮层档上 ⇒ ⇒ 仍是**双影**
+ *      ⇒ ⇒ 这就是用户看到的「菜单仍有阴影」。
+ *   ⇒ ⇒ 所以处置是「**清零**」，不是「换一档」也不是「删掉规则」：
+ *      阴影**只由内层菜单面画一道**（`styles/menus.css` 的表面规则 ⇒ 浮层档）
+ *      包裹层（透明 ＋ 0 内边距 ＋ 0 圆角）**不许画任何阴影**。
+ *   ⇒ ⇒ 闸 R8 现在盯这一格（「包裹层只许 none」）。
+ */
 .astryx-popover {
-  box-shadow: var(--shadow-overlay) !important;
+  box-shadow: none !important;
 }
 
 /* ⚠️ **root 也要压** —— astryx 自己的 root 类是 display:flex ＋ **wrap**，

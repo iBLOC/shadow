@@ -52,12 +52,9 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   EmptyState,
 } from '../components/ui';
+import { ConversationCreateMenu } from '../components/chat/ConversationCreateMenu';
 import { VoiceButton } from '../components/ui/voice-button';
 import { LongConversationBar } from '../components/chat/LongConversationBar';
 import { ConversationErrorBanner } from '../components/chat/ConversationErrorBanner';
@@ -1320,56 +1317,19 @@ export function ConversationPage() {
               data-testid="conversation-archive-box-toggle"
             />
           </div>
-          {/* ⚠️ **新建会话菜单已换成 Radix DropdownMenu**（2026-12-15）——
+          {/* ⚠️ **新建会话菜单已抽成独立组件**（2026-12-18 菜单浮层那一刀）——
               portal 到 body、碰撞检测、Esc / 点外关闭、键盘导航、焦点归还
-              全部交给组件库 ⇒ ⇒ 不再手搓「absolute ＋ z-20 ＋ 自己监听
-              document mousedown / keydown」那一套。
-              阴影：内容层 `shadow-lg` ⇒ ⇒ 解析到 var(--shadow-elevation-lg)。 */}
-          <DropdownMenu>
-            {/* ⚠️ **可访问名不许与空态那颗 CTA 同名** —— 空态那颗按钮的
-                文案就是 `conversation.newChat`（"新对话"）⇒ ⇒ 若这个菜单触发器
-                也用同一个名字 ⇒ ⇒ 界面上就有**两颗同名按钮** ⇒ ⇒ 读屏用户
-                分不清是哪一颗 ⇒ ⇒ 连 `getByRole('button', {name})` 这种
-                判据都会变成「找到多个」⇒ ⇒ 所以这里另起一个键：
-                `conversation.createMenu`（"新建对话菜单"）。*/}
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<Plus size={18} />}
-                aria-label={t('conversation.createMenu')}
-                data-testid="conversation-new-button"
-              />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem
-                onSelect={() => {
-                  handleNewConversation();
-                }}
-                data-testid="conversation-new-text"
-              >
-                <MessageSquare size={14} className="text-muted-foreground" />
-                <span className="flex-1">{t('conversation.newTextChat')}</span>
-                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  {t('conversation.newDefaultBadge', { defaultValue: '默认' })}
-                </span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => void handleCreateRecording('audio')}
-                data-testid="conversation-new-audio"
-              >
-                <Mic size={14} className="text-muted-foreground" />
-                <span className="flex-1">{t('conversation.newAudioChat')}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => void handleCreateRecording('video')}
-                data-testid="conversation-new-video"
-              >
-                <Video size={14} className="text-muted-foreground" />
-                <span className="flex-1">{t('conversation.newVideoChat')}</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              全部交给组件库（astyx DropdownMenu）⇒ ⇒ 不再手搓
+              「absolute ＋ z-20 ＋ 自己监听 document mousedown / keydown」那一套。
+              ⚠️ **子菜单是活体**：三种会话类型收进一级子菜单 ⇒ ⇒ 子菜单那一面
+              （flyout）在产品里真的会被打开 ⇒ ⇒ 它的阴影档 / 圆角 / 描边
+              量得到（不再靠「组件在、无调用点」交差）。
+              ⚠️ 实拍台架 import 的就是**这一份**组件 ⇒ ⇒ 台架读数与产品观感同源。 */}
+          <ConversationCreateMenu
+            onNewText={handleNewConversation}
+            onNewAudio={() => void handleCreateRecording('audio')}
+            onNewVideo={() => void handleCreateRecording('video')}
+          />
         </div>
 
         <div className="relative p-3">
