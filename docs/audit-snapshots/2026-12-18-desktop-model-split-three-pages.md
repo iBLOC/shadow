@@ -153,5 +153,20 @@
 | **读回②（全新 clone）** | clone HEAD ＝ `694a3cce…`；**tree 哈希 ＝ `58879382759d1ea8938e32ac1b7153992ce9765a` ＝ 本地 `master^{tree}`** ⇒ 逐字节一致；11 份关键文件 **blob 哈希 11/11 相同**；新三页／legacy 面板／本快照**都在**，旧 `ModelsPage.tsx`／`ModelDownloadPage.tsx`／`LocalEnginePanel/` **都不在** |
 
 ⇒ ⇒ 另有一笔**第二提交**只带台账 ⑦ 节与本节（合线读数只能事后写 ⇒ ⇒ 追加节，不另占号、不改写原文）⇒ ⇒ 那笔同样走上面这套流程，最终远端 sha 见交付回复。
+### ❿❶-1 终读回（另一刀推进 master 之后 —— 2026-12-18）
+
+⚠ **背景**：本刀推完之后，另一刀（陪伴模式「打开视频」＋ 正式包装机读数）把自己的两笔（`031081df` 合并 ＋ `020cc318` 台账）推进到 master ⇒ ⇒ 用户要求：**不 force、不覆盖、推前先 fetch、把本地 master 快进到远端新尖端**。
+
+| 环节 | 读数 |
+|---|---|
+| **远端与本地关系** | 远端新尖端 `0d62cbb6…` ＝ **双亲 `e8909d20`（本刀的台账补记）＋ `020cc318`（另一刀的台账）** 的合并 ⇒ ⇒ **既含本刀全部提交，也含另一刀两笔** ⇒ ⇒ 本地 master 可**纯快进**（`git merge --ff-only origin/master` ⇒ EXIT=0） |
+| **快进** | 本地 master `e8909d20` → **`0d62cbb6`**；**未 force、未 --force-with-lease、未覆盖远端已有的 `031081df`／`020cc318`** |
+| **在飞面保全与贴回** | 41 条在飞改动先逐字节落指纹 → `git stash push -u` → 快进 → `git stash apply` ⇒ ⇒ **只有 `shadow-mobile/AGENTS.md` 一处冲突**（两刀都在顶部插条目）⇒ ⇒ 手工合并（**两条都留**）⇒ ⇒ 逐字节核对：44 个文件里 **35 个与原在飞面逐字相同**，9 个是「**两刀合一**」（`shadow-mobile/AGENTS.md`／`AppInitializer.tsx`／`shadow-desktop/AGENTS.md` ＋ 5 个 l10n 文件 ＋ `chat_screen.dart`）⇒ ⇒ **在飞面一条没丢**；l10n 键集实测：**HEAD 的键 LOST=0**、在飞面新增 2 键（`layoutBrandName`／`layoutBrandSubtitle`）、生成物同步 |
+| **推送** | `git push origin master` ⇒ ⇒ **EXIT=0（Everything up-to-date）** —— 本刀提交已随那一刀的双亲合并进远端 ⇒ ⇒ 无需再推、也无任何 force 动作 |
+| **远端标签** | **仍是原来那 3 条条目**，本刀**一个标签都没推** |
+| **读回①（ls-remote）** | 远端 master ＝ **`0d62cbb6e48bfdcd77ea8c3e78cfb0659d80737b`** ＝ 本地 master（逐字相同） |
+| **读回②（全新 clone）** | `git clone --depth 1 --branch master` ⇒ ⇒ clone HEAD ＝ `0d62cbb6…`；**远端 tree ＝ `4f7e72d7ff0b10597348a76549cf8404ef3a262d` ＝ 本地 `master^{tree}`** ⇒ ⇒ **逐字节一致**；clone 里本刀三页 ＋ legacy 面板 ＋ 本快照**都在**，旧 `ModelsPage.tsx`／`ModelDownloadPage.tsx`／`LocalEnginePanel/` **都不在**；clone 台账含本刀的 **U+3C36（㰶）** |
+
+⇒ ⇒ 本节随**一笔纯文档补记**落盘（只动本文件 ⇒ ⇒ **不碰在飞面**）⇒ ⇒ 那一笔落盘后远端尖端会再前移一格 ⇒ ⇒ **含本刀全部内容的那个尖端＝`0d62cbb6…`、那个 tree＝`4f7e72d7…`**（终读回取的就是这两枚）；终读回之后的尖端 sha 见交付回复。
 
 
