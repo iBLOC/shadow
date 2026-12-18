@@ -257,15 +257,9 @@ synapse = { path = "../../../../../synapse" }
 #    ⇒ ⇒ cargo 认成**同一个包实例** ⇒ ⇒ Bevy 只有一份（类型对得上、只编一次）。
 # ⚠️ **vrm feature 必须显式开** —— mirage-embed 默认**不开**（默认档零 Bevy 代价）
 #    ⇒ ⇒ 桌面端要真 VRM ⇒ ⇒ 显式开 ⇒ ⇒ 开销是**桌面端自己**的。
-#
-# ⚠️ **2026-12-18 自然动作那一刀：这三条指向 mirage 的**隔离工作树**
-#    （mirage/.worktrees/feat-natural-motion-20261218）⇒ ⇒ 因为自然动作层
-#    （库 ＋ 触发策略）**还没合 master** ⇒ ⇒ 桌面端要**用上**它就得指过去。
-#    ⇒ ⇒ **合线前必须改回** ../../../../../mirage/crates/... （master 那三条）
-#    ⇒ ⇒ 否则别的机器上这条 path 解析不到。
-mirage-core = { path = "../../../../../mirage/.worktrees/feat-natural-motion-20261218/crates/mirage-core" }
-mirage-embed = { path = "../../../../../mirage/.worktrees/feat-natural-motion-20261218/crates/mirage-embed", features = ["vrm"] }
-mirage-render = { path = "../../../../../mirage/.worktrees/feat-natural-motion-20261218/crates/mirage-render", features = ["vrm"] }
+mirage-core = { path = "../../../../../mirage/crates/mirage-core" }
+mirage-embed = { path = "../../../../../mirage/crates/mirage-embed", features = ["vrm"] }
+mirage-render = { path = "../../../../../mirage/crates/mirage-render", features = ["vrm"] }
 # Embedded inference comes from the embedded encephalon
 # (encephalon::Embedded::boot) — encephalon owns the single neuron
 # instance; shadow has no direct neuron dependency.
