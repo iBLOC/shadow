@@ -12,7 +12,7 @@
    - **退出陪伴模式那一段从来没跑过** ⇒ 相机还是不还
    - **界面那一格从不跟帧走** ⇒ 陪伴模式里「采集中」永不出现、恒为「摄像头就绪」⇒ ⇒ **大脑看不看得见，界面不知道**
 3. **本刀修了这三处**，真机（Fold 5）读数：修后**四格全绿**；**基线（正式包 master 0.0.1）在同一台机、同一会话三格当场复现**。
-4. **但是**：本刀出的是 **debug 变体**（独立 applicationId `com.ibloc.shadow.devicetest`）⇒ ⇒ **用户手机上那个正式包仍然带着这三个洞** ⇒ ⇒ 要修到用户手上，**还得编一次正式签名包并装机**。
+4. **正式包已补齐**（用户 2026-12-18 16:3x 授权后做的）：**正式签名 release 包**已**覆盖安装**到 Fold 5 —— 证书 SHA-256 `5581851b…89fb9f` ＝ 与设备上那个包**同一把钥匙**（⇒ 不必卸载）｜`firstInstallTime` **逐字未变（10:00:11）** ⇒ ⇒ **用户数据一颗没动** ｜ 正式包上**四格读数全绿**（开档＝「采集中...」／关档＝`DISCONNECT`＋`[]`／开内建相机＝先还后拿／退出陪伴＝`DISCONNECT`＋`[]`）⇒ ⇒ **用户手机上那个包已经带上本刀的修复**。
 5. **过程中撞到的一个硬伤**：本机 `flutter build --no-pub` 会**跳过插件注册表生成** ⇒ ⇒ 那个测试包里**所有 Flutter 插件都是死的**（相机、权限全无）⇒ ⇒ 「点了没反应」的第一嫌疑不是产品，是**那个包能不能跑**。治法与差分自检见 §7。
 
 ## 1. 四条候选入口逐条判定
@@ -100,7 +100,18 @@
 
 - debug 变体 APK：**262,698,045 B**／mtime 2026-12-18 14:32:51／sha256 `0836233A83BBCD271F8785C6277F62839C01B74D675752E4E5BC62D344D1B405`
 - 产物自检：dex 内 `io/flutter/plugins/GeneratedPluginRegistrant` **命中 classes20.dex**（插件注册表这一格已在包里）
-- 装机 `adb install -r -d` ⇒ ⇒ **Success** ⇒ ⇒ **正式包 `com.ibloc.shadow` 一个字没动**（`lastUpdateTime` 仍 2026-12-18 13:02:58，`firstInstallTime` 10:00:11）
+- debug 变体装机 `adb install -r -d` ⇒ ⇒ **Success** ⇒ ⇒ 那一刻**正式包 `com.ibloc.shadow` 一个字没动**（`lastUpdateTime` 仍 2026-12-18 13:02:58，`firstInstallTime` 10:00:11）
+
+**正式签名 release 包（用户 16:3x 授权后补出）✔**
+
+| 项 | 读数 |
+|---|---|
+| 产物 | `build/app/outputs/flutter-apk/app-release.apk`＝**172,207,545 B**（164.2 MB）／mtime 2026-12-18 16:48:05／sha256 `C5B18F72B3D7118DF1E116241F39B77E7ACA34DF420C5774726A5B112678DBEF`／构建 **412.5 s** |
+| 签名 | `apksigner verify --print-certs` ⇒ ⇒ `Signer #1 certificate DN: CN=shadow release, OU=Shadow Client, O=iBLOC, L=Shanghai, ST=Shanghai, C=CN`／**SHA-256 `5581851b0f7ca87129fb3f6029474041635d58ceb0c543c45e59291af789fb9f`** ＝ 与设备上那个包**同一把钥匙** ⇒ ⇒ **覆盖安装不必卸载**（卸载＝记忆/身份/密钥全丢） |
+| 版本位 | `aapt2 dump badging` ⇒ ⇒ `name='com.ibloc.shadow' versionCode='1' versionName='0.0.1'`／`native-code: 'arm64-v8a'` ⇒ ⇒ **版本位一字未动**（家族那一刀统一，本刀不碰） |
+| R8 后自检 | dex 内 `io/flutter/plugins/GeneratedPluginRegistrant` **命中 classes.dex**（`@Keep` ⇒ R8 没裁掉它）｜`lib/arm64-v8a/libencephalon.so` **387,389,688 B** 在包内 |
+| 装机 | `adb install -r -d` ⇒ ⇒ **Success**｜`lastUpdateTime` → 2026-12-18 16:49:09｜**`firstInstallTime` 仍 2026-12-18 10:00:11（逐字未变 ⇒ 数据保全）**｜`signatures` 仍 `[254d44e9]`（**没换签名**） |
+| 一处副作用 | 覆盖安装后系统重新征询**通知权限**（`POST_NOTIFICATIONS: granted=false`）⇒ ⇒ 按原状态点了「允许」（那枚权限是应用**前台服务**要的）⇒ ⇒ 恢复原状 |
 
 ### 真机级 ✔（Fold 5 / SM-F946U / Android 15 / 1080×1920 / dpr 2.625）
 
@@ -120,6 +131,19 @@
 | 开档 | 相机被占（`device 0`）＋ 状态文字**恒为「摄像头就绪」**（开档 8 秒后仍**不出现**「采集中」） |
 | 关档 | `Active Camera Clients` **仍不空**（`device 0 is open. Client PID: 18678`）⇒ ⇒ **界面撤了面板、相机还开着** |
 | 退出陪伴模式 | **仍不空** |
+
+### 正式包级 ✔（用户 2026-12-18 16:3x 授权后补做 · 正式签名包 · 用户数据一颗没动）
+
+脑起来了：`✅ Encephalon started on port 44235` ＋ `✅ model routing set`｜UI dump 逐字读状态｜`dumpsys media.camera` 读占用
+
+| 格 | 读数 |
+|---|---|
+| 开档 | `CONNECT device 1 client for package com.ibloc.shadow`（**cost 51 ＝ 前置**）＋ 界面**「采集中...」**（＋预览面板「翻转」「关闭」出现）⇒ ⇒ 帧真到了大脑 |
+| 关档 | `DISCONNECT device 1`（16:54:53）＋ `Active Camera Clients` **回到 `[]`** ＋ 预览面板**撤掉** ⇒ ⇒ **相机真还了** |
+| 开内建相机（＋→拍照） | 事件 `16:55:16 DISCONNECT device 1` → `16:55:16 CONNECT device 0` ⇒ ⇒ **先还后拿、干净交接**；此刻占用的是 `device 0`（内建相机，后摄） |
+| 退出陪伴模式 | `DISCONNECT device 1`（16:55:41）＋ `Active Camera Clients` **回到 `[]`** ⇒ ⇒ **相机真还了** |
+
+整段事件流水（本次演练 PID 1982）：`16:54:38 CONNECT d1` → `16:54:53 DISCONNECT d1` → `16:55:04 CONNECT d1` → `16:55:16 DISCONNECT d1` → `16:55:16 CONNECT d0` → `16:55:27 DISCONNECT d0` → `16:55:33 CONNECT d1` → `16:55:41 DISCONNECT d1` ⇒ ⇒ **每一次都成对，没有一次留下孤儿相机**。
 
 ### CI 级 ⛔
 
@@ -147,7 +171,7 @@ adb -s "<fold-serial>" shell dumpsys media.camera | Select-String 'Active Camera
 
 ## 6. 没测到的格子（逐条，不装绿）
 
-1. **正式签名 release 包那一格没测** —— 本刀出的是 debug 变体 ⇒ ⇒ 用户手机上那个正式包**仍然带这三个洞**（要修到用户手上还得编一次正式签名包并装机）。
+1. ~~正式签名 release 包那一格没测~~ ⇒ ⇒ **已补**（用户 16:3x 授权后编出并覆盖安装，四格读数全绿，见上）。⚠️ 但**发布链那一格仍未测**：合 master、推远端、真 CI 上编 APK —— 这三件**都还没做**（本刀未合、未推）。
 2. **「帧到没到大脑」只有间接读数** —— 「采集中」证明**送达过**，但**没有大脑侧回执日志** ⇒ ⇒ 想钉死「大脑消费了那一帧」还要大脑那一侧一条读数。
 3. **基线那次「视频对话」开出来的是后摄（`device 0`／cost 66／Facing Back），本刀版开的是前置（`device 1`）—— 原因未查实**（候选：监控那一档抢占了前置／`availableCameras()` 顺序／`_pickIndex(front)` 的回退分支）；本刀**没改镜头选择** ⇒ ⇒ **不归因**。
 4. **「播放聊天里的视频」（入口 3）未在陪伴模式复测**（只做了静态定位）。
