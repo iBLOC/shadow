@@ -90,6 +90,7 @@ export function judgeWiring(sources) {
   const rust = sources.rust || '';
   const rustCore = sources.rustCore || '';
   const probe = sources.probe || '';
+  const probeCargo = sources.probeCargo || '';
   const libRs = sources.libRs || '';
   const ts = sources.ts || '';
   const comp = sources.comp || '';
@@ -165,6 +166,27 @@ export function judgeWiring(sources) {
     '❷′ 探针 include 的是桌面端**真正用的那份文件**',
     probe.includes('#[path = "../../src-tauri/src/mirage_avatar_core.rs"]'),
     '探针没有 include 桌面端的核心层 ⇒ ⇒ 验的是抄的一份 ⇒ ⇒ 验不到产物里那一行',
+  );
+  // ⚠️ **探针那三条 path 依赖不许指工作树** —— 2026-12-18 那一刀：
+  //    原先指 mirage/.worktrees/feat-desktop-host-wire-20261216/... ⇒ ⇒ 那棵工作树
+  //    一旦被清理刀删掉，**探针这个 crate 就彻底编不过** ⇒ ⇒ 必须是 canonical。
+  check(
+    '❾ 探针的 mirage path **不许指工作树**（工作树一删 ⇒ ⇒ 探针彻底编不过）',
+    !probeCargo.includes('.worktrees'),
+    '探针 Cargo.toml 里那三条 path 仍指着某个工作树 ⇒ ⇒ 那棵工作树被清理掉之后探针就编不过',
+  );
+  check(
+    '❾ 探针的 mirage path 是 **canonical**（与桌面端 src-tauri 那三条逐字同款）',
+    probeCargo.includes('path = "../../../../../mirage/crates/mirage-core"') &&
+      probeCargo.includes('path = "../../../../../mirage/crates/mirage-embed"') &&
+      probeCargo.includes('path = "../../../../../mirage/crates/mirage-render"'),
+    '探针那三条 path 有一条不是 canonical ⇒ ⇒ 与桌面端不是同一个包实例',
+  );
+  check(
+    '❾ 探针那三条**与 src-tauri 逐字同款**（含 vrm feature）⇒ ⇒ 同一个包实例 ⇒ ⇒ Bevy 只有一份',
+    probeCargo.includes('mirage-embed = { path = "../../../../../mirage/crates/mirage-embed", features = ["vrm"] }') &&
+      probeCargo.includes('mirage-render = { path = "../../../../../mirage/crates/mirage-render", features = ["vrm"] }'),
+    '探针那三条与 src-tauri 的逐字不一致 ⇒ ⇒ 两边会各编一份 Bevy',
   );
 
   // ❸ **命令注册** —— 五个命令都得挂在 generate_handler! 上。
@@ -489,6 +511,10 @@ function fixture() {
       'set_natural_enabled(true)\nNATURAL_STEP_MS: u32 = 100\nset_motion_step(NATURAL_STEP_MS)\n' +
       'mirage.natural_state()\nbuiltin_motion_library\ngreet_wave\n',
     probe: '#[path = "../../src-tauri/src/mirage_avatar_core.rs"]\nmod core;\n',
+    probeCargo:
+      'mirage-core = { path = "../../../../../mirage/crates/mirage-core" }\n' +
+      'mirage-embed = { path = "../../../../../mirage/crates/mirage-embed", features = ["vrm"] }\n' +
+      'mirage-render = { path = "../../../../../mirage/crates/mirage-render", features = ["vrm"] }',
     libRs:
       COMMANDS.concat(NATURAL_COMMANDS).map((c) => 'mirage_avatar::' + c + ',').join('\n') +
       '\npet_window::enter_pet_mode\npet_window::enter_app_mode\n"pet"\nCloseRequested\n',
@@ -628,6 +654,25 @@ function selfTest() {
     const v = with_({ fetcher: "const MANIFEST = join(HERE, 'neuron-bundled-models.json');" });
     return v.errors.some((e) => e.includes('拉取器'));
   });
+  add('探针的 mirage path 又指回工作树 ⇒ ⇒ 必须拦下', () => {
+    const v = with_({
+      probeCargo: good.probeCargo.replace('../../../../../mirage/crates/', '../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/'),
+    });
+    return v.errors.some((e) => e.includes('不许指工作树'));
+  });
+  add('探针的 mirage path 不是 canonical ⇒ ⇒ 必须拦下', () => {
+    const v = with_({
+      probeCargo: good.probeCargo.replace('../../../../../mirage/crates/mirage-core', '../../../mirage/crates/mirage-core'),
+    });
+    return v.errors.some((e) => e.includes('canonical'));
+  });
+  add('探针那三条漏了 vrm feature ⇒ ⇒ 必须拦下（否则探针没有真 VRM）', () => {
+    const v = with_({
+      probeCargo: good.probeCargo.replace(', features = ["vrm"] }', ' }'),
+    });
+    return v.errors.some((e) => e.includes('逐字同款'));
+  });
+
   add('探针没引桌面端那份文件 ⇒ ⇒ 红', () => {
     const v = with_({ probe: 'mod core;\n' });
     return v.errors.some((e) => e.includes('真正用的那份文件'));
@@ -736,6 +781,7 @@ const FILES = {
   rust: 'shadow-desktop/src-tauri/src/mirage_avatar.rs',
   rustCore: 'shadow-desktop/src-tauri/src/mirage_avatar_core.rs',
   probe: 'shadow-desktop/mirage-probe/src/main.rs',
+  probeCargo: 'shadow-desktop/mirage-probe/Cargo.toml',
   libRs: 'shadow-desktop/src-tauri/src/lib.rs',
   ts: 'shadow-desktop/src/lib/mirageAvatar.ts',
   comp: 'shadow-desktop/src/components/chat/MirageAvatarDialog.tsx',

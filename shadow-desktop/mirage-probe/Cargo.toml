@@ -14,18 +14,21 @@ name = "mirage-probe"
 path = "src/main.rs"
 
 [dependencies]
-# ⚠️ **path 指向 mirage 的在飞工作树**（feat-desktop-host-wire-20261216）
-#    —— 理由有两条，都不是图省事：
-#    ① 那一支带着**渲染线程停机修复**（Drop 里断通道 ＋ 等线程退出）
-#       ⇒ ⇒ 探针跑的就是**修好之后**的库；
-#    ② 桌面端 Cargo.toml 用的是 **canonical** 路径（../../../../../mirage/crates/…）
-#       ⇒ ⇒ 改 master 之后，Bevy 那份产物要**整树重编**（本机磁盘不够）
-#       ⇒ ⇒ 探针用**工作树**的 crate ＋ 复用工作树 target 里的 Bevy 产物。
-#    ⇒ ⇒ **合线后**：桌面端那条 canonical 路径不动（那是合线顺序的要求），
-#       探针这一行可以改成 canonical 复用同一套读数。
-mirage-core = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-core" }
-mirage-embed = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-embed", features = ["vrm"] }
-mirage-render = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-render", features = ["vrm"] }
+# ⚠️ **path 指向 mirage 的 canonical 路径**（与桌面端 src-tauri 那三条**逐字同款**）
+#    —— 2026-12-18 改：原先指 mirage 的**在飞工作树**（feat-desktop-host-wire-20261216）
+#       ⇒ ⇒ 那棵工作树一旦被清理刀删掉，**本 crate 就彻底编不过**
+#       ⇒ ⇒ 而它当初指工作树的两条理由**都已过期**：
+#       ① 「那一支带着渲染线程停机修复（Drop 里断通道 ＋ 等线程退出）」
+#          ⇒ ⇒ **该分支已合进 mirage master**（`git branch --merged master` 命中
+#          `feat/desktop-host-wire-20261216`，master 含 `80310db`）⇒ ⇒ canonical 侧同样有
+#          `impl Drop for BevyRenderer`（`crates/mirage-render/src/offscreen.rs`）
+#          ⇒ ⇒ 探针跑的**仍是修好之后的库**；
+#       ② 「桌面端用 canonical 路径，探针用工作树才复用得掉 Bevy 产物」
+#          ⇒ ⇒ 现在**两边都是 canonical** ⇒ ⇒ **同一个包实例** ⇒ ⇒ Bevy 只有一份。
+#    ⇒ ⇒ 口径与 `shadow-desktop/src-tauri/Cargo.toml` 那三条**逐字一致**。
+mirage-core = { path = "../../../../../mirage/crates/mirage-core" }
+mirage-embed = { path = "../../../../../mirage/crates/mirage-embed", features = ["vrm"] }
+mirage-render = { path = "../../../../../mirage/crates/mirage-render", features = ["vrm"] }
 # 桌面端核心层用到的那几个：serde（类型可序列化）／thiserror（错误族）／tracing（两行日志）。
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
