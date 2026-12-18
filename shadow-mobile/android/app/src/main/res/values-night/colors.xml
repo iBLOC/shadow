@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动底图的三个色（夜）—— 与 Flutter 暗色那张脸同口径
+     （= lib/theme/app_tokens.g.dart：surfaceDarkBase / accentSeed / textLightSecondary）。
+     ⚠️ 亮底月盘吃墨色、月牙吃主题色；暗底**两笔换角色**（月盘亮起来、月牙退成暗影）
+     —— 与桌面端 index.css 的 .shadow-mark 同一句规则。 -->
+<resources>
+    <color name="shadow_launch_background">#0A0A0B</color>
+    <color name="shadow_launch_moon">#71717A</color>
+    <color name="shadow_launch_crescent">#52525B</color>
+</resources>

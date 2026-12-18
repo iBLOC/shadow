@@ -1,0 +1,222 @@
+[
+  {
+    "tier": "cpu",
+    "pid": "10968",
+    "pin": {
+      "object": "test_pin",
+      "backend_pins": {
+        "llm": "mnn"
+      },
+      "accel_pins": {
+        "mnn-device": "cpu"
+      },
+      "effective": {
+        "device": "auto",
+        "dtype": null,
+        "isq_bits": 4,
+        "flash_attn": null,
+        "mnn_device": "cpu"
+      },
+      "env": {
+        "NEURON_TEST_BACKEND": "llm=mnn",
+        "NEURON_TEST_ACCEL": "mnn-device=cpu"
+      }
+    },
+    "reps": [
+      {
+        "total_ms": 940,
+        "completion_tokens": 30,
+        "prompt_tokens": 40,
+        "total_tokens": 70,
+        "tokens_per_s": 31.915,
+        "text": "神经网络的过拟合是指模型过于复杂，能够完美地拟合训练数据，但在新的、未见过的数据上表现不佳。\n"
+      },
+      {
+        "total_ms": 999,
+        "completion_tokens": 37,
+        "prompt_tokens": 40,
+        "total_tokens": 77,
+        "tokens_per_s": 37.037,
+        "text": "神经网络过拟合是指模型在训练数据上表现良好，但在新数据上表现不佳，即模型在训练集上表现优异但在测试集上表现不佳。\n"
+      },
+      {
+        "total_ms": 944,
+        "completion_tokens": 28,
+        "prompt_tokens": 40,
+        "total_tokens": 68,
+        "tokens_per_s": 29.661,
+        "text": "神经网络的过拟合是指模型在训练数据上表现得非常好，但在新的、未见过的数据上表现很差。\n"
+      }
+    ],
+    "cpu_ms": 11110.0,
+    "wall_ms": 2883.0,
+    "rss_bytes": 884944896,
+    "hwm_bytes": 1134231552,
+    "gpu_proc_lines": "0"
+  },
+  {
+    "tier": "vulkan",
+    "pid": "11079",
+    "pin": {
+      "object": "test_pin",
+      "backend_pins": {
+        "llm": "mnn"
+      },
+      "accel_pins": {
+        "mnn-device": "vulkan"
+      },
+      "effective": {
+        "device": "auto",
+        "dtype": null,
+        "isq_bits": 4,
+        "flash_attn": null,
+        "mnn_device": "vulkan"
+      },
+      "env": {
+        "NEURON_TEST_BACKEND": "llm=mnn",
+        "NEURON_TEST_ACCEL": "mnn-device=vulkan"
+      }
+    },
+    "reps": [
+      {
+        "total_ms": 1274,
+        "completion_tokens": 44,
+        "prompt_tokens": 40,
+        "total_tokens": 84,
+        "tokens_per_s": 34.537,
+        "text": "神经网络过拟合是指模型在训练数据上表现得异常优秀，但在未见的数据上表现不佳，即模型在训练集上表现优异，但在测试集或新数据上表现不佳。\n"
+      },
+      {
+        "total_ms": 882,
+        "completion_tokens": 26,
+        "prompt_tokens": 40,
+        "total_tokens": 66,
+        "tokens_per_s": 29.478,
+        "text": "神经网络的过拟合是指模型在训练数据上表现得很好，但在新的、未见过的数据上表现不佳。\n"
+      },
+      {
+        "total_ms": 786,
+        "completion_tokens": 24,
+        "prompt_tokens": 40,
+        "total_tokens": 64,
+        "tokens_per_s": 30.534,
+        "text": "神经网络的过拟合是指模型在训练数据上表现得很好，但在新数据上表现得较差。\n"
+      }
+    ],
+    "cpu_ms": 11210.0,
+    "wall_ms": 2942.0,
+    "rss_bytes": 886509568,
+    "hwm_bytes": 1134239744,
+    "gpu_proc_lines": "0"
+  },
+  {
+    "tier": "opencl",
+    "pid": "11203",
+    "pin": {
+      "object": "test_pin",
+      "backend_pins": {
+        "llm": "mnn"
+      },
+      "accel_pins": {
+        "mnn-device": "opencl"
+      },
+      "effective": {
+        "device": "auto",
+        "dtype": null,
+        "isq_bits": 4,
+        "flash_attn": null,
+        "mnn_device": "opencl"
+      },
+      "env": {
+        "NEURON_TEST_BACKEND": "llm=mnn",
+        "NEURON_TEST_ACCEL": "mnn-device=opencl"
+      }
+    },
+    "reps": [
+      {
+        "total_ms": 3522,
+        "completion_tokens": 39,
+        "prompt_tokens": 40,
+        "total_tokens": 79,
+        "tokens_per_s": 11.073,
+        "text": "神经网络的过拟合是指模型在训练数据上表现良好，但在新数据上表现不佳，即模型在训练集上表现很好，但在未知数据上表现很差。\n"
+      },
+      {
+        "total_ms": 4551,
+        "completion_tokens": 45,
+        "prompt_tokens": 40,
+        "total_tokens": 85,
+        "tokens_per_s": 9.888,
+        "text": "神经网络的过拟合是指模型在训练数据上表现得异常好，但在未见过的数据上表现不佳，即模型在训练集上的表现很好，但在新数据上的泛化能力变差。\n"
+      },
+      {
+        "total_ms": 4199,
+        "completion_tokens": 37,
+        "prompt_tokens": 40,
+        "total_tokens": 77,
+        "tokens_per_s": 8.812,
+        "text": "神经网络的过拟合是指模型在训练数据上表现得很好，但在新数据上表现很差，即模型在训练集上的性能优于在未知数据上的性能。\n"
+      }
+    ],
+    "cpu_ms": 93880.0,
+    "wall_ms": 12272.0,
+    "rss_bytes": 884703232,
+    "hwm_bytes": 1134477312,
+    "gpu_proc_lines": "0"
+  },
+  {
+    "tier": "npu",
+    "pid": "11436",
+    "pin": {
+      "object": "test_pin",
+      "backend_pins": {
+        "llm": "mnn"
+      },
+      "accel_pins": {
+        "mnn-device": "npu"
+      },
+      "effective": {
+        "device": "auto",
+        "dtype": null,
+        "isq_bits": 4,
+        "flash_attn": null,
+        "mnn_device": "npu"
+      },
+      "env": {
+        "NEURON_TEST_BACKEND": "llm=mnn",
+        "NEURON_TEST_ACCEL": "mnn-device=npu"
+      }
+    },
+    "reps": [
+      {
+        "total_ms": 1104,
+        "completion_tokens": 31,
+        "prompt_tokens": 40,
+        "total_tokens": 71,
+        "tokens_per_s": 28.08,
+        "text": "神经网络过拟合是指模型在训练数据上表现良好，但在新数据上表现不佳，过度适应了训练数据的特例。\n"
+      },
+      {
+        "total_ms": 981,
+        "completion_tokens": 28,
+        "prompt_tokens": 40,
+        "total_tokens": 68,
+        "tokens_per_s": 28.542,
+        "text": "神经网络过拟合是指模型在训练数据上表现得过好，但在新的、未见过的数据上表现得差。\n"
+      },
+      {
+        "total_ms": 942,
+        "completion_tokens": 26,
+        "prompt_tokens": 40,
+        "total_tokens": 66,
+        "tokens_per_s": 27.601,
+        "text": "神经网络过拟合是指模型在训练数据上表现得过好，但在未见数据上表现得差。\n"
+      }
+    ],
+    "cpu_ms": 11610.0,
+    "wall_ms": 3027.0,
+    "rss_bytes": 886255616,
+    "hwm_bytes": 1134174208,
+    "gpu_proc_lines": "0"
+  }
+]

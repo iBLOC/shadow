@@ -25,7 +25,14 @@ import '../theme/app_colors.dart';
 import '../router/app_router.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key});
+  const ChatScreen({super.key, this.cameraDriverFactory});
+
+  /// **判据注入用** —— 真机不给 ⇒ ⇒ 用真的插件（`PluginInAppCameraDriver`）。
+  ///
+  /// ⚠️ 为什么聊天页要开这一格：相机那一层**自带**这一格（`InAppCameraOverlay`
+  /// 的 `driverFactory`）⇒ ⇒ 聊天页只**透传** ⇒ ⇒ 不许在聊天页另写一份相机
+  /// 实现（一份实现不许两份）⇒ ⇒ 承载级判据（聊天页上按 📷）才有牙。
+  final InAppCameraDriver Function()? cameraDriverFactory;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -348,6 +355,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           if (_cameraMode != null)
             InAppCameraOverlay(
               mode: _cameraMode!,
+              driverFactory: widget.cameraDriverFactory,
               onCaptured: _onCameraCaptured,
               onCancel: _onCameraCancel,
             ),

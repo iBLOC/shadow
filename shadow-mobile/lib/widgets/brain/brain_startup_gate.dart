@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../services/encephalon/encephalon_mobile_provider.dart';
-import '../../theme/app_colors.dart';
+import 'startup_face.dart';
 
 /// **大脑就绪门** —— 覆盖**每一个页面**的那道门（2026-11-23）。
 ///
@@ -25,10 +25,19 @@ import '../../theme/app_colors.dart';
 /// ⇒ ⇒ 门在就绪之前**根本不把 child 放进 widget 树**
 /// ⇒ ⇒ 页面**没被构建** ⇒ ⇒ 请求**压根没发出去**。
 ///
-/// ## 三态（不许只有一态）
+/// ## 门开了那一下（2026-12-18）
 ///
-/// · **启动中** ⇒ 转圈 ＋ 一句话（用户在等，得让他知道在等什么）；
-/// · **起不来** ⇒ **原话说出来** ＋ 一个「重试」（不装还在启动）；
+/// 就绪 ⇒ ⇒ 页面**立刻**进树（请求不等动画），启动画面改成一层**退场层**
+/// 盖在页面之上、淡出 [kStartupExitDuration] 才摘 —— 那一下它**不接事件**、
+/// **对读屏隐身**、不画按钮、不换字。与桌面端 `AppInitializer` 是同一个交接。
+/// 系统要求「减少动效」⇒ ⇒ 不演淡出，门一开就只剩页面。
+///
+/// ## 四态（不许只有一态）
+///
+/// · **启动中** ⇒ 彗星扫轨 ＋ 一句话（用户在等，得让他知道在等什么）；
+/// · **正在停** ⇒ 同上，但说的是实话（「正在停止」）；
+/// · **起不来** ⇒ 整圈**静止**读状态色 ＋ **原话说出来** ＋ 一个「重试」
+///   （不装还在启动）；
 /// · **用户喊停过** ⇒ 「**大脑已停止**」＋ 一个「启动大脑」
 ///   （**不许**一直转圈 —— 用户自己喊的停，转圈＝骗人）。
 enum BrainStartupPhase {
@@ -114,107 +123,151 @@ final brainStartupGateStateProvider = Provider<BrainStartupGateState>((ref) {
   );
 });
 
+/// 退场层那两道开关的 key —— 判据拿它验「不接事件」「对读屏隐身」。
+const Key kStartupFacePointerKey = ValueKey('brain-startup-face-pointer');
+const Key kStartupFaceSemanticsKey = ValueKey('brain-startup-face-semantics');
+
 /// **大脑就绪门** —— App 根部的那个换页开关。
-class BrainStartupGate extends ConsumerWidget {
+class BrainStartupGate extends ConsumerStatefulWidget {
   final Widget child;
 
   const BrainStartupGate({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BrainStartupGate> createState() => _BrainStartupGateState();
+}
+
+class _BrainStartupGateState extends ConsumerState<BrainStartupGate>
+    with SingleTickerProviderStateMixin {
+  /// 退场那一把尺 —— 门开了之后，脸盖在页面之上淡出的 320ms。
+  late final AnimationController _exit = AnimationController(
+    vsync: this,
+    duration: kStartupExitDuration,
+  );
+
+  /// 门开了、脸还在淡出 —— 这一下页面已经在下面挂好了。
+  bool _leaving = false;
+
+  @override
+  void dispose() {
+    _exit.dispose();
+    super.dispose();
+  }
+
+  /// 门「关 → 开」的那一下 ⇒ ⇒ 起退场。
+  void _beginExit() {
+    if (!mounted) return;
+    // ⚠️ 系统要求「减少动效」⇒ ⇒ 不演淡出：门一开就只剩页面。
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _exit.stop();
+    setState(() => _leaving = true);
+    _exit.forward(from: 0).whenComplete(() {
+      if (mounted && _leaving) setState(() => _leaving = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // ⚠️ **只在「关 → 开」那一下起退场** —— 在 build 里起动画会撞上
+    // 「build 期间不许 setState」，所以挂在监听上。
+    ref.listen<BrainStartupGateState>(brainStartupGateStateProvider, (
+      previous,
+      next,
+    ) {
+      if (next.phase == BrainStartupPhase.ready) {
+        if (previous?.phase != BrainStartupPhase.ready) _beginExit();
+      } else if (_leaving) {
+        // 退场还没走完门又关上了 ⇒ ⇒ 那张脸回去当整屏，不演了。
+        _exit.stop();
+        setState(() => _leaving = false);
+      }
+    });
+
     final gate = ref.watch(brainStartupGateStateProvider);
-    if (gate.phase == BrainStartupPhase.ready) {
-      // ⚠️ **就绪 ⇒ 把 child 放进树里** —— 页面这时候才被构建
-      // ⇒ ⇒ 它的接口请求这时候才发出去。
-      return child;
-    }
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
+    final animate = !MediaQuery.disableAnimationsOf(context);
+    final open = gate.phase == BrainStartupPhase.ready;
 
-    final (title, hint, busy) = switch (gate.phase) {
-      BrainStartupPhase.starting => (
-          l10n.brainStartupStarting,
-          l10n.brainStartupHint,
-          true,
-        ),
-      BrainStartupPhase.stopping => (
-          l10n.brainStartupStopping,
-          l10n.brainStartupHint,
-          true,
-        ),
-      BrainStartupPhase.failed => (
-          l10n.brainStartupFailed,
-          gate.message ?? l10n.brainStartupUnknownError,
-          false,
-        ),
-      BrainStartupPhase.stoppedByUser => (
-          l10n.brainStartupStopped,
-          l10n.brainStartupStoppedHint,
-          false,
-        ),
-      BrainStartupPhase.ready => ('', '', false),
-    };
+    final (title, detail, detailIsRaw, tone, actionLabel) = _leaving
+        // ⚠️ **退场那一下不换字** —— 「启动中」的脸淡走，不闪一句读不完的。
+        ? (
+            l10n.brainStartupStarting,
+            l10n.brainStartupHint,
+            false,
+            StartupTone.working,
+            null,
+          )
+        : switch (gate.phase) {
+            BrainStartupPhase.starting => (
+              l10n.brainStartupStarting,
+              l10n.brainStartupHint,
+              false,
+              StartupTone.working,
+              null,
+            ),
+            BrainStartupPhase.stopping => (
+              l10n.brainStartupStopping,
+              l10n.brainStartupHint,
+              false,
+              StartupTone.working,
+              null,
+            ),
+            BrainStartupPhase.failed => (
+              l10n.brainStartupFailed,
+              gate.message ?? l10n.brainStartupUnknownError,
+              true,
+              StartupTone.broken,
+              l10n.brainStartupRetry,
+            ),
+            BrainStartupPhase.stoppedByUser => (
+              l10n.brainStartupStopped,
+              l10n.brainStartupStoppedHint,
+              false,
+              StartupTone.halted,
+              l10n.brainStartupStart,
+            ),
+            BrainStartupPhase.ready => (
+              l10n.brainStartupStarting,
+              l10n.brainStartupHint,
+              false,
+              StartupTone.working,
+              null,
+            ),
+          };
 
-    return Container(
-      color: isDark ? AppColors.darkBackground : AppColors.lightBackground,
-      child: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (busy)
-                  const SizedBox(
-                    width: 34,
-                    height: 34,
-                    child: CircularProgressIndicator(strokeWidth: 3),
-                  )
-                else
-                  Icon(
-                    gate.phase == BrainStartupPhase.failed
-                        ? Icons.error_outline
-                        : Icons.power_settings_new,
-                    size: 40,
-                    color: scheme.error,
-                  ),
-                const SizedBox(height: 18),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  hint,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                if (!busy) ...[
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: () => gate.onStart(),
-                    child: Text(
-                      gate.phase == BrainStartupPhase.stoppedByUser
-                          ? l10n.brainStartupStart
-                          : l10n.brainStartupRetry,
-                    ),
-                  ),
-                ],
-              ],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // ⚠️ **就绪 ⇒ 把 child 放进树里** —— 页面这时候才被构建
+        // ⇒ ⇒ 它的接口请求这时候才发出去。
+        // ⚠️ 脸永远排在它**后面** ⇒ ⇒ 关 → 开那一下，脸那一格的 element
+        // 原地不动（它的动效不会重演一遍入场）。
+        // 门开着、也不在退场 ⇒ ⇒ **不留那张脸**。
+        if (open) widget.child,
+        if (!open || _leaving)
+          Positioned.fill(
+          child: IgnorePointer(
+            key: kStartupFacePointerKey,
+            // 退场层不接事件 ⇒ ⇒ 底下的页面立刻可以点。
+            ignoring: _leaving,
+            child: ExcludeSemantics(
+              key: kStartupFaceSemanticsKey,
+              // 退场层对读屏隐身 ⇒ ⇒ 读屏只念页面。
+              excluding: _leaving,
+              child: StartupFace(
+                tone: tone,
+                title: title,
+                detail: detail,
+                detailIsRaw: detailIsRaw,
+                actionLabel: actionLabel,
+                onAction: actionLabel == null ? null : () => gate.onStart(),
+                animate: animate,
+                exit: _leaving ? _exit : null,
+              ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

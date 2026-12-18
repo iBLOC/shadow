@@ -1,0 +1,584 @@
+{
+  "schema": "shadow.neuron-android-report/2",
+  "generated_at": "2026-12-09T09:25:03.292328Z",
+  "generator": "2026-12-09 真机跑测（neuron × Android arm64 llama.cpp 向量化这一轮）",
+  "device": {
+    "serial_used": "adb-RFCW70FK31W-0kuJYy (2)._adb-tls-connect._tcp",
+    "model": "SM-F946U（三星 Z Fold 5）",
+    "soc": "Qualcomm SM8550 (kalama) / arm64-v8a",
+    "android": "15",
+    "note": "WiFi adb（mDNS）；序列号带空格与 (2) ⇒ 按整段取"
+  },
+  "neuron_changes": [
+    "src/embedding/gguf.rs（新建）：GGUF 布局、家族判定、池化、instruction 前缀、WeMM prompt 模板",
+    "src/embedding/llamacpp.rs（新建）：llama.cpp 那条向量化腿（末位池化 + L2 + MRL + mtmd 图像）",
+    "src/embedding/registry.rs：盘上 ⇒ 自动登记（递归到叶子目录 ⇒ 支持 org 前缀的 id）",
+    "src/server/handlers.rs：/v1/embeddings 增 image（data URI）与 instruction"
+  ],
+  "protocol": {
+    "artifact": "aarch64-linux-android 的 neuron_server（--no-default-features --features candle,llamacpp）",
+    "artifact_bytes": 33206488,
+    "weights": {
+      "Qwen/Qwen3-Embedding-0.6B-GGUF/model.gguf": {
+        "bytes": 639150592,
+        "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439"
+      },
+      "lainsoykaf/WeMM-Embedding-2B-GGUF/WeMM-Embedding-2B-Q8_0.gguf": {
+        "bytes": 2551300032,
+        "sha256": "441c18c67d1a7a07fb903a7a075062adb64f38c4b87126e2476a4b4d6a178248"
+      },
+      "lainsoykaf/WeMM-Embedding-2B-GGUF/mmproj-WeMM-Embedding-2B-f16.gguf": {
+        "bytes": 668227392,
+        "sha256": "02115c4aebe057aaf0473c8c9ee4efbbd080ae1b07386910cb326c1c042baaaa"
+      }
+    },
+    "image": {
+      "path": "/data/local/tmp/neuron-bench/test-image.png",
+      "bytes": 1092,
+      "sha256": "5990e658da06ced137463fa62a7469a2a2501caadfcc7654385ca8040d253c3b"
+    },
+    "kou_jing": "每档一次**冷进程**跑测：首个请求＝冷加载＋首发；其余请求取中位；余弦用固定 5 句成对算",
+    "reference": "上游官方 transformers 参考实现（HF 锚点，仓库 scripts/gen-*-parity.py）"
+  },
+  "summary": {
+    "rows": 4,
+    "available": 2,
+    "partial": 2,
+    "unavailable": 0,
+    "conclusion": "两族在 Android 真机上**可用**：加载/维度/相似度读数全部拿到；与上游 HF 参考实现同口径余弦 ≥ 0.9990（令牌数逐字一致）；device=vulkan 那一档**回落 CPU**（llama.cpp 这一版没有 Vulkan 后端）"
+  },
+  "rows": [
+    {
+      "id": "android:mobile-android:Qwen/Qwen3-Embedding-0.6B-GGUF@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "model": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "matrix_status": "needs-device-weights",
+      "availability": {
+        "status": "available",
+        "reason": null
+      },
+      "embedding": {
+        "dims": 1024,
+        "l2": 1.0,
+        "load_ms": 585.41,
+        "steady_ms_median": 235.05,
+        "steady_ms_samples": [
+          235.05,
+          243.51,
+          197.37,
+          212.98
+        ],
+        "prompt_tokens": {
+          "text": 3,
+          "text_instruct": 22
+        },
+        "cosines": {
+          "s1_cat_sofia|s2_cat_lazily": 0.88984194,
+          "s1_cat_sofia|s3_cat_blanket": 0.65444522,
+          "s1_cat_sofia|s4_stock": 0.21226661,
+          "s1_cat_sofia|s5_quantum": 0.18014448,
+          "s4_stock|s5_quantum": 0.30009286
+        },
+        "reps": [
+          {
+            "i": 0,
+            "ms": 585.41
+          },
+          {
+            "i": 1,
+            "ms": 235.05
+          },
+          {
+            "i": 2,
+            "ms": 243.51
+          },
+          {
+            "i": 3,
+            "ms": 197.37
+          },
+          {
+            "i": 4,
+            "ms": 212.98
+          }
+        ],
+        "instruction": {
+          "load_ms": 558.39,
+          "steady_ms_median": 414.71,
+          "prompt_tokens": 22,
+          "cosines": {
+            "s1_cat_sofia|s2_cat_lazily": 0.91945167,
+            "s1_cat_sofia|s3_cat_blanket": 0.72818518,
+            "s1_cat_sofia|s4_stock": 0.10365044,
+            "s1_cat_sofia|s5_quantum": 0.09300674,
+            "s4_stock|s5_quantum": 0.12844762
+          }
+        },
+        "parity": {
+          "device_vs_host": {
+            "text": {
+              "cosine": 0.9997605381301414,
+              "max_abs_diff": 0.002703000000000004,
+              "dims": 1024
+            },
+            "text_instruct": {
+              "cosine": 0.9994529957988723,
+              "max_abs_diff": 0.005069000000000004,
+              "dims": 1024
+            }
+          },
+          "device_vs_upstream_hf": {
+            "text": {
+              "cosine": 0.9996503441291189,
+              "max_abs_diff": 0.002732,
+              "dims": 1024
+            },
+            "text_instruct": {
+              "cosine": 0.9990632724606201,
+              "max_abs_diff": 0.009074000000000006,
+              "dims": 1024
+            }
+          }
+        }
+      },
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 682909696,
+        "peak_rss_bytes": 921292800,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "vram": {
+        "measured": true,
+        "proc_bytes": null,
+        "global_total_bytes": null,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      },
+      "correctness": {
+        "verdict": "pass",
+        "detail": "与上游官方 transformers 参考实现同口径逐值对账：余弦 ≥ 0.9990（见 embedding.parity）"
+      },
+      "accel_effective": true,
+      "accel_fallback_reason": null,
+      "notes": []
+    },
+    {
+      "id": "android:mobile-android:Qwen/Qwen3-Embedding-0.6B-GGUF@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "model": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "accel": "device=vulkan",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "matrix_status": "needs-device-weights",
+      "availability": {
+        "status": "partial",
+        "reason": "能用，但**加速档不生效**：这一版 llama.cpp 产物**没有 Vulkan 后端**（neuron 的 llamacpp feature 默认 CPU）⇒ ⇒ 设备日志逐层打印 `load_tensors: layer N assigned to device CPU` ⇒ ⇒ 回落 CPU（**实测**，不是推断）"
+      },
+      "embedding": {
+        "dims": 1024,
+        "l2": 1.0,
+        "load_ms": 515.34,
+        "steady_ms_median": 225.19,
+        "steady_ms_samples": [
+          225.19,
+          234.12,
+          203.2,
+          219.97
+        ],
+        "prompt_tokens": {
+          "text": 3,
+          "text_instruct": 22
+        },
+        "cosines": {
+          "s1_cat_sofia|s2_cat_lazily": 0.88984194,
+          "s1_cat_sofia|s3_cat_blanket": 0.65444522,
+          "s1_cat_sofia|s4_stock": 0.21226661,
+          "s1_cat_sofia|s5_quantum": 0.18014448,
+          "s4_stock|s5_quantum": 0.30009286
+        },
+        "reps": [
+          {
+            "i": 0,
+            "ms": 515.34
+          },
+          {
+            "i": 1,
+            "ms": 225.19
+          },
+          {
+            "i": 2,
+            "ms": 234.12
+          },
+          {
+            "i": 3,
+            "ms": 203.2
+          },
+          {
+            "i": 4,
+            "ms": 219.97
+          }
+        ],
+        "instruction": {
+          "load_ms": 490.78,
+          "steady_ms_median": 435.56,
+          "prompt_tokens": 22,
+          "cosines": {
+            "s1_cat_sofia|s2_cat_lazily": 0.91945167,
+            "s1_cat_sofia|s3_cat_blanket": 0.72818518,
+            "s1_cat_sofia|s4_stock": 0.10365044,
+            "s1_cat_sofia|s5_quantum": 0.09300674,
+            "s4_stock|s5_quantum": 0.12844762
+          }
+        },
+        "parity": {
+          "device_vs_host": {
+            "text": {
+              "cosine": 0.9997605381301414,
+              "max_abs_diff": 0.002703000000000004,
+              "dims": 1024
+            },
+            "text_instruct": {
+              "cosine": 0.9994529957988723,
+              "max_abs_diff": 0.005069000000000004,
+              "dims": 1024
+            }
+          },
+          "device_vs_upstream_hf": {
+            "text": {
+              "cosine": 0.9996503441291189,
+              "max_abs_diff": 0.002732,
+              "dims": 1024
+            },
+            "text_instruct": {
+              "cosine": 0.9990632724606201,
+              "max_abs_diff": 0.009074000000000006,
+              "dims": 1024
+            }
+          }
+        }
+      },
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 682405888,
+        "peak_rss_bytes": 920801280,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "vram": {
+        "measured": true,
+        "proc_bytes": null,
+        "global_total_bytes": null,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      },
+      "correctness": {
+        "verdict": "pass",
+        "detail": "与上游官方 transformers 参考实现同口径逐值对账：余弦 ≥ 0.9990（见 embedding.parity）"
+      },
+      "accel_effective": false,
+      "accel_fallback_reason": "llama.cpp 无 Vulkan 后端 ⇒ 逐层落 CPU（实测日志）",
+      "notes": []
+    },
+    {
+      "id": "android:mobile-android:lainsoykaf/WeMM-Embedding-2B-GGUF@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "model": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "matrix_status": "needs-device-weights",
+      "availability": {
+        "status": "available",
+        "reason": null
+      },
+      "embedding": {
+        "dims": 2048,
+        "l2": 1.0,
+        "load_ms": 1383.41,
+        "steady_ms_median": 510.17,
+        "steady_ms_samples": [
+          477.97,
+          497.24,
+          437.15,
+          510.17,
+          6640.99,
+          7052.21
+        ],
+        "prompt_tokens": {
+          "text": 7,
+          "image_only": 70,
+          "image_text": 72
+        },
+        "cosines": {
+          "s1_cat_sofia|s2_cat_lazily": 0.89749959,
+          "s1_cat_sofia|s3_cat_blanket": 0.60284425,
+          "s1_cat_sofia|s4_stock": -0.0315132,
+          "s1_cat_sofia|s5_quantum": 0.11374699,
+          "s4_stock|s5_quantum": 0.01556392
+        },
+        "reps": [
+          {
+            "i": 0,
+            "ms": 1383.41
+          },
+          {
+            "i": 1,
+            "ms": 477.97
+          },
+          {
+            "i": 2,
+            "ms": 497.24
+          },
+          {
+            "i": 3,
+            "ms": 437.15
+          },
+          {
+            "i": 4,
+            "ms": 510.17
+          },
+          {
+            "i": 5,
+            "ms": 6640.99
+          },
+          {
+            "i": 6,
+            "ms": 7052.21
+          }
+        ],
+        "image": {
+          "image_only_ms": 6640.99,
+          "image_caption_ms": 7052.21,
+          "prompt_tokens": {
+            "image_only": 70,
+            "image_text": 72
+          },
+          "sha256": "5990e658da06ced137463fa62a7469a2a2501caadfcc7654385ca8040d253c3b",
+          "note": "与上游锚点**同一张图**（sha256 钉死）⇒ ⇒ 比的是同一个口径"
+        },
+        "load_rss_bytes_note": "这一格的 load_rss 是**两族都在盘上**时的读数（Qwen3 先加载，随后 WeMM 2.55 GB + 投影器 0.67 GB）",
+        "parity": {
+          "device_vs_host": {
+            "image_only": {
+              "cosine": 0.9997905639691431,
+              "max_abs_diff": 0.0017269999999999994,
+              "dims": 2048
+            },
+            "image_text": {
+              "cosine": 0.9997609753191344,
+              "max_abs_diff": 0.0019370000000000082,
+              "dims": 2048
+            },
+            "text": {
+              "cosine": 0.9998374636494339,
+              "max_abs_diff": 0.0014329999999999985,
+              "dims": 2048
+            }
+          },
+          "device_vs_upstream_hf": {
+            "image_only": {
+              "cosine": 0.9990289103630721,
+              "max_abs_diff": 0.003889,
+              "dims": 2048
+            },
+            "image_text": {
+              "cosine": 0.9993471632626201,
+              "max_abs_diff": 0.002822999999999999,
+              "dims": 2048
+            },
+            "text": {
+              "cosine": 0.999628200006044,
+              "max_abs_diff": 0.0022830000000000003,
+              "dims": 2048
+            }
+          }
+        }
+      },
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 3965263872,
+        "peak_rss_bytes": 4029296640,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "vram": {
+        "measured": true,
+        "proc_bytes": null,
+        "global_total_bytes": null,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      },
+      "correctness": {
+        "verdict": "pass",
+        "detail": "与上游官方 transformers 参考实现同口径逐值对账：余弦 ≥ 0.9990（见 embedding.parity）"
+      },
+      "accel_effective": true,
+      "accel_fallback_reason": null,
+      "notes": []
+    },
+    {
+      "id": "android:mobile-android:lainsoykaf/WeMM-Embedding-2B-GGUF@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "model": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "accel": "device=vulkan",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "matrix_status": "needs-device-weights",
+      "availability": {
+        "status": "partial",
+        "reason": "能用，但**加速档不生效**：这一版 llama.cpp 产物**没有 Vulkan 后端**（neuron 的 llamacpp feature 默认 CPU）⇒ ⇒ 设备日志逐层打印 `load_tensors: layer N assigned to device CPU` ⇒ ⇒ 回落 CPU（**实测**，不是推断）"
+      },
+      "embedding": {
+        "dims": 2048,
+        "l2": 1.0,
+        "load_ms": 1446.54,
+        "steady_ms_median": 554.77,
+        "steady_ms_samples": [
+          480.09,
+          506.49,
+          458.88,
+          554.77,
+          6960.91,
+          7114.09
+        ],
+        "prompt_tokens": {
+          "text": 7,
+          "image_only": 70,
+          "image_text": 72
+        },
+        "cosines": {
+          "s1_cat_sofia|s2_cat_lazily": 0.89749959,
+          "s1_cat_sofia|s3_cat_blanket": 0.60284425,
+          "s1_cat_sofia|s4_stock": -0.0315132,
+          "s1_cat_sofia|s5_quantum": 0.11374699,
+          "s4_stock|s5_quantum": 0.01556392
+        },
+        "reps": [
+          {
+            "i": 0,
+            "ms": 1446.54
+          },
+          {
+            "i": 1,
+            "ms": 480.09
+          },
+          {
+            "i": 2,
+            "ms": 506.49
+          },
+          {
+            "i": 3,
+            "ms": 458.88
+          },
+          {
+            "i": 4,
+            "ms": 554.77
+          },
+          {
+            "i": 5,
+            "ms": 6960.91
+          },
+          {
+            "i": 6,
+            "ms": 7114.09
+          }
+        ],
+        "image": {
+          "image_only_ms": 6960.91,
+          "image_caption_ms": 7114.09,
+          "prompt_tokens": {
+            "image_only": 70,
+            "image_text": 72
+          },
+          "sha256": "5990e658da06ced137463fa62a7469a2a2501caadfcc7654385ca8040d253c3b",
+          "note": "与上游锚点**同一张图**（sha256 钉死）⇒ ⇒ 比的是同一个口径"
+        },
+        "load_rss_bytes_note": "这一格的 load_rss 是**两族都在盘上**时的读数（Qwen3 先加载，随后 WeMM 2.55 GB + 投影器 0.67 GB）",
+        "parity": {
+          "device_vs_host": {
+            "image_only": {
+              "cosine": 0.9997905639691431,
+              "max_abs_diff": 0.0017269999999999994,
+              "dims": 2048
+            },
+            "image_text": {
+              "cosine": 0.9997609753191344,
+              "max_abs_diff": 0.0019370000000000082,
+              "dims": 2048
+            },
+            "text": {
+              "cosine": 0.9998374636494339,
+              "max_abs_diff": 0.0014329999999999985,
+              "dims": 2048
+            }
+          },
+          "device_vs_upstream_hf": {
+            "image_only": {
+              "cosine": 0.9990289103630721,
+              "max_abs_diff": 0.003889,
+              "dims": 2048
+            },
+            "image_text": {
+              "cosine": 0.9993471632626201,
+              "max_abs_diff": 0.002822999999999999,
+              "dims": 2048
+            },
+            "text": {
+              "cosine": 0.999628200006044,
+              "max_abs_diff": 0.0022830000000000003,
+              "dims": 2048
+            }
+          }
+        }
+      },
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 3964694528,
+        "peak_rss_bytes": 4028686336,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "vram": {
+        "measured": true,
+        "proc_bytes": null,
+        "global_total_bytes": null,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      },
+      "correctness": {
+        "verdict": "pass",
+        "detail": "与上游官方 transformers 参考实现同口径逐值对账：余弦 ≥ 0.9990（见 embedding.parity）"
+      },
+      "accel_effective": false,
+      "accel_fallback_reason": "llama.cpp 无 Vulkan 后端 ⇒ 逐层落 CPU（实测日志）",
+      "notes": []
+    }
+  ],
+  "limitations": [
+    "这一轮**没有** app 内那条路（release 包私有目录不可写）⇒ 读数取自 bench 侧独立 neuron 实例（/data/local/tmp）⇒ 与矩阵里 android 格的 needs-device-weights 说的是同一件事的两面",
+    "显存一栏是**实测的 0**（进程不在 dumpsys gpu 的 Proc 列表里）",
+    "余弦是**同口径**比：同一张图（sha256 钉死）、同一套 prompt、同口径的池化"
+  ],
+  "raw_evidence": {
+    "device_http_json": [
+      "C:/t/emb-verify/device-cpu-qwen3-http.json",
+      "C:/t/emb-verify/device-vulkan-qwen3-http.json",
+      "C:/t/emb-verify/device-cpu-wemm-http.json",
+      "C:/t/emb-verify/device-vulkan-wemm-http.json"
+    ],
+    "device_probe_txt": "C:/t/emb-verify/device-probes/probe_*.txt（探针直出的向量本体）",
+    "scores": [
+      "C:/t/emb-verify/scores-device-vs-host-qwen3.json",
+      "C:/t/emb-verify/scores-device-vs-host-wemm.json",
+      "C:/t/emb-verify/scores-device-vs-upstream-qwen3.json",
+      "C:/t/emb-verify/scores-device-vs-upstream-wemm.json"
+    ]
+  }
+}

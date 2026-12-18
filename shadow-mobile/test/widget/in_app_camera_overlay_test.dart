@@ -5,6 +5,8 @@ import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/services/in_app_camera_service.dart';
 import 'package:shadow_mobile/widgets/chat/in_app_camera_overlay.dart';
 
+import 'fake_in_app_camera_driver.dart';
+
 /// **相机叠加层**的判据 —— 「自己拍、不走系统相机」＋「叠在聊天页上」那一族。
 ///
 /// ⚠️ 2026-11-16 那一刀把相机从「独立页面」改成「叠在聊天页上的一层」
@@ -22,82 +24,6 @@ import 'package:shadow_mobile/widgets/chat/in_app_camera_overlay.dart';
 ///      上半截（空会话时＝白底）**没有机会露出来**。
 ///
 /// ⚠️ 判据**不能**依赖 camera 插件（它在测试环境里起不来）⇒ ⇒ 用假驱动。
-class _FakeDriver implements InAppCameraDriver {
-  _FakeDriver({
-    this.openStatus = InAppCameraOpenStatus.ok,
-    this.photoFails = false,
-  });
-
-  final InAppCameraOpenStatus openStatus;
-  final bool photoFails;
-
-  final String photoPath = '/tmp/fake_photo.jpg';
-  final String recordPath = '/tmp/fake_video.mp';
-
-  bool opened = false;
-  bool closed = false;
-  bool recording = false;
-  int photoCalls = 0;
-
-  @override
-  bool get isReady => opened && openStatus == InAppCameraOpenStatus.ok;
-
-  @override
-  bool get isRecording => recording;
-
-  @override
-  bool get isFrontCamera => false;
-
-  @override
-  Future<InAppCameraOpenStatus> open({
-    bool useFrontCamera = false,
-    bool needAudio = false,
-  }) async {
-    opened = true;
-    return openStatus;
-  }
-
-  /// 原始帧的宽高比（横放那一档）—— 16:9 ⇒ ⇒ 竖屏时那一帧是 9:16。
-  @override
-  double? get previewAspectRatio => 16 / 9;
-
-  /// 预览框带一把**尺子**（key）⇒ ⇒ 判据能量它**在屏上到底多宽多高**
-  /// ⇒ ⇒ 「画面有没有被拉变形」这件事**量得出来**。
-  @override
-  Widget buildPreview() => const SizedBox(
-    key: Key('fake_camera_frame'),
-    width: 9,
-    height: 16,
-    child: ColoredBox(color: Colors.black),
-  );
-
-  @override
-  Future<String?> takePhoto() async {
-    photoCalls++;
-    return photoFails ? null : photoPath;
-  }
-
-  @override
-  Future<bool> startRecording() async {
-    recording = true;
-    return true;
-  }
-
-  @override
-  Future<String?> stopRecording() async {
-    recording = false;
-    return recordPath;
-  }
-
-  @override
-  Future<bool> switchCamera() async => true;
-
-  @override
-  Future<void> close() async {
-    closed = true;
-  }
-}
-
 void main() {
   /// 造一个「聊天页 ＋ 相机叠上来」的壳。
   ///
@@ -108,7 +34,7 @@ void main() {
   /// ⇒ ⇒ 「相机这一层盖不盖得住它们」才有东西可量 ⇒ ⇒ 白边那一刀
   /// （真机：相机浮在一大片白边上）才有判据。
   Widget host(
-    _FakeDriver driver,
+    FakeInAppCameraDriver driver,
     InAppCameraMode mode, {
     required void Function(InAppCameraCapture) onCaptured,
     required void Function() onCancel,
@@ -152,6 +78,53 @@ void main() {
     );
   }
 
+  /// **键盘那一族**的壳 —— 聊天页那一层有个**输入框**，相机那一层**后来**才
+  /// 叠上来（照聊天页的时序：先打字 ⇒ ⇒ 键盘开着 ⇒ ⇒ 再按 📷）。
+  ///
+  /// ⚠️ 为什么相机要**后来**才叠上来：相机若一开始就在 ⇒ ⇒ 键盘**还没弹**
+  /// ⇒ ⇒ 这一族就测不到「键盘开着的时候开相机」⇒ ⇒ 判据是假绿。
+  Widget hostWithLateCamera(
+    FakeInAppCameraDriver driver, {
+    required TextEditingController controller,
+    required FocusNode focusNode,
+  }) {
+    var showCamera = false;
+    return MaterialApp(
+      locale: const Locale('zh'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: StatefulBuilder(
+          builder: (context, setState) => Stack(
+            children: [
+              Column(
+                children: [
+                  TextField(
+                    key: const Key('chat_input'),
+                    controller: controller,
+                    focusNode: focusNode,
+                  ),
+                  ElevatedButton(
+                    key: const Key('open_camera'),
+                    onPressed: () => setState(() => showCamera = true),
+                    child: const Text('📷'),
+                  ),
+                ],
+              ),
+              if (showCamera)
+                InAppCameraOverlay(
+                  mode: InAppCameraMode.photo,
+                  driverFactory: () => driver,
+                  onCaptured: (_) {},
+                  onCancel: () {},
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   double screenHeight(WidgetTester tester) {
     // ⚠️ 视口高度 = Scaffold 的高度（host 里就一个 Scaffold ⇒ 唯一）。
     return tester.getSize(find.byType(Scaffold)).height;
@@ -171,7 +144,7 @@ void main() {
 
   testWidgets('❶ 相机开不起来（权限被拒）⇒ ⇒ **说真话**', (tester) async {
     usePhoneViewport(tester);
-    final driver = _FakeDriver(
+    final driver = FakeInAppCameraDriver(
       openStatus: InAppCameraOpenStatus.permissionDenied,
     );
     await tester.pumpWidget(
@@ -188,7 +161,7 @@ void main() {
 
   testWidgets('❶b 没有摄像头 ⇒ ⇒ 说的是「相机不可用」（不跟权限混）', (tester) async {
     usePhoneViewport(tester);
-    final driver = _FakeDriver(openStatus: InAppCameraOpenStatus.noCamera);
+    final driver = FakeInAppCameraDriver(openStatus: InAppCameraOpenStatus.noCamera);
     await tester.pumpWidget(
       host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
     );
@@ -200,7 +173,7 @@ void main() {
 
   testWidgets('❶c 打开失败 ⇒ ⇒ 说的是「相机打开失败」', (tester) async {
     usePhoneViewport(tester);
-    final driver = _FakeDriver(openStatus: InAppCameraOpenStatus.failed);
+    final driver = FakeInAppCameraDriver(openStatus: InAppCameraOpenStatus.failed);
     await tester.pumpWidget(
       host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
     );
@@ -213,7 +186,7 @@ void main() {
   testWidgets('❷ 拍照成功 ⇒ ⇒ **带着路径**回调出去（照片能进候选）', (tester) async {
     usePhoneViewport(tester);
     InAppCameraCapture? got;
-    final driver = _FakeDriver();
+    final driver = FakeInAppCameraDriver();
 
     await tester.pumpWidget(
       host(
@@ -237,7 +210,7 @@ void main() {
   testWidgets('❸ 拍照失败 ⇒ ⇒ 说真话（不静默、不假装拍好了）', (tester) async {
     usePhoneViewport(tester);
     InAppCameraCapture? got;
-    final driver = _FakeDriver(photoFails: true);
+    final driver = FakeInAppCameraDriver(photoFails: true);
 
     await tester.pumpWidget(
       host(
@@ -259,7 +232,7 @@ void main() {
   testWidgets('❹ 录像：第一次点快门开始录、第二次点停止 ⇒ ⇒ 带**视频**路径回调', (tester) async {
     usePhoneViewport(tester);
     InAppCameraCapture? got;
-    final driver = _FakeDriver();
+    final driver = FakeInAppCameraDriver();
 
     await tester.pumpWidget(
       host(
@@ -287,7 +260,7 @@ void main() {
   testWidgets('❺ 取消 ⇒ ⇒ 不带任何东西 ＋ 摄像头**必须**释放', (tester) async {
     usePhoneViewport(tester);
     var cancelled = false;
-    final driver = _FakeDriver();
+    final driver = FakeInAppCameraDriver();
 
     await tester.pumpWidget(
       host(
@@ -309,7 +282,7 @@ void main() {
   testWidgets('❻ 快门／关闭／翻转都有**无障碍标签**（读屏能念出来）', (tester) async {
     usePhoneViewport(tester);
     final handle = tester.ensureSemantics();
-    final driver = _FakeDriver();
+    final driver = FakeInAppCameraDriver();
 
     await tester.pumpWidget(
       host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
@@ -324,7 +297,7 @@ void main() {
 
   testWidgets('❼ 相机是**叠在聊天页上**的 ⇒ ⇒ 聊天页那一层**不许消失**', (tester) async {
     usePhoneViewport(tester);
-    final driver = _FakeDriver();
+    final driver = FakeInAppCameraDriver();
 
     await tester.pumpWidget(
       host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
@@ -352,7 +325,7 @@ void main() {
 
   testWidgets('❽ 默认**全屏**（头上不留白边）＋ 点预览收成半屏（聊天露着）', (tester) async {
     usePhoneViewport(tester);
-    final driver = _FakeDriver();
+    final driver = FakeInAppCameraDriver();
 
     await tester.pumpWidget(
       host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
@@ -383,7 +356,7 @@ void main() {
 
   testWidgets('❾ 相机这一层**盖住 AppBar 与底 tab** ⇒ ⇒ 头上不会露出白边', (tester) async {
     usePhoneViewport(tester);
-    final driver = _FakeDriver();
+    final driver = FakeInAppCameraDriver();
 
     await tester.pumpWidget(
       host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
@@ -405,7 +378,7 @@ void main() {
 
   testWidgets('⓫ 摄像头画面**不被拉变形**（「挤压感」的根因）', (tester) async {
     usePhoneViewport(tester);
-    final driver = _FakeDriver();
+    final driver = FakeInAppCameraDriver();
 
     await tester.pumpWidget(
       host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
@@ -420,7 +393,7 @@ void main() {
 
   testWidgets('⓬ 全屏⇒**铺满**（裁两侧、不留黑边）＋ 半屏⇒**完整**（不裁）', (tester) async {
     usePhoneViewport(tester);
-    final driver = _FakeDriver();
+    final driver = FakeInAppCameraDriver();
 
     await tester.pumpWidget(
       host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
@@ -457,7 +430,7 @@ void main() {
     );
     addTearDown(tester.view.resetPadding);
 
-    final driver = _FakeDriver();
+    final driver = FakeInAppCameraDriver();
     await tester.pumpWidget(
       host(driver, InAppCameraMode.photo, onCaptured: (_) {}, onCancel: () {}),
     );
@@ -479,5 +452,44 @@ void main() {
     // ❸ 关闭／翻转**避开状态栏**。
     final close = tester.getRect(find.byKey(const Key('in_app_camera_close')));
     expect(close.top, greaterThanOrEqualTo(40));
+  });
+
+  testWidgets('⓭ 相机上屏 ⇒ ⇒ **键盘收掉**（不然快门在键盘底下）', (tester) async {
+    usePhoneViewport(tester);
+    final driver = FakeInAppCameraDriver();
+    final controller = TextEditingController();
+    final focusNode = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focusNode.dispose);
+
+    await tester.pumpWidget(
+      hostWithLateCamera(driver, controller: controller, focusNode: focusNode),
+    );
+    await tester.pumpAndSettle();
+
+    // ❶ 先打字 ⇒ ⇒ 键盘**弹着**（这一族的前提 ⇒ ⇒ 前提不成立就是假绿）。
+    await tester.tap(find.byKey(const Key('chat_input')));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue,
+        reason: '输入框聚焦 ⇒ ⇒ 键盘该弹着');
+    controller.text = '你好';
+    await tester.pump();
+
+    // ❷ 再按 📷 ⇒ ⇒ 相机叠上来（照聊天页的时序）。
+    await tester.tap(find.byKey(const Key('open_camera')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('in_app_camera_panel')), findsOneWidget,
+        reason: '相机这一层真的上来了');
+
+    // ❸ **键盘必须收掉** —— 键盘是系统窗口 ⇒ ⇒ 压在 Flutter 视图**上面**
+    //    ⇒ ⇒ 而快门在**面板底边** ⇒ ⇒ 键盘不收 ⇒ ⇒ 快门就在键盘底下
+    //    ⇒ ⇒ 用户「按了 📷 却拍不了」⇒ ⇒ 失败长得像「相机坏了」。
+    expect(tester.testTextInput.isVisible, isFalse,
+        reason: '相机上屏 ⇒ ⇒ 键盘必须收掉（快门在面板底边）');
+    expect(focusNode.hasFocus, isFalse, reason: '焦点不许还留在输入框上');
+
+    // ❹ **字不许丢**（「一体化」那一条不许破：打字中也能拍照 ⇒ ⇒ 拍完字还在）。
+    expect(controller.text, '你好');
   });
 }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动底图上的那枚**静态蚀标**（Flutter 首帧之前先画它，不空屏）。
+     ⚠️ 几何两条 pathData 与桌面端 shadow-desktop/src/components/brand/ShadowMark.tsx、
+        移动端 lib/widgets/brand/shadow_mark.dart **逐字同一串**（判据钉着）。
+     ⚠️ 边长 80dp —— 与 lib/widgets/brain/startup_face.dart 的 kStartupMarkSize 同一个数。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="80dp"
+    android:height="80dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="@color/shadow_launch_moon"
+        android:pathData="M 83 256 A 150 150 0 1 1 383 256 A 150 150 0 1 1 83 256 Z" />
+    <path
+        android:fillColor="@color/shadow_launch_crescent"
+        android:pathData="M 256 107.77 A 150 150 0 1 1 256 404.23 A 150 150 0 0 0 256 107.77 Z" />
+</vector>
