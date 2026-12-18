@@ -395,3 +395,11 @@ Merge branch 'feat/auto-20261218-430f53cb'
 ❺ **18 处 `NativeSelect` 的 API 原生化**没做（迁移期兜底仍在 `menus.css` 的 `select option` 那一段）。
 ❻ **菜单键盘路径未实拍** —— Right／Enter 开、Left／Esc 关 ⇒ ⇒ 真机上没走过。
 ❿ **台架页那条 404 未追查**（实拍日志里 `Failed to load resource: … 404`）⇒ ⇒ 不影响读数，但**没追**。
+
+### ⑨-6 终态读回（本刀在母仓 master 上的最后一笔）
+
+| 项 | 读数 |
+| --- | --- |
+| 本刀在 master 上的**内容**提交链 | `ac51e731`（代码：闸接线 ＋ 活体子菜单 ＋ 两处真缺陷）→ `f7a049a4`（台账条目 ＋ 报告圈码节）→ `e6402f9d`（**合线**）→ `4aade61e`（合线读回补节）→ `787c2a97`（**合线补节**） |
+| `787c2a97` 的**四处**读回 | 本地 `master` ／ `refs/remotes/origin/master` ／ `git ls-remote origin refs/heads/master` ／ **全新 clone 的 `HEAD`** ⇒ ⇒ commit **逐字相同** ＝ `787c2a970447945caa1f4af392440c500a44df82`、tree **逐字相同** ＝ `48fcf2815be6b8a21831b69c84b4435787b2c786` |
+| ⚠️ 这一格**怎么读** | 本节（⑨-6）本身是**纯文档**的一笔 ⇒ ⇒ 它会把 master 再往前推**一格** ⇒ ⇒ **终态 master 请以 `git ls-remote origin refs/heads/master` 实读为准** —— 提交 sha 无法写进自己那一笔里（那是 git 对象哈希的自指，**不是**本刀的缺口） |
