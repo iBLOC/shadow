@@ -94,10 +94,10 @@
 | `check-mobile-test-assertions` | EXIT=0 |
 | `check-client-tools` | EXIT=0（移动端 30 工具） |
 | `check-android-release-registrant` | **EXIT=0**（注册 **23** 个／dev 依赖 **8** 个／**dev 插件 0** 个）—— 注册表**已生成**（照 Flutter 工具模板自生成，sha256 `26B14EE7…`）⇒ ⇒ 这一格从「判不了」变成**真判绿** |
-| `check-gate-discipline` | **EXIT=1，58 条违规＋1 存量债** —— 本刀**未加闸、未改 workflows** ⇒ ⇒ 结构上**零新增** |
-| `check-ledger-codepoints`（撞号闸） | **EXIT=0**（三面零违规：1173／1172／1172 条条目） |
+| `check-gate-discipline` | **EXIT=1，58 条违规＋1 存量债** —— 本刀**未加闸、未改 workflows** ⇒ ⇒ 结构上**零新增**；**返工后复跑仍 58＋1 ⇒ ⇒ 与落笔时同数**（违规全部落在**别的**闸上：`neuron-android-report`／`memory-reset-surface`／`neuron-accel-chain` 等） |
+| `check-ledger-codepoints`（撞号闸） | **EXIT=0**（返工后复跑：三面零违规，各 **1173** 条条目；48 条既存撞号 ＋ 234 处歧义引用 ＝ 基线那笔债） |
 | `check-ledger-readability` | **EXIT=0**（三面各 6/6） |
-| `check-ledger-codepoint-take --verify U+3B83` | 落笔前 **0／0（CLEAN）** ⇒ 落笔后 字形 **4** ／ 串 **10** ⇒ **已被本条占用**；负控 U+3C9B 字形 26／串 19 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔ |
+| `check-ledger-codepoint-take --verify U+3B83` | 落笔前 **0／0（CLEAN）** ⇒ 落笔当时 字形 **4** ／ 串 **10** ⇒ **已被本条占用**；**返工后复跑** 字形 **10** ／ 串 **29**（副本面变多：工作树／索引／提交树 ＋ 两份隔离副本各一份）⇒ ⇒ **命中全部是本条自己** ⇒ ⇒ **自占，不是新占用**｜负控 U+3C9B 字形 **41** ／ 串 **33** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔ |
 | `check-replacement-chars`（替换字符闸） | **EXIT=1**（检出 **38** 处／共 **92** 个／基线登记 **34** 处／**未登记 4 处**）—— ⚠️ **返工前那 4 处里有 1 处就是本报告文件自己的 3 个 U+FFFD**（`桌` 后面跟 3 个 U+FFFD 再接 `端`）⇒ ⇒ **本刀已把那 3 个坏字符去掉** ⇒ ⇒ 返工后**回到基线 3 处**（父仓 `AGENTS.md` 两处 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs` 一处）⇒ ⇒ **本刀这一格从 4 回到基线 3** |
 
 ### 产物级 ✔
@@ -187,6 +187,27 @@
 | 13 | `pages build and deployment` | `Liquid Exception: Liquid syntax error (line 15006): Variable '{{c.root}' was not properly terminated with regexp` | **既存红**：出错的文件是**父仓 `AGENTS.md` 第 15006 行**（别的刀那一族）⇒ ⇒ **本刀的 `shadow-mobile/AGENTS.md` 里没有这处** |
 
 ⇒ ⇒ **一句话**：**基线同数、零新增**；但 ⚠️ **本刀的报告文件是第 8 条（Replacement Characters）那一红的贡献者** —— 这一格**自曝，不藏**（那 3 个坏字符**本刀已修掉**）。
+
+### 返工后复跑读数（2026-12-18 · 返工那一刀改完交付物之后）
+
+| 级 | 项 | 读数 |
+|---|---|---|
+| 判据级 | `flutter test --no-pub test/unit/companion_video_conversation_test.dart` | **7/7 绿**（EXIT=0） |
+| 判据级 | `flutter test --no-pub test/unit` | **1349 过／15 跳／0 红**（EXIT=0） |
+| 判据级 | `flutter test --no-pub test/widget` | **591 过／1 跳／0 红**（EXIT=0） |
+| 编译级 | `flutter analyze --no-pub` | **101 issues** ＝ 基线 **101** ⇒ ⇒ **零新增** |
+| 闸级 | `check-replacement-chars` | **EXIT=1、未登记 3 处**（＝基线那 3 处）⇒ ⇒ **本刀这一格从 4 回到基线 3** |
+| 闸级 | `check-android-release-registrant` | **EXIT=0**（注册 **23** 个／dev 依赖 **8** 个／**dev 插件 0** 个） |
+| 闸级 | `check-ledger-codepoints`（撞号闸） | **EXIT=0**（三面各 **1173** 条，零违规） |
+| 闸级 | `check-ledger-readability` | **EXIT=0**（三面各 **6/6**） |
+| 闸级 | `check-ledger-codepoint-take --verify U+3B83` | **已被本条占用**（字形 **10** ／ 串 **29**，命中**全部是本条自己**）⇒ ⇒ **自占，不是新占用** |
+| 闸级 | `check-i18n-key-completeness` | **EXIT=0**（**1371/1371**，0 问题） |
+| 闸级 | `check-mobile-a11y-contract` | **EXIT=0**（两端契约逐字对齐） |
+| 闸级 | `check-mobile-test-assertions` | **EXIT=0**（无条件承重 6／恒进 0／真·假绿 0） |
+| 闸级 | `check-client-tools` | **EXIT=0**（移动端 **30** 工具／阻断 **0** 项／提示 **2** 项） |
+| 闸级 | `check-gate-discipline` | **EXIT=1、58 条违规＋1 存量债** ＝ 落笔时**同数** ⇒ ⇒ 本刀**零新增** |
+
+⚠️ **这一批里唯一还红的那一道不是本刀引入的** —— `check-replacement-chars` 的 **EXIT=1** 是**基线那 3 处**造成的（父仓 `AGENTS.md` 两处 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs` 一处）⇒ ⇒ **本刀把属于自己的那 1 处摘掉了**（4→3），剩下的**不是本刀的账**（属别的刀那一族，本刀**不动**、**不代登记**）。
 
 ## 5. 怎么验证（复现步骤）
 
