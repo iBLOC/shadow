@@ -78,7 +78,7 @@ describe('首帧主题引导（index.html 内联脚本）', () => {
 
     document.documentElement.className = '';
     const getItem = vi
-      .spyOn(Storage.prototype, 'getItem')
+      .spyOn(window.localStorage, 'getItem')
       .mockImplementation(() => {
         throw new Error('SecurityError: The operation is insecure.');
       });
