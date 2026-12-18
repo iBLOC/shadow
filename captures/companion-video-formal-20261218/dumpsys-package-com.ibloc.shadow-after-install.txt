@@ -1,0 +1,339 @@
+Activity Resolver Table:
+  Schemes:
+      genericidp:
+        42a9187 com.ibloc.shadow/com.google.firebase.auth.internal.GenericIdpActivity filter 3e148b4
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          Category: "android.intent.category.BROWSABLE"
+          Scheme: "genericidp"
+          Authority: "firebase.auth": -1
+          Path: "PatternMatcher{LITERAL: /}"
+      recaptcha:
+        a4afcdd com.ibloc.shadow/com.google.firebase.auth.internal.RecaptchaActivity filter ae73052
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          Category: "android.intent.category.BROWSABLE"
+          Scheme: "recaptcha"
+          Authority: "firebase.auth": -1
+          Path: "PatternMatcher{LITERAL: /}"
+
+  Non-Data Actions:
+      android.intent.action.MAIN:
+        3ee87a1 com.ibloc.shadow/.MainActivity filter 168fdc6
+          Action: "android.intent.action.MAIN"
+          Category: "android.intent.category.LAUNCHER"
+
+Receiver Resolver Table:
+  Non-Data Actions:
+      android.intent.action.QUICKBOOT_POWERON:
+        694bf23 com.ibloc.shadow/com.pravera.flutter_foreground_task.service.RebootReceiver filter 7a43c20
+          Action: "android.intent.action.QUICKBOOT_POWERON"
+          Action: "android.intent.action.BOOT_COMPLETED"
+          Action: "android.intent.action.MY_PACKAGE_REPLACED"
+      androidx.profileinstaller.action.SAVE_PROFILE:
+        bff89d9 com.ibloc.shadow/androidx.profileinstaller.ProfileInstallReceiver filter ae0fa4c
+          Action: "androidx.profileinstaller.action.SAVE_PROFILE"
+      androidx.profileinstaller.action.INSTALL_PROFILE:
+        bff89d9 com.ibloc.shadow/androidx.profileinstaller.ProfileInstallReceiver filter ea3ff9e
+          Action: "androidx.profileinstaller.action.INSTALL_PROFILE"
+      androidx.profileinstaller.action.SKIP_FILE:
+        bff89d9 com.ibloc.shadow/androidx.profileinstaller.ProfileInstallReceiver filter 5ea2a7f
+          Action: "androidx.profileinstaller.action.SKIP_FILE"
+      androidx.profileinstaller.action.BENCHMARK_OPERATION:
+        bff89d9 com.ibloc.shadow/androidx.profileinstaller.ProfileInstallReceiver filter d5ea95
+          Action: "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+      android.intent.action.BOOT_COMPLETED:
+        694bf23 com.ibloc.shadow/com.pravera.flutter_foreground_task.service.RebootReceiver filter 7a43c20
+          Action: "android.intent.action.QUICKBOOT_POWERON"
+          Action: "android.intent.action.BOOT_COMPLETED"
+          Action: "android.intent.action.MY_PACKAGE_REPLACED"
+      android.intent.action.MY_PACKAGE_REPLACED:
+        694bf23 com.ibloc.shadow/com.pravera.flutter_foreground_task.service.RebootReceiver filter 7a43c20
+          Action: "android.intent.action.QUICKBOOT_POWERON"
+          Action: "android.intent.action.BOOT_COMPLETED"
+          Action: "android.intent.action.MY_PACKAGE_REPLACED"
+
+Service Resolver Table:
+  Non-Data Actions:
+      android.telecom.InCallService:
+        9526476 com.ibloc.shadow/.call.CallRoutingService filter bf4ea77 permission android.permission.BIND_INCALL_SERVICE
+          Action: "android.telecom.InCallService"
+      android.service.notification.NotificationListenerService:
+        1496f38 com.ibloc.shadow/.device.DeviceNotificationListener filter 9779b11 permission android.permission.BIND_NOTIFICATION_LISTENER_SERVICE
+          Action: "android.service.notification.NotificationListenerService"
+      android.accessibilityservice.AccessibilityService:
+        ccc77aa com.ibloc.shadow/.PrefrontalAccessibilityService filter 700ef9b permission android.permission.BIND_ACCESSIBILITY_SERVICE
+          Action: "android.accessibilityservice.AccessibilityService"
+      com.google.android.gms.metadata.MODULE_DEPENDENCIES:
+        5c246e4 com.ibloc.shadow/com.google.android.gms.metadata.ModuleDependencies filter da9d74d
+          Action: "com.google.android.gms.metadata.MODULE_DEPENDENCIES"
+
+Domain verification status:
+
+Permissions:
+  Permission [com.ibloc.shadow.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION] (8781f15):
+    sourcePackage=com.ibloc.shadow
+    uid=10448 gids=[] type=0 prot=signature
+    perm=PermissionInfo{dc4d46b com.ibloc.shadow.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION}
+    flags=0x0
+
+Registered ContentProviders:
+  com.ibloc.shadow/com.google.firebase.provider.FirebaseInitProvider:
+    Provider{b493bc8 com.ibloc.shadow/com.google.firebase.provider.FirebaseInitProvider}
+  com.ibloc.shadow/androidx.startup.InitializationProvider:
+    Provider{3159461 com.ibloc.shadow/androidx.startup.InitializationProvider}
+  com.ibloc.shadow/io.flutter.plugins.imagepicker.ImagePickerFileProvider:
+    Provider{76beb86 com.ibloc.shadow/io.flutter.plugins.imagepicker.ImagePickerFileProvider}
+  com.ibloc.shadow/androidx.core.content.FileProvider:
+    Provider{a5a4c47 com.ibloc.shadow/androidx.core.content.FileProvider}
+
+ContentProvider Authorities:
+  [com.ibloc.shadow.firebaseinitprovider]:
+    Provider{b493bc8 com.ibloc.shadow/com.google.firebase.provider.FirebaseInitProvider}
+      applicationInfo=ApplicationInfo{3dbd22a com.ibloc.shadow}
+  [com.ibloc.shadow.fileprovider]:
+    Provider{a5a4c47 com.ibloc.shadow/androidx.core.content.FileProvider}
+      applicationInfo=ApplicationInfo{51d781b com.ibloc.shadow}
+  [com.ibloc.shadow.androidx-startup]:
+    Provider{3159461 com.ibloc.shadow/androidx.startup.InitializationProvider}
+      applicationInfo=ApplicationInfo{8068db8 com.ibloc.shadow}
+  [com.ibloc.shadow.flutter.image_provider]:
+    Provider{76beb86 com.ibloc.shadow/io.flutter.plugins.imagepicker.ImagePickerFileProvider}
+      applicationInfo=ApplicationInfo{e489791 com.ibloc.shadow}
+
+Key Set Manager:
+  [com.ibloc.shadow]
+      Signing KeySets: 135
+
+Packages:
+  Package [com.ibloc.shadow] (9a14660):
+    appId=10448
+    pkg=Package{49bbe0 com.ibloc.shadow}
+    codePath=/data/app/~~9v-1HAitU-z3Ygistxy9fg==/com.ibloc.shadow-qLdijQrvNiFrmj37LNZGFQ==
+    resourcePath=/data/app/~~9v-1HAitU-z3Ygistxy9fg==/com.ibloc.shadow-qLdijQrvNiFrmj37LNZGFQ==
+    legacyNativeLibraryDir=/data/app/~~9v-1HAitU-z3Ygistxy9fg==/com.ibloc.shadow-qLdijQrvNiFrmj37LNZGFQ==/lib
+    extractNativeLibs=true
+    primaryCpuAbi=arm64-v8a
+    secondaryCpuAbi=null
+    cpuAbiOverride=null
+    versionCode=1 minSdk=24 targetSdk=36
+    minExtensionVersions=[]
+    versionName=0.0.1
+    hiddenApiEnforcementPolicy=2
+    usesNonSdkApi=false
+    splits=[base]
+    apkSigningVersion=2
+    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP ]
+    privateFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION ALLOW_AUDIO_PLAYBACK_CAPTURE PARTIALLY_DIRECT_BOOT_AWARE PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING ]
+    forceQueryable=false
+    queriesPackages=[com.tencent.mm]
+    queriesIntents=[Intent { act=android.intent.action.PROCESS_TEXT dat=content://*/... typ=text/plain }, Intent { act=android.intent.action.TTS_SERVICE }, Intent { act=android.intent.action.GET_CONTENT dat=content://*/... typ=*/* }]
+    scannedAsStoppedSystemApp=false
+    supportsScreens=[small, medium, large, xlarge, resizeable, anyDensity]
+    usesOptionalLibraries:
+      androidx.window.extensions
+      androidx.window.sidecar
+    usesLibraryFiles:
+      /system_ext/framework/androidx.window.extensions.jar
+      /system_ext/framework/androidx.window.sidecar.jar
+    timeStamp=2026-12-18 16:01:41
+    lastUpdateTime=2026-12-18 16:02:00
+    installerPackageName=null
+    installerPackageUid=-1
+    initiatingPackageName=com.android.shell
+    originatingPackageName=null
+    category=manifest: -1, override: -1, by user: -1
+    packageSource=1
+    appMetadataFilePath=null
+    appMetadataSource=0
+    signatures=PackageSignatures{abd12d version:2, signatures:[254d44e9], past signatures:[]}
+    installPermissionsFixed=false
+    pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP ]
+    privatePkgFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION ALLOW_AUDIO_PLAYBACK_CAPTURE PARTIALLY_DIRECT_BOOT_AWARE PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING ]
+    apexModuleName=null
+    componentsDeclared=22
+    declared permissions:
+      com.ibloc.shadow.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: prot=signature
+    requested permissions:
+      android.permission.READ_SMS
+      android.permission.READ_CALENDAR
+      android.permission.POST_NOTIFICATIONS
+      com.google.android.providers.gsf.permission.READ_GSERVICES
+      android.permission.FOREGROUND_SERVICE
+      android.permission.READ_MEDIA_VISUAL_USER_SELECTED
+      android.permission.RECEIVE_BOOT_COMPLETED
+      android.permission.BLUETOOTH_CONNECT
+      android.permission.ACCESS_NEARBY_WIFI_DEVICES
+      android.permission.INTERNET
+      android.permission.READ_MEDIA_IMAGES
+      android.permission.FOREGROUND_SERVICE_DATA_SYNC
+      android.permission.ACCESS_NETWORK_STATE
+      android.permission.CAMERA
+      android.permission.WRITE_CALENDAR
+      com.ibloc.shadow.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+      android.permission.RECORD_AUDIO
+      android.permission.WAKE_LOCK
+      android.permission.READ_CONTACTS
+      android.permission.BLUETOOTH_SCAN
+    install permissions:
+      com.google.android.providers.gsf.permission.READ_GSERVICES: granted=true
+      android.permission.FOREGROUND_SERVICE: granted=true
+      android.permission.RECEIVE_BOOT_COMPLETED: granted=true
+      android.permission.INTERNET: granted=true
+      android.permission.FOREGROUND_SERVICE_DATA_SYNC: granted=true
+      android.permission.ACCESS_NETWORK_STATE: granted=true
+      com.ibloc.shadow.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: granted=true
+      android.permission.WAKE_LOCK: granted=true
+    User 0: ceDataInode=348477 deDataInode=299042 installed=true hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 instant=false virtual=false quarantined=false
+      installReason=0
+      dataDir=/data/user/0/com.ibloc.shadow
+      firstInstallTime=2026-12-18 10:00:11
+      uninstallReason=0
+      overlay paths:
+        /product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk
+      legacy overlay paths:
+        /product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk
+      gids=[3003]
+      runtime permissions:
+        android.permission.READ_SMS: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|RESTRICTION_INSTALLER_EXEMPT]
+        android.permission.READ_CALENDAR: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.POST_NOTIFICATIONS: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.READ_MEDIA_VISUAL_USER_SELECTED: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.BLUETOOTH_CONNECT: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.READ_MEDIA_IMAGES: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.CAMERA: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.WRITE_CALENDAR: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.RECORD_AUDIO: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.READ_CONTACTS: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.BLUETOOTH_SCAN: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+
+Queries:
+  system apps queryable: false
+  queries via forceQueryable:
+  queries via package name:
+    com.ibloc.shadow.test:
+      com.ibloc.shadow
+    com.ibloc.shadow:
+      com.ibloc.shadow.test
+  queries via component:
+    com.samsung.android.bixby.agent:
+      com.ibloc.shadow
+    com.android.settings.intelligence:
+      com.ibloc.shadow
+    com.google.android.apps.accessibility.voiceaccess:
+      com.ibloc.shadow
+    com.google.android.as:
+      com.ibloc.shadow
+    com.google.android.as.oss:
+      com.ibloc.shadow
+    com.google.android.apps.messaging:
+      com.ibloc.shadow
+    com.aura.jet.att:
+      com.ibloc.shadow
+    com.qiyi.video.pad:
+      com.ibloc.shadow
+    org.cv10.monado.out_of_process.launcher_preview:
+      com.ibloc.shadow
+    com.xiaomi.smarthome:
+      com.ibloc.shadow
+    com.samsung.wearable.watchfaceplugin:
+      com.ibloc.shadow
+    com.ibloc.shadow:
+      com.google.android.documentsui
+      com.microsoft.skydrive
+      com.samsung.android.app.contacts
+      com.diotek.sec.lookup.dictionary
+      com.google.android.googlequicksearchbox
+      com.google.android.photopicker
+      com.att.personalcloud
+      com.qiyi.video.pad
+      bin.mt.plus
+      com.google.android.apps.docs
+      com.google.android.apps.photos
+      com.tencent.qqlive
+  queryable via interaction:
+    User 0:
+      [com.samsung.android.smartface,com.sec.sve,com.sec.android.app.uwbtest,com.qti.snapdragon.qdcm_ff,com.sec.imslogger,com.sem.factoryapp,com.samsung.android.knox.zt.framework,com.sec.automation,com.samsung.accessibility,com.samsung.oda.service,com.samsung.unifiedtp,com.android.keychain,com.android.location.fused,com.samsung.android.bbc.bbcagent,com.samsung.sait.sohservice,com.sec.android.soagent,com.samsung.android.aircommandmanager,com.sec.mhs.smarttethering,com.sec.epdg,com.samsung.android.photoremasterservice,com.samsung.android.smartswitchassistant,com.ws.dm,com.samsung.android.stickercenter,com.sec.android.app.personalization,com.samsung.android.mdecservice,com.sec.android.app.factorykeystring,com.samsung.android.lool,com.android.dynsystem,com.skms.android.agent,com.samsung.android.svcagent,com.samsung.android.camerasdkservice,com.sec.usbsettings,com.samsung.sdm,com.sec.android.app.wlantest,com.sec.android.app.quicktool,com.samsung.android.dqagent,com.samsung.android.biometrics.app.setting,com.qualcomm.qti.services.systemhelper,com.samsung.android.vexfwk.service,com.samsung.android.motionphoto.app,com.sec.android.Cdfs,com.sec.android.app.parser,com.sec.android.sdhms,com.android.settings,com.samsung.android.cameraxservice,com.samsung.android.forest,com.samsung.android.app.omcagent,com.sec.bcservice,com.samsung.android.fmm,com.sec.android.app.SecSetupWizard,com.samsung.android.knox.pushmanager,com.samsung.android.vtcamerasettings,com.samsung.gpuwatchapp,com.samsung.android.ese,com.samsung.android.knox.attestation,com.sec.android.app.dexonpc,com.samsung.android.app.dressroom,com.samsung.android.bixby.wakeup,com.sec.android.emergencylauncher,com.sec.android.smartfpsadjuster,com.android.providers.settings,com.samsung.aasaservice,com.sec.factory.camera,com.android.server.telecom,com.samsung.android.provider.filterprovider,com.samsung.android.themecenter,com.samsung.euicc,com.samsung.InputEventApp,com.samsung.android.globalpostprocmgr,com.sec.android.diagmonagent,com.samsung.android.app.esimkeystring,com.sec.android.app.setupwizard,com.sec.facatfunction,com.samsung.android.da.daagent,com.sec.android.app.desktoplauncher,com.samsung.android.brightnessbackupservice,com.samsung.android.hdmapp,com.sec.imsservice,com.samsung.android.emergency,com.samsung.ts43authservice,com.android.inputdevices,com.samsung.android.knox.mpos,com.sec.android.CcInfo,com.samsung.SMT,com.sec.app.RilErrorNotifier,com.samsung.android.dck.timesync,android,com.sec.android.iaft,com.sec.modem.settings,com.sec.android.app.hwmoduletest,com.android.localtransport,com.sec.android.app.servicemodeapp,com.samsung.android.providers.factory,com.samsung.android.wifi.ai]:
+        com.ibloc.shadow
+      com.samsung.android.honeyboard:
+        com.ibloc.shadow
+      com.google.android.permissioncontroller:
+        com.ibloc.shadow
+  queryable via uses-library:
+
+Dexopt state:
+  [com.ibloc.shadow]
+    path: /data/app/~~9v-1HAitU-z3Ygistxy9fg==/com.ibloc.shadow-qLdijQrvNiFrmj37LNZGFQ==/base.apk
+      arm64: [status=verify] [reason=install] [primary-abi]
+        [location is /data/app/~~9v-1HAitU-z3Ygistxy9fg==/com.ibloc.shadow-qLdijQrvNiFrmj37LNZGFQ==/oat/arm64/base.odex]
+
+Profile utilization state:
+  Current state:
+    Version: 1.0
+    Start reason: boot-no-update
+    Start time: not started
+    Finish time: not finished
+    PU_StatusWatcher:
+      Initial thermal status: 0
+      Thermal status: 0
+      Screen off: false
+      Low battery: true
+    PU_DexoptTrigger:
+      Dexopt concurrency: 4
+      Dexopting: false
+    PU_Storage:
+      Stored apps:
+        tv.danmaku.bilibilihd 17
+        com.android.settings 39
+        com.qiyi.video.pad 40
+        com.samsung.android.calendar 40
+        com.samsung.android.bixby.agent 41
+        com.google.android.gm 53
+        com.android.vending 54
+        com.google.android.apps.tachyon 57
+        com.sec.android.easyMover 57
+        com.samsung.android.dialer 59
+        com.samsung.android.app.watchmanager 63
+    Stored PU state:
+      Service:
+        Version: 1.0
+        Start reason: boot-after-mainline-update
+        Start time: Mon Sep 14 00:31:15 GMT+08:00 2026 ts=1789317075581
+        Finish time: Mon Sep 14 00:40:39 GMT+08:00 2026 ts=1789317639123
+        Took time 563sec
+      Watcher:
+        Initial thermal status: 1
+        Thermal status: 0
+        Screen off: true
+        Low battery: false
+      Metrics:
+        Predicted and launched apps: 0
+        Predicted apps: 10
+        Launched apps: 0
+        Best f1Score: 0.0, prefixCount: 0, precision: 0.0, recall: 0.0
+      Trigger:
+        Dexopt concurrency: 4
+        Dexopting: false
+        Hot apps list:
+          com.limelight, w=24, s=OPTIMIZED, optTimeMs=1789317631361, cancelCount=0, dexopt=20, dex2oatTimeMs=400, filter=speed-profile
+          com.xiaomi.smarthome, w=34, s=OPTIMIZED, optTimeMs=1789317635673, cancelCount=0, dexopt=20, dex2oatTimeMs=4652, filter=speed-profile
+          com.sec.android.easyMover, w=42, s=OPTIMIZED, optTimeMs=1789317633033, cancelCount=0, dexopt=20, dex2oatTimeMs=2067, filter=speed-profile
+          com.android.vending, w=44, s=OPTIMIZED, optTimeMs=1789317639123, cancelCount=0, dexopt=20, dex2oatTimeMs=8029, filter=speed-profile, dex2oatTimeMs=0, filter=verify, dex2oatTimeMs=0, filter=verify, dex2oatTimeMs=0, filter=verify, dex2oatTimeMs=0, filter=verify
+          com.samsung.android.dialer, w=46, s=OPTIMIZED, optTimeMs=1789317631442, cancelCount=0, dexopt=10, dex2oatTimeMs=0, filter=speed-profile
+          com.samsung.android.bixby.agent, w=50, s=OPTIMIZED, optTimeMs=1789317634901, cancelCount=0, dexopt=20, dex2oatTimeMs=3375, filter=speed-profile, dex2oatTimeMs=0, filter=verify
+          com.samsung.android.app.watchmanager, w=54, s=OPTIMIZED, optTimeMs=1789317633708, cancelCount=0, dexopt=20, dex2oatTimeMs=597, filter=speed-profile
+          com.google.android.apps.tachyon, w=59, s=OPTIMIZED, optTimeMs=1789317637743, cancelCount=0, dexopt=20, dex2oatTimeMs=3972, filter=speed-profile
+          com.android.settings, w=61, s=OPTIMIZED, optTimeMs=1789317637121, cancelCount=0, dexopt=20, dex2oatTimeMs=2145, filter=speed-profile
+          com.github.metacubex.clash.meta, w=63, s=OPTIMIZED, optTimeMs=1789317636404, cancelCount=0, dexopt=20, dex2oatTimeMs=668, filter=speed-profile
+
+Compiler stats:
+  [com.ibloc.shadow]
+     base.apk - 300
+
+HeimdAllFS state:
+  [com.ibloc.shadow]
+    path: /data/app/~~9v-1HAitU-z3Ygistxy9fg==/com.ibloc.shadow-qLdijQrvNiFrmj37LNZGFQ==/base.apk
+    Compressed? False
+  [ Summary ]
+    # of packages: 1 / # of packages in DATA: 1 (1)
+    Compressed apks info - sum of orig size: 42087 / sum of compr size : 42087

@@ -1,0 +1,28 @@
+Active Camera Clients:
+[]
+== Camera service events log (most recent at top): ==
+
+  12-18 16:05:52 : DISCONNECT device 1 client for package com.ibloc.shadow (PID 22675)
+  12-18 16:05:41 : CONNECT device 1 client for package com.ibloc.shadow (PID 22675, priority 0)
+  12-18 16:05:33 : DISCONNECT device 0 client for package com.ibloc.shadow (PID 22675)
+  12-18 16:05:07 : CONNECT device 0 client for package com.ibloc.shadow (PID 22675, priority 0)
+  12-18 16:05:07 : DISCONNECT device 1 client for package com.ibloc.shadow (PID 22675)
+  12-18 16:04:43 : CONNECT device 1 client for package com.ibloc.shadow (PID 22675, priority 0)
+  12-18 16:03:58 : DISCONNECT device 1 client for package com.ibloc.shadow (PID 22675)
+  12-18 16:03:35 : CONNECT device 1 client for package com.ibloc.shadow (PID 22675, priority 0)
+  12-18 14:41:07 : DISCONNECT device 0 client for package com.ibloc.shadow (PID 0)
+  12-18 14:41:07 : DIED client(s) with PID 2193, reason: (Binder died unexpectedly)
+  12-18 14:38:15 : CONNECT device 0 client for package com.ibloc.shadow (PID 18678, priority 0)
+  12-18 14:36:52 : DISCONNECT device 1 client for package com.ibloc.shadow.devicetest (PID 5665)
+  12-18 14:36:41 : CONNECT device 1 client for package com.ibloc.shadow.devicetest (PID 5665, priority 0)
+  12-18 14:36:33 : DISCONNECT device 0 client for package com.ibloc.shadow.devicetest (PID 5665)
+  12-18 14:36:01 : CONNECT device 0 client for package com.ibloc.shadow.devicetest (PID 5665, priority 0)
+  12-18 14:36:01 : DISCONNECT device 1 client for package com.ibloc.shadow.devicetest (PID 5665)
+  12-18 14:35:37 : CONNECT device 1 client for package com.ibloc.shadow.devicetest (PID 5665, priority 0)
+  12-18 14:35:13 : DISCONNECT device 1 client for package com.ibloc.shadow.devicetest (PID 5665)
+  12-18 14:34:44 : CONNECT device 1 client for package com.ibloc.shadow.devicetest (PID 5665, priority 0)
+  12-18 13:55:43 : DISCONNECT device 0 client for package com.ibloc.shadow (PID 18678)
+  12-18 13:54:40 : CONNECT device 0 client for package com.ibloc.shadow (PID 18678, priority 0)
+  12-18 13:54:40 : DISCONNECT device 1 client for package com.ibloc.shadow (PID 18678)
+  12-18 13:53:52 : CONNECT device 1 client for package com.ibloc.shadow (PID 18678, priority 0)
+  11-24 01:21:20 : Device State was changed from FRONT_FOLDED(0x6) to FRONT_FOLDED(0x6)
