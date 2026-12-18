@@ -1,0 +1,10 @@
+wip(inflight): 相机/启动屏在飞面暂存（主检出未提交改动落 wip，不合主线）
+
+主检落在飞面的相机/启动屏那条线（8 个源文件）：
+- 新增 StartupScreen 组件 ＋ 其单测 ＋ startup.css（启动画面表现层）
+- index.css：引入 startup.css ＋ 修 --shadow-accent 漏 hsl() 包裹（暗色下月盘纯黑看不见）
+- desktop-overlay-surface-registry.mjs：把 StartupScreen 登记进 ALLOWED_CUSTOM_OVERLAYS
+- AppInitializer ＋ index.html：接入启动画面
+
+⚠ 本支**不合主线**（keep/wip 在飞快照按约定不合）——落盘只为不丢内容、不覆盖别人的编辑。
+⚠ 未纳入：.scratch/ ／ abi_min_host.obj ／ benchmark/reports-neuron-android/* （跑测与调试产物，不是源码）。
