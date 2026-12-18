@@ -1185,6 +1185,31 @@ export interface NeuronCatalogEntry {
    */
   engine_impl?: string;
   capabilities: string[];
+
+  // ⚠️ **「支不支持」与「为什么」**（2026-12-18「只消费 neuron 模型面」那一刀）
+  // —— 这两列是 neuron 自己说的 ⇒ ⇒ 客户端**只转述**（不自己判、不自己
+  // 补一份表）⇒ ⇒ 「这个模型下载不了」用户能看见**原因**。
+  /** false ＝ neuron 明确不支持（带 `unsupported_reason`）。 */
+  supported?: boolean;
+  /** neuron 给的「不支持原因」原话。 */
+  unsupported_reason?: string | null;
+  /** neuron 给的「支持但没有一键下载办法」原话（OCR 那一族）。 */
+  runtime_only_reason?: string | null;
+  /** 这一条有哪几个源（按优先级排 ＝ 回退顺序）。 */
+  sources?: NeuronSourceRef[];
+}
+
+/** 一个下载源（neuron 的 `SourceRef`）—— `reference` 逐字当 pull 的 reference。 */
+export interface NeuronSourceRef {
+  /** 源 id（`modelscope` / `hf-mirror` / `huggingface`）。 */
+  id: string;
+  endpoint?: string;
+  /** `huggingface:owner/repo` —— 逐字递给 pull。 */
+  reference: string;
+  /** 优先级（1 ＝ 最优先 ＝ 回退顺序的第一位）。 */
+  priority?: number;
+  /** 镜像还是上游直链（境外直链在某些网络不可达）。 */
+  kind?: string;
 }
 
 /**
@@ -1293,6 +1318,153 @@ export interface NeuronPullJob {
   percent?: number;
   current_file?: string;
   error?: string;
+
+  // ⚠️ **失败分型**（2026-12-18「只消费 neuron 模型面」那一刀）——
+  // neuron's `failure_kind`（`src/models/job.rs`）⇒ ⇒ 客户端**按它分型
+  // 透出**（空间不够 / 网络失败 / 校验失败 / 源不可达 / 其他）⇒ ⇒ 不许
+  // 合成一句「下载失败」。
+  failure_kind?: string | null;
+  /** 空间那一格（neuron **现采**的当下剩余空间 ＋ 判定口径）。 */
+  space?: {
+    verdict?: string;
+    needed_bytes?: number;
+    copies?: number;
+    margin_bytes?: number;
+    required_bytes?: number;
+    free_bytes_at_check?: number | null;
+    /** **当下**的剩余字节（下载过程中会变）。 */
+    free_bytes?: number | null;
+    gap_bytes?: number;
+    volume?: string;
+    checked_path?: string;
+    recommended_disk_bytes?: number | null;
+    recommended_source?: string | null;
+  } | null;
+  /** 用户点名的那一源（空 ＝ 让 neuron 按优先级回退）。 */
+  source_requested?: string | null;
+  /** **实际用的**那一源（回退之后）。 */
+  source_used?: string | null;
+  /** 回退原因（neuron 原话）。 */
+  fallback_reason?: string | null;
+  /** 这一失败能不能重试（neuron 说了算）。 */
+  retryable?: boolean | null;
+}
+
+/**
+ * **支持面**的一条（`GET /v1/models/supported` 的 `data[]` 元素）——
+ * neuron's 引擎当前真能跑的模型（含「支持但下载不了」与「明确不支持」
+ * 那两族）。
+ *
+ * ⚠️ **比 `/v1/models` 多两类行** ⇒ ⇒ 客户端**不许**自己造这份清单
+ * （「客户端不再自带静态模型表」那一刀）⇒ ⇒ 一律读这一面。
+ */
+export interface NeuronSupportedEntry {
+  /** `engine/model`（如 `candle/moss-image`）。 */
+  id: string;
+  /** 去掉 engine 前缀的裸名。 */
+  model_id: string;
+  engine: string;
+  engine_impl?: string;
+  capabilities?: string[];
+  /** false ＝ 明确不支持（带 `unsupported_reason`）。 */
+  supported?: boolean;
+  unsupported_reason?: string | null;
+  /** true ＝ 有一键下载的地址；false ＝ 支持但下载不了（`runtime_only_reason`）。 */
+  downloadable?: boolean;
+  runtime_only_reason?: string | null;
+  recommended?: boolean;
+  is_default?: boolean;
+  families?: string[];
+  on_disk?: boolean;
+  path?: string | null;
+  size_bytes?: number | null;
+  file_count?: number | null;
+  default_repo?: string | null;
+  sources?: NeuronSourceRef[];
+}
+
+/**
+ * **可得面**的一条（`GET /v1/models/available` 的 `data[]` 元素）——
+ * 此刻真能下载或已经就绪的条目。
+ *
+ * ⚠️ **`state`** ＝ `downloaded`（盘上真有）／`downloadable`（还没下）。
+ * ⚠️ **`download.space_check`** —— 空间口径由 neuron 给（客户端**不许**自己
+ * 判卷、也不许自己算「够不够」）。
+ */
+export interface NeuronAvailableEntry {
+  id: string;
+  model_id: string;
+  engine: string;
+  engine_impl?: string;
+  capabilities?: string[];
+  input_modalities?: string[];
+  architecture?: string | null;
+  quantization?: string | null;
+  /** `downloaded` / `downloadable`。 */
+  state?: string;
+  on_disk?: boolean;
+  path?: string | null;
+  size_bytes?: number | null;
+  file_count?: number | null;
+  download?: {
+    /** 第一源的 reference（直接当 pull 的 reference）。 */
+    reference?: string | null;
+    sources?: NeuronSourceRef[];
+    /** **落点**（neuron 解析的，客户端**不许自己拼路径**）。 */
+    target_path?: string;
+    target_root?: string;
+    target_writable?: boolean;
+    path_rule?: string;
+    scope?: string;
+    space_check?: Record<string, unknown>;
+  };
+  resources?: Record<string, unknown>;
+  measured_tiers?: unknown;
+  unmeasured_tiers?: unknown;
+}
+
+/**
+ * **源清单面**的一条（`GET /v1/models/sources` 的 `data[]` 元素）——
+ * 每一枚模型的候选源，**按优先级排**（＝服务端回退的次序）＋ 各自的
+ * sha256。
+ */
+export interface NeuronModelSource {
+  source_id: string;
+  repo: string;
+  priority: number;
+  /** 镜像还是上游直链。 */
+  kind: string;
+  /** 这一源此刻取得到取不到（**要触网**才判得出来）。 */
+  reachable: boolean;
+  /** 取不到的原因原话。 */
+  reason?: string | null;
+  total_bytes?: number | null;
+  file_count?: number;
+  files?: { path: string; size: number; sha256?: string | null }[];
+}
+
+/**
+ * **删除回执**（`POST /v1/models/delete`）—— 删除由 neuron 执行。
+ *
+ * ⚠️ **`outcome`** ＝ `deleted`（删掉了）／`not_installed`（本来就没装 ＝
+ * **幂等成功**）／`partial`（删了一部分 ＝ 失败）。
+ */
+export interface NeuronRemovalReport {
+  object?: string;
+  contract?: string;
+  outcome: string;
+  deleted: boolean;
+  engine?: string | null;
+  model_id?: string | null;
+  target_path?: string | null;
+  managed_root?: string | null;
+  bytes_deleted?: number | null;
+  file_count?: number | null;
+  files_deleted?: string[] | null;
+  free_bytes_before?: number | null;
+  free_bytes_after?: number | null;
+  reclaimed_bytes?: number | null;
+  error?: string | null;
 }
 
 export interface SubsystemTokenResponse {
@@ -3109,16 +3281,115 @@ export class EncephalonClient {
       this.request<{ data: NeuronCatalogEntry[] }>('/v1/models').then((r) => r.data ?? []),
 
     /**
+     * **支持面**（`GET /v1/models/supported`）—— neuron 的引擎当前真能
+     * 跑的模型。
+     *
+     * ⚠️ **这一面比 `/v1/models` 多两类行**：runtime-only（OCR 那种
+     * 「支持但没有一键下载的办法」）与明确不支持（带 `unsupported_reason`）
+     * ⇒ ⇒ 「客户端不再自带静态清单」那一刀之后，**清单只有这一个来源**
+     * ⇒ ⇒ 用户看得见「为什么这一枚下不了」。
+     */
+    supported: (): Promise<NeuronSupportedEntry[]> =>
+      this.request<{ data: NeuronSupportedEntry[] }>('/v1/models/supported')
+        .then((r) => r.data ?? []),
+
+    /**
+     * **可得面**（`GET /v1/models/available`）—— 此刻真能下载或已经就绪
+     * 的条目（`state: downloaded | downloadable`）。
+     *
+     * ⚠️ **每条带 `download.sources` ＋ `download.space_check`** ⇒ ⇒
+     * 客户端**不用自己查源、不用自己判卷**（那两格都是 neuron 的事）。
+     */
+    available: (): Promise<NeuronAvailableEntry[]> =>
+      this.request<{ data: NeuronAvailableEntry[] }>('/v1/models/available')
+        .then((r) => r.data ?? []),
+
+    /**
+     * **源清单面**（`GET /v1/models/sources`）—— 某一枚模型的候选源，
+     * **按优先级排**（＝服务端回退的次序）＋ 各自的 sha256。
+     *
+     * ⚠️ **这一面要触网**（摘要住在源那边）⇒ ⇒ 慢一点是正常的 ⇒ ⇒
+     * 界面该转圈，不该报错。
+     */
+    sources: (modelId: string, engine?: string): Promise<NeuronModelSource[]> => {
+      const q = new URLSearchParams({ model_id: modelId });
+      if (engine) q.set('engine', engine);
+      return this.request<{ data: NeuronModelSource[] }>(
+        `/v1/models/sources?${q.toString()}`,
+      ).then((r) => r.data ?? []);
+    },
+
+    /**
+     * **删除契约面**（`GET /v1/models/removal`）—— 删除怎么做、回执长
+     * 什么样、哪些参数会被拒 ⇒ ⇒ 客户端照着这一份实现，不自己猜。
+     */
+    removalContract: (): Promise<Record<string, unknown>> =>
+      this.request<Record<string, unknown>>('/v1/models/removal'),
+
+    /**
+     * **删除一枚已装模型**（`POST /v1/models/delete`）—— **neuron 执行
+     * 删除**（客户端不碰盘上的文件）。
+     *
+     * ⚠️ **`id` ＝ 去掉 engine 前缀的裸名**（与 `pull` 同一口径）。
+     * ⚠️ **`partial` ＝ 服务端回 500** ⇒ ⇒ `request()` 会抛 ⇒ ⇒
+     *    这一格必须**接住那枚错、把回执捞出来** ⇒ ⇒ 否则「删了一半」在
+     *    界面上长成「删除失败」（用户看不出发生了什么，也没法收场）。
+     */
+    deleteModel: async (req: {
+      id: string;
+      engine?: string;
+      targetDir?: string;
+    }): Promise<NeuronRemovalReport> => {
+      try {
+        return await this.request<NeuronRemovalReport>('/v1/models/delete', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: req.id,
+            engine: req.engine,
+            target_dir: req.targetDir,
+          }),
+        });
+      } catch (e) {
+        // ⚠️ `partial` 那一条：500 ＋ 回执体里有 `outcome` ⇒ ⇒
+        //    把它捞出来交回去（界面按 `partial` 说「删了一部分」）。
+        if (e instanceof EncephalonError && e.status === 500) {
+          try {
+            const parsed = JSON.parse(e.body) as NeuronRemovalReport;
+            if (parsed && typeof parsed.outcome === 'string') return parsed;
+          } catch {
+            /* 不是 JSON ⇒ 照旧抛出去 */
+          }
+        }
+        throw e;
+      }
+    },
+
+    /**
      * 发起下载（`POST /v1/models/pull`）—— **异步任务**（202 Accepted ＋
      * job_id）⇒ `request()` 对 2xx 都放行 ⇒ 不用单独写。
      *
      * ⚠️ `reference` 用目录条目的 `default_repo`（`huggingface:owner/repo`）；
      * `id` 用**去掉 engine 前缀**的模型 id（与移动端 `modelId` 同一刀法）。
      */
-    pull: (req: { reference: string; engine: string; id: string }): Promise<string> =>
+    pull: (req: {
+      reference: string;
+      engine: string;
+      id: string;
+      /**
+       * **点名一个源**（`modelscope` / `hf-mirror` / `huggingface`）——
+       * 空 ⇒ ⇒ 让 **neuron 按优先级回退**（客户端**不许自己排源、不许
+       * 自己试哪个通** ⇒ ⇒ 那是 neuron 的事）。
+       */
+      source?: string;
+    }): Promise<string> =>
       this.request<{ job_id: string }>('/v1/models/pull', {
         method: 'POST',
-        body: JSON.stringify(req),
+        body: JSON.stringify({
+          reference: req.reference,
+          engine: req.engine,
+          id: req.id,
+          ...(req.source ? { source: req.source } : {}),
+        }),
       }).then((r) => r.job_id),
 
     /** 下载任务列表（进度轮询用）。 */

@@ -5,6 +5,8 @@ import '../../generated/l10n/app_localizations.dart';
 import '../../providers/neuron_pull_provider.dart';
 import '../../services/error_reporter.dart';
 import '../../services/encephalon/encephalon_client.dart';
+// ⚠️ **失败分型／删除回执** —— neuron 报什么就说什么（与桌面端逐字同源）。
+import '../../services/models/neuron_model_surface.dart';
 import '../../theme/app_colors.dart';
 import 'capability_labels.dart';
 import 'neuron_delete_confirm.dart';
@@ -82,9 +84,17 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
   }
 
   /// 发起下载：notifier 抛错 ⇒ SnackBar 说真话（不许静默吞）。
+  ///
+  /// ⚠️ **源选择** —— 候选源由 **neuron 的源清单面**给（按优先级排 ＝
+  /// 回退顺序）⇒ ⇒ 用户点哪一源就递哪个 `source`；**不点**就递空 ⇒ ⇒
+  /// 让 **neuron** 按优先级回退（客户端**不许自己实现回退** —— 自己实现
+  /// ⇒ ⇒ 两端一个通一个不通 ⇒ ⇒ 用户看到的「下不下来」取决于客户端的
+  /// 实现细节）。
   Future<void> _download(NeuronCatalogEntry entry) async {
     try {
-      await ref.read(neuronPullProvider.notifier).download(entry);
+      final source = await _pickSource(entry);
+      if (source == null) return;
+      await ref.read(neuronPullProvider.notifier).download(entry, source: source);
     } catch (e) {
       if (!mounted) return;
       ErrorReporter.notify(
@@ -94,6 +104,15 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
         error: e,
       );
     }
+  }
+
+  /// **源选择对话框** —— 返回**选中的源 id**（空串 ＝ 自动），null ＝ 用户
+  /// 取消。
+  Future<String?> _pickSource(NeuronCatalogEntry entry) {
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => _SourcePickerDialog(entry: entry),
+    );
   }
 
   /// 取消一个任务。
@@ -111,8 +130,11 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
     }
   }
 
-  /// 删除一枚已下载模型：确认 → DELETE（真删盘上目录）→ 刷目录。
+  /// 删除一枚已下载模型：确认 → **neuron's 删除面**（neuron 执行删除）
+  /// → 刷目录。
   ///
+  /// ⚠️ **回执三态** —— `not_installed` ＝ **本来就没装 ＝ 幂等成功**
+  /// （说成失败 ⇒ ⇒ 用户以为要重试 ⇒ ⇒ 重试也是同一个结果）⇒ ⇒ 说成功。
   /// ⚠️ **失败要说真话**：服务端那行错误弹出来，不许画成「删掉了」。
   /// ⚠️ 注册表残留是已知边界：盘删了，已注册的引擎条目还在（使用时
   /// 报「找不到权重」——与「没下载就用」同一格）；重新下载同一模型
@@ -126,7 +148,13 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
     );
     if (confirmed != true) return;
     try {
-      await ref.read(neuronPullProvider.notifier).delete(entry);
+      final report = await ref.read(neuronPullProvider.notifier).delete(entry);
+      if (!mounted) return;
+      ErrorReporter.notify(
+        context,
+        tag: 'neuron_download_sheet',
+        message: neuronRemovalOutcomeLabel(l10n, report.outcome),
+      );
     } catch (e) {
       if (!mounted) return;
       ErrorReporter.notify(
@@ -263,6 +291,10 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
         .toList(growable: false);
     final tooLarge =
         catalog.where(tooBigForDevice).toList(growable: false);
+    // ⚠️ **「下不了的那族」** —— 来自 **支持面**（目录面没有这两族）。
+    final unavailable = (pull.supported ?? const <NeuronSupportedEntry>[])
+        .where((e) => !e.supported || !e.downloadable)
+        .toList(growable: false);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
@@ -331,6 +363,58 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
                   _tierSections(context, l10n, pull, tooLarge, inset: false),
             ),
           ),
+        // ⚠️⚠️ **「下不了的那族」也要露出来** —— 2026-12-18「客户端只消费
+        // neuron 模型面」那一刀：**支持面**（neuron `GET
+        // /v1/models/supported`）比目录面多两类行 ——
+        // ❶ runtime-only（OCR 那种「支持，但没有一键下载的办法」）
+        // ❷ 明确不支持（带 `unsupported_reason`）
+        // ⇒ ⇒ 目录面（只收可下载的）**压根没有这两族** ⇒ ⇒ 不读支持面 ⇒ ⇒
+        // 用户以为「这产品没有 OCR」⇒ ⇒ 界面照着 neuron's 的原话显示原因。
+        if (unavailable.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            child: Text(
+              l10n.neuronUnavailableTitle,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: AppColors.darkTextSecondary,
+                  ),
+            ),
+          ),
+          for (final e in unavailable)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          e.modelId,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        e.supported
+                            ? l10n.neuronUnavailableRuntimeOnly
+                            : l10n.neuronUnavailableUnsupported,
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    e.unavailableReason.isEmpty
+                        ? l10n.neuronUnavailableUnknown
+                        : e.unavailableReason,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -369,6 +453,10 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
                 child: _EntryTile(
                   entry: e,
                   job: pull.jobFor(e),
+                  // ⚠️ **失败分型** —— neuron 报什么就说什么（空间不足 /
+                  //    网络失败 / 校验失败 / 源不可达 / 其他）⇒ ⇒ 分型与
+                  //    原话**分开亮**，不许合成一句「下载失败」。
+                  failureLabel: _failureLabel(l10n, pull.jobFor(e)),
                   starting: pull.starting.contains(e.id),
                   onDownload: () => _download(e),
                   onCancel: () {
@@ -404,6 +492,9 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
 class _EntryTile extends StatelessWidget {
   final NeuronCatalogEntry entry;
   final NeuronPullJob? job;
+
+  /// **失败分型的人话**（null ＝ 这一条没有分型可亮）。
+  final String? failureLabel;
   final bool starting;
   final VoidCallback onDownload;
   final VoidCallback onCancel;
@@ -435,6 +526,7 @@ class _EntryTile extends StatelessWidget {
   const _EntryTile({
     required this.entry,
     required this.job,
+    required this.failureLabel,
     required this.starting,
     required this.onDownload,
     required this.onCancel,
@@ -573,6 +665,23 @@ class _EntryTile extends StatelessWidget {
               failedLabel,
               style: TextStyle(fontSize: 11, color: theme.colorScheme.error),
             ),
+            // ⚠️ **分型先亮**（空间不足 / 网络失败 / 校验失败 / 源不可达 /
+            //    其他）⇒ ⇒ 用户知道自己该干什么（腾盘？换网？换源？）⇒ ⇒
+            //    分型与原话**两句话**，不合成一句。
+            if ((failureLabel ?? '').isNotEmpty)
+              SizedBox(
+                width: 180,
+                child: Text(
+                  failureLabel!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ),
             // ⚠️ 失败要**说真话**：服务端那行错误（404 ／ 401 ／ 建目录
             // 失败 …）原样亮出来 —— 此前只画「下载失败」四个字，真原因
             // 只在日志里 ⇒ 「失败长得像成功」的反面：失败长得像谜语。
@@ -677,6 +786,119 @@ class _EntryTile extends StatelessWidget {
             ),
             child: Text(downloadLabel, style: const TextStyle(fontSize: 12)),
           );
+  }
+}
+
+/// **失败分型的人话**（null ＝ 这一条没有分型可亮）。
+///
+/// ⚠️ **分型与原话是两句话** —— 分型告诉用户「该干什么」（腾盘？换网？
+/// 换源？），原话是 neuron's 自己的措辞 ⇒ ⇒ 合成一句 ⇒ 用户不知道自己
+/// 该干什么 ⇒ ⇒ 失败长得像谜语。
+String? _failureLabel(AppLocalizations l10n, NeuronPullJob? job) {
+  if (job == null) return null;
+  final s = neuronFailureKindLabel(l10n, job.failureKind);
+  return s.isEmpty ? null : s;
+}
+
+/// **源选择对话框** —— 候选源由 **neuron 的源清单面**给。
+///
+/// ⚠️ **客户端不许自己试哪个源通** ⇒ ⇒ 这一格只**转述** neuron 的判读
+/// （`reachable`）⇒ ⇒ 用户看到的「这一源取不到」是服务端说的。
+class _SourcePickerDialog extends ConsumerStatefulWidget {
+  final NeuronCatalogEntry entry;
+
+  const _SourcePickerDialog({required this.entry});
+
+  @override
+  ConsumerState<_SourcePickerDialog> createState() =>
+      _SourcePickerDialogState();
+}
+
+class _SourcePickerDialogState extends ConsumerState<_SourcePickerDialog> {
+  List<NeuronModelSource>? _sources;
+  String? _error;
+  String _picked = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final list =
+          await ref.read(neuronPullProvider.notifier).sourcesFor(widget.entry);
+      if (!mounted) return;
+      setState(() => _sources = list);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l10n.neuronDownloadPickSource),
+      content: SizedBox(
+        width: 320,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_error != null)
+                Text(
+                  _error!,
+                  style: TextStyle(fontSize: 11, color: AppColors.error),
+                ),
+              // ⚠️ **RadioGroup**（不是已废弃的 `groupValue`／`onChanged`）。
+              RadioGroup<String>(
+                groupValue: _picked,
+                onChanged: (v) => setState(() => _picked = v ?? ''),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // ⚠️ **自动** ＝ 让 **neuron** 按优先级回退（客户端不排源）。
+                    RadioListTile<String>(
+                      value: '',
+                      title: Text(l10n.neuronDownloadSourceAuto),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    for (final s in (_sources ?? const <NeuronModelSource>[]))
+                      RadioListTile<String>(
+                        value: s.sourceId,
+                        title: Text(s.sourceId),
+                        subtitle: Text(
+                          s.reachable
+                              ? s.repo
+                              : '${s.repo} · ${l10n.neuronDownloadSourceUnreachable}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_picked),
+          child: Text(l10n.providersDownloadAction),
+        ),
+      ],
+    );
   }
 }
 

@@ -2975,6 +2975,51 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providersDownloadLegacyHint => '老一代模型：不再推荐，仍可下载。';
 
   @override
+  String get neuronFailureInsufficientDiskSpace => '磁盘空间不足';
+
+  @override
+  String get neuronFailureNetwork => '网络失败';
+
+  @override
+  String get neuronFailureVerification => '校验失败（sha256 对不上）';
+
+  @override
+  String get neuronFailureSourceUnavailable => '下载源不可用';
+
+  @override
+  String get neuronFailureOther => '其他失败';
+
+  @override
+  String get neuronRemovalDeleted => '已删除';
+
+  @override
+  String get neuronRemovalNotInstalled => '本来就没装（幂等成功）';
+
+  @override
+  String get neuronRemovalPartial => '只删了一部分';
+
+  @override
+  String get neuronDownloadPickSource => '选择下载源';
+
+  @override
+  String get neuronDownloadSourceAuto => '自动（按优先级回退）';
+
+  @override
+  String get neuronDownloadSourceUnreachable => '这一源此刻取不到';
+
+  @override
+  String get neuronUnavailableTitle => '此刻下不了 / 用不了的模型（neuron 给了原因）';
+
+  @override
+  String get neuronUnavailableUnsupported => 'neuron 明确不支持';
+
+  @override
+  String get neuronUnavailableRuntimeOnly => '支持，但没有一键下载的办法';
+
+  @override
+  String get neuronUnavailableUnknown => 'neuron 没给原因';
+
+  @override
   String clientToolsImageGenerated(int count, String size) {
     return '已生成 $count 张图片（$size），已展示给用户。';
   }

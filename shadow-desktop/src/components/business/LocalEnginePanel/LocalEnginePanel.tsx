@@ -2,11 +2,20 @@ import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Badge, Dialog, DialogContent, DialogHeader, DialogTitle, EmptyState, Loading } from '../../ui';
 import {
-  Cpu, CheckCircle, XCircle, Download, Brain, Mic, Ear,
+  CheckCircle, XCircle, Download,
   Trash, Package, RefreshCw, X, Loader2, AlertCircle, Ban, KeyRound
 } from 'lucide-react';
 import { encephalonClient } from '../../../lib/encephalonClient';
 import { ModelInputModalities } from '../ModelInputModalities';
+// ⚠️ **能力档从 neuron 派生** —— 不许客户端写死一份档表（会藏掉 neuron's
+//    另外五档：decision / ocr / imagegen / vad / music）。
+import { modelCapabilityTabs } from '../../models/modelCapabilityTabs';
+import type { ModelCapabilityTab } from '../../models/modelCapabilityTabs';
+import {
+  NEURON_FALLBACK_CAPABILITY,
+  neuronCapabilityWords,
+  neuronRemovalOutcomeLabel,
+} from '../../../lib/neuronModelSurface';
 // ⚠️ **百分比只有一把尺** —— 与模型页表格／模型卡共用同一份口径。
 import { pullPercent } from '../../../lib/pullPercent';
 
@@ -18,7 +27,8 @@ import { pullPercent } from '../../../lib/pullPercent';
 // `connection.baseUrl`）⇒ ⇒ 这一页必须跟着改 ⇒ ⇒ 模块级常量在 import
 // 时就定死了 ⇒ ⇒ 改完设置，这一页还在打老地址。
 
-type ModelType = 'llm' | 'tts' | 'asr' | 'rerank' | 'embedding' | 'vision';
+// ⚠️ **档名不再是一份写死的联合类型** —— 档表由 **neuron 的支持面**派生。
+type ModelType = string;
 
 interface SourceRef {
   id: string;
@@ -74,37 +84,24 @@ interface ModelDownloadTask {
   model_id?: string;
 }
 
-const MODEL_TYPE_TABS: { key: ModelType; label: string; icon: React.ReactNode }[] = [
-  { key: 'llm', label: 'LLM', icon: <Brain size={16} /> },
-  { key: 'tts', label: 'TTS', icon: <Mic size={16} /> },
-  { key: 'asr', label: 'ASR', icon: <Ear size={16} /> },
-  { key: 'rerank', label: 'Rerank', icon: <RefreshCw size={16} /> },
-  { key: 'embedding', label: 'Embedding', icon: <Package size={16} /> },
-  { key: 'vision', label: 'Vision', icon: <Cpu size={16} /> },
-];
+// ⚠️ **档表不再写死** —— 由 **neuron 的支持面**派生（见 `loadTabs`）。
 
-/**
- * `/v1/models/pull` 应提交的 id —— **只剥引擎前缀，保留命名空间**。
- *
- * catalog 行 id 是 `<engine>/<ns>/<name>`（如 `llm/Qwen/Qwen3-0.6B`），
- * neuron 落盘时把引擎前缀**拼回去**（落盘 id ＝ `engine/` ＋ 提交的 id；
- * 真机证据：`vision/detr-resnet50` 行由裸名 pull 点亮）⇒ 提交
- * `Qwen/Qwen3-0.6B` 才落成 `llm/Qwen/Qwen3-0.6B` 点亮原行。
- * ⚠️ 旧 `pop()` 把命名空间也剥掉 ⇒ 落成 `llm/Qwen3-0.6B` ⇒ registry
- * 连不上 catalog 行 ⇒ 下成功却以「额外行」浮现、原行永远「未下载」
- * （盘上 `llm/qwen3-0.6b` 小写旧痕即此形状）。两段式 id 与旧行为一致。
- */
-export function pullIdFor(row: { id: string; engine: string }): string {
-  const prefix = `${row.engine}/`;
-  return row.id.startsWith(prefix) ? row.id.slice(prefix.length) : row.id;
-}
+// ⚠️ **id 口径搬进 lib**（2026-12-18「客户端只消费 neuron 模型面」那一刀）
+// —— 两个面板共用**同一把尺** ⇒ ⇒ 一处修了一处忘的事不许再发生。
+// 这里**重导出**是为了不打断既有测试的 import 路径。
+import { pullIdFor } from '../../../lib/neuronModelId';
+export { pullIdFor };
 
 export function LocalEnginePanel() {
   const { t } = useTranslation();
   const [models, setModels] = useState<EngineModel[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeType, setActiveType] = useState<ModelType>('llm');
+  const [activeType, setActiveType] = useState<ModelType>('');
+  // ⚠️ **能力档表由 neuron 派生** —— 见 `loadTabs`。
+  const [tabs, setTabs] = useState<ModelCapabilityTab[]>([]);
+  // ⚠️ **删除回执**（neuron 报的三态）。
+  const [notice, setNotice] = useState<string | null>(null);
   // Keyed by `job_id` (server-authoritative id, not model id, so
   // concurrent downloads of the same model don't collide).
   const [jobs, setJobs] = useState<Record<string, ModelDownloadTask>>({});
@@ -141,27 +138,42 @@ export function LocalEnginePanel() {
 
   useEffect(() => { load(); }, [load]);
 
+  // ⚠️ **能力档从 neuron's 支持面派生** —— 客户端写死六档 ⇒ ⇒ ocr /
+  //    decision / imagegen / vad / music 五档被客户端藏起来了。
+  const loadTabs = useCallback(async () => {
+    try {
+      const supported = await encephalonClient.neuron.supported();
+      const words = neuronCapabilityWords(supported);
+      const next = modelCapabilityTabs(
+        words.length > 0 ? words : [NEURON_FALLBACK_CAPABILITY],
+      );
+      setTabs(next);
+      setActiveType((cur) =>
+        next.some((tab) => tab.key === cur) ? cur : (next[0]?.key ?? ''),
+      );
+    } catch (e) {
+      // ⚠️ 读不到 ⇒ ⇒ 兜底一档（不画客户端自造的清单）。
+      const fallback = modelCapabilityTabs([NEURON_FALLBACK_CAPABILITY]);
+      setTabs(fallback);
+      setActiveType((cur) => (cur ? cur : fallback[0].key));
+    }
+  }, []);
+
+  useEffect(() => { void loadTabs(); }, [loadTabs]);
+
   const handleRelease = async (modelId: string, engine: string) => {
     try {
-      // `model.id` is `<engine>/<id>` (e.g. `llm/gemma-4-e4b-it`).
-      // The neuron route is `DELETE /v1/models/{engine}/{id}` — strip
-      // the leading `<engine>/` so the URL is `…/llm/gemma-4-e4b-it`,
-      // not `…/llm/llm/gemma-4-e4b-it` (which 400s with a
-      // "model not found" because the second `llm` is treated as
-      // part of the id and fails `validate_model_id`).
+      // ⚠️ **删除走 neuron's 删除面**（`POST /v1/models/delete`）—— 客户端
+      //    **不许**自己删盘上的文件 ⇒ ⇒ 也不许用老 registry 面（那一面只
+      //    **注销**，**不删文件**）。
       const bareId = modelId.startsWith(`${engine}/`)
         ? modelId.slice(engine.length + 1)
         : modelId;
-      const BRAIN_BASE = encephalonClient.getBaseUrl();
-      const r = await fetch(
-        `${BRAIN_BASE}/v1/models/${engine}/${encodeURIComponent(bareId)}`,
-        {
-          method: 'DELETE',
-          // ⚠️ 删模型是**写操作** ⇒ ⇒ 落写门（admin）⇒ ⇒ 必须带 admin token。
-          headers: await encephalonClient.readHeaders(),
-        },
-      );
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const report = await encephalonClient.neuron.deleteModel({
+        id: bareId,
+        engine,
+      });
+      setNotice(neuronRemovalOutcomeLabel(report.outcome, t));
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -285,7 +297,7 @@ export function LocalEnginePanel() {
     <div className="flex flex-col gap-4">
       {/* Model type tabs */}
       <div className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1">
-        {MODEL_TYPE_TABS.map(tab => (
+        {tabs.map(tab => (
           <button
             key={tab.key}
             className={`flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors ${
@@ -309,6 +321,13 @@ export function LocalEnginePanel() {
       </div>
 
       {/* Error display */}
+      {/* ⚠️ **删除回执**（neuron 的三态）—— 说真话，不画成「删掉了」。 */}
+      {notice && (
+        <div className="rounded-md border border-border bg-muted p-3 text-sm text-foreground">
+          {notice}
+        </div>
+      )}
+
       {error && (
         <div className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500">
           {error}

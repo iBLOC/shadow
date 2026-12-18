@@ -10,7 +10,7 @@ import { LobeModelMatrixCard } from '../components/business/LobeModelMatrixCard'
 import type { ProviderTypeOption } from '../components/business/ProviderForm/types';
 import {
   Plus, Trash2, Cpu, TestTube, CheckCircle, XCircle,
-  ChevronDown, ChevronRight, Download, Brain, Mic, Ear,
+  ChevronDown, ChevronRight, Download,
   Trash, Package, RefreshCw, X, Loader2, AlertCircle, Ban, KeyRound
 } from 'lucide-react';
 import type { ModelProvider } from '../components/business/AddProviderModal/types';
@@ -19,7 +19,18 @@ import {
   neuronCatalogOnDisk,
   encephalonClient,
 } from '../lib/encephalonClient';
+import type { NeuronModelSource } from '../lib/encephalonClient';
 import { adminHeaders } from '../lib/adminToken';
+// ⚠️ **能力档从 neuron 派生** —— 不许客户端写死一份档表。
+import { modelCapabilityTabs } from '../components/models/modelCapabilityTabs';
+import type { ModelCapabilityTab } from '../components/models/modelCapabilityTabs';
+import {
+  NEURON_FALLBACK_CAPABILITY,
+  neuronCapabilityWords,
+  neuronRemovalOutcomeLabel,
+} from '../lib/neuronModelSurface';
+// ⚠️ **id 口径与本机引擎面板同源** —— 只剥引擎前缀，保留命名空间。
+import { pullIdFor } from '../lib/neuronModelId';
 // ⚠️ **百分比只有一把尺** —— 与模型卡／本机引擎面板共用同一份口径。
 import { pullPercent } from '../lib/pullPercent';
 
@@ -123,7 +134,12 @@ const DEFAULT_API_BASE: Record<string, string> = {
 };
 
 // Model type definitions
-type ModelType = 'llm' | 'tts' | 'asr' | 'rerank' | 'embedding' | 'vision';
+// ⚠️ **档名不再是一份写死的联合类型** —— 2026-12-18「客户端只消费 neuron
+// 模型面」那一刀：neuron's `EngineType` 有 **11 档**（llm / tts / asr /
+// rerank / embedding / vision / decision / ocr / imagegen / vad / music）⇒ ⇒
+// 客户端写死六档 ⇒ ⇒ **另外五档被客户端藏起来了** ⇒ ⇒ 档名一律用
+// `string`，实际档表由 **neuron 的支持面**派生（见 `modelCapabilityTabs`）。
+type ModelType = string;
 
 interface SourceRef {
   id: string;
@@ -181,14 +197,9 @@ interface ModelDownloadTask {
   model_id?: string;
 }
 
-const MODEL_TYPE_TABS: { key: ModelType; label: string; icon: React.ReactNode }[] = [
-  { key: 'llm', label: 'LLM', icon: <Brain size={16} /> },
-  { key: 'tts', label: 'TTS', icon: <Mic size={16} /> },
-  { key: 'asr', label: 'ASR', icon: <Ear size={16} /> },
-  { key: 'rerank', label: 'Rerank', icon: <RefreshCw size={16} /> },
-  { key: 'embedding', label: 'Embedding', icon: <Package size={16} /> },
-  { key: 'vision', label: 'Vision', icon: <Cpu size={16} /> },
-];
+// ⚠️ **档表不再写死** —— 那一段由 **neuron 的支持面**派生（
+//    `modelCapabilityTabs` ＋ `neuronCapabilityWords`）⇒ ⇒ 客户端**没有
+//    第二份模型清单**，也**不会藏掉 neuron's 任何一档**。
 
 export function ModelsPage() {
   const { t } = useTranslation();
@@ -513,7 +524,11 @@ function LocalEngineTab() {
   const [models, setModels] = useState<EngineModel[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeType, setActiveType] = useState<ModelType>('llm');
+  const [activeType, setActiveType] = useState<ModelType>('');
+  // ⚠️ **能力档表由 neuron 派生** —— 见 `loadTabs`。
+  const [tabs, setTabs] = useState<ModelCapabilityTab[]>([]);
+  // ⚠️ **删除回执**（neuron 报的三态）—— 「本来就没装」是幂等成功。
+  const [notice, setNotice] = useState<string | null>(null);
   // Keyed by `job_id` (server-authoritative id, not model id, so
   // concurrent downloads of the same model don't collide).
   const [jobs, setJobs] = useState<Record<string, ModelDownloadTask>>({});
@@ -550,27 +565,48 @@ function LocalEngineTab() {
 
   useEffect(() => { load(); }, [load]);
 
+  // ⚠️ **能力档从 neuron's 支持面派生** —— 2026-12-18「客户端只消费 neuron
+  // 模型面」那一刀：客户端写死六档 ⇒ ⇒ **ocr / decision / imagegen / vad /
+  // music 五档被客户端藏起来了** ⇒ ⇒ 用户根本看不见那些模型存在。
+  // ⇒ ⇒ 现在档表由 **neuron 说**（支持面 ＋ 可得面），客户端只补图标。
+  const loadTabs = useCallback(async () => {
+    try {
+      const supported = await encephalonClient.neuron.supported();
+      const words = neuronCapabilityWords(supported);
+      const next = modelCapabilityTabs(
+        words.length > 0 ? words : [NEURON_FALLBACK_CAPABILITY],
+      );
+      setTabs(next);
+      setActiveType((cur) =>
+        next.some((tab) => tab.key === cur) ? cur : (next[0]?.key ?? ''),
+      );
+    } catch (e) {
+      // ⚠️ **读不到支持面 ⇒ ⇒ 兜底一档**（不是画一份客户端自造的清单 ——
+      //    那正是本刀要拆的东西）⇒ ⇒ 页面不至于整个空掉。
+      const fallback = modelCapabilityTabs([NEURON_FALLBACK_CAPABILITY]);
+      setTabs(fallback);
+      setActiveType((cur) => (cur ? cur : fallback[0].key));
+    }
+  }, []);
+
+  useEffect(() => { void loadTabs(); }, [loadTabs]);
+
   const handleRelease = async (modelId: string, engine: string) => {
     try {
-      // `model.id` is `<engine>/<id>` (e.g. `llm/gemma-4-e4b-it`).
-      // The neuron route is `DELETE /v1/models/{engine}/{id}` — strip
-      // the leading `<engine>/` so the URL is `…/llm/gemma-4-e4b-it`,
-      // not `…/llm/llm/gemma-4-e4b-it` (which 400s with a
-      // "model not found" because the second `llm` is treated as
-      // part of the id and fails `validate_model_id`).
+      // ⚠️ **删除走 neuron's 删除面**（`POST /v1/models/delete`）—— 2026-12-18
+      // 那一刀：客户端**不许**自己删盘上的文件 ⇒ ⇒ 也不许用老 registry 面
+      // （`DELETE /v1/models/{engine}/{id}` —— 那一面只**注销**，**不删文件**
+      // ⇒ ⇒ 用户以为删了，其实权重还占着盘）。
+      // `id` ＝ 去掉 engine 前缀的裸名（与 pull 同一口径）。
       const bareId = modelId.startsWith(`${engine}/`)
         ? modelId.slice(engine.length + 1)
         : modelId;
-      const BRAIN_BASE = encephalonClient.getBaseUrl();
-      const r = await fetch(
-        `${BRAIN_BASE}/v1/models/${engine}/${encodeURIComponent(bareId)}`,
-        {
-          method: 'DELETE',
-          // ⚠️ 删模型是**写操作** ⇒ ⇒ 落写门（admin）⇒ ⇒ 必须带 admin token。
-          headers: await encephalonClient.readHeaders(),
-        },
-      );
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const report = await encephalonClient.neuron.deleteModel({
+        id: bareId,
+        engine,
+      });
+      // ⚠️ **回执三态** —— `not_installed` ＝ 幂等成功（不是失败）。
+      setNotice(neuronRemovalOutcomeLabel(report.outcome, t));
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -723,9 +759,9 @@ function LocalEngineTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Model type tabs */}
+      {/* Model type tabs —— ⚠️ **由 neuron 派生**（不藏档） */}
       <div className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1">
-        {MODEL_TYPE_TABS.map(tab => (
+        {tabs.map(tab => (
           <button
             key={tab.key}
             className={`flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors ${
@@ -747,6 +783,13 @@ function LocalEngineTab() {
           <RefreshCw size={16} />
         </Button>
       </div>
+
+      {/* ⚠️ **删除回执**（neuron 的三态）—— 说真话，不画成「删掉了」。 */}
+      {notice && (
+        <div className="rounded-md border border-border bg-muted p-3 text-sm text-foreground">
+          {notice}
+        </div>
+      )}
 
       {/* Error display */}
       {error && (
@@ -847,7 +890,12 @@ function LocalEngineTab() {
                   ...(await encephalonClient.readHeaders()),
                 },
                 body: JSON.stringify({
-                  id: target.id.split('/').pop() || target.id,
+                  // ⚠️ **id 口径用同一把尺**（`pullIdFor`）—— 只剥引擎前缀、
+                  //    **保留命名空间** ⇒ ⇒ 落点与目录面那一行对得上 ⇒ ⇒
+                  //    「下成功」就真的把那一行点亮（旧的 `split('/').pop()`
+                  //    会把命名空间也剥掉 ⇒ ⇒ 落成另一个目录 ⇒ ⇒ 原行永远
+                  //    显示「未下载」）。
+                  id: pullIdFor(target),
                   engine: target.engine,
                   reference,
                   source,
@@ -1176,6 +1224,36 @@ function DownloadModelDialog({ model, onClose, onSubmit }: {
   const { t } = useTranslation();
   const availableSources = model.sources ?? [];
 
+  // ⚠️ **可达性由 neuron's 源清单面给**（`GET /v1/models/sources`）—— 客户端
+  //    **不许自己试哪个源通**（自己试 ⇒ ⇒ 两端一个通一个不通 ⇒ ⇒ 用户
+  //    看到的「下不下来」取决于客户端的实现细节）⇒ ⇒ 这一格只**转述**。
+  const [liveSources, setLiveSources] = useState<Record<string, NeuronModelSource> | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const list = await encephalonClient.neuron.sources(
+          model.id.startsWith(`${model.engine}/`)
+            ? model.id.slice(model.engine.length + 1)
+            : model.id,
+          model.engine,
+        );
+        if (cancelled) return;
+        setLiveSources(
+          Object.fromEntries(list.map((s) => [s.source_id, s])) as Record<
+            string,
+            NeuronModelSource
+          >,
+        );
+      } catch {
+        // ⚠️ 取不到 ⇒ ⇒ **不显示**那一格（不编一个「可达」出来）。
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [model.engine, model.id]);
+
   const [selectedSource, setSelectedSource] = useState(() => {
     if (model.default_repo) {
       const match = availableSources.find(s => s.reference === model.default_repo);
@@ -1233,6 +1311,13 @@ function DownloadModelDialog({ model, onClose, onSubmit }: {
                     <div className="text-sm font-medium text-foreground">{sourceName(s.id)}</div>
                     <div className="font-mono text-xs text-muted-foreground truncate">{s.reference}</div>
                   </div>
+                  {/* ⚠️ **可达性照着 neuron 说**（它触网取过摘要）—— 不许
+                      客户端自己猜。 */}
+                  {liveSources?.[s.id] && !liveSources[s.id].reachable && (
+                    <span className="text-xs text-destructive">
+                      {t('neuronCatalog.sourceUnreachable')}
+                    </span>
+                  )}
                   {s.reference === model.default_repo && (
                     <span className="text-xs text-muted-foreground">({t('models.default')})</span>
                   )}

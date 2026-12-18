@@ -1700,6 +1700,21 @@
     }
   },
   "providersDownloadLegacyHint": "Older-generation models: no longer recommended, still downloadable.",
+  "neuronFailureInsufficientDiskSpace": "Not enough disk space",
+  "neuronFailureNetwork": "Network failure",
+  "neuronFailureVerification": "Verification failed (sha256 mismatch)",
+  "neuronFailureSourceUnavailable": "Download source unavailable",
+  "neuronFailureOther": "Other failure",
+  "neuronRemovalDeleted": "Removed",
+  "neuronRemovalNotInstalled": "Was not installed (idempotent success)",
+  "neuronRemovalPartial": "Only partially removed",
+  "neuronDownloadPickSource": "Pick a download source",
+  "neuronDownloadSourceAuto": "Automatic (fall back by priority)",
+  "neuronDownloadSourceUnreachable": "This source is unreachable right now",
+  "neuronUnavailableTitle": "Models that cannot be downloaded / used right now (neuron says why)",
+  "neuronUnavailableUnsupported": "Explicitly unsupported by neuron",
+  "neuronUnavailableRuntimeOnly": "Supported, but there is no one-click download",
+  "neuronUnavailableUnknown": "neuron gave no reason",
   "clientToolsImageGenerated": "Generated {count} image(s) ({size}) and showed them to the user.",
   "@clientToolsImageGenerated": {
     "placeholders": {

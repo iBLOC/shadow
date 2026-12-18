@@ -34,6 +34,14 @@ class NeuronPullState {
   /// neuron 目录（null ＝ 还在拉）。
   final List<NeuronCatalogEntry>? catalog;
 
+  /// ⚠️ **支持面**（neuron `GET /v1/models/supported`）—— 引擎当前真能跑
+  /// 的模型，**含「支持但没有一键下载的办法」与「明确不支持」那两族**。
+  ///
+  /// ⚠️ **为什么目录面不够** —— 目录面（`/v1/models`）只收**可下载**的
+  /// 条目 ⇒ ⇒ OCR 那一族（runtime-only）压根不在里面 ⇒ ⇒ 客户端**看不见**
+  /// 它们 ⇒ ⇒ 用户以为「这产品没有 OCR」⇒ ⇒ 这一族必须从**支持面**来。
+  final List<NeuronSupportedEntry>? supported;
+
   /// **读不到目录**的原因（界面说真话，不画成「没有模型」）。
   final String? error;
 
@@ -52,6 +60,7 @@ class NeuronPullState {
 
   const NeuronPullState({
     this.catalog,
+    this.supported,
     this.error,
     this.jobs = const {},
     this.starting = const {},
@@ -64,6 +73,7 @@ class NeuronPullState {
   /// [clearNotice]／[NeuronPullNotifier.load] 开头那份**整字段重建**。
   NeuronPullState copyWith({
     List<NeuronCatalogEntry>? catalog,
+    List<NeuronSupportedEntry>? supported,
     String? error,
     Map<String, NeuronPullJob>? jobs,
     Set<String>? starting,
@@ -72,6 +82,7 @@ class NeuronPullState {
   }) {
     return NeuronPullState(
       catalog: catalog ?? this.catalog,
+      supported: supported ?? this.supported,
       error: error ?? this.error,
       jobs: jobs ?? this.jobs,
       starting: starting ?? this.starting,
@@ -133,6 +144,7 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
     // 重建；notice 不动 —— 它可能还没被界面弹出去）。
     state = NeuronPullState(
       catalog: state.catalog,
+      supported: state.supported,
       jobs: state.jobs,
       starting: state.starting,
       deleting: state.deleting,
@@ -151,10 +163,33 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
       _syncPolling();
       // ⚠️ **下载在跑 ⇒ ⇒ 前台服务保活**（见 [_syncBackgroundService]）。
       _syncBackgroundService();
+      // ⚠️⚠️ **支持面**另读 —— **不挡列表**。
+      //
+      // ❶ 「支持但没有一键下载的办法」与「明确不支持」那两族**不在目录面
+      //    里** ⇒ ⇒ 不读这一面 ⇒ ⇒ 用户看不见它们（用户以为「这产品没有
+      //    OCR」）⇒ ⇒ 那一族必须露。
+      // ❷ 但这一读**不许拖住列表** —— 老大脑没有这一面（404）／它慢 ⇒ ⇒
+      //    目录那一面**先出**，那一族**后到** ⇒ ⇒ 「整个下载页卡在转圈」
+      //    比「那一族晚到几秒」糟得多。
+      unawaited(_loadSupported());
     } catch (e) {
       // ⚠️ **读不到 ≠ 没有** —— 原因必须留给界面说真话。
       if (!mounted) return;
       state = state.copyWith(error: e.toString());
+    }
+  }
+
+  /// **读支持面**（neuron `GET /v1/models/supported`）—— **不挡列表**。
+  ///
+  /// ⚠️ 读不到 ⇒ ⇒ **只丢那一族**（目录照常）⇒ ⇒ 老大脑（没有这一面）
+  /// 也能用这一页 ⇒ ⇒ 失败长得像「没有模型」比「下载页打不开」更糟。
+  Future<void> _loadSupported() async {
+    try {
+      final supported = await _client.neuronSupported();
+      if (!mounted) return;
+      state = state.copyWith(supported: supported);
+    } catch (e) {
+      _log.warning('读 neuron 支持面失败（那一族不露，目录照常）：$e');
     }
   }
 
@@ -314,6 +349,7 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
     if (state.notice != null) {
       state = NeuronPullState(
         catalog: state.catalog,
+        supported: state.supported,
         error: state.error,
         jobs: state.jobs,
         starting: state.starting,
@@ -322,15 +358,23 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
     }
   }
 
-  /// 删除一枚已下载模型：DELETE（真删盘上目录）→ 刷目录。
+  /// **删除一枚已下载模型** —— 走 **neuron's 删除面**
+  /// （`POST /v1/models/delete`）⇒ ⇒ **neuron 执行删除**（客户端**不许**
+  /// 自己删盘上的文件）⇒ ⇒ 回执三态由界面分型透出。
   ///
+  /// ⚠️ **回执三态** —— `deleted`（删掉了）／`not_installed`（本来就没装
+  /// ＝ **幂等成功**）／`partial`（删了一部分 ＝ 失败）。
   /// ⚠️ **失败抛给调用方** —— 确认对话框与 SnackBar 是界面那一格的事
   /// （页面与抽屉各自说真话）；这里的 `deleting` 闩只防双击。
-  Future<void> delete(NeuronCatalogEntry entry) async {
+  Future<NeuronRemovalReport> delete(NeuronCatalogEntry entry) async {
     state = state.copyWith(deleting: {...state.deleting, entry.id});
     try {
-      await _client.neuronDeleteModel(engine: entry.engine, id: entry.modelId);
+      final report = await _client.neuronDeleteModel(
+        engine: entry.engine,
+        id: entry.modelId,
+      );
       await load();
+      return report;
     } finally {
       if (mounted) {
         state = state.copyWith(
@@ -341,8 +385,12 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
   }
 
   /// 发起下载：reference 用条目的 default_repo，id 用去前缀的 modelId。
-  /// 失败**抛给调用方**（SnackBar 由界面弹）。
-  Future<void> download(NeuronCatalogEntry entry) async {
+  ///
+  /// ⚠️ **[source] ＝ 点名一个源**（`modelscope` / `hf-mirror` /
+  /// `huggingface`）—— 空 ⇒ ⇒ 让 **neuron 按优先级回退**（客户端**不许
+  /// 自己排源、不许自己试哪个通** ⇒ ⇒ 那是 neuron 的事）。
+  /// ⚠️ 失败**抛给调用方**（SnackBar 由界面弹）。
+  Future<void> download(NeuronCatalogEntry entry, {String? source}) async {
     final reference = entry.defaultRepo;
     if (reference == null || reference.isEmpty) return;
     final key = entry.id;
@@ -352,6 +400,7 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
         reference: reference,
         engine: entry.engine,
         id: entry.modelId,
+        source: source,
       );
       if (!mounted) return;
       state = state.copyWith(
@@ -375,6 +424,14 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
       }
     }
   }
+
+  /// **某一枚模型的候选源**（neuron 的源清单面）—— 按优先级排 ＝
+  /// 服务端回退的次序。
+  ///
+  /// ⚠️ **这一面要触网**（摘要住在源那边）⇒ ⇒ 慢一点是正常的 ⇒ ⇒ 界面
+  /// 该转圈，不该报错。
+  Future<List<NeuronModelSource>> sourcesFor(NeuronCatalogEntry entry) =>
+      _client.neuronModelSources(entry.modelId, engine: entry.engine);
 
   /// 取消一个任务。失败抛给调用方（界面弹 SnackBar）。
   Future<void> cancel(String jobId) async {

@@ -6,12 +6,15 @@ import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/models/neuron_download_sheet.dart';
 
-/// 「本地模型删除」的行为级见证（2026-12-03「只有下载没有删除」那一刀）。
+/// 「本地模型删除」的行为级见证（2026-12-03「只有下载没有删除」那一刀；
+/// 2026-12-18「客户端只消费 neuron 模型面」那一刀把端点换成**删除面**）。
 ///
-/// 服务端 neuron `DELETE /v1/models/{engine}/{id}` 是 `remove_dir_all`
-/// **真删盘上目录**（桌面端同款端点已在用）⇒ ⇒ 本刀把**移动端入口**
-/// 接上：已下载条目有删除 → 确认对话框 → DELETE 用 **engine ＋ 去前缀
-/// id** → 刷目录；失败要说真话。
+/// ⚠️ **删除由 neuron 执行**（`POST /v1/models/delete`）—— 客户端**不碰**
+/// 盘上的文件 ⇒ ⇒ 老 registry 面（`DELETE /v1/models/{engine}/{id}`）
+/// **只注销、不删文件** ⇒ ⇒ 用它等于「告诉用户删了、其实权重还占着盘」。
+///
+/// ⇒ ⇒ 本判据钉的是：已下载条目有删除入口 → 确认对话框 → **删除面**用
+/// **engine ＋ 去前缀 id** → 刷目录；失败要说真话。
 
 NeuronCatalogEntry _entry({
   String id = 'asr/sensevoice-small',
@@ -45,7 +48,11 @@ class _FakeDeleteClient extends EncephalonClient {
   Future<List<NeuronPullJob>> neuronPullJobs() async => const [];
 
   @override
-  Future<void> neuronDeleteModel({
+  Future<List<NeuronSupportedEntry>> neuronSupported() async =>
+      const <NeuronSupportedEntry>[];
+
+  @override
+  Future<NeuronRemovalReport> neuronDeleteModel({
     required String engine,
     required String id,
   }) async {
@@ -60,6 +67,8 @@ class _FakeDeleteClient extends EncephalonClient {
         else
           _entry(id: e.id, engine: e.engine, available: false),
     ];
+    // ⚠️ **回执三态** —— `deleted`（删掉了）。
+    return const NeuronRemovalReport(outcome: 'deleted', deleted: true);
   }
 }
 
