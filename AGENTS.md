@@ -1,3 +1,51 @@
+**Updated**: 2026-12-18 (㲢 **「两端客户端不再自带静态模型表 —— 而这一刀真正的收获:**「**『清单归谁管』不是文档约定，是**形状** ⇒ ⇒ 客户端自带一份静态表、自己排源、自己删文件，功能上**都能跑** ⇒ ⇒ 只有源码形状能说清『谁在干这件事』**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-18 | authority=measured | scope=project | source=事项简报逐字「目录与下载的来源统一到 neuron，客户端不再用本地静态表。」| 改动=**桌面端**〔**删** `shadow-desktop/src/lib/modelDownloadService.ts`（静态表 ＋ 浏览器下载器 ＋ IndexedDB 删除器）｜**新** `src/lib/neuronModelSurface.ts`／`src/lib/neuronAsrRegister.ts`／`src/lib/neuronModelId.ts`／`src/components/models/modelCapabilityTabs.tsx`｜改 `src/lib/encephalonClient.ts`（neuron 五面 ＋ 删除面 ＋ 失败分型 ＋ 源回退回报）｜改 `src/stores/modelDownloadStore.ts`｜改 `src/pages/ModelDownloadPage.tsx`／`src/pages/ModelsPage.tsx`／`src/components/business/LocalEnginePanel/LocalEnginePanel.tsx`／`src/components/models/NeuronCatalogCard.tsx`｜改 `src/i18n/zh-CN.json` ＋ `src/i18n/en-US.json`〕｜**移动端**〔改 `lib/services/encephalon/encephalon_client.dart`（支持面／可得面／源清单面／删除契约面／删除面 ＋ 失败分型）｜**新** `lib/services/models/neuron_model_surface.dart`｜改 `lib/providers/neuron_pull_provider.dart`｜改 `lib/widgets/models/neuron_download_sheet.dart`（源选择对话框 ＋ 失败分型 ＋ 「下不了的那族」）｜改 `lib/widgets/models/neuron_delete_confirm.dart`｜改 `lib/services/models/known_models.dart`（**降级**为「表单出厂默认」）｜改 `lib/l10n/app_zh.arb` ＋ `app_en.arb`（各 15 键）＋ 重生成 `lib/generated/l10n/*`｜改 7 个 widget 测试替身〕｜**父仓**〔**新** `scripts/check-neuron-client-catalog-only.mjs`（12 条判据 ＋ 15 条变异探针 ＋ 掏空探针 ＋ 剥注释探针）｜改 `.github/workflows/ci.yml`（接进 CI 两步）｜**新** `docs/audit-snapshots/2026-12-18-neuron-client-model-surface-host-evidence.md`（宿主侧取证：文件＋行号）〕 —— 未改任何版本号｜未增删客户端侧端点（只是**不再用**老 registry 删除面）｜未删任何闸｜未改任何闸｜未碰 neuron 仓代码（缺口清单交回）｜顺带修 `ModelsPage` 下载 id 的**剥命名空间**缺陷 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **客户端那份静态表整个删掉** —— 桌面端 `src/lib/modelDownloadService.ts` **整个文件不在了**（改前：`AVAILABLE_MODELS` 静态表 :23-74 ＋ **自己取源** :76/:78-80 ＋ **自己下载** :170/:188/:195 ＋ **自己删** IndexedDB :82/:96/:150）⇒ ⇒ 「目录」不再抄一份、「下载」不再在浏览器里下、「删除」不再客户端自己删。
+　❷ **两端都只调接口** —— 清单＝neuron's **支持面**（`GET /v1/models/supported`）／**可得面**（`/available`）／**源清单面**（`/sources`）／**删除契约面**（`/removal`）；下载＝**发起**（`POST /v1/models/pull`）＋ **查进度**（`GET /v1/models/pull`）两段；删除＝**`POST /v1/models/delete`**（回执三态 `deleted`／`not_installed`＝**幂等成功**／`partial`）。
+　❸ **失败分型按 neuron 回报透出** —— 新增**下载专用**分型（桌面 `src/lib/neuronModelSurface.ts` ＋ 移动 `lib/services/models/neuron_model_surface.dart`，与既有通用族 `failure_kind` 区分）：空间不足／网络失败／校验失败／源不可达／其他；**未知分型原词透出**不吞 ⇒ ⇒ 界面按 `failure_kind` 说真话。
+　❹ **能力档由支持面派生** —— 桌面端那份**写死的六档** `MODEL_TYPE_TABS`（改前 `ModelsPage.tsx:184` ＋ `LocalEnginePanel.tsx:77`）没了 ⇒ ⇒ neuron's 另外几档（decision／ocr／imagegen／vad／music）**露得出来**（那五档改前被客户端**藏起来**）。图标表**开放**（未知档走兜底，不许再藏）。
+　❺ **「下不了的那族」按 neuron 给的原因显示** —— 两端都读 `unsupported_reason`／`runtime_only_reason` ⇒ ⇒ 「这个模型下不了」用户看得见**为什么**。⚠️ **本刀不决定 OCR 是否进目录**（E1/E2/E3 仍待用户拍板）⇒ ⇒ 只保证客户端**不再有自己那份静态表**。
+　❻ **移动端那份「出厂默认表」明确降级** —— `known_models.dart` **保留**（neuron 的面**不含** `contextWindow`／`maxOutputTokens` ⇒ ⇒ 整表删掉＝「智能配置」自动填充**整个退化**＝功能损失）⇒ ⇒ 文件头写明「**这不是「模型清单」**」＋ 闸钉死它**不许碰**下载／删除面 ⇒ ⇒ **缺口清单已交回 neuron**。
+　❼ **一道新闸** —— `scripts/check-neuron-client-catalog-only.mjs`：12 条（C1 静态表＝零／C2 不自己下载／C3 不自己算 sha256／C4 不自己判磁盘空间／C5 删除＝neuron 的删除面／C6 清单来源＝neuron 的面／C7 发起＋查进度／C8 失败分型／C9 删除回执三态／C10 能力档不许写死／C11 不可用原因／C12 不自己排源回退）＋ 15 条**逐条变异探针**＋ **掏空探针**（尺子不是恒绿）＋ **剥注释探针**；零 I/O `evaluate()` ⇒ ⇒ 自检喂合成夹具 ⇒ ⇒ 不会恒绿；已接进 `.github/workflows/ci.yml` 两步。
+　❽ **宿主侧取证落文件** —— `docs/audit-snapshots/2026-12-18-neuron-client-model-surface-host-evidence.md`：neuron's 五面／下载／删除／分型／回退／空间判定的**文件＋行号**，大脑把 neuron 的 router 并到**根**（`src/api/mod.rs:482-484`）⇒ ⇒ 客户端 base URL 不用改；客户端侧「自己实现」的老落点与新调用落点逐条对照。
+　❾ **顺带修一个既有缺陷** —— `ModelsPage` 发起下载用的 id 走 `pullIdFor`（**只剥引擎前缀、保留命名空间**）⇒ ⇒ 改前 `split('/').pop()` 会把命名空间也剥掉 ⇒ ⇒ 落成另一个目录 ⇒ ⇒ 原行永远显示「未下载」。
+
+② **⚠ 真撞** ——
+　❶ **手抄的「剥注释」在移动端吞掉了 1777 行真代码** —— 移动端客户端第 1054 行那句行注释里带着一条 `/api/soul/` 路径 ⇒ ⇒ 那个星号斜杠被当成**块注释开头** ⇒ ⇒ 一直到 1777 行之后那句块注释才收尾 ⇒ ⇒ 那一段的判据**全瞎**（假绿）⇒ ⇒ 治法：新闸**用仓内共享那一份**（`scripts/lib/strip-comments.mjs`，**先认行注释**才认块注释）＋ 闸里加一条**剥注释探针**钉住这件事。
+　❷ **正面与负控不能混用同一个函数** —— 第一版闸里「负控」写成了「缺了哪几个 token」⇒ ⇒ **客户端正确地没有自己下载**反而被判红 ⇒ ⇒ 夹具全红 ⇒ ⇒ 治法：拆成 `requireAll`（正面：必须都有）＋ `presentAny`（负控：一个都不许有）。
+　❸ **纯负控在「掏空」时不会红** —— C2 若只有负控 ⇒ ⇒ 掏空探针量到 11 条而不是 12 条 ⇒ ⇒ 这一整条在掏空里形同虚设 ⇒ ⇒ 治法：给 C2 补**正面那一半**（「下载**走的是** neuron's 下载面」）⇒ ⇒ 掏空 ⇒ 12 条全红。
+　❹ **CI 那段 `run:` 少缩进两级 ⇒ ⇒ YAML 解析器把后面 6 道闸读丢了** —— 「已接进 CI」从 131 掉到 125 ⇒ ⇒ 看着像「我的闸没接上」，其实是**解析器**被带偏 ⇒ ⇒ 治法：`run:` 与 `- name:` 的键同级缩进（8 空格）⇒ ⇒ 回到 132 ⇒ ⇒ `check-yaml-valid` 52 个 YAML 文件全过。
+　❺ **`flutter pub get` 把锁文件的国内镜像翻了** —— 没带 `PUB_HOSTED_URL` 跑了一次 ⇒ ⇒ `pubspec.lock` 里 231 处 `pub.flutter-io.cn` 全变成 `pub.dev` ⇒ ⇒ 那一条**不许进仓**（用户口径：取件优先国内镜像）⇒ ⇒ 已按 HEAD 逐字还原。
+　❻ **我先前把老 registry 删除面说错了** —— 初稿写「那一面**只注销、不删文件**」⇒ ⇒ 读 `src/models/registry.rs:242` 才知它**真删目录**（`remove_dir_all`）⇒ ⇒ 真差别是：**成功只回 204 无回执** ＋ **「本来就没装」回 400（不幂等）** ⇒ ⇒ 闸里的那句文案已改准。
+　❼ **主检出的在飞改动与本刀在 l10n 上撞车** —— 在飞那族带 `layoutBrandName`／`layoutBrandSubtitle`，本刀也在两份 arb 上加了 15 键 ⇒ ⇒ 合并后按**原格式＋原行尾（CRLF）**文本插键（不是重排 JSON）⇒ ⇒ 每份 arb 差异 **16/1**（15 新键 ＋ 末行补逗号）⇒ ⇒ 再 `flutter gen-l10n` 重生成 ⇒ ⇒ **两族键共存**（生成物里 `layoutBrandName` ＋ `neuronFailureInsufficientDiskSpace` 同时在）。
+　❽ **判据按「面」落，不按「文件」落** —— 同一族文件放不同文件里 ⇒ ⇒ 变异探针会连带红多条 ⇒ ⇒ 治法：判据写成**逐文件**（哪一格归哪一格）⇒ ⇒ 15 条探针**每条恰好红一条**。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级（新闸）✔** ⇒ ⇒ `node scripts/check-neuron-client-catalog-only.mjs` ⇒ ⇒ **12/12 条判据成立**（EXIT=0）｜`--self-test` ⇒ ⇒ **19/19**（EXIT=0；15 条变异探针 ＋ 掏空 ＋ 剥注释 ＋ 夹具全绿）｜合并提交 `cedcc485` 上复跑**同样 12/12**。
+　❷ **编译级 ✔** ⇒ ⇒ 桌面端 `pnpm exec tsc --noEmit` ⇒ ⇒ EXIT=0。
+　❸ **单测级 ✔（零新增红）** ⇒ ⇒ 桌面端全量 `vitest run` ⇒ ⇒ **5 红 / 259 过 / 10 跳过（274 文件）、20 条红** ⇒ ⇒ 与基线**同 5 文件同 20 条**（`lanDiscoveryRemoved`／`generatedEol`／`settings-persistence`／`ConversationPageTokenStats`／`ConversationPageAgui`）⇒ ⇒ **零新增红**；模型相关 **8 文件 32/32 全过** ｜ 移动端全量 `flutter test` ⇒ ⇒ **2076 过 / 17 跳过 / 0 红（All tests passed!，EXIT=0）**。
+　❹ **闸级 ✔（合并前后同口径）** ⇒ ⇒ `check-neuron-model-download` **15/15**（改前 15/15）＋ 自检 **24/24**（改前 24/24）｜`check-gate-discipline`：**138 道闸 ｜ 已接进 CI 132 ｜ 58 条违规**（改前 137／131／**58**）⇒ ⇒ **+1 道闸、+1 接进 CI、+0 违规**，本刀那道新闸**没有被点名**｜`check-l10n-generated-sync` 五条判据全绿｜`check-i18n-key-completeness` **1376/1376**｜`check-ledger-codepoints` 三个面**零违规**｜`check-ledger-readability` 三个面 **6/6**｜`check-yaml-valid` 52 个 YAML 文件零违规。
+　❺ **既存红（如实记账，不是本刀引入）** ⇒ ⇒ `check-neuron-ownership` EXIT=1 阻断 1 项（N15：`encephalon/src/mobile/mod.rs` 的递进端脑地址是常量字面量）—— **改前同样红、同样一条** ｜ `check-neuron-unified-table` EXIT=2 **判不了**（`cargo --offline` 解析失败：`hipstr 0.8.0` 已 yanked）—— **改前同样判不了**。
+　❻ **合并级 ✔** ⇒ ⇒ 父仓 `master` 合并提交 **`cedcc485`**（双亲：`2efc093f` ＋ `aa0a0286`）；主检出的在飞改动先落保全分支 `wip/inflight-preserve-20261218-c9acee3a`（提交 `897fcd97`）⇒ ⇒ 合并后**原样贴回** ⇒ ⇒ **22 个在飞文件里 17 个与保全分支逐字节相同**，另 5 个（arb ×2 ＋ 生成物 ×3）只差**本刀新增的那 15 键**（见 ②❼）⇒ ⇒ 未跟踪的 19 个路径**一个没动**。
+　❼ **远端读回 ✔** ⇒ ⇒ 推后 `ls-remote` ＋ 全新 clone 双路径读回 sha 与远端 tree 逐字核对（读数见交付报告）｜⚠️ **远端标签一律不推**（`--no-follow-tags`）。
+　❽ **CI 级 ⛔** —— 本机到 github.com 的 push 通道**实测可直连**（代理 `127.0.0.1:7897` 在监听）⇒ ⇒ 本刀**已推上远端**，但**真 CI（Actions）这一轮没跑过** ⇒ ⇒ 「CI 绿」这一格仍是空的。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **真机级读数全空** —— 本刀**没有**安排真机下载／删除 ⇒ ⇒ 真机上的「发起＋查进度」「删除三态」「源选择对话框」**一条都没走过**。
+　❷ **源回退成功路径未测** —— 只测到「客户端把 source 递出去」与「读 source_used／fallback_reason」两头的**形状**；**没测**「第一个源被拒 ⇒ neuron 自动退到第二个 ⇒ 客户端把实际用的源显示出来」这条**成功路径**。
+　❸ **下载中写满卷未测** —— 空间判定在服务端（`space_check`）这一格**没在真机上撞过**（真机写满卷会让下载进行到一半失败 ⇒ ⇒ 客户端把 `insufficient_disk_space` 显示出来）。
+　❹ **「先落临时目录再移动」按两份算未测** —— 那是 neuron 的落位规则，本刀**没改 neuron** ⇒ ⇒ 这一格在 neuron 侧，**未验**。
+　❺ **旧件在盘按两份算未测** —— 同上（neuron 侧落位规则）⇒ ⇒ **未验**。
+　❻ **CLI 兜底腿的摘要校验未测** —— 下载契约面写着 CLI 那条腿也要走计划层／校验摘要（`check-neuron-model-download` N12/N15 那一族）⇒ ⇒ 本刀**没动 CLI 腿** ⇒ ⇒ **未验**。
+　❼ **移动端源选择对话框的交互未走查** —— 本刀把「点下载」改成**先弹源选择**（默认「自动」＝ neuron 回退）⇒ ⇒ 与桌面端既有对话框**同款**（桌面改前就有选源那一格）⇒ ⇒ 但**真机上没人走过这一条路**。
+　❽ **OCR 是否进目录仍待用户拍板**（E1/E2/E3）—— 本刀**只**保证客户端不再有自己那份静态表；「可得面里要不要露出 OCR 那一族」是**neuron 侧目录口径**的问题 ⇒ ⇒ 未决。
+　❾ **`known_models.dart` 的退场条件未到** —— 等 neuron's 面补上 `contextWindow`／`maxOutputTokens` ⇒ ⇒ 这份表就该退化成**纯出厂默认**（甚至退场）⇒ ⇒ **未验**。
+　❿ **真 CI 未跑** —— 见 ③❽。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3CA2（㲢）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数）⇒ ⇒ 父仓水位＝**U+3C9B**（㲛 那一刀）⇒ ⇒ 候选窗＝水位之上的 **8 枚**（官方 `--next` 清单）⇒ ⇒ **逐枚双查（字形 ＋ 码位串）** ⇒ ⇒ 其中 **2 枚已被占** ⇒ ⇒ 其余 **6 枚全双零** ⇒ ⇒ 取**最高**的一枚双零 ＝ **本条占的那枚** ⇒ ⇒ 落笔前 `--verify` 那一枚 ⇒ ⇒ 字形 **0** ／ 码位串 **0** ⇒ ⇒ **CLEAN（真空闲）**（同一遍的负控＝水位那一枚 ⇒ ⇒ 字形命中 **33** ／ 码位串命中 **24** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔）｜⚠️ 取号纪律：候选窗口内**逐枚双查**，取**最高**的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ **字形由码位算出**，不凭手打。
 **Updated**: 2026-12-18 (㲛 **「气泡不该是一个大椭圆 —— 而这一刀真正的收获:**「**『看着怪』多半是**画错**，不是风格 ⇒ ⇒ 而『画错』得在**真机屏幕上**量出来才算数 ⇒ ⇒ 判据要认**几何**，不许认关键词**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-18 | authority=measured | scope=project | source=用户逐字「我觉得截图这样式有点奇怪吧」| 改动=**移动端**〔改 `shadow-mobile/lib/services/openui/openui_widgets.dart`（`buildOpenUiAgentStatusIndicator`：**pill 半径 → 普通圆角** ＋ **名字/正文并排 → 分两行**）｜**新** `shadow-mobile/test/widget/openui_agent_status_shape_test.dart`（**2 条几何判据**）｜**新** `shadow-mobile/integration_test/openui_agent_status_device_test.dart`（**真机几何判据 ＋ 像素证据**）｜改 `shadow-mobile/android/app/build.gradle.kts`（**debug 变体**挂独立 applicationId）｜改 `shadow-mobile/scripts/verify-openui-surface-on-device.ps1`（加 `-ApplicationBinary`／`-Driver`／`-ScreenshotName` 三参）〕｜**父仓**〔**新** `scripts/check-android-release-registrant.mjs` ＋ `scripts/lib/android-release-registrant.mjs`（判「源码树里那份插件注册表有没有注册 dev 依赖的插件」｜带 `--fix` ＋ `--self-test`）｜改 `.github/workflows/unwired-gates.yml`（接进 CI 两步）〕 —— 未改任何版本号｜未改 API 契约（端点集合一字未增）｜未删任何闸｜未改任何闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
