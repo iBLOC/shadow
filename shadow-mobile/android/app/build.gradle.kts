@@ -309,6 +309,17 @@ android {
         getByName("debug") {
             // ⚠️ **debug 包只留本机开发用**（2026-12-13 用户定）⇒ ⇒ debug
             // 签名**不得**出现在任何发出去的包里。
+            //
+            // ⚠️ **debug 变体用独立 applicationId**（2026-12-18，设备级读数那一刀）：
+            // 设备级集成测试（`flutter drive`）装的是 **debug 签名**的包 ⇒ ⇒ 与
+            // 设备上**正式签名**的正式包（`com.ibloc.shadow`）**签名不同**
+            // ⇒ ⇒ 覆盖安装**必被拒**（`INSTALL_FAILED_UPDATE_INCOMPATIBLE`）
+            // ⇒ ⇒ 而「卸载正式包再装」＝ **把用户的记忆/身份/密钥全丢**
+            // ⇒ ⇒ 不许。
+            // ⇒ ⇒ 唯一不丢数据的路是**装成另一个包**（与正式包**并存**）
+            // ⇒ ⇒ 正式包与用户数据**一个字都不碰**。
+            // ⚠️ **release 变体不受影响** —— 它仍然是 `com.ibloc.shadow`（正式包）。
+            applicationIdSuffix = ".devicetest"
             signingConfig = signingConfigs.getByName("debug")
             ndk {
                 abiFilters.clear()
