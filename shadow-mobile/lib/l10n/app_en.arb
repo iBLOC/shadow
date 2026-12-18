@@ -821,6 +821,7 @@
   "cameraPermissionDenied": "Camera permission denied",
   "cameraUnavailable": "Camera unavailable",
   "cameraOpenFailed": "Failed to open the camera",
+  "cameraFrameNotDelivered": "Camera frames are not reaching the brain",
   "captureFailed": "Capture failed",
   "@cameraClose": {},
   "chatGreeting": "Hello! I am Shadow. How can I help you?",

@@ -1,3 +1,48 @@
+**Updated**: 2026-12-18 (㮃 **「陪伴模式打开视频不工作」—— 而这一刀真正的收获:**「**『界面写着就绪』与『帧到没到大脑』是两件事；而『关掉了』与『相机真还了』也是两件事 —— 这一族最骗人的地方在于：两处都**长得像成功**」** —— 用户逐字（「昨天我测试移动端在陪伴模式打开视频这个工作流好像无法正常工作」)，本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+> 信封：epoch=2026-12-18 | authority=measured | scope=project | source=用户逐字（「昨天我测试移动端在陪伴模式打开视频这个工作流好像无法正常工作」） | 改动=**shadow 隔离工作树**〔**改** `shadow-mobile/lib/providers/conversation_mode_provider.dart`（**新** `closeVideoConversation()`：停推帧＋停采集＋**`releaseCamera(holder: CameraHolder.chat)` 还相机**；`toggleCamera` 关档／`startMessageMode`／`dispose` 都走它；**新** `_onFrameDelivered`／`_onFrameFailed`（成功⇒`VideoState.streaming`，失败⇒说真话并带原因）；`restoreCameraIfNeeded` 改判 `!= off`；`_disposed` 守卫）｜**改** `shadow-mobile/lib/services/visual_snapshot_pusher.dart`（**新** `onDelivered`／`onFailed` 两声 —— 推帧器是**唯一知道帧到没到大脑**的那一档）｜**改** `shadow-mobile/lib/screens/chat_screen.dart`（`_openInAppCamera` 改 async：**开内建相机前先 `closeVideoConversation()`** —— 相机独占）｜**改** `shadow-mobile/lib/l10n/app_zh.arb` ＋ `app_en.arb`（**新 1 键** `cameraFrameNotDelivered`）＋ **改** `shadow-mobile/lib/generated/l10n/`（`flutter gen-l10n` EXIT=0）｜**新** `shadow-mobile/test/unit/companion_video_conversation_test.dart`（**7 条**）｜**改** `shadow-mobile/AGENTS.md`（本条）〕 —— 分支 `feat/auto-20261218-4878cca0`（工作树 `.worktrees/feat-auto-20261218-4878cca0`，基线 master `2efc093f`）⇒ ⇒ **未合 master、未推远端**、**主检出一字未动**；未改任何版本号｜未改 API 契约（端点集合一字未增）｜未删任何闸｜未改任何闸｜**未动在飞项**（别的会话在改的 `AppInitializer`／`chat_screen.dart` 一族之外的字一律没碰）｜读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **主线判定** —— 用户说的「陪伴模式打开视频」是**陪伴条上那枚「视频对话」**（`lib/widgets/chat/long_conversation_bar.dart:330` ⇒ ⇒ `conversationModeProvider.toggleCamera()`），**不是**「录一段视频」⇒ ⇒ 断点在那**一格**，不在录制那一族。
+　❷ **根因一：关档不还相机** —— `toggleCamera` 的关档分支**只停推帧**、**不还相机** ⇒ ⇒ 手机上那颗相机**一直被自己占着**（真机实测：界面已经写「关闭」，`dumpsys media.camera` 的 `Active Camera Clients` 里**仍然**是本包）⇒ ⇒ ❶ 用户以为摄像头关了、**其实还开着**（那一格说假话）｜❷ 推帧停了但**相机还开着**（白耗电）｜❸ 下一个要用相机的人（内建相机）会把这一档**顶掉** —— 平台层只允许**一颗**相机（真机 `Open count: 1 (Max allowed: 1)`）⇒ ⇒ 前一颗被**直接关掉** ⇒ ⇒ **视频对话静默死掉**（界面还写着「摄像头就绪」）⇒ ⇒ **失败长得像成功**。
+　❸ **根因二：退出陪伴那一段**从来没跑过 —— `startMessageMode` 判的是 `videoState == VideoState.streaming`，而**那个态在陪伴模式里永远不出现**（推流那一格挂在**死掉的** WS VAD 腿上 —— 大脑压根没有 `/api/sessions/{id}/audio` 那条路由）⇒ ⇒ 退出陪伴时**相机一直没还**。
+　❹ **根因三：界面那一格从不跟帧走** —— `VideoState.streaming` 只由死腿写 ⇒ ⇒ 陪伴模式里「采集中」**永不出现**、恒为「摄像头就绪」⇒ ⇒ **大脑看不看得见，界面不知道** ⇒ ⇒ **失败长得像成功**。
+　❺ **修法三处** —— ❶ **还相机**：`closeVideoConversation()`（停推帧 → 停采集 → **`releaseCamera(holder: CameraHolder.chat)`**）⇒ ⇒ `toggleCamera` 关档／`startMessageMode`／`dispose` 三条路都走它｜❷ **说真话**：推帧器加 `onDelivered`／`onFailed` 两声 ⇒ ⇒ 界面「采集中」**只在帧真的到了大脑时**才出现；失败要出声（新 l10n 键 `cameraFrameNotDelivered`）｜❸ **相机独占**：开内建相机**之前**先把视频对话那一档**真的关掉**（`chat_screen.dart:_openInAppCamera`）⇒ ⇒ 不让平台层静默顶掉。
+　❻ **判据（新，7 条）** —— `test/unit/companion_video_conversation_test.dart`：关档⇒相机真还／退出陪伴⇒相机真还／帧送达⇒状态翻「采集中」／帧失败⇒说真话／开内建相机前先关视频对话／源码契约（还相机那一行不许被摘）／未测格不许装绿。
+
+② **⚠ 真撞** ——
+　❶ **第一次真机演练「点了没反应」—— 坏的**不是产品，是**测试包本身** —— 这一格最值得记：debug 包用 `flutter build --no-pub` ⇒ ⇒ Flutter 工具**不生成** `GeneratedPluginRegistrant.java`（`flutter_tools/lib/src/runner/flutter_command.dart:2056` 的 `regeneratePlatformSpecificToolingIfApplicable` 在 `!shouldRunPub` 时**直接 return** ⇒ ⇒ `injectPlugins` 那一段整个不跑）⇒ ⇒ **APK 里没有那个类**（产物自检：27 个 dex 逐个扫，`io/flutter/plugins/GeneratedPluginRegistrant` **零命中**；而 camera／permission_handler 的类**都在**）⇒ ⇒ `FlutterActivity` 那步反射注册（`io/flutter/embedding/engine/plugins/util/GeneratedPluginRegister`）**注册不到任何插件** ⇒ ⇒ 相机、权限插件全是死的 ⇒ ⇒ **点「视频对话」毫无动静**。治法：**照 Flutter 工具自己的模板与解析规则**生成注册表（`.flutter-plugins-dependencies` → 每个插件 pubspec 的 `package`／`pluginClass` → 非 dev 依赖 → 逐条 try/catch）⇒ ⇒ 生成结果与 12-15 那份**已验证可用**的注册表**逐字节相同**（sha256 `26B14EE75322AD45DA718FF9949E724D8559D28B893B7F5DC64DB7E7FBCA51E5`，23 条，**逐条顺序一致**）⇒ ⇒ 重编重装后插件齐了 ⇒ ⇒ 相机才动。**教训：「点了没反应」的第一嫌疑不是产品，是**这台机器上那个包**能不能跑**。
+　❷ **「界面没变」不等于「没点中」** —— 陪伴条上方有错误横幅时**整条布局上下移**（约 180 px）⇒ ⇒ 盲按坐标会打空（这一轮已经误触过好几次：进「能力」页、误点视频钮）⇒ ⇒ 治法：`uiautomator dump` 拿语义树 ⇒ ⇒ 按 **content-desc 的 bounds** 定位再点（写了个按节点描述找中心的探针，不写死坐标）。
+　❸ **基线在同一台机、同一会话被复现** —— 正式包（`com.ibloc.shadow`，master 0.0.1，**不含**本刀修复）跑同一套动作：关档后 `Active Camera Clients` **仍不空**｜退出陪伴后**仍不空**｜状态文字**恒为「摄像头就绪」**（开档 8 秒后仍**不出现**「采集中」）⇒ ⇒ 这不是「当年那台机器的问题」，是**代码**的问题，且**当场可复现**。
+　❹ **基线那次「视频对话」开出来的是后摄**（HAL `device 0`，cost 66，Facing **Back**），本刀版开的是**前置**（`device 1`，cost 51，Facing **Front**）—— ⚠️ 本刀**没有改镜头选择** ⇒ ⇒ 这条差异**未查实**（候选：监控那一档抢占了前置／`availableCameras()` 顺序／`_pickIndex(front)` 的回退分支）⇒ ⇒ **不归因**，记为欠账。
+　❺ **相机独占是平台事实** —— 真机 `Open count: 1 (Max allowed: 1)` ⇒ ⇒ 「视频对话」与「内建相机」**不能并存** ⇒ ⇒ 治法只能是「**先真的关掉**」，而不是让平台层静默顶掉。
+　❻ **陪伴面板里那枚黑色缩略图**不是渲染坏 —— 同一构建里内建相机那张是**真实画面**（门、植物、书桌）⇒ ⇒ 视频面板黑的是**前摄朝天 + 暗处**（手机平放在桌面）⇒ ⇒ 渲染这一格**没坏**。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级（主机）✔** —— 新判据 `test/unit/companion_video_conversation_test.dart` ⇒ ⇒ **7/7 绿**（EXIT=0）｜存量 `flutter test --no-pub test/unit` ⇒ ⇒ **1349 过／15 跳／0 红**（EXIT=0）｜`flutter test --no-pub test/widget` ⇒ ⇒ **591 过／1 跳／0 红**（EXIT=0）。
+　❷ **负控（尺子有牙）✔** —— 变异①：摘掉 `releaseCamera(holder: CameraHolder.chat)` ⇒ ⇒ **❶❷❼ 红**（EXIT=1）｜变异②：摘掉 `onDelivered` 接线 ⇒ ⇒ **❸ 红**（Expected streaming／Actual on）｜**基线演练**：把三个 lib 文件逐字换回 `HEAD` ⇒ ⇒ 新判据 **6 条红**（❶❷❸❹❻❼），只有 ❺ 绿 ⇒ ⇒ **基线确实坏、判据确实有牙** ⇒ ⇒ 每次演练完**按字节还原**（sha256 逐字相同），**不用** `git restore`／`git checkout-index`。
+　❸ **编译级 ✔** —— `flutter analyze --no-pub`：**本刀 101 issues ／ 基线 101 issues** ⇒ ⇒ 逐条 diff 只差一条**既存** info 的行号（`prefer_initializing_formals` 140→144）⇒ ⇒ **零新增**。
+　❹ **闸级 ✔（且如设计红过）** —— `check-i18n-key-completeness` EXIT=0（**1371/1371**，0 问题）｜`check-mobile-a11y-contract` EXIT=0｜`check-mobile-test-assertions` EXIT=0｜`check-client-tools` EXIT=0（移动端 30 工具）｜`check-android-release-registrant` **EXIT=2「判不了」**（注册表是**生成物**，本树尚未生成 ⇒ ⇒ 非红）｜`check-gate-discipline` **EXIT=1，58 条违规＋1 存量债** —— 本刀**未加闸、未改 workflows** ⇒ ⇒ 结构上**零新增**。
+　❺ **产物级 ✔** —— debug 变体（**独立 applicationId `com.ibloc.shadow.devicetest`**）APK **262,698,045 B**／mtime 2026-12-18 14:32:51／sha256 `0836233A83BBCD271F8785C6277F62839C01B74D675752E4E5BC62D344D1B405`｜产物自检：dex 内 `io/flutter/plugins/GeneratedPluginRegistrant` **命中 classes20.dex**（⇒ ⇒ 插件注册表**这一格**已在包里）｜装机 `adb install -r -d` ⇒ ⇒ **Success** ⇒ ⇒ **正式包 `com.ibloc.shadow` 一个字没动**（`lastUpdateTime` 仍 2026-12-18 13:02:58）。
+　❻ **真机级 ✔（Fold 5 / SM-F946U / Android 15 / 1080×1920 / dpr 2.625）** —— 脑起来了（`✅ Encephalon started on port 34293` ＋ `✅ model routing set`）⇒ ⇒ 四格逐格读数：
+　　・**开档** ⇒ ⇒ camera service 事件 `CONNECT device 1 client for package com.ibloc.shadow.devicetest`（cost 51 / Facing **Front**）＋ 界面翻成「**采集中...**」（这一格**只有帧真到了大脑**才出现 ⇒ ⇒ **推帧通路通**）｜
+　　・**关档** ⇒ ⇒ `DISCONNECT device 1` ＋ `Active Camera Clients` **回到 `[]`** ⇒ ⇒ **相机真还了**（基线同一动作：**不还**）｜
+　　・**开内建相机**（＋→拍照）⇒ ⇒ 事件顺序 `DISCONNECT device 1` → `CONNECT device 0` ⇒ ⇒ **先还后拿、干净交接**，**没有**平台层那条 `now DETACHED for camera`（基线那一刀正是它把前一颗**静默关掉**的）｜
+　　・**退出陪伴模式** ⇒ ⇒ `DISCONNECT device 1` ＋ `Active Camera Clients` **回到 `[]`** ⇒ ⇒ **相机真还了**（基线同一动作：**不还**）。
+　❼ **基线对照级 ✔（同一台机、同一会话、正式包 master 0.0.1）** —— 开档 ⇒ 相机被占（`device 0`）＋ 状态文字**恒为「摄像头就绪」**（8 秒后仍**不出现**「采集中」）｜关档 ⇒ `Active Camera Clients` **仍不空**｜退出陪伴 ⇒ **仍不空** ⇒ ⇒ 三格逐条**当场复现**。
+　❽ **CI 级 ⛔** —— 本机到 github.com 的 push 通道 SNI 级不通 ⇒ ⇒ 这一刀**没在真 CI 上跑过**。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **正式包（release）没出** —— 本刀出的是 **debug 变体** ⇒ ⇒ 用户手机上那个正式包**仍然带着这三个洞**（关档不还相机／界面恒写「就绪」／内建相机把视频对话顶掉）⇒ ⇒ 要修到用户手上，**还得编一次正式签名包并装机**。
+　❷ **「帧到没到大脑」这一格是间接读数** —— 「采集中」只有帧送达才出现 ⇒ ⇒ 它证明**送达过**（推帧通路通），但**没有大脑侧回执日志** ⇒ ⇒ 想钉死「大脑收到并消费了那一帧」，还需要大脑那一侧的一条读数。
+　❸ **基线那次开的是后摄、原因未查实**（见 ②❹）⇒ ⇒ 下一刀要查「`openFront` 为什么那次选到后摄」。
+　❹ **「在陪伴模式录一段视频」＝ 未实现**（**显式取舍，不是缺陷**）—— 依据：`lib/widgets/chat/chat_input_attachments.dart` 的＋菜单只有 **相册／文件／拍照**；录像入口只在**打字输入条**的📷**长按**上（`lib/widgets/chat/unified_input_bar.dart:701`），而**陪伴模式替换掉了那条输入条**（`local_chat_view.dart:820` 换成 `LongConversationBar`）⇒ ⇒ 落点清晰 ⇒ ⇒ **不硬造修复**，报「未实现」。
+　❺ **设备上留着测试包** `com.ibloc.shadow.devicetest`（独立 applicationId ⇒ ⇒ **不碰正式包、不碰用户数据**）—— 要清掉说一声。
+　❻ **CI 级**（未推远端）｜移动端 CI 仍不编 APK。
+　❼ **台账面** —— 本条落在**移动端面**（`shadow-mobile/AGENTS.md`）⇒ ⇒ 父仓面**不落**（这一刀只动移动端）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3B83（㮃）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-18，HEAD `6c767f04`）⇒ ⇒ **移动端水位 U+3B7B** ⇒ ⇒ 候选窗 **U+3B7C／3B7D／3B7F／3B80／3B81／3B82／3B83／3B86**（**8 枚**）⇒ ⇒ **逐枚双查（字形 ＋ 码位串）**：U+3B7C（串 35）／U+3B7D（串 49）／U+3B7F（串 34）／U+3B80（串 34）／U+3B86（串 115）**均已被占** ⇒ ⇒ U+3B81／3B82／**3B83** **双零** ⇒ ⇒ 取**最高**的一枚双零 ＝ **U+3B83** ⇒ ⇒ 同一遍的**负控** U+3C9B（㲛）⇒ ⇒ 字形命中 **24** ／ 码位串命中 **17** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 取号纪律：候选窗口内**逐枚双查**，取**最高**的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ **字形由码位算出**（`String.fromCodePoint`），不凭手打。
+
+⑥ **⚠️ 落笔后取号闸读数** —— `scripts/check-ledger-codepoint-take.mjs --verify U+3B83`（落笔**后**那一遍）⇒ ⇒ 字形命中 **4** ／ 码位串命中 **10**（标题方块字 ＋ ⑤ 注解 ＋ ⑤ 候选窗清单 ⇒ ⇒ 同一枚号被多个面各数一遍，**不是新占用**；落笔前是 **0／0** ⇒ ⇒ CLEAN）｜`scripts/check-ledger-codepoints.mjs`（撞号闸）⇒ ⇒ **EXIT=0**（提交树面零违规）｜`scripts/check-ledger-readability.mjs`（可读性闸）⇒ ⇒ **EXIT=0**（三个面各 6/6）｜**分支与提交**：分支 `feat/auto-20261218-4878cca0`（基线 master `2efc093f`）⇒ ⇒ **未合 master、未推远端**（合线与推远端由主对话在本刀核对通过后执行）。
 **Updated**: 2026-12-17 (㭹 **「这段对话带过的图，下一轮要一起带上」—— 而这一刀真正的收获:**「**媒体留在上下文里**是跨两仓的一件事 ⇒ ⇒ 大脑管对话史、客户端管字节 ⇒ ⇒ 少一头就断」** —— 父仓 `shadow/AGENTS.md` 那条记**跨两仓那一面**，本条记**移动端这一侧**。)
 > 信封：epoch=2026-12-17 | authority=measured | scope=project | source=用户原话「好像直接发送图片也有类似的问题，图片不会被带到聊天上下文中。」 | 改动=**新** `lib/services/conversation_media.dart`（会话媒体接缝）＋ **改** `lib/providers/chat_provider.dart`（`_submit` 带上带过的图 ＋ 切会话／新对话／清空就清）＋ **新** `test/unit/conversation_media_test.dart`（7 条） | 读数=见 ③ | status=active | supersedes=none
 

@@ -1651,6 +1651,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cameraOpenFailed => 'Failed to open the camera';
 
   @override
+  String get cameraFrameNotDelivered =>
+      'Camera frames are not reaching the brain';
+
+  @override
   String get captureFailed => 'Capture failed';
 
   @override
