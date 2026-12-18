@@ -1,3 +1,55 @@
+**Updated**: 2026-12-18 (㲲 **「大脑那张面一直在说谎 —— 而这一刀真正的收获:**「**『界面说不可达』多半不是**进程没起**，是**那一页自己没带钥匙**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-18 | authority=measured | scope=project | source=事项简报「桌面端的大脑一直没成功起来」＋用户逐字「所有的修改都可以合并到 master」| 改动=**脑仓**〔改 `src/api/system_status.rs`（自探递 admin token ＋ 门级判据 ＋ 基址可注入）｜改 `src/api/mod.rs`（`router(state.clone())`）｜**新** `docs/audit-snapshots/2026-12-18-brain-status-neuron-key/README.md` ＋ 实拍 PNG〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜**未碰桌面端代码**｜未碰移动端｜未碰 neuron | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **根因在脑仓，不在桌面端** —— `src/api/system_status.rs` 的 `query_neuron` 自探 neuron 时**一个凭据头都不带** ⇒ ⇒ 而 `/v1/*` 在门型表 `src/api/door_policy.txt:312` 是 **`auto` 门** ⇒ ⇒ GET 落在**读门**后面 ⇒ ⇒ 要「影子锁 ∪ admin token」 ⇒ ⇒ **每次自探都 401** ⇒ ⇒ `query_neuron` 返回 `None` ⇒ ⇒ `neuron_reachable` **恒 false**、`actual_models_count` **恒 0**、`available_models` **恒空** ⇒ ⇒ 界面「大脑内部状态」那一页于是**一直说**「Neuron 推理引擎 **不可达**」＋「**没有已注册的 LLM 模型**」⇒ ⇒ 而其实 neuron **好好地在跑** ⇒ ⇒ **失败长得像成功** ⇒ ⇒ 用户看着那一页 ⇒ ⇒ 「大脑没起来」。
+　❷ **三种可能里实际是第三种** —— ①**进程没起**：**否**（PID 在跑、脑面在听、`/healthz` 200）｜②**握手鉴权失败**：**否**（带 `X-Admin-Token` → 200，无 token → 401，门按设计工作）｜③**界面侧看不到／说谎**：**就是这一格**（同一进程、同一把钥匙下 `/v1/models` → 200／supported **54**／available **32**，而状态页说「一个都没有」）。
+　❸ **修法＝自探也递钥匙，且只在回环目标递** —— 新增 `self_probe_headers(base, admin_token)`：**复用** `crate::lobes::self_call_headers` ＋ `is_loopback_base`（与 `src/api/neuron_public.rs:198-211` 的 `probe_headers` **同一条纪律**，不另抄一份）⇒ ⇒ 递给远端＝把钥匙寄给别人 ⇒ ⇒ 不递；**空串按「没有」处理**（`HeaderValue::from_str("")` 合法 ⇒ 空串会被插成一个**空的头** ⇒ 看着像递了钥匙）｜ `router()` 改收 `state` ⇒ ⇒ 钥匙取自 `state.admin_token`（`src/state.rs:260`）＝宿主 boot 时递进来的那把（桌面端 `shadow-desktop/src-tauri/src/encephalon_http.rs:507` 正是这么递的 ⇒ **桌面端不用改**）｜ 探两次：`/v1/info` ＋ `/v1/models`，都带钥匙。
+　❹ **判据 5 条，其中第 5 条是「门级承载级」** —— ①回环自探**带**钥匙 ②钥匙**不寄**远端 ③空串／空白**不递** ④门型表里 `/v1/*` **必须**是 `auto`（改成 `open` ⇒ 这笔修法变多余 ⇒ 判据先红）⑤ **在真 socket 上对着「复刻真门的假 neuron」（不带对钥匙就 401）跑完整条链路** ⇒ 这一页必须说真话。
+　❺ **修法形状的关键一刀：基址可注入** —— `query_neuron`／`get_status` 各拆成「读环境变量的那层」＋「基址由调用方给的那层」（`query_neuron_at`／`get_status_at`）⇒ ⇒ 判据能在**真 socket** 上跑这一格 ⇒ ⇒ **不必改进程级环境变量**（并行测试会互相干扰）⇒ ⇒ 改用 `state.admin_token` 而不是重读环境变量。
+　❻ **合线 · 推送 · 读回** —— 修复提交＝**`ca0890c85be8818efeeb98c863206605143d5e7a`**（`fix(brain-status): 大脑自探 neuron 必须递那把钥匙`）⇒ ⇒ **快进合入 `encephalon` master**（`618ed8d` → `ca0890c`）｜ 取证文档提交＝**`471fb310379c9ec91fa3c2f1a65bf93d85b178ba`**（纯文档）｜ master 终态＝**`471fb310379c9ec91fa3c2f1a65bf93d85b178ba`**／tree＝**`25dc66391a0ff53d2a631b402f3bd3442e3ef218`** ｜ 推送＝`git push --no-follow-tags origin master` ⇒ `618ed8d..ca0890c`、`ca0890c..471fb31`（EXIT=0，**远端标签一律不推**）｜ **三处 sha/tree 逐字一致**：本地 master ＝ `refs/remotes/origin/master`（fetch 后）＝ `git ls-remote origin refs/heads/master` ｜ **主检出那两处别人的在飞改动**（`src/api/lobe_runtime.rs`、`tests/model_defaults_memory_fit.rs`）**逐字未动** ⇒ 合线前后 sha256 相同（`9215EE25…5F62A` ／ `42A32C26…68B961`）。
+
+② **⚠ 真撞** ——
+　❶ **变异②把「判据自欺」照出来了** —— 前 4 条判据钉的是**零件** ⇒ ⇒ 把**调用点**改回 `query_neuron(..., None)` 时，那 4 条**照样全绿** ⇒ ⇒ 尺子是假的 ⇒ ⇒ 补了第 ⑤ 条（门级承载级）⇒ ⇒ 重跑后**只有它红**（4 passed / 1 failed）⇒ ⇒ **判据必须钉整条链路，不许钉零件**。
+　❷ **第一版探针打在过期端口上** —— 探针把目标指向 **50968**（上一任桌面端实例的端口）⇒ ⇒ 桌面端在 21:29:54 重启换端口 ⇒ ⇒ 探针**传输层**失败（4080ms 超时）⇒ ⇒ 那一版状态页报的是「不可达」——**那是端口过期，不是修法失败** ⇒ ⇒ **端口随机这件事，探针自己也得按实际端口走**（与本事项的口径一致）⇒ ⇒ 换成当下的真端口后：**`neuron_reachable:true`**。
+　❸ **工作树里的 path 依赖层级陷阱** —— 工作树在 `<repo>/.worktrees/<name>/` ⇒ ⇒ `../neuron` 会解析到 `<repo>/.worktrees/neuron`（旧工作树）⇒ ⇒ `hippocampus-core` 解析失败 ⇒ ⇒ 改成 `../../../xxx` 才编得过 ⇒ ⇒ ⚠️ **这条改动只属于工作树，合线时绝不能带进 master**（master 那边层级不同）⇒ ⇒ 提交里逐字只有两个源文件 ✓。
+　❹ **并行那条整包构建不含本修复** —— 它 21:00:08 起步，而它用的脑仓 rlib 是 **20:32:06** 那一份（**合线前**）⇒ ⇒ **那一版整包仍然是修前行为**（实测：装上后状态页依旧 `neuron_reachable:false`）⇒ ⇒ 在 master 上重编一次即自动带上（cargo 会因脑仓源码变更而重编该 crate）⇒ ⇒ **脑仓的 path 依赖取的就是主检出** ⇒ ⇒ 这就是「修复合进脑仓 master」对桌面端出包的意义。
+　❺ **rustfmt 存量债** —— `src/api/system_status.rs` 在**改动前**就有一处 fmt 偏差（`get_logs` 那段）⇒ ⇒ 本刀把**同一个文件**里那处也收了 ⇒ ⇒ 但仓里 `src/a2a/a2ui.rs` 等**别人的**偏差**未动** ⇒ ⇒ CI 的 rustfmt job **仍是红的（存量债）**。
+　❻ **fmt 后判据要复跑** —— 手写的代码不合 rustfmt ⇒ ⇒ 改完必须**再跑一遍判据**（不能只改不验）⇒ ⇒ 复跑 5/5 绿才提交。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级 ✔** ⇒ ⇒ `cargo test --offline --lib system_status`（脑仓工作树）⇒ ⇒ **5 passed / 0 failed**（EXIT=0）｜ rustfmt 后复跑**同口径 5/5**。
+　❷ **变异演练级 ✔（4 条，每条精确红在预期那条）** ⇒ ⇒ ①回环判定改 `if false` → 红「钥匙不寄远端」（4 passed / 1 failed）｜②调用点退回 `None` → 红「门级判据」（4 passed / 1 failed）｜③掏空 `self_probe_headers` → 红**三条**（钥匙相关两条 ＋ 门级那条）（2 passed / 3 failed）｜④门型表 `/v1/* auto` → `open` → 红「门型事实那条」（4 passed / 1 failed）｜ 全部还原后 `git diff --stat HEAD` 只剩那条**没进提交**的 Cargo.toml 路径修正 ✓。
+　❸ **修前对照级 ✔（进程级，装好的整包，PID 49688，脑面 59381，21:46）** ⇒ ⇒ `GET /api/encephalon/status`＋`X-Admin-Token` → **200 / 283ms**，但**自报** `{"neuron_reachable":false,"actual_models_count":0,"available_models":[],"info":null}` ｜ 无 token → **401** ｜ `GET /v1/info` ＋钥匙 → **200 / 14ms**（neuron 活着）｜ `GET /v1/models` ＋钥匙 → **200**，supported **54**／available **32** ｜ 无 token → **401** ｜ 界面实拍（应用内 WebDriver）：侧栏「**已连接**」＋页面「**Neuron 推理引擎 不可达**」「已注册模型数 **0**」「可用模型数 **0**」「⚠️ 没有已注册的 LLM 模型」⇒ ⇒ **同一张脸上，列表拿得到 32 个模型，状态页说一个都没有**。
+　❹ **修后读数级 ✔（进程级，修好的独立脑面，`ca0890c` 编出，pid 37228）** ⇒ ⇒ 脑面起没起：**起**（`127.0.0.1:60987` 在听，内嵌 neuron **60988**；`/healthz` → **200** `{"status":"healthy","encephalon":true,"diencephalon":"embedded","hippocampus":true}`）｜ 鉴权：无 token → **401**（status 与 /v1/models 都 401）｜ 带 `X-Admin-Token` → **200**（status **120ms**、`/v1/info` **21ms**、`/v1/models` **92ms**）｜ **状态页自报：`neuron_reachable:true` ／ `actual_models_count:2` ／ `available_models` 32 条真模型**｜ 模型列表可取性：**54／32**（与修前同）｜ 模型路由：`POST /v1/chat/completions` model=`llm/qwen2.5-0.5b` → **200 / 67.8s**，真答「**1+1等于2。**」（candle CPU 腿，prompt 18 tok／completion 6 tok）｜ 冷启动：进程起 → 脑面在听 **6.5s**（debug 独立形态；首次 14.7s ＝ 冷缓存）｜ ⚠️ **A/B 的严格性**：两栏同机、同钥匙、同一份 neuron 盘上事实、前后脚，**唯一差别是脑仓那两处代码**。
+　❺ **修前冷启动基线 ✔（release 整包）** ⇒ ⇒ 进程起 12:42:42.348 → 宿主发布 neuron URL 12:42:44.081（+1.73s）→ 脑面在听 12:42:46.569 ⇒ ⇒ **4.22s**。
+　❻ **闸级 ✔** ⇒ ⇒ 脑仓 `node scripts/check-legacy-residue.mjs` → **EXIT=0**（残留 0 处）｜ 替换字符闸：本刀三份新文件 **U+FFFD＝0** ｜ 父仓替换字符闸 **EXIT=1 ＝ 3 处存量债**（`AGENTS.md`×2、`shadow-desktop/src-tauri/src/lan_shared/client.rs`×1）⇒ ⇒ **本刀文件零命中**。
+　❼ **既存红（如实记账，不是本刀引入）** ⇒ ⇒ 脑仓 `rustfmt --all -- --check`：`src/a2a/a2ui.rs` 等**改动前就存在**的偏差 ⇒ ⇒ 该 job 本来就红 ｜ 本刀**未跑** clippy（要重编全量依赖且与整包构建抢 CPU）⇒ ⇒ **未知**。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **整包级复测未做** —— 桌面端整包**没有重编重装** ⇒ ⇒ 「装好的桌面端上那一页显示可达」**没量过**（并行那条整包用的脑仓 rlib 是 20:32:06 那份 ⇒ 不含本修复）｜ 重编一次即自动带上。
+　❷ **桌面端原生窗口（WebView2）里那一页**没实拍 —— 修后读数取自独立脑面进程的 HTTP 面。
+　❸ **clippy 未跑** ⇒ ⇒ CI 的 clippy 那一格**未知**。
+　❹ **全量 `cargo test --all-targets` 未跑** ⇒ ⇒ 只跑了 `--lib system_status`（5/5）⇒ ⇒ 其余 **1560** 条单测**没在本刀复跑**。
+　❺ **移动端那条链没编**（`--no-default-features --features mobile --lib`）⇒ ⇒ `router(state.clone())` 在 mobile feature 集下**未验证**。
+　❻ **`/hippocampus/*` 面与记忆落盘**未单独验证 —— 独立脑面把 `LANCE_URI`／`HIPPOCAMPUS_DATA_DIR` 指到了 scratch 目录 ⇒ ⇒ **刻意不碰**用户的 `%APPDATA%\shadow`。
+　❼ **真 CI 未跑**（脑仓 CI 要跨仓 token ＋ ubuntu ＋ nvcc，本机跑不了）⇒ ⇒ 「CI 绿」这一格**是空的**。
+　❽ **独立脑面是 debug 构建** ⇒ ⇒ 它的 6.5s 冷启动**不能**直接代表整包 release 的 4.22s。
+　❾ **主检出两处「别人的在飞改动」只保证「没碰」** ⇒ ⇒ 它们自身的后续**未验证**。
+　❿ **真机（WebView2 原生窗口）读数全空** —— 修法在脑仓侧 ⇒ ⇒ 桌面端整包要重编＋重装才能带上修复。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3CB2（㲲）** —— 官方口径（`scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`，**落笔前**那一遍才作数）⇒ ⇒ 父仓水位＝**U+3CAA**（㲪 那条）⇒ ⇒ 候选窗＝水位之上的 **8 枚**（U+3CAB…U+3CB2）⇒ ⇒ 逐枚双查（字形 ＋ 码位串）：**U+3CAD 已被占**（码位串命中 **62** ⇒ 移动端那本账本逐字提过 ⇒ 占用即占号）⇒ ⇒ 其余 **7 枚全双零** ⇒ ⇒ 取**最高**的一枚双零 ＝ **本条占的那枚** ｜ 同一遍的负控＝水位那一枚 U+3CAA ⇒ ⇒ 字形命中 **10** ／ 码位串命中 **35** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔ ｜ ⚠️ 取号纪律：候选窗口内**逐枚双查**，取**最高**的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** ——
+　❶ **取号闸** —— `node scripts/check-ledger-codepoint-take.mjs --verify U+3CB2`（**落笔后**那一遍）⇒ ⇒ **已被本条占用**：字形命中 **4** ／ 码位串命中 **4**（逐处：父仓工作树面 字形 **2** ／ 串 **2** ＋ 仓库根那份**同名**文件 字形 **2** ／ 串 **2** ⇒ ⇒ **同一枚号被数两遍**（路径写法不同），**不是新占用**；**落笔前**是 字形 **0** ／ 码位串 **0** ⇒ ⇒ CLEAN）｜ 同一遍的**负控**＝父仓水位那一枚 U+3CAA ⇒ ⇒ 字形命中 **14** ／ 码位串命中 **46** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔
+　❷ **撞号闸** —— `node scripts/check-ledger-codepoints.mjs` ⇒ ⇒ **EXIT=0**（工作树面／索引面／提交树面各 **1179** 条条目：码位两两不同 ＋ 注解与真实码位一致；**48** 条既存撞号 ＋ **234** 处歧义引用 ＝ 基线豁免的 R1 那笔债 ⇒ ⇒ 本条**不重复红**）
+　❸ **可读性闸** —— `node scripts/check-ledger-readability.mjs` ⇒ ⇒ **EXIT=0**（worktree／index／commit 三个面各 **6/6** 条判据）
+　❹ **替换字符闸** —— `node scripts/check-replacement-chars.mjs` ⇒ ⇒ **EXIT=1 ＝ 3 处存量债**（`AGENTS.md` ×2 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs` ×1）⇒ ⇒ **本条新条目零命中**（那 3 处全在**旧**条目里）
+　❺ **闸纪律闸** —— `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **EXIT=1 ＝ 60 条违规**（另有存量债 1 条）⇒ ⇒ 本刀**零新增**：多出来的那两条（`neuron-accel-chain`／`state-surface` 的 `self-test-broken`）是 **a7143f92**／**d4456745** 早先提交带进来的存量 ⇒ ⇒ 本刀只改了 `AGENTS.md` 一个文件
+　❻ **脑仓闸** —— `node scripts/check-legacy-residue.mjs` ⇒ ⇒ **EXIT=0**（残留 0 处／扫了 399 个文件）
+　❼ **本条落笔时的状态** —— 脑仓 master＝远端＝**`471fb310379c9ec91fa3c2f1a65bf93d85b178ba`**（tree `25dc66391a0ff53d2a631b402f3bd3442e3ef218`）｜ 修复提交＝**`ca0890c85be8818efeeb98c863206605143d5e7a`**（其父）｜ 父仓 master＝远端＝`635437de7b4c170564d08eab6e906c43636b2272`（本条落笔前）｜ 工作树＝`C:\Projects\iBLOC\encephalon\.worktrees\fix-brain-status-neuron-key-20261218`（分支 `fix/brain-status-neuron-key-20261218`）
+
 **Updated**: 2026-12-18 (㲪 **「菜单浮层的观感闭环 —— 而这一刀真正的收获:**「**『观感对不上』多半是**两处各画一道**，不是**风格没对齐** ⇒ ⇒ 判据要认**谁画的那一道**，不许认关键词**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-18 | authority=measured | scope=project | source=用户逐字「整体重新设计菜单使用组件库组件」＋用户逐字「已装的最新 Windows 包里菜单仍有阴影」| 改动=**桌面端**〔改 `src/styles/menus.css`（删 `.astryx-popover > [role='menu'] { padding: 0 !important; }` 那一行）｜改 `src/index.css`（加 `.astryx-popover { box-shadow: none !important; }`）｜**新** `src/components/chat/ConversationCreateMenu.tsx`（活体子菜单）｜改 `src/pages/ConversationPage.tsx`（改调新组件 ＋ 删 4 个不再用的 `DropdownMenu*` 导入）｜改 `src/i18n/zh-CN.json` ＋ `src/i18n/en-US.json`（＋`conversation.newSessionType`）〕｜**父仓**〔改 `scripts/lib/desktop-overlay-surface.mjs`（runGate 真接线 R11／R12 ＋ 子菜单活体调用点判据）｜改 `scripts/lib/desktop-overlay-surface-registry.mjs`（＋`MENU_SUBMENU_LIVE_MARKERS`／`MENU_SUBMENU_EXCLUDED_PREFIX`）〕｜**桌面端工具**〔**新** `shadow-desktop/scripts/capture-menu-overlays.mjs` ＋ `shadow-desktop/scripts/menu-overlay-harness/` ＋ `shadow-desktop/scripts/drill-menu-overlay-gate.mjs`〕｜**新** `docs/superpowers/architecture/2026-12-18-shadow-desktop-menu-overlay-closure-report.md` —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（只**加**判据）｜未改移动端｜未碰 neuron | 读数=见 ③ | status=active | supersedes=none
