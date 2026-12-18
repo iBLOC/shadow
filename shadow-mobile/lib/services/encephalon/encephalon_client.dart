@@ -2667,10 +2667,15 @@ class EncephalonClient {
   ///
   /// ⚠️ 这条端点是**异步任务**（202 Accepted ＋ job_id）⇒ ⇒ `_post`
   /// （只认 200/201）会把「已受理」当失败抛 ⇒ ⇒ 单独写。
+  ///
+  /// ⚠️ **[source] ＝ 点名一个源**（`modelscope` / `hf-mirror` /
+  /// `huggingface`）—— 空 ⇒ ⇒ 让 **neuron 按优先级回退**（客户端**不许
+  /// 自己排源、不许自己试哪个通** ⇒ ⇒ 那是 neuron 的事）。
   Future<String> neuronPull({
     required String reference,
     required String engine,
     required String id,
+    String? source,
   }) async {
     final r = await _send(
       'POST',
@@ -2680,6 +2685,8 @@ class EncephalonClient {
         'reference': reference,
         'engine': engine,
         'id': id,
+        // ⚠️ **不给 source ⇒ ⇒ 服务端按优先级回退**（客户端不许自己回退）。
+        if (source != null && source.isNotEmpty) 'source': source,
       }),
     );
     if (r.statusCode != 200 && r.statusCode != 202) {
@@ -2720,31 +2727,123 @@ class EncephalonClient {
     }
   }
 
-  /// 删除一枚**已下载**的本地模型（neuron `DELETE /v1/models/{engine}/{id}`
-  /// —— registry 面 `remove_dir_all` **真删盘上目录**；服务端在当前
-  /// 大脑产物里已存在，桌面端同一端点已在用）。
+  /// **支持面**（neuron `GET /v1/models/supported`）—— 引擎当前真能跑的
+  /// 模型（含「支持但没有一键下载的办法」与「明确不支持」那两族）。
   ///
-  /// ⚠️ `id` 是**去掉 engine 前缀**的那截（与 [neuronPull] 同一口径）——
-  /// 桌面端同款剥前缀；带前缀的服务端会 **400**。
-  Future<void> neuronDeleteModel({
-    required String engine,
-    required String id,
+  /// ⚠️ **这一面比 `/v1/models` 多两类行** ⇒ ⇒ 客户端**不许**自己造清单
+  /// ⇒ ⇒ 「这个模型下不了」用户能看见**原因**。
+  Future<List<NeuronSupportedEntry>> neuronSupported() async {
+    final map = await _get('/v1/models/supported');
+    final raw = (map['data'] as List?) ?? const [];
+    return raw
+        .cast<Map<String, dynamic>>()
+        .map(NeuronSupportedEntry.fromJson)
+        .toList();
+  }
+
+  /// **可得面**（neuron `GET /v1/models/available`）—— 此刻真能下载或已经
+  /// 就绪的条目（`state: downloaded | downloadable`）。
+  ///
+  /// ⚠️ **每条带 `download.sources` ＋ `download.space_check`** ⇒ ⇒
+  /// 客户端**不用自己查源、不用自己判卷**（那两格都是 neuron 的事）。
+  Future<List<NeuronAvailableEntry>> neuronAvailable() async {
+    final map = await _get('/v1/models/available');
+    final raw = (map['data'] as List?) ?? const [];
+    return raw
+        .cast<Map<String, dynamic>>()
+        .map(NeuronAvailableEntry.fromJson)
+        .toList();
+  }
+
+  /// **源清单面**（neuron `GET /v1/models/sources`）—— 某一枚模型的候选
+  /// 源，**按优先级排**（＝服务端回退的次序）＋ 各自的 sha256。
+  ///
+  /// ⚠️ **这一面要触网**（摘要住在源那边）⇒ ⇒ 慢一点是正常的。
+  Future<List<NeuronModelSource>> neuronModelSources(
+    String modelId, {
+    String? engine,
   }) async {
+    final q = <String, String>{'model_id': modelId};
+    if (engine != null && engine.isNotEmpty) q['engine'] = engine;
+    // ⚠️ `_u()` 吃的是**路径串**（它自己拼 base）⇒ ⇒ 这里给相对路径。
+    final path = Uri(
+      path: '/v1/models/sources',
+      queryParameters: q,
+    ).toString();
     final r = await _send(
-      'DELETE',
-      await _u(
-        '/v1/models/${Uri.encodeComponent(engine)}/${Uri.encodeComponent(id)}',
-      ),
+      'GET',
+      await _u(path),
       headers: _headers(),
       idempotent: true,
+      refreshUri: () => _u(path),
     );
-    if (r.statusCode != 200 && r.statusCode != 204) {
+    if (r.statusCode != 200) {
       throw EncephalonException(
-        'DELETE /v1/models/$engine/$id → ${r.statusCode}: ${r.body}',
+        'GET /v1/models/sources → ${r.statusCode}: ${r.body}',
         status: r.statusCode,
         body: r.body,
       );
     }
+    final map = jsonDecode(r.body) as Map<String, dynamic>;
+    final raw = (map['data'] as List?) ?? const [];
+    return raw
+        .cast<Map<String, dynamic>>()
+        .map(NeuronModelSource.fromJson)
+        .toList();
+  }
+
+  /// **删除契约面**（neuron `GET /v1/models/removal`）—— 删除怎么做、回执
+  /// 长什么样、哪些参数会被拒 ⇒ ⇒ 客户端照着这一份实现，不自己猜。
+  Future<Map<String, dynamic>> neuronRemovalContract() async =>
+      _get('/v1/models/removal');
+
+  /// **删除一枚已下载的本地模型**（neuron `POST /v1/models/delete`）——
+  /// **neuron 执行删除**（客户端**不许**自己删盘上的文件）。
+  ///
+  /// ⚠️ **`id` 是去掉 engine 前缀的那截**（与 [neuronPull] 同一口径）。
+  /// ⚠️ **回执三态** —— `deleted`（删掉了）／`not_installed`（本来就没装
+  /// ＝ **幂等成功**）／`partial`（删了一部分 ＝ 服务端回 **500**）。
+  /// ⚠️ **`partial` 那一条不许当成「删除失败」** ⇒ ⇒ 500 的回执体里有
+  /// `outcome` ⇒ ⇒ 把它捞出来交回去（界面按 `partial` 说「只删了一部分」）。
+  Future<NeuronRemovalReport> neuronDeleteModel({
+    required String engine,
+    required String id,
+  }) async {
+    final r = await _send(
+      'POST',
+      await _u('/v1/models/delete'),
+      headers: _headers(jsonBody: true),
+      body: jsonEncode(<String, dynamic>{
+        'id': id,
+        'engine': engine,
+      }),
+      idempotent: true,
+      refreshUri: () => _u('/v1/models/delete'),
+    );
+    if (r.statusCode == 500) {
+      // ⚠️ `partial`：回执体里有 `outcome` ⇒ ⇒ 捞出来交回去。
+      try {
+        final parsed =
+            jsonDecode(r.body) as Map<String, dynamic>;
+        final report = NeuronRemovalReport.fromJson(parsed);
+        if (report.outcome.isNotEmpty) return report;
+      } catch (_) {
+        /* 不是 JSON ⇒ 照旧当失败抛 */
+      }
+    }
+    if (r.statusCode != 200 && r.statusCode != 204) {
+      throw EncephalonException(
+        'POST /v1/models/delete → ${r.statusCode}: ${r.body}',
+        status: r.statusCode,
+        body: r.body,
+      );
+    }
+    if (r.statusCode == 204) {
+      return const NeuronRemovalReport(outcome: 'deleted', deleted: true);
+    }
+    return NeuronRemovalReport.fromJson(
+      jsonDecode(r.body) as Map<String, dynamic>,
+    );
   }
 
   /// **注册一枚能力模型**（大脑的注册面
@@ -3668,6 +3767,331 @@ class NeuronModelTestOutcome {
       );
 }
 
+/// **空间判定**（neuron 报的）—— 客户端**不许自己判卷、不许自己算「够
+/// 不够」** ⇒ ⇒ 这一格只**转述**。
+///
+/// ⚠️ **`freeBytes` ＝ 当下的剩余空间**（neuron 每次查询现采一次）⇒ ⇒
+/// 下载过程中它会变 ⇒ ⇒ 界面别把它当成「下载前那一判」。
+class NeuronSpaceReport {
+  /// `sufficient` / `insufficient` / `unknown`。
+  final String verdict;
+
+  /// 这一份要多少字节。
+  final int? neededBytes;
+
+  /// **按几份算**（旧件还在盘上 ⇒ ⇒ 2 份 ⇒ ⇒ 要两倍空间）。
+  final int? copies;
+
+  /// 安全余量。
+  final int? marginBytes;
+
+  /// 需要的总字节（`needed × copies + margin`）。
+  final int? requiredBytes;
+
+  /// 判的那一刻的剩余空间。
+  final int? freeBytesAtCheck;
+
+  /// **当下**的剩余空间（null ＝ 测不到）。
+  final int? freeBytes;
+
+  /// 差多少（不够时的那一笔）。
+  final int? gapBytes;
+
+  /// 目标落位所在的那个卷。
+  final String? volume;
+
+  final String? checkedPath;
+
+  /// 实测推荐磁盘占用（**未实测 ⇒ null**）。
+  final int? recommendedDiskBytes;
+
+  const NeuronSpaceReport({
+    this.verdict = '',
+    this.neededBytes,
+    this.copies,
+    this.marginBytes,
+    this.requiredBytes,
+    this.freeBytesAtCheck,
+    this.freeBytes,
+    this.gapBytes,
+    this.volume,
+    this.checkedPath,
+    this.recommendedDiskBytes,
+  });
+
+  factory NeuronSpaceReport.fromJson(Map<String, dynamic> json) =>
+      NeuronSpaceReport(
+        verdict: json['verdict'] as String? ?? '',
+        neededBytes: json['needed_bytes'] as int?,
+        copies: json['copies'] as int?,
+        marginBytes: json['margin_bytes'] as int?,
+        requiredBytes: json['required_bytes'] as int?,
+        freeBytesAtCheck: json['free_bytes_at_check'] as int?,
+        freeBytes: json['free_bytes'] as int?,
+        gapBytes: json['gap_bytes'] as int?,
+        volume: json['volume'] as String?,
+        checkedPath: json['checked_path'] as String?,
+        recommendedDiskBytes: json['recommended_disk_bytes'] as int?,
+      );
+
+  /// **够不够** —— `unknown` ＝ 判不了（**不编成「够」**）。
+  bool get isSufficient => verdict == 'sufficient';
+
+  /// **不够**。
+  bool get isInsufficient => verdict == 'insufficient';
+}
+
+/// **支持面**的一条（neuron `GET /v1/models/supported`）—— 引擎当前真能
+/// 跑的模型（含「支持但没有一键下载的办法」与「明确不支持」那两族）。
+class NeuronSupportedEntry {
+  /// `engine/model`（如 `candle/moss-image`）。
+  final String id;
+
+  /// 去掉 engine 前缀的裸名。
+  final String modelId;
+  final String engine;
+  final String engineImpl;
+  final List<String> capabilities;
+
+  /// false ＝ 明确不支持（带 [unsupportedReason]）。
+  final bool supported;
+  final String unsupportedReason;
+
+  /// true ＝ 有一键下载的地址；false ＝ 支持但下载不了（带 [runtimeOnlyReason]）。
+  final bool downloadable;
+  final String runtimeOnlyReason;
+
+  /// false ＝ 历史支持模型库（老模型：仍可下载，不再推荐）。
+  final bool recommended;
+  final bool onDisk;
+  final String? defaultRepo;
+
+  const NeuronSupportedEntry({
+    required this.id,
+    required this.modelId,
+    required this.engine,
+    this.engineImpl = '',
+    this.capabilities = const [],
+    this.supported = true,
+    this.unsupportedReason = '',
+    this.downloadable = false,
+    this.runtimeOnlyReason = '',
+    this.recommended = true,
+    this.onDisk = false,
+    this.defaultRepo,
+  });
+
+  factory NeuronSupportedEntry.fromJson(Map<String, dynamic> json) =>
+      NeuronSupportedEntry(
+        id: json['id'] as String? ?? '',
+        modelId: json['model_id'] as String? ?? '',
+        engine: json['engine'] as String? ?? '',
+        engineImpl: json['engine_impl'] as String? ?? '',
+        capabilities:
+            (json['capabilities'] as List?)?.whereType<String>().toList() ??
+                const [],
+        supported: json['supported'] as bool? ?? true,
+        unsupportedReason: json['unsupported_reason'] as String? ?? '',
+        downloadable: json['downloadable'] as bool? ?? false,
+        runtimeOnlyReason: json['runtime_only_reason'] as String? ?? '',
+        recommended: json['recommended'] as bool? ?? true,
+        onDisk: json['on_disk'] as bool? ?? false,
+        defaultRepo: json['default_repo'] as String?,
+      );
+
+  /// **「下不了」的原因**（neuron 原话）—— 两个家族分开：
+  /// ❶ 明确不支持（[unsupportedReason]）⇒ ⇒ 换个 loader 也没用。
+  /// ❷ 支持但没有一键下载的办法（[runtimeOnlyReason]）⇒ ⇒ OCR 那一族。
+  String get unavailableReason {
+    if (unsupportedReason.isNotEmpty) return unsupportedReason;
+    if (runtimeOnlyReason.isNotEmpty) return runtimeOnlyReason;
+    return '';
+  }
+}
+
+/// **可得面**的一条（neuron `GET /v1/models/available`）—— 此刻真能下载或
+/// 已经就绪的条目。
+class NeuronAvailableEntry {
+  final String id;
+  final String modelId;
+  final String engine;
+  final String engineImpl;
+  final List<String> capabilities;
+
+  /// `downloaded`（盘上真有）／`downloadable`（还没下）。
+  final String state;
+  final bool onDisk;
+  final String? path;
+  final int? sizeBytes;
+  final int? fileCount;
+
+  /// 第一源的 reference（直接当 pull 的 reference）。
+  final String? reference;
+
+  /// 候选源（按优先级排 ＝ 回退顺序）。
+  final List<NeuronModelSource> sources;
+
+  /// **落点**（neuron 解析的 —— 客户端**不许自己拼路径**）。
+  final String? targetPath;
+
+  /// 空间判定（neuron 说的 —— 客户端**不许自己判卷**）。
+  final NeuronSpaceReport? space;
+
+  const NeuronAvailableEntry({
+    required this.id,
+    required this.modelId,
+    required this.engine,
+    this.engineImpl = '',
+    this.capabilities = const [],
+    this.state = '',
+    this.onDisk = false,
+    this.path,
+    this.sizeBytes,
+    this.fileCount,
+    this.reference,
+    this.sources = const [],
+    this.targetPath,
+    this.space,
+  });
+
+  factory NeuronAvailableEntry.fromJson(Map<String, dynamic> json) {
+    final download = json['download'] is Map<String, dynamic>
+        ? json['download'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    final rawSources = (download['sources'] as List?) ?? const [];
+    return NeuronAvailableEntry(
+      id: json['id'] as String? ?? '',
+      modelId: json['model_id'] as String? ?? '',
+      engine: json['engine'] as String? ?? '',
+      engineImpl: json['engine_impl'] as String? ?? '',
+      capabilities:
+          (json['capabilities'] as List?)?.whereType<String>().toList() ??
+              const [],
+      state: json['state'] as String? ?? '',
+      onDisk: json['on_disk'] as bool? ?? false,
+      path: json['path'] as String?,
+      sizeBytes: json['size_bytes'] as int?,
+      fileCount: json['file_count'] as int?,
+      reference: download['reference'] as String?,
+      sources: rawSources
+          .cast<Map<String, dynamic>>()
+          .map(NeuronModelSource.fromJson)
+          .toList(),
+      targetPath: download['target_path'] as String?,
+      space: download['space_check'] is Map<String, dynamic>
+          ? NeuronSpaceReport.fromJson(
+              download['space_check'] as Map<String, dynamic>,
+            )
+          : null,
+    );
+  }
+
+  /// **盘上真有吗**（界面据此说「已下载」）。
+  bool get isDownloaded => state == 'downloaded' || onDisk;
+}
+
+/// **源清单面**的一条（neuron `GET /v1/models/sources`）—— 候选源，按
+/// 优先级排（＝服务端回退的次序），带各自的 sha256。
+class NeuronModelSource {
+  final String sourceId;
+  final String repo;
+  final int priority;
+
+  /// 镜像还是上游直链。
+  final String kind;
+
+  /// 这一源此刻取得到取不到（**要触网**才判得出来）。
+  final bool reachable;
+
+  /// 取不到的原因原话。
+  final String reason;
+
+  final int? totalBytes;
+
+  /// **这一源的 reference**（`source_id:repo` —— 直接当 pull 的
+  /// `reference`）。
+  String get reference => '$sourceId:$repo';
+
+  const NeuronModelSource({
+    required this.sourceId,
+    required this.repo,
+    this.priority = 0,
+    this.kind = '',
+    this.reachable = true,
+    this.reason = '',
+    this.totalBytes,
+  });
+
+  factory NeuronModelSource.fromJson(Map<String, dynamic> json) =>
+      NeuronModelSource(
+        sourceId: json['source_id'] as String? ?? '',
+        repo: json['repo'] as String? ?? '',
+        priority: json['priority'] as int? ?? 0,
+        kind: json['kind'] as String? ?? '',
+        reachable: json['reachable'] as bool? ?? true,
+        reason: json['reason'] as String? ?? '',
+        totalBytes: json['total_bytes'] as int?,
+      );
+}
+
+/// **删除回执**（neuron `POST /v1/models/delete`）—— 删除由 neuron 执行。
+///
+/// ⚠️ **`outcome`** ＝ `deleted`（删掉了）／`not_installed`（本来就没装
+/// ＝ **幂等成功**）／`partial`（删了一部分 ＝ 失败）。
+class NeuronRemovalReport {
+  final String outcome;
+  final bool deleted;
+  final String? engine;
+  final String? modelId;
+  final String? targetPath;
+
+  /// 删掉了多少字节。
+  final int? bytesDeleted;
+  final int? fileCount;
+
+  /// 删前／删后的剩余空间 ＋ 回收了多少。
+  final int? freeBytesBefore;
+  final int? freeBytesAfter;
+  final int? reclaimedBytes;
+
+  final String? error;
+
+  const NeuronRemovalReport({
+    this.outcome = '',
+    this.deleted = false,
+    this.engine,
+    this.modelId,
+    this.targetPath,
+    this.bytesDeleted,
+    this.fileCount,
+    this.freeBytesBefore,
+    this.freeBytesAfter,
+    this.reclaimedBytes,
+    this.error,
+  });
+
+  factory NeuronRemovalReport.fromJson(Map<String, dynamic> json) =>
+      NeuronRemovalReport(
+        outcome: json['outcome'] as String? ?? '',
+        deleted: json['deleted'] as bool? ?? false,
+        engine: json['engine'] as String?,
+        modelId: json['model_id'] as String?,
+        targetPath: json['target_path'] as String?,
+        bytesDeleted: json['bytes_deleted'] as int?,
+        fileCount: json['file_count'] as int?,
+        freeBytesBefore: json['free_bytes_before'] as int?,
+        freeBytesAfter: json['free_bytes_after'] as int?,
+        reclaimedBytes: json['reclaimed_bytes'] as int?,
+        error: json['error'] as String?,
+      );
+
+  /// **本来就没装** ＝ 幂等成功（不是失败）。
+  bool get isNotInstalled => outcome == 'not_installed';
+
+  /// **只删了一部分**（服务端回 500）。
+  bool get isPartial => outcome == 'partial';
+}
+
 /// 一个下载任务（`GET /v1/models/pull` 的 `data[]` 元素）。
 class NeuronPullJob {
   final String jobId;
@@ -3690,6 +4114,26 @@ class NeuronPullJob {
   final String? currentFile;
   final String? error;
 
+  // ⚠️ **失败分型**（2026-12-18「客户端只消费 neuron 模型面」那一刀）——
+  // neuron's `failure_kind` ⇒ ⇒ 客户端**按它分型透出**（空间不足 / 网络
+  // 失败 / 校验失败 / 源不可达 / 其他）⇒ ⇒ 不许合成一句「下载失败」。
+  final String? failureKind;
+
+  /// 空间那一格（neuron **现采**的当下剩余空间 ＋ 判定口径）。
+  final NeuronSpaceReport? space;
+
+  /// 用户点名的那一源（空 ＝ 让 neuron 按优先级回退）。
+  final String? sourceRequested;
+
+  /// **实际用的**那一源（回退之后）。
+  final String? sourceUsed;
+
+  /// 回退原因（neuron 原话）。
+  final String? fallbackReason;
+
+  /// 这一失败能不能重试（neuron 说了算）。
+  final bool? retryable;
+
   const NeuronPullJob({
     required this.jobId,
     required this.status,
@@ -3700,6 +4144,12 @@ class NeuronPullJob {
     this.percent,
     this.currentFile,
     this.error,
+    this.failureKind,
+    this.space,
+    this.sourceRequested,
+    this.sourceUsed,
+    this.fallbackReason,
+    this.retryable,
   });
 
   factory NeuronPullJob.fromJson(Map<String, dynamic> json) => NeuronPullJob(
@@ -3714,6 +4164,15 @@ class NeuronPullJob {
         percent: (json['percent'] as num?)?.toDouble(),
         currentFile: json['current_file'] as String?,
         error: json['error'] as String?,
+        // ⚠️ **失败分型** —— 服务端报什么就是什么（不自己猜是哪一类）。
+        failureKind: json['failure_kind'] as String?,
+        space: json['space'] is Map<String, dynamic>
+            ? NeuronSpaceReport.fromJson(json['space'] as Map<String, dynamic>)
+            : null,
+        sourceRequested: json['source_requested'] as String?,
+        sourceUsed: json['source_used'] as String?,
+        fallbackReason: json['fallback_reason'] as String?,
+        retryable: json['retryable'] as bool?,
       );
 
   /// ⚠️ **百分比（0..100）** —— 服务端给的优先；服务端没给（老服务端）

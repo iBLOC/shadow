@@ -1383,29 +1383,40 @@
   },
   "modelDownload": {
     "title": "Model Downloads",
-    "subtitle": "Download GGUF models for local inference via candle-vllm. Persisted in IndexedDB.",
-    "recommended": "Recommended",
-    "downloaded": "Downloaded",
-    "download": "Download",
-    "cancel": "Cancel",
-    "remove": "Remove",
-    "ready": "Ready",
-    "specs": "{{quant}} · ctx {{ctx}} · {{size}}"
+    "subtitle": "The catalog comes from the neuron embedded in the brain (supported / available surfaces); download, verification and removal are executed server-side — the client only starts and polls."
   },
   "neuronCatalog": {
-    "title": "neuron catalog",
-    "subtitle": "Multi-file local models pulled by the brain server directly (image-gen candle repos, etc.) — a separate download path from the GGUF cards above.",
     "downloaded": "Downloaded",
     "notDownloaded": "Not downloaded",
     "download": "Download",
     "cancel": "Cancel",
+    "remove": "Remove",
+    "retry": "Retry",
     "failed": "Failed",
     "done": "Done",
     "cancelled": "Cancelled",
-    "sizeUnknown": "size unknown",
-    "noRepo": "This entry has no default repo reference and cannot be pulled.",
     "loading": "Loading neuron catalog…",
-    "empty": "Catalog is empty (no neuron embedded in the brain, or no catalog source configured)."
+    "pickSource": "Pick a download source",
+    "sourceAuto": "Automatic (fall back by priority)",
+    "sourceUnreachable": "This source is unreachable right now",
+    "unavailableTitle": "Models that cannot be downloaded / used right now (neuron says why)",
+    "unsupported": "Explicitly unsupported by neuron",
+    "runtimeOnly": "Supported, but there is no one-click download"
+  },
+  "neuronFailure": {
+    "insufficientDiskSpace": "Not enough disk space",
+    "network": "Network failure",
+    "verification": "Verification failed (sha256 mismatch)",
+    "sourceUnavailable": "Download source unavailable",
+    "other": "Other failure"
+  },
+  "neuronRemoval": {
+    "deleted": "Removed",
+    "notInstalled": "Was not installed (idempotent success)",
+    "partial": "Only partially removed"
+  },
+  "neuronUnavailable": {
+    "unknown": "neuron gave no reason"
   },
   "clientTools": {
     "imageGenerated": "Generated {{count}} image(s) ({{size}}) and showed them to the user.",

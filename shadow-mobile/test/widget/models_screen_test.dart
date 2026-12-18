@@ -267,6 +267,10 @@ class _FakeEncephalonClient extends EncephalonClient {
       ];
 
   @override
+  Future<List<NeuronSupportedEntry>> neuronSupported() async =>
+      const <NeuronSupportedEntry>[];
+
+  @override
   Future<List<NeuronPullJob>> neuronPullJobs() async => const [];
 
   @override

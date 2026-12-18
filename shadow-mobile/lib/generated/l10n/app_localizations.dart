@@ -5569,6 +5569,96 @@ abstract class AppLocalizations {
   /// **'Older-generation models: no longer recommended, still downloadable.'**
   String get providersDownloadLegacyHint;
 
+  /// No description provided for @neuronFailureInsufficientDiskSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough disk space'**
+  String get neuronFailureInsufficientDiskSpace;
+
+  /// No description provided for @neuronFailureNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network failure'**
+  String get neuronFailureNetwork;
+
+  /// No description provided for @neuronFailureVerification.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification failed (sha256 mismatch)'**
+  String get neuronFailureVerification;
+
+  /// No description provided for @neuronFailureSourceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Download source unavailable'**
+  String get neuronFailureSourceUnavailable;
+
+  /// No description provided for @neuronFailureOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other failure'**
+  String get neuronFailureOther;
+
+  /// No description provided for @neuronRemovalDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get neuronRemovalDeleted;
+
+  /// No description provided for @neuronRemovalNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Was not installed (idempotent success)'**
+  String get neuronRemovalNotInstalled;
+
+  /// No description provided for @neuronRemovalPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Only partially removed'**
+  String get neuronRemovalPartial;
+
+  /// No description provided for @neuronDownloadPickSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a download source'**
+  String get neuronDownloadPickSource;
+
+  /// No description provided for @neuronDownloadSourceAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic (fall back by priority)'**
+  String get neuronDownloadSourceAuto;
+
+  /// No description provided for @neuronDownloadSourceUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'This source is unreachable right now'**
+  String get neuronDownloadSourceUnreachable;
+
+  /// No description provided for @neuronUnavailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Models that cannot be downloaded / used right now (neuron says why)'**
+  String get neuronUnavailableTitle;
+
+  /// No description provided for @neuronUnavailableUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Explicitly unsupported by neuron'**
+  String get neuronUnavailableUnsupported;
+
+  /// No description provided for @neuronUnavailableRuntimeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported, but there is no one-click download'**
+  String get neuronUnavailableRuntimeOnly;
+
+  /// No description provided for @neuronUnavailableUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'neuron gave no reason'**
+  String get neuronUnavailableUnknown;
+
   /// No description provided for @clientToolsImageGenerated.
   ///
   /// In en, this message translates to:

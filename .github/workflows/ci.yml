@@ -246,6 +246,19 @@ jobs:
       - name: Neuron model download gate check (self-test)
         run: node shadow/scripts/check-neuron-model-download.mjs --self-test
 
+      # 客户端模型面闸 —— 「**客户端只消费 neuron 的模型面**」这一刀的门面。
+      # ⚠️ 它判**两端客户端**（shadow-desktop ＋ shadow-mobile）⇒ ⇒ 纯仓内
+      #    **形状**（零跨仓依赖）⇒ ⇒ 本 job 必跑（不必等兄弟仓 checkout）。
+      # ⚠️ 十二条里有**九条是负控**（客户端不许自带静态表／不许自己下载／
+      #    不许自己算 sha256／不许自己判磁盘空间／不许自己排源回退 …）
+      #    ⇒ ⇒ 摘掉它编译照样过、两端各自的单测也照样过 ⇒ ⇒ 只有**形状**
+      #    能说清「清单与下载归谁管」。
+      - name: Neuron client catalog-only gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-neuron-client-catalog-only.mjs
+
+      - name: Neuron client catalog-only gate check (self-test)
+        run: node shadow/scripts/check-neuron-client-catalog-only.mjs --self-test
+
       # 叶区直发闸 —— 「**简单一次 ⇒ 直连；长程/定时 ⇒ 前额叶**」这一刀的门面。
       # ⚠️ 它判**前额叶 ＋ 大脑**（prefrontal / encephalon）⇒ ⇒ 必须在本 job
       #    （本 job 已 checkout 整套兄弟仓）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
