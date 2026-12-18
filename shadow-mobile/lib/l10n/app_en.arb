@@ -2418,5 +2418,7 @@
   },
   "lanPairReserved": "Not available in this release (reserved)",
   "lanPairIdentityUnavailable": "Current network identity unavailable",
-  "lanPairIdentityUnavailableHint": "The Wi-Fi name cannot be read (Android 12 and below need the location permission) => peers whose whitelist entry requires the Wi-Fi name cannot connect; make the entry subnet-only instead."
+  "lanPairIdentityUnavailableHint": "The Wi-Fi name cannot be read (Android 12 and below need the location permission) => peers whose whitelist entry requires the Wi-Fi name cannot connect; make the entry subnet-only instead.",
+  "layoutBrandName": "Shadow",
+  "layoutBrandSubtitle": "影"
 }

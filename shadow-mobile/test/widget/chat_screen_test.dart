@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/screens/chat_screen.dart';
 import 'test_helper.dart';
+import 'fake_in_app_camera_driver.dart';
 
 void main() {
   testSetup();
@@ -202,6 +203,50 @@ void main() {
 
       // 消息真的进了会话 —— 这比「找不到文本」更能证明发送成功。
       expect(find.text('Hello, Shadow!'), findsOneWidget);
+    });
+
+    testWidgets('**打字中按 📷 ⇒ ⇒ 键盘收掉**（快门在面板底边）', (
+      WidgetTester tester,
+    ) async {
+      await pumpWidgetForTest(
+        tester,
+        ProviderScope(
+          overrides: getTestOverrides(),
+          child: MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('en')],
+            locale: const Locale('en'),
+            // ⚠️ 相机那一层自带判据注入的缝 ⇒ ⇒ 聊天页只**透传**
+            // ⇒ ⇒ 这里塞假驱动（真插件在判据环境里起不来）。
+            home: ChatScreen(
+              cameraDriverFactory: () => FakeInAppCameraDriver(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // ❶ 先点输入框 ⇒ ⇒ 键盘弹着（这一族的前提 ⇒ ⇒ 前提不成立就是假绿）。
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue,
+          reason: '输入框聚焦 ⇒ ⇒ 键盘该弹着');
+
+      // ❷ 再按 📷 ⇒ ⇒ 相机叠上来（真机上：用户正在打字就按拍照）。
+      await tester.tap(find.byIcon(Icons.camera_alt));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('in_app_camera_panel')), findsOneWidget,
+          reason: '相机这一层真的上来了');
+      // ⚠️ **键盘必须收掉** —— 键盘是**系统窗口** ⇒ ⇒ 压在 Flutter 视图上面
+      // ⇒ ⇒ 而**快门在面板底边** ⇒ ⇒ 键盘不收 ⇒ ⇒ 快门就在键盘底下
+      // ⇒ ⇒ 用户「按了 📷 却拍不了」⇒ ⇒ 失败长得像「相机坏了」。
+      expect(tester.testTextInput.isVisible, isFalse,
+          reason: '相机上屏 ⇒ ⇒ 键盘必须收掉');
     });
   });
 }

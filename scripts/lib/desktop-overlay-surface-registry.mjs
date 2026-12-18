@@ -50,6 +50,10 @@ export const ALLOWED_CUSTOM_OVERLAYS = [
     rel: 'shadow-desktop/src/components/PWAInstallPrompt.tsx',
     why: '是**横幅 / toast** 形态（不是模态）⇒ ⇒ 不用 Dialog 原语；但定位与阴影已令牌化（fixed ＋ shadow-lg ⇒ ⇒ 解析到 --shadow-elevation-lg）。',
   },
+  {
+    rel: 'shadow-desktop/src/components/StartupScreen.tsx',
+    why: '是**启动画面的退场层**（不是模态）⇒ ⇒ 门一开页面已经在下面挂好，它只盖在上面淡出那三百多毫秒就摘 ⇒ ⇒ 全程 `pointer-events: none`、没有焦点可管 ⇒ ⇒ Dialog 原语的遮罩 / Esc / 焦点陷阱一样都用不上；等大脑的那一阵它在流内、不出手（全局错误框照旧盖在它上面）。',
+  },
 ];
 
 /**
