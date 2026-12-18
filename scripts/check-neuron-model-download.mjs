@@ -165,8 +165,9 @@ export function evaluate(sources) {
   const desktopClient = sources.desktopClient || '';
   // ⚠️ 2026-12-06：桌面的百分比口径**搬进 lib**（一把尺）⇒ ⇒ 闸跟着搬。
   const desktopPullLib = sources.desktopPullLib || '';
-  const desktopModelsPage = sources.desktopModelsPage || '';
-  const desktopLocalEngine = sources.desktopLocalEngine || '';
+  // ⚠️ **2026-12-18 拆三页那一刀** —— 旧「模型管理」页与「本机引擎面板」
+  // 都退场了 ⇒ ⇒ 桌面端只剩「本地模型」页（/models）那一处渲染下载任务。
+  const desktopPage = sources.desktopPage || '';
   const mobileRouter = sources.mobileRouter || '';
 
   // N1 —— 国内默认源（合并段排序 ＋ default_repo 跟第一源 ＋ 露出 recommended）
@@ -561,11 +562,11 @@ export function evaluate(sources) {
       add('N13', 'shadow-desktop/src/lib/pullPercent.ts',
         '桌面端的百分比口径不在 lib 里（缺：' + missingLib.join('、') + '）⇒ ⇒ 三处任务行只能各写各的 ⇒ ⇒ 迟早漂');
     }
-    // ⚠️ **三个消费方都要从 lib 取** —— 少一个就多一份口径。
+    // ⚠️ **2026-12-18 拆三页那一刀** —— 旧「模型页表格」与「本机引擎面板」
+    // 都退场了 ⇒ ⇒ 桌面端**只剩一份任务行**（模型卡里的那份）⇒ ⇒ 判据
+    // 从「三个消费方都从 lib 取」改成「**只有那一份**，且页面复用它」。
     for (const [src, label, where] of [
-      [desktopModelsPage, '模型页表格', 'shadow-desktop/src/pages/ModelsPage.tsx'],
-      [desktopCard, '模型卡', 'shadow-desktop/src/components/models/NeuronCatalogCard.tsx'],
-      [desktopLocalEngine, '本机引擎面板', 'shadow-desktop/src/components/business/LocalEnginePanel/LocalEnginePanel.tsx'],
+      [desktopCard, '任务行本体（模型卡）', 'shadow-desktop/src/components/models/NeuronCatalogCard.tsx'],
     ]) {
       const missingUse = requireAll(src, [
         'lib/pullPercent',
@@ -579,6 +580,18 @@ export function evaluate(sources) {
       if (hits(stripComments(src), 'Math.round((job.bytes_downloaded / job.total_bytes) * 100)') > 0) {
         add('N13', where,
           label + '又自己算了一遍百分比 ⇒ ⇒ 两份口径 ⇒ 迟早漂');
+      }
+    }
+    // ⚠️ **渲染任务行的页面不许自己画一行** ⇒ ⇒ 必须复用那份任务行。
+    {
+      const missingRow = requireAll(desktopPage, ['NeuronCatalogCard', 'PullJobRow']);
+      if (missingRow.length > 0) {
+        add('N13', 'shadow-desktop/src/pages/LocalModelsPage.tsx',
+          '本地模型页没有复用那份任务行（缺：' + missingRow.join('、') + '）⇒ ⇒ 任务行会有两份 ⇒ ⇒ 进度与失败分型在两处漂');
+      }
+      if (hits(stripComments(desktopPage), 'Math.round((job.bytes_downloaded / job.total_bytes) * 100)') > 0) {
+        add('N13', 'shadow-desktop/src/pages/LocalModelsPage.tsx',
+          '本地模型页又自己算了一遍百分比 ⇒ ⇒ 两份口径 ⇒ 迟早漂');
       }
     }
   }
@@ -742,8 +755,7 @@ function collectSources() {
     desktopCard: readSource(s('shadow-desktop', 'src', 'components', 'models', 'NeuronCatalogCard.tsx')),
     desktopClient: readSource(s('shadow-desktop', 'src', 'lib', 'encephalonClient.ts')),
     desktopPullLib: readSource(s('shadow-desktop', 'src', 'lib', 'pullPercent.ts')),
-    desktopModelsPage: readSource(s('shadow-desktop', 'src', 'pages', 'ModelsPage.tsx')),
-    desktopLocalEngine: readSource(s('shadow-desktop', 'src', 'components', 'business', 'LocalEnginePanel', 'LocalEnginePanel.tsx')),
+    desktopPage: readSource(s('shadow-desktop', 'src', 'pages', 'LocalModelsPage.tsx')),
     mobileRouter: readSource(s('shadow-mobile', 'lib', 'router', 'app_router.dart')),
     whisper: readSource(n('src', 'asr', 'whisper.rs')),
     melFilters: readBinarySource(n('src', 'asr', 'mel_filters.safetensors')),
@@ -898,16 +910,12 @@ function compliantFixture() {
       'if (job.percent != null) return clamp(job.percent);',
       'return undefined;',
     ].join(NL),
-    desktopModelsPage: [
-      "import { pullPercent } from '../lib/pullPercent';",
+    desktopPage: [
+      "import { PullJobRow } from '../components/models/NeuronCatalogCard';",
       'const pct = pullPercent(job);',
     ].join(NL),
     desktopCard: [
       "import { pullPercent } from '../../lib/pullPercent';",
-      'const pct = pullPercent(job);',
-    ].join(NL),
-    desktopLocalEngine: [
-      "import { pullPercent } from '../../../lib/pullPercent';",
       'const pct = pullPercent(job);',
     ].join(NL),
     mobileRouter: [

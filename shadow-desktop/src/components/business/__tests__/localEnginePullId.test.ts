@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pullIdFor } from '../LocalEnginePanel/LocalEnginePanel';
+import { pullIdFor } from '../../../lib/neuronModelId';
 
 /**
  * `/v1/models/pull` 的 id 形状 —— neuron 落盘 id ＝ `engine/` ＋ 提交的 id

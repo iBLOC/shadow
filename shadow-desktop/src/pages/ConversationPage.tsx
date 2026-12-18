@@ -290,7 +290,10 @@ export function ConversationPage() {
   const onA2uiAction = useCallback(
     (action: ActionPayload) => {
       if (action.name === 'openModelSettings') {
-        navigate('/models');
+        // ⚠️ **2026-12-18 拆三页那一刀** —— 「模型设置」现在是**「默认模型」**
+        //    那一页（`/models/defaults`）⇒ ⇒ 「本地模型」那一页是资产管理，
+        //    「指档」那一格不在那儿 ⇒ ⇒ 出口要落在对的那一页。
+        navigate('/models/defaults');
       }
     },
     [navigate],

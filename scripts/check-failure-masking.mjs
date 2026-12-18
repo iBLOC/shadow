@@ -137,13 +137,9 @@ export const KNOWN_DEBT = [
     why: '设备探测**炸了** ⇒ ⇒ 当作「问不到」⇒ ⇒ **不踢**设备（宁可不踢，也不误踢）⇒ ⇒ 不是把失败说成成功。',
     when: '探测面引入显式的「问不到」提示时一并复核。',
   },
-  {
-    repo: 'shadow-desktop',
-    file: 'src/components/business/LocalEnginePanel/LocalEnginePanel.tsx',
-    kind: 'R5',
-    why: '本地作业列表是**缓存**（存储读失败不致命）⇒ ⇒ 界面退回空列表 ⇒ ⇒ 属「尽力而为」的回落，不是伪装成功。',
-    when: '该面板引入「缓存读失败」的显式提示时一并复核。',
-  },
+  // ⚠️ **2026-12-18 拆三页那一刀销账** —— 旧「本机引擎面板」
+  // （`src/components/business/LocalEnginePanel/`）**整个退场**（死代码）
+  // ⇒ ⇒ 它那条「本地作业列表是缓存」的空 catch 落点**不复存在** ⇒ ⇒ 销账。
   {
     repo: 'shadow-desktop',
     file: 'src/components/preview/PreviewSplitter.tsx',

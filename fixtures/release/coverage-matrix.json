@@ -62,18 +62,31 @@
       ]
     },
     {
-      "id": "desktop.models",
-      "feature": "模型管理",
+      "id": "desktop.local_models",
+      "feature": "本地模型（/models）",
       "end": "desktop",
-      "surface": "shadow-desktop/src/pages/ModelsPage.tsx",
+      "surface": "shadow-desktop/src/pages/LocalModelsPage.tsx",
       "means": [
         "unit",
         "e2e_ui"
       ],
       "status": "covered",
       "evidence": [
-        "shadow-desktop/tests/pages/ModelsPage.test.tsx",
+        "shadow-desktop/tests/pages/LocalModelsPage.test.tsx",
         "shadow-desktop/tests/e2e-ui/models.spec.ts"
+      ]
+    },
+    {
+      "id": "desktop.default_models",
+      "feature": "默认模型（/models/defaults）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/DefaultModelsPage.tsx",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/DefaultModelsPage.test.tsx"
       ]
     },
     {
@@ -294,16 +307,6 @@
       "status": "empty",
       "evidence": [],
       "gap": "页面零测试引用（薄壳共实现 SettingsPage initialSection=\"data\"）"
-    },
-    {
-      "id": "desktop.model_download_page",
-      "feature": "模型下载页（/models/download）",
-      "end": "desktop",
-      "surface": "shadow-desktop/src/pages/ModelDownloadPage.tsx",
-      "means": [],
-      "status": "empty",
-      "evidence": [],
-      "gap": "没有任何测试渲染这个页面"
     },
     {
       "id": "desktop.ontology_browser_page",

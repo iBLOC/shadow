@@ -28,16 +28,24 @@ import { OntologyBrowserPage } from './pages/OntologyBrowserPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AgentsPage } from './pages/AgentsPage';
 import { IdentityPage } from './pages/IdentityPage';
-import { ModelsPage } from './pages/ModelsPage';
+// ⚠️ **模型那三页**（2026-12-18 拆三页那一刀）——
+//    「本地模型」＝资产管理（装了什么、能下什么、占多少盘）；
+//    「默认模型」＝行为配置（每种能力默认用哪个）；
+//    「供应商接入」＝另开一页（/providers），不再混在模型页里。
+import { LocalModelsPage } from './pages/LocalModelsPage';
+import { DefaultModelsPage } from './pages/DefaultModelsPage';
 import { SetupPage } from './pages/SetupPage';
 import { DiscoveryPage } from './pages/DiscoveryPage';
 import { LogsPage } from './pages/LogsPage';
 import { EncephalonStatusPage } from './pages/EncephalonStatusPage';
-import { ModelDownloadPage } from './pages/ModelDownloadPage';
 import { FlowsPage } from './pages/FlowsPage';
 import { GroupPage } from './pages/GroupPage';
 import { ModelOnboardingPage } from './pages/ModelOnboardingPage';
+// ⚠️ **「供应商接入」这一页有两条腿**（桌面走 Tauri 命令／web 走大脑面）
+//    ⇒ ⇒ 分派在**路由层**（下面那条路由）⇒ ⇒ 两个页面组件各自**不判环境**
+//    ⇒ ⇒ 判据测各自那一腿时**不用**先声明「我是桌面」。
 import { ProvidersPage } from './pages/ProvidersPage';
+import { LegacyProvidersPage } from './pages/LegacyProvidersPage';
 import { TracePage } from './pages/TracePage';
 import { DocumentPage } from './pages/DocumentPage';
 import { PreviewsPage } from './pages/PreviewsPage';
@@ -151,8 +159,14 @@ function App() {
               不切那 600 行的函数、不产生第二份实现。 */}
           <Route path="agents" element={<AgentsPage />} />
           <Route path="identity" element={<IdentityPage />} />
-          <Route path="models" element={<ModelsPage />} />
-          <Route path="models/download" element={<ModelDownloadPage />} />
+          {/* ⚠️ **本地模型**（资产管理）—— 清单来自大脑内嵌的 neuron；
+              下载、校验与删除都由服务端执行 —— 客户端只发起与查进度。 */}
+          <Route path="models" element={<LocalModelsPage />} />
+          {/* ⚠️ **默认模型**（行为配置）—— 每种能力默认用哪个、绑给哪个叶区。 */}
+          <Route path="models/defaults" element={<DefaultModelsPage />} />
+          {/* ⚠️ **旧入口保留为重定向** —— 旧深链、书签、ASR 快捷出口都还进
+              得来 ⇒ ⇒ 落在「本地模型」那一页（旧「模型下载」页已归位）。 */}
+          <Route path="models/download" element={<Navigate to="/models" replace />} />
           {/* ⚠️ 路径 /voice 不再是「另起一间的语音页」**（那一页挂的是大脑**没有**
               的 WebRTC 路由 ⇒ ⇒ 死的）⇒ ⇒ 现在它**就是对话页的长对话态**
               ⇒ ⇒ 与移动端同一句口径（移动端 2026-11-16 同款）⇒ ⇒ 深链进来
@@ -180,7 +194,13 @@ function App() {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="discovery" element={<DiscoveryPage />} />
           <Route path="flows" element={<FlowsPage />} />
-          <Route path="providers" element={<ProvidersPage />} />
+          {/* ⚠️ **供应商接入有两条腿** —— 桌面（Tauri）走 Tauri 命令那一页；
+              web 构建没有 sidecar ⇒ ⇒ 走大脑面那一页（`/models/providers` ＋ admin 头）
+              ⇒ ⇒ 两条腿打的是同一张面（大脑的供应商注册表）⇒ ⇒ 能力是同一个。 */}
+          <Route
+            path="providers"
+            element={isTauri() ? <ProvidersPage /> : <LegacyProvidersPage />}
+          />
           <Route path="trace" element={<TracePage />} />
         </Route>
       </Routes>

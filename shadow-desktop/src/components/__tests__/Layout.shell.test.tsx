@@ -43,6 +43,15 @@ function renderAt(path: string) {
   );
 }
 
+/** 展开「能力」那一段（默认收起 ⇒ 里面的项不在 DOM）。 */
+function expandCapability() {
+  const toggle = screen
+    .getAllByRole('button')
+    .find((b) => b.getAttribute('aria-expanded') !== null && b.textContent === '');
+  expect(toggle).toBeDefined();
+  fireEvent.click(toggle!);
+}
+
 /** 取侧栏里指向某个路由的那一枚链接（`aria-current` 就在它身上）。 */
 function navLink(href: string): HTMLElement | null {
   return document.querySelector(`aside a[href="${href}"]`);
@@ -104,17 +113,33 @@ describe('侧栏外壳（astryx SideNav，B2）', () => {
     expect(navLink('/chat')!.getAttribute('aria-current')).toBe('page');
   });
 
-  it('❺ 子路径也亮：/models/download 仍归「模型」（折叠段要展开才看得到）', () => {
+  it('❺ 「本地模型」那一格：进 /models 亮它，**不亮**「默认模型」那一格', () => {
+    renderAt('/models');
+    expandCapability();
+    expect(navLink('/models')).not.toBeNull();
+    expect(navLink('/models')!.getAttribute('aria-current')).toBe('page');
+    // ⚠️ **两格是分开的**（2026-12-18 拆三页）⇒ ⇒ 进「本地模型」不许
+    // 顺手把「默认模型」也点亮 ⇒ ⇒ 否则用户不知道站在哪。
+    expect(navLink('/models/defaults')!.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('❺b **最长匹配优先**：进 /models/defaults 只亮「默认模型」那一格', () => {
+    renderAt('/models/defaults');
+    expandCapability();
+    expect(navLink('/models/defaults')).not.toBeNull();
+    expect(navLink('/models/defaults')!.getAttribute('aria-current')).toBe('page');
+    // ⚠️ **前缀规则会让两格都亮** ⇒ ⇒ 侧栏改成「同段里最长匹配的那一格亮」
+    // ⇒ ⇒ 「本地模型」那一格必须**不亮**。
+    expect(navLink('/models')!.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('❺c 旧入口 /models/download 仍归「本地模型」（旧地址现在只是重定向）', () => {
     renderAt('/models/download');
-    // 「能力」段默认收起 ⇒ 先展开它
-    const toggle = screen
-      .getAllByRole('button')
-      .find((b) => b.getAttribute('aria-expanded') !== null && b.textContent === '');
-    expect(toggle).toBeDefined();
-    fireEvent.click(toggle!);
+    expandCapability();
     const models = navLink('/models');
     expect(models).not.toBeNull();
     expect(models!.getAttribute('aria-current')).toBe('page');
+    expect(navLink('/models/defaults')!.getAttribute('aria-current')).toBeNull();
   });
 
   it('❻ 折叠段可以展开、再收起（两态都真）', () => {

@@ -1189,6 +1189,20 @@ export interface NeuronCatalogEntry {
   // ⚠️ **「支不支持」与「为什么」**（2026-12-18「只消费 neuron 模型面」那一刀）
   // —— 这两列是 neuron 自己说的 ⇒ ⇒ 客户端**只转述**（不自己判、不自己
   // 补一份表）⇒ ⇒ 「这个模型下载不了」用户能看见**原因**。
+  /**
+   * **输入模态**（`text` / `image` / …）—— 目录面自报（引擎自报 ＝ 部署真相）。
+   *
+   * ⚠️ **空 ＝ 引擎没说**（**不是**「只能吃文本」）⇒ ⇒ 消费方要能说「不知道」。
+   */
+  input_modalities?: string[];
+  /**
+   * 那份模态**从哪来**（`upstream` ＝ 引擎自报／`catalog` ＝ 出厂清单／
+   * `default` ＝ 兜底）⇒ ⇒ 悬停可见。
+   *
+   * ⚠️ **只有目录面有这一列** —— 可得面／支持面只给模态本身，不给来源
+   * ⇒ ⇒ 「谁说的」这一格**只能**从目录面取。
+   */
+  input_modalities_source?: string | null;
   /** false ＝ neuron 明确不支持（带 `unsupported_reason`）。 */
   supported?: boolean;
   /** neuron 给的「不支持原因」原话。 */

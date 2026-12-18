@@ -75,7 +75,7 @@ describe('对话页错误横幅 —— 上下文动作', () => {
     fireEvent.click(
       screen.getByTestId('conversation-asr-shortcut-local-model'),
     );
-    expect(onNavigate).toHaveBeenCalledWith('/models/download');
+    expect(onNavigate).toHaveBeenCalledWith('/models');
   });
 
   it('❻ **云腿已接上 ⇒ ⇒ 「添加云供应商」指向供应商页**（那一步做完就通）', () => {

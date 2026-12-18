@@ -139,9 +139,10 @@ const DESKTOP_KEYS = [
   'desktopClient',
   'desktopSurface',
   'desktopStore',
+  // ⚠️ **「本地模型」页**（/models）—— 上一刀的「模型下载」页归位而来。
   'desktopPage',
-  'desktopModelsPage',
-  'desktopLocalEngine',
+  // ⚠️ **「默认模型」页**（/models/defaults）—— 2026-12-18 拆三页那一刀新增。
+  'desktopDefaultsPage',
   'desktopCard',
   'desktopTabs',
 ];
@@ -381,8 +382,11 @@ export function evaluate(sources) {
           label + '没有按删除回执三态分型透出（缺：' + missing.join('、') + '）⇒ ⇒ 「本来就没装」（**幂等成功**）被说成失败 ⇒ ⇒ 用户永远删不掉');
       }
     }
-    if (hits(code.desktopLocalEngine, 'neuronRemovalOutcomeLabel') === 0) {
-      add('C9', 'shadow-desktop/src/components/business/LocalEnginePanel/LocalEnginePanel.tsx',
+    // ⚠️ **2026-12-18 拆三页那一刀** —— 旧「本机引擎面板」（死代码）与旧
+    // 「模型管理」页都退场了 ⇒ ⇒ 桌面端删模型的地方只剩「本地模型」页
+    // （/models）⇒ ⇒ 这一格改判那一页。
+    if (hits(code.desktopPage, 'neuronRemovalOutcomeLabel') === 0) {
+      add('C9', 'shadow-desktop/src/pages/LocalModelsPage.tsx',
         '桌面端删除后不显示回执分型 ⇒ ⇒ 「删了一半」被说成「删除失败」⇒ ⇒ 用户没法收场');
     }
     if (hits(code.mobileSheet, 'neuronRemovalOutcomeLabel') === 0) {
@@ -430,8 +434,8 @@ export function evaluate(sources) {
       }
     }
     if (hits(code.desktopPage, 'neuronUnavailableReason') === 0) {
-      add('C11', 'shadow-desktop/src/pages/ModelDownloadPage.tsx',
-        '桌面端下载页不显示 neuron 的 给的不可用原因 ⇒ ⇒ 「下不了的那族」只有一句空话');
+      add('C11', 'shadow-desktop/src/pages/LocalModelsPage.tsx',
+        '桌面端本地模型页不显示 neuron 的 给的不可用原因 ⇒ ⇒ 「下不了的那族」只有一句空话');
     }
     if (hits(code.mobileSheet, 'unavailableReason') === 0) {
       add('C11', 'shadow-mobile/lib/widgets/models/neuron_download_sheet.dart',
@@ -482,12 +486,8 @@ function collectSources() {
     desktopClient: s(['shadow-desktop', 'src', 'lib', 'encephalonClient.ts']),
     desktopSurface: s(['shadow-desktop', 'src', 'lib', 'neuronModelSurface.ts']),
     desktopStore: s(['shadow-desktop', 'src', 'stores', 'modelDownloadStore.ts']),
-    desktopPage: s(['shadow-desktop', 'src', 'pages', 'ModelDownloadPage.tsx']),
-    desktopModelsPage: s(['shadow-desktop', 'src', 'pages', 'ModelsPage.tsx']),
-    desktopLocalEngine: s([
-      'shadow-desktop', 'src', 'components', 'business', 'LocalEnginePanel',
-      'LocalEnginePanel.tsx',
-    ]),
+    desktopPage: s(['shadow-desktop', 'src', 'pages', 'LocalModelsPage.tsx']),
+    desktopDefaultsPage: s(['shadow-desktop', 'src', 'pages', 'DefaultModelsPage.tsx']),
     desktopCard: s(['shadow-desktop', 'src', 'components', 'models', 'NeuronCatalogCard.tsx']),
     desktopTabs: s(['shadow-desktop', 'src', 'components', 'models', 'modelCapabilityTabs.tsx']),
     mobileClient: s([
@@ -554,9 +554,8 @@ export function compliantFixture() {
     desktopClient: [faces, kinds, outcomes, extra].join(NL),
     desktopSurface: [kinds, outcomes].join(NL),
     desktopStore: [faces, extra, 'pullJobs'].join(NL),
-    desktopPage: [faces, extra, 'neuronUnavailableReason'].join(NL),
-    desktopModelsPage: [faces, extra, 'modelCapabilityTabs', 'neuronCapabilityWords'].join(NL),
-    desktopLocalEngine: [faces, extra, 'neuronRemovalOutcomeLabel'].join(NL),
+    desktopPage: [faces, extra, 'neuronUnavailableReason', 'neuronRemovalOutcomeLabel'].join(NL),
+    desktopDefaultsPage: [faces, extra, 'modelCapabilityTabs', 'neuronCapabilityWords'].join(NL),
     desktopCard: [faces, extra, 'neuronFailureKindLabel'].join(NL),
     desktopTabs: [faces, extra, 'modelCapabilityTabs'].join(NL),
     mobileClient: [faces, kinds, outcomes, extra].join(NL),
@@ -605,7 +604,7 @@ export function selfTest() {
     ['C7', (s) => ({ ...s, desktopStore: replaceAll(s.desktopStore, 'pullJobs', 'pollingGone') })],
     ['C8', (s) => ({ ...s, desktopSurface: replaceAll(s.desktopSurface, 'insufficient_disk_space', 'disk_full') })],
     ['C9', (s) => ({ ...s, mobileSurface: replaceAll(s.mobileSurface, 'not_installed', 'missing') })],
-    ['C10', (s) => ({ ...s, desktopModelsPage: s.desktopModelsPage + NL + 'const MODEL_TYPE_TABS = [{ key: "llm" }];' })],
+    ['C10', (s) => ({ ...s, desktopDefaultsPage: s.desktopDefaultsPage + NL + 'const MODEL_TYPE_TABS = [{ key: "llm" }];' })],
     ['C11', (s) => ({ ...s, mobileSheet: replaceAll(s.mobileSheet, 'unavailableReason', 'notSupported') })],
     ['C12', (s) => ({ ...s, desktopClient: replaceAll(s.desktopClient, 'source_used', 'used_source') })],
   ];

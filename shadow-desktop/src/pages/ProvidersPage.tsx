@@ -267,6 +267,20 @@ interface ExternalProviderPreview {
   /** 材料来自哪个文件的哪个字段（**不含材料**）。 */
   origin: string;
 }
+/**
+ * **供应商接入页（桌面那一腿）** —— 供应商（云端大模型服务）的接入与维护。
+ *
+ * ⚠️ **这一页与「本地模型」「默认模型」分开** —— 「装了什么」是**资产管理**，
+ *    「默认用哪个」是**行为配置**，「供应商从哪来」是**接入配置**
+ *    ⇒ ⇒ 三类操作的心智模型不同 ⇒ ⇒ 混在一屏容易误点。
+ *
+ * ⚠️ **这一份是桌面（Tauri）那一腿** —— 它走 **Tauri 命令**
+ *    （`provider_presets` / `provider_list` / …）⇒ ⇒ web 构建没有 sidecar
+ *    ⇒ ⇒ 那一条腿在 `pages/LegacyProvidersPage.tsx`（打**大脑面**
+ *    `/models/providers` ＋ admin 头）⇒ ⇒ **两条腿的分派在路由层**
+ *    （`pages/ProvidersRoute.tsx`）⇒ ⇒ 本文件**不判环境**
+ *    ⇒ ⇒ 判据测这一份时**不用**先声明「我是桌面」。
+ */
 export function ProvidersPage() {
   const { t } = useTranslation();
   const [presets, setPresets] = useState<ProviderPreset[]>([]);
@@ -812,20 +826,14 @@ export function ProvidersPage() {
   );
 
   return (
-    <div className="flex h-full flex-col gap-4 p-6">
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-md bg-foreground text-background">
-            <Cloud size={32} />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold text-foreground">
-              {t('providers.title') || '大模型服务提供商'}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t('providers.subtitle') || '选择预设供应商只需填写 API Key，模型列表自动获取并定期更新'}
-            </p>
-          </div>
+    <div className="page flex h-full flex-col gap-4">
+      {/* ⚠️ **页头用仓内 `page` / `page-header` 规格**（2026-12-18 拆三页
+          那一刀）—— 与「本地模型」「默认模型」那两页**同一套**标题层级与
+          间距 ⇒ ⇒ 三页同规格 ⇒ ⇒ 不新造一套。 */}
+      <header className="page-header">
+        <div>
+          <h1>{t('providers.title')}</h1>
+          <p className="subtitle">{t('providers.subtitle')}</p>
         </div>
         <div className="flex gap-3">
           <Button

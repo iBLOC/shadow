@@ -77,6 +77,31 @@ function isNavItemActive(item: NavItem, pathname: string): boolean {
   return item.route !== '/' && pathname.startsWith(`${item.route}/`);
 }
 
+/**
+ * **这一段里，当前所在的格是哪一格** —— **最长匹配优先**。
+ *
+ * ⚠️ **为什么不能只按前缀判**（2026-12-18 拆三页那一刀）——
+ * 「本地模型」（`/models`）与「默认模型」（`/models/defaults`）是**两格**
+ * ⇒ ⇒ 进 `/models/defaults` 时，前缀规则让**两格都亮** ⇒ ⇒ 用户不知道
+ * 站在哪 ⇒ ⇒ 同一段里**最具体的那一格**（路由最长）亮，其余不亮。
+ *
+ * ⚠️ **别名与前缀同权** —— 深链别名（`alsoRoutes`）也算命中，但长度按
+ * 它自己的路由算（不是别名长度）⇒ ⇒ 「对话」那一格（`/chat` ＋ 别名
+ * `/voice`）不会被更长的前缀吃掉。
+ */
+function activeNavItemId(items: NavItem[], pathname: string): string | null {
+  let bestId: string | null = null;
+  let bestLen = -1;
+  for (const item of items) {
+    if (!isNavItemActive(item, pathname)) continue;
+    if (item.route.length > bestLen) {
+      bestId = item.id;
+      bestLen = item.route.length;
+    }
+  }
+  return bestId;
+}
+
 export function Layout() {
   const { t } = useTranslation();
   const pathname = useLocation().pathname;
@@ -164,7 +189,11 @@ export function Layout() {
           </div>
 
           {desktopNav.footer.map((item) => (
-            <NavEntry key={item.id} item={item} pathname={pathname} />
+            <NavEntry
+              key={item.id}
+              item={item}
+              selected={isNavItemActive(item, pathname)}
+            />
           ))}
         </div>
       </aside>
@@ -195,12 +224,19 @@ function NavSectionView({
   badgeFor?: (item: NavItem) => number | undefined;
 }) {
   const { t } = useTranslation();
+  // ⚠️ **最长匹配优先**（见 `activeNavItemId`）—— 同段里只亮最具体的那一格。
+  const activeId = activeNavItemId(section.items, pathname);
 
   if (!section.collapsible) {
     return (
       <SideNavSection title={t(section.labelKey)}>
         {section.items.map((item) => (
-          <NavEntry key={item.id} item={item} pathname={pathname} badge={badgeFor?.(item)} />
+          <NavEntry
+            key={item.id}
+            item={item}
+            selected={item.id === activeId}
+            badge={badgeFor?.(item)}
+          />
         ))}
       </SideNavSection>
     );
@@ -229,7 +265,12 @@ function NavSectionView({
     >
       {expanded &&
         section.items.map((item) => (
-          <NavEntry key={item.id} item={item} pathname={pathname} badge={badgeFor?.(item)} />
+          <NavEntry
+            key={item.id}
+            item={item}
+            selected={item.id === activeId}
+            badge={badgeFor?.(item)}
+          />
         ))}
     </SideNavSection>
   );
@@ -237,16 +278,16 @@ function NavSectionView({
 
 function NavEntry({
   item,
-  pathname,
+  selected,
   badge,
 }: {
   item: NavItem;
-  pathname: string;
+  /** 这一格是不是当前所在的格 —— 由**调用方**按「最长匹配优先」算好。 */
+  selected: boolean;
   badge?: number;
 }) {
   const { t } = useTranslation();
   const Icon = item.icon;
-  const selected = isNavItemActive(item, pathname);
 
   return (
     <SideNavItem

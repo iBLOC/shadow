@@ -21,6 +21,7 @@ import { describe, expect, it, vi } from 'vitest';
 import zhCN from '../../i18n/zh-CN.json';
 import enUS from '../../i18n/en-US.json';
 import {
+  ASR_CAPABILITY_TIER_ROUTE,
   ASR_FAILURE_I18N_KEY,
   ASR_SHORTCUT_ROUTE,
   AsrTranscribeError,
@@ -223,7 +224,16 @@ describe('出口契约 —— 只有「配置缺口」族才有出口', () => {
 
   it('⓮ 两个出口落在**桌面端自己**的路由上（不是照抄移动端）', () => {
     expect(ASR_SHORTCUT_ROUTE.cloudProvider).toBe('/providers');
-    expect(ASR_SHORTCUT_ROUTE.localModel).toBe('/models/download');
+    // ⚠️ **2026-12-18 拆三页** —— 「本地模型」那一页的路由从
+    // `/models/download` 归位到 `/models`（旧入口 `/models/download` 现在
+    // 只是重定向）⇒ ⇒ 出口不许再指向那个旧地址（跳过去只会被重定向绕一圈）。
+    expect(ASR_SHORTCUT_ROUTE.localModel).toBe('/models');
+  });
+
+  it('⓮b 「指档」那一枚钮落在**默认模型**页（拆三页后不是本地模型页）', () => {
+    // ⚠️ 「每种能力默认用哪个」是**行为配置** ⇒ ⇒ 住在 `/models/defaults`
+    // ⇒ ⇒ 不许再指向 `/models`（那是「装了什么」那一页）。
+    expect(ASR_CAPABILITY_TIER_ROUTE).toBe('/models/defaults');
   });
 
   it('⓯ 两个出口的标签**两份词表都得有**（动态键 ⇒ ⇒ i18n 闸认不到）', () => {
