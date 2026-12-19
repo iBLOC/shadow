@@ -42,6 +42,7 @@
 　❹ **替换字符闸** —— `node scripts/check-replacement-chars.mjs` ⇒ ⇒ **EXIT=1 ＝ 3 处存量债** ⇒ ⇒ **本条新条目 U+FFFD 计数＝0** ⇒ ⇒ **零新增**
 　❺ **闸纪律闸** —— `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **EXIT=1 ＝ 58 条违规（另有存量债 1 条）** ⇒ ⇒ **`mirage-desktop` 零命中** ⇒ ⇒ **本刀零新增**
 　❻ **本条落笔时的状态** —— 父仓 master ＝ 远端 ＝ **`05857ff8`**（**本条未提交、未推**）｜工作树＝`C:\Projects\iBLOC\shadow\.worktrees\fix-pet-window-render-20261219`（分支 `fix/pet-window-render-20261219`，基点 **`88d477af`** —— **故意不 rebase**）｜主检出**跟踪面干净**；那 **5 个未跟踪文件逐字节未动**（开工／收尾两次聚合 sha 同为 `B6D63EBC…39C52`）｜**临时构建改动已回退**
+　❼ **合线读回（桌面端那一侧）** —— 本条随父仓合并提交 **`384d0dd6`**（父 `05857ff8` ＋ `781da706`）进 master ⇒ ⇒ 推送 `05857ff8..384d0dd6  master -> master`（EXIT=0，**只推 master**）⇒ ⇒ 本地 master ＝ `refs/remotes/origin/master` ＝ `git ls-remote origin master` ＝ **`384d0dd6`**｜`git merge-base --is-ancestor 384d0dd6 master` ＝ **0**｜**重放**：改动按字节复制到新工作树 `.worktrees/merge-pet-window-20261219`（分支 `merge/pet-window-20261219`），6 个产品文件 SHA256 与旧工作树**逐字相同**｜**闸批读数（合线后）**：数字人接线闸 **EXIT=0（85/85）**｜撞号闸 **EXIT=0（三面各 1193 条）**｜可读性闸 **EXIT=0（三面各 6/6）**｜替换字符闸 **EXIT=1 ＝ 3 处**（同基线同哈希 ⇒ ⇒ **零新增**）｜闸纪律闸 **EXIT=1 ＝ 62 条**（与基线名单逐条相同 ⇒ ⇒ **零新增**）｜`tsc --noEmit` **EXIT=0**｜vitest **18 条全过**｜⚠️ **Rust 判据读数待补**（见父仓台账同条）｜⚠️ `Cargo.lock` 的本机重求解副产物**未入仓**｜桌面端 `U+3C5E（㱞）` 落笔前复验＝提交树面**零声称**，占用全部是本条自己的副本 ⇒ ⇒ **未换号**
 
 **Updated**: 2026-12-19 (㱕 **「发消息／说话 ⇒ ⇒ 形象转一圈 —— 而这一刀真正的收获:**「**『动作在能力提供方，事件在客户端』—— 两头都要有尺**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
