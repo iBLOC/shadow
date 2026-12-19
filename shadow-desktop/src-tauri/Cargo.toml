@@ -157,6 +157,11 @@ dirs = "5"
 # （离线构建是本仓纪律，cargo 缓存里已有 0.6.1）。
 mdns-sd = "0.6"
 
+# 网卡与地址 —— **跨平台**读本机 IPv4 接口（替掉旧口径里那两个 powershell 进程）。
+# ⚠️ 选它的理由：纯 Rust、无子进程、Windows／Linux／macOS 一份代码
+#    ⇒ ⇒ 启动路径上这一族读数**一个子进程都不起**。
+if-addrs = "0.7"
+
 # 局域网共享凭据（契约 §3.5）—— SHA-256 摘要 ＋ HMAC-SHA256 签名。
 # ⚠️ 版本与**大脑仓那一侧对齐**（sha2 0.10 / hmac 0.12）⇒ ⇒ 两端算出来的
 # 签名逐字相同（这是「一处实现」的必要条件）。
@@ -310,6 +315,19 @@ windows = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_System_LibraryLoader",
     "Win32_UI_WindowsAndMessaging",
+    # ── 原生读数那一族（lan_shared/net_native）——
+    #    ⚠️ **只在 Windows 这一支**（本段整个在 cfg(windows) 下）⇒ ⇒
+    #    Linux／macOS 的编译面**看不到** windows crate ⇒ ⇒ 那边编得动。
+    #    · IpHelper ＝ GetAdaptersAddresses（别名／描述）＋ GetIpForwardTable2
+    #      （默认路由）＋ GetIfTable2（接口索引 ⇒ 友好名）。
+    #    · Ndis ＝ MIB_IF_ROW2 的 NET_LUID_LH（GetIfEntry2 那条兜底要用）。
+    #    · WinSock ＝ ADDRESS_FAMILY／SOCKADDR_INET（GetIpForwardTable2 的参数）。
+    #    · WiFi ＝ Win32 WLAN API（WlanOpenHandle／WlanEnumInterfaces／
+    #      WlanQueryInterface）—— 读 SSID，**与系统语言无关**。
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_NetworkManagement_WiFi",
+    "Win32_Networking_WinSock",
     # 通知使用权读取（UserNotificationListener）—— 见 src/device_notifications.rs。
     # Foundation/Foundation_Collections 是 WinRT 异步与 IVectorView 的家。
     "Foundation",
@@ -325,6 +343,13 @@ windows = { version = "0.61", features = [
     "Win32_Media_Audio_Endpoints",
     "Win32_System_Com",
 ] }
+
+# ── Linux 那一支（lan_shared/net_native 的 nl80211 读数）──────────────────
+# ⚠️ **只在 Linux 这一支** ⇒ ⇒ Windows／macOS 的编译面看不到它。
+#    nl80211 走的是 **netlink 套接字** ⇒ ⇒ 需要 libc 的 socket／bind／send／recv
+#    绑定 ⇒ ⇒ **不起 iw／wpa_cli 子进程**（那也是一扇黑框）。
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
 
 # 2026-11-04: the `ziti-sdk` override was removed — that crate left the
 # dependency graph when the transport became our own OpenZiti v2

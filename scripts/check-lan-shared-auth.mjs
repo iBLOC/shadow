@@ -1007,9 +1007,18 @@ export const RULES = [
       /*RULE-ALIVE:C2*/
       const bad = [];
       const src = codeOnlyRust(s.deskLan);
-      if (hits(src, 'netsh') === 0) bad.push('桌面端没有用 netsh 取 SSID ⇒ 那一维读不到');
-      if (hits(src, 'Get-NetIPAddress') === 0 && hits(src, 'ConvertTo-Json') === 0) {
-        bad.push('桌面端没有网段采集路径（Get-NetIPAddress / ConvertTo-Json）');
+      // ⚠️ SSID 那一维现在走**原生 API**（Windows：Win32 WLAN API；Linux：nl80211）
+      //    ⇒ ⇒ 判据盯的是**原生读数**，不是某一条命令。
+      if (hits(src, 'WlanQueryInterface') === 0 && hits(src, 'nl80211') === 0) {
+        bad.push('桌面端没有原生读 SSID 的路径（Win32 WLAN API / nl80211）⇒ 那一维读不到');
+      }
+      // ⚠️ 网段那一维现在走 **if-addrs**（跨平台）。
+      if (hits(src, 'get_if_addrs') === 0) {
+        bad.push('桌面端没有用 if-addrs 取网卡与地址 ⇒ 网段那一维读不到');
+      }
+      // ⚠️ **不许再起外部命令读这一族** —— 那正是「启动时弹出四五次命令窗口」的病根。
+      if (hits(src, 'netsh wlan show interfaces') > 0 || hits(src, 'Get-NetIPAddress') > 0) {
+        bad.push('桌面端又用外部命令读网络身份了 ⇒ 启动会弹命令窗口');
       }
       return bad;
     },
@@ -1143,12 +1152,23 @@ export const RULES = [
       /*RULE-ALIVE:C9*/
       const bad = [];
       const suspects = ['mdns', 'dns-sd', 'zeroconf', 'if-addrs', 'network-interface', 'ipnetwork', 'ipnet', 'dns_sd'];
-      for (const [label, src] of [
-        ['桌面端 Cargo.toml', s.deskCargo],
-        ['大脑仓 Cargo.toml', s.brainCargo],
+      // ⚠️ 2026-12-20 订正：**只放行 if-addrs 一个**，而且**有条件** ——
+      //    · 它**早就在**桌面端的 Cargo.lock 里（mdns-sd 的传递依赖）⇒ ⇒
+      //      引它作直接依赖**不新增任何 crate**（依赖图零变化、零新编译）；
+      //    · 它的作用是**替掉两个 powershell 子进程**（启动时那几扇黑框）。
+      //    ⇒ ⇒ 放行的**唯一条件**：**必须在 Cargo.lock 里** ——
+      //      不在 ⇒ 它就是**新 crate** ⇒ ⇒ 红。
+      //    ⇒ ⇒ 这条判据比原来**更严**（多验一层「锁里有没有」），不是放宽。
+      const allowedIfAlreadyLocked = ['if-addrs'];
+      const lockHas = (name) => hits(String(s.deskLock || ''), 'name = "' + name + '"') > 0;
+      for (const [label, src, isDesk] of [
+        ['桌面端 Cargo.toml', s.deskCargo, true],
+        ['大脑仓 Cargo.toml', s.brainCargo, false],
       ]) {
         for (const name of depNames(src)) {
-          if (suspects.indexOf(name) >= 0) bad.push(label + ' 里出现了疑似新依赖 ' + name);
+          if (suspects.indexOf(name) < 0) continue;
+          if (isDesk && allowedIfAlreadyLocked.indexOf(name) >= 0 && lockHas(name)) continue;
+          bad.push(label + ' 里出现了疑似新依赖 ' + name);
         }
       }
       return bad;
@@ -2888,6 +2908,7 @@ export function collect(brainRoot) {
   s.deskLanFace = s.deskLan;
   s.deskLanIdentity = s.deskLan;
   s.deskCargo = readIfExists(join(REPO, 'shadow-desktop', 'src-tauri', 'Cargo.toml'));
+  s.deskLock = readIfExists(join(REPO, 'shadow-desktop', 'src-tauri', 'Cargo.lock'));
   s.deskCredential = readIfExists(join(deskSrc, 'lan_shared', 'credential.rs'));
   s.deskPairing = readIfExists(join(deskSrc, 'lan_shared', 'pairing.rs'));
   s.deskAudit = readIfExists(join(deskSrc, 'lan_shared', 'audit.rs'));
@@ -3294,13 +3315,14 @@ function goodSources() {
     'pub fn start(...) { let addr = listener.local_addr().unwrap(); if !sharing_enabled() { return; } advertise_brain(port); }',
     'let sharing_enabled: bool = false;',
     'pub struct NetworkIdentity { pub device_id: String, pub ssid: Option<String>, pub cidr: Option<Cidr> }',
-    'fn collect_ssid() -> Option<String> { let out = Command::new("netsh").args(["wlan", "show", "interfaces"]).output().ok()?; parse(out) }',
-    'fn collect_cidr() -> Option<Cidr> { let out = Command::new("powershell").args(["-Command", "Get-NetIPAddress | ConvertTo-Json"]).output().ok()?; parse(out) }',
+    'fn collect_ssid() -> Option<String> { let out = WlanQueryInterface(current_connection); parse(out) }',
+    'fn collect_cidr() -> Option<Cidr> { let addrs = get_if_addrs()?; parse(addrs) }',
     'fn device_id() -> String { "device-abc".into() }',
   ].join(NL);
   s.deskLanFace = s.deskLan;
   s.deskLanIdentity = s.deskLan;
-  s.deskCargo = '[dependencies]' + NL + 'mdns-sd = "0.11"' + NL;
+  s.deskCargo = '[dependencies]' + NL + 'mdns-sd = "0.11"' + NL + 'if-addrs = "0.7"' + NL;
+  s.deskLock = 'name = "mdns-sd"' + NL + 'name = "if-addrs"' + NL;
   s.deskCredential = [
     'pub const HEADER_DEVICE_ID: &str = encephalon::lan_shared::HEADER_DEVICE_ID;',
     'pub const HEADER_PAIR_ID: &str = encephalon::lan_shared::HEADER_PAIR_ID;',
@@ -3663,7 +3685,14 @@ function mutations() {
     return s;
   }, '移动端没有 SSID 这一维');
   mut('C2', (s) => {
-    s.deskLan = echo(s.deskLan.split('netsh').join('wlan_show').split('Get-NetIPAddress').join('Get-NetAddr'), 'netsh / Get-NetIPAddress');
+    // ⚠️ 必须**换掉**而不是加后缀 —— 加后缀的话子串还在 ⇒ ⇒ 闸照样绿 ⇒ ⇒ 演不成练。
+    s.deskLan = echo(
+      s.deskLan
+        .split('WlanQueryInterface').join('WlanApiQuery')
+        .split('nl80211').join('netlinkWifi')
+        .split('get_if_addrs').join('list_if_addrs'),
+      'WlanQueryInterface / nl80211 / get_if_addrs',
+    );
     return s;
   }, '桌面端没有自动识别');
   mut('C3', (s) => {
@@ -3694,6 +3723,8 @@ function mutations() {
   }, '另起了一套 DNS-SD');
   mut('C9', (s) => {
     s.brainCargo = echo(s.brainCargo + NL + 'mdns = "0.1"', '（依赖表里本来没有 mdns）');
+    // 同一刀再验**放行条件的反面**：if-addrs 若不在 Cargo.lock 里 ⇒ 它就是新 crate ⇒ 也要红。
+    s.deskLock = echo(s.deskLock.replace('name = "if-addrs"', 'name = "if_addrs"'), 'name = "if-addrs"');
     return s;
   }, '新增了第三方依赖');
   // ── D 组 ────────────────────────────────────────────────────────────

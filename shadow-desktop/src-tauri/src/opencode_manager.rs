@@ -2,8 +2,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::process::Stdio;
 use std::sync::Arc;
-use tokio::process::Command;
 use tokio::sync::Mutex;
+
+use crate::quiet_process;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OpenCodeInstance {
@@ -40,7 +41,7 @@ impl OpenCodeManager {
             return Err("OpenCode is not installed. Use opencode_install first.".to_string());
         }
 
-        let child = Command::new("opencode")
+        let child = quiet_process::tokio_command("opencode")
             .args(["serve", "--port", &port.to_string()])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -72,7 +73,7 @@ impl OpenCodeManager {
     }
 
     pub async fn check_installed() -> bool {
-        Command::new("opencode")
+        quiet_process::tokio_command("opencode")
             .arg("--version")
             .output()
             .await
@@ -81,7 +82,7 @@ impl OpenCodeManager {
     }
 
     pub async fn install() -> Result<(), String> {
-        let output = Command::new("sh")
+        let output = quiet_process::tokio_command("sh")
             .args(["-c", "curl -fsSL https://raw.githubusercontent.com/anomalyco/opencode/main/install.sh | sh"])
             .output()
             .await
@@ -102,7 +103,7 @@ impl OpenCodeManager {
             if let Some(_pid) = instance.process_id {
                 #[cfg(unix)]
                 {
-                    Command::new("kill")
+                    quiet_process::tokio_command("kill")
                         .arg(_pid.to_string())
                         .output()
                         .await

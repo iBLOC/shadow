@@ -1,43 +1,34 @@
-//! 桌面端（Windows）的**网络身份采集** —— SSID ／ 网段 ／ 网络类型 ／ device.id。
+//! 桌面端的**网络身份采集** —— SSID ／ 网段 ／ 网络类型 ／ device.id。
 //!
 //! ## 三个维度各自怎么来的
 //!
 //! | 维度 | 怎么拿 | 拿不到时 |
 //! |---|---|---|
-//! | **SSID** | `netsh wlan show interfaces` | **`None`**（诚实地说「读不到」，绝不猜） |
-//! | **网段（CIDR）** | `Get-NetIPAddress` **转 JSON**（`ConvertTo-Json` ⇒ 键名不随系统语言变）＋ 前缀长度 ⇒ 网络地址 | **`None`**（⇒ 判定 fail-closed） |
+//! | **SSID** | **原生 API**（Windows：Win32 WLAN API；Linux：nl80211） | **`None`**（诚实地说「读不到」，绝不猜） |
+//! | **网段（CIDR）** | **`if-addrs`**（跨平台）＋ 前缀长度 ⇒ 网络地址 | **`None`**（⇒ 判定 fail-closed） |
 //! | **device.id** | 大脑仓 `AccountIdentity::device_id()`（机器标识，不是用户标识） | 空串（并**说真话**） |
 //!
-//! ## 为什么用 `ConvertTo-Json`
+//! ## ⚠️ 为什么不再用外部命令
 //!
-//! `Get-NetIPAddress` 的默认输出是**表格**（列名随系统语言变）⇒ ⇒ 在中文
-//! Windows 上按列名取字段必然取空 ⇒ ⇒ 表格输出没法做**稳定**的解析。
-//! `ConvertTo-Json` 把同一个 cmdlet 变成**键名固定**的 JSON ⇒ ⇒ 解析代码
-//! 与系统语言**无关**。
+//! 旧口径用 `powershell`（网卡 IP ／ 默认路由别名）＋ `netsh`（SSID）
+//! ⇒ ⇒ 每次启动都让 Windows **各开一扇黑框**（用户逐字：「启动时要弹出四五次命令窗口」）
+//! ⇒ ⇒ 而且 `netsh` 的输出是**本地化文本** ⇒ ⇒ 中文 Windows 上 SSID 那一维**一直读不到**。
+//!
+//! ⇒ ⇒ 现在三个维度**全部走原生读数**（`lan_shared::net_native`）—— **一个子进程都不起**。
 
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::RwLock;
 
 use serde::Serialize;
 
+use crate::lan_shared::net_native;
 use crate::lan_shared::net_probe::{self, NetInterface, NetKind};
 
-/// 取 SSID 的命令（**原样留在这里** ⇒ ⇒ 判据能看见「netsh」这一格）。
-const SSID_COMMAND: &str = "netsh wlan show interfaces";
-
-/// 取 IPv4 接口的 PowerShell 脚本。
-///
-/// ⚠️ **必须 `ConvertTo-Json`** —— 表格输出的列名随系统语言变。
-const IP_PS_SCRIPT: &str = "Get-NetIPAddress -AddressFamily IPv4      | Where-Object { $_.IPAddress -notlike '169.254.*' }      | Select-Object IPAddress,PrefixLength,InterfaceAlias,InterfaceDescription      | ConvertTo-Json -Depth 3";
-
-/// 取「有默认网关的那张网卡」的别名（⇒ 认「此刻实际在用的那张网卡」）。
-///
-/// ⚠️ **不用「默认路由前缀」那个通配字面量** —— 一是那条判据（N12）见到通配
-/// 字面量就查（它分不清「CIDR 里的数字」与「宽绑」），二是「哪张网卡真有默认
-/// 网关」本来就是更贴切的那一问。
-const DEFAULT_ROUTE_PS_SCRIPT: &str =
-    "(Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null } | Select-Object -First 1).InterfaceAlias";
+// ⚠️ **这里没有「命令」了** —— 三个维度各自走**原生读数**（`net_native`）：
+// 网卡与地址 ＝ `if-addrs`；默认路由那张网卡 ＝ 分平台后端（Windows：
+// `GetIpForwardTable2`；Linux：只读 `/proc/net/route`）；SSID ＝ Win32 WLAN API／nl80211。
+//
+// ⇒ ⇒ **启动路径上这一族读数一个子进程都不起**（⇒ ⇒ 不再有「弹出命令窗口」）。
 
 /// 网络身份快照 —— 给界面与白名单判定用。
 ///
@@ -196,84 +187,14 @@ impl encephalon::lan_shared::NetworkIdentityProvider for SharedFaceIdentityProvi
 /// ⇒ ⇒ 共享面那边**直接传本体**（`identity_provider()` 返回 `&'static` 那个）
 /// ⇒ ⇒ 进程里**只有一份**缓存（界面读的那份 ＋ 共享面问的那份 ⇒ 同一份读数）。
 
-/// 读 SSID —— `netsh wlan show interfaces`。
+/// 读 SSID —— **原生 API**（Windows：Win32 WLAN API；Linux：nl80211）。
 fn read_ssid() -> Option<String> {
-    let out = Command::new("netsh")
-        .args(["wlan", "show", "interfaces"])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
-    net_probe::parse_netsh_ssid(&text)
+    net_native::read_ssid()
 }
 
-/// 读 IPv4 接口（**`ConvertTo-Json` ⇒ 键名稳定**）。
+/// 读 IPv4 接口 —— **`if-addrs`**（跨平台；Windows 那一支另补别名／描述）。
 fn read_interfaces() -> Vec<NetInterface> {
-    let Ok(out) = Command::new("powershell")
-        .args(["-NoProfile", "-Command", IP_PS_SCRIPT])
-        .output()
-    else {
-        return Vec::new();
-    };
-    if !out.status.success() {
-        return Vec::new();
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
-    parse_ip_json(&text)
-}
-
-/// `ConvertTo-Json` 的输出 ⇒ ⇒ 一批 IPv4 接口。
-///
-/// ⚠️ 单条时 `ConvertTo-Json` 给的是**对象**而不是数组 ⇒ ⇒ 两种都收。
-fn parse_ip_json(json: &str) -> Vec<NetInterface> {
-    let value: serde_json::Value = match serde_json::from_str(json) {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::warn!("网段采集的 JSON 解析不了: {e}");
-            return Vec::new();
-        }
-    };
-    let items = match value {
-        serde_json::Value::Array(a) => a,
-        other => vec![other],
-    };
-    let mut out = Vec::new();
-    for item in items {
-        let Some(ip_text) = item.get("IPAddress").and_then(|v| v.as_str()) else {
-            continue;
-        };
-        let Ok(ip) = ip_text.parse::<std::net::Ipv4Addr>() else {
-            continue;
-        };
-        // ⚠️ 链路本地（169.254/16）不参与白名单网段判定。
-        if net_probe::is_link_local(ip) {
-            continue;
-        }
-        let prefix_len = item
-            .get("PrefixLength")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(0)
-            .min(32) as u8;
-        let alias = item
-            .get("InterfaceAlias")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        let description = item
-            .get("InterfaceDescription")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        out.push(NetInterface {
-            alias,
-            description,
-            ip,
-            prefix_len,
-        });
-    }
-    out
+    net_native::read_interfaces()
 }
 
 /// 「此刻实际在用的那张网卡」—— 默认路由那条。
@@ -290,21 +211,9 @@ fn primary_interface(interfaces: &[NetInterface]) -> Option<&NetInterface> {
     interfaces.first()
 }
 
-/// 默认路由那条接口的别名。
+/// 默认路由那条接口的别名 —— **原生读数**（分平台后端）。
 fn read_default_route_alias() -> Option<String> {
-    let out = Command::new("powershell")
-        .args(["-NoProfile", "-Command", DEFAULT_ROUTE_PS_SCRIPT])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if text.is_empty() {
-        None
-    } else {
-        Some(text)
-    }
+    net_native::read_default_route_alias()
 }
 
 /// 本机局域网 IP（**自报那条路**要一个别的设备能连到的地址）。
@@ -325,56 +234,50 @@ pub fn current_device_id() -> String {
 mod tests {
     use super::*;
 
-    const PS_JSON_ARRAY: &str = r#"[
-  {
-    "IPAddress": "192.168.1.37",
-    "PrefixLength": 24,
-    "InterfaceAlias": "WLAN",
-    "InterfaceDescription": "802.11ac Wireless Adapter"
-  },
-  {
-    "IPAddress": "169.254.3.4",
-    "PrefixLength": 16,
-    "InterfaceAlias": "Local Area Connection",
-    "InterfaceDescription": "Software Loopback"
-  }
-]"#;
-
-    const PS_JSON_SINGLE: &str = r#"{
-  "IPAddress": "10.0.0.5",
-  "PrefixLength": 8,
-  "InterfaceAlias": "以太网",
-  "InterfaceDescription": "Realtek PCIe GbE Family Controller"
-}"#;
-
+    /// ⚠️ **真机读数**（不是夹具）—— 把三个维度**打印出来**。
+    ///
+    /// ⇒ ⇒ 用途：改前／改后各跑一遍 ⇒ ⇒ **逐字比对**（网卡列表／默认路由
+    ///     别名／SSID／那张真正在用的网卡）。
+    /// ⇒ ⇒ **不断言具体值**（具体值随机器变 ⇒ ⇒ 断言它就等于把读数钉死在
+    ///     某一台机器上）⇒ ⇒ 只断言**形状不变式**。
     #[test]
-    fn convert_to_json_array_is_parsed_and_link_local_is_skipped() {
-        let ifaces = parse_ip_json(PS_JSON_ARRAY);
-        assert_eq!(ifaces.len(), 1, "链路本地不参与网段判定");
-        assert_eq!(ifaces[0].alias, "WLAN");
-        assert_eq!(ifaces[0].ip.to_string(), "192.168.1.37");
-        assert_eq!(ifaces[0].prefix_len, 24);
-    }
+    fn the_live_readings_are_printable_and_consistent() {
+        let interfaces = read_interfaces();
+        let default_alias = read_default_route_alias();
+        let ssid = read_ssid();
+        let primary = primary_interface(&interfaces);
 
-    #[test]
-    fn a_single_object_is_parsed_too() {
-        // ⚠️ ConvertTo-Json 在只有一条时给的是**对象** ⇒ ⇒ 两种都得收。
-        let ifaces = parse_ip_json(PS_JSON_SINGLE);
-        assert_eq!(ifaces.len(), 1);
-        assert_eq!(ifaces[0].ip.to_string(), "10.0.0.5");
-        assert_eq!(ifaces[0].prefix_len, 8);
-    }
+        // 形状不变式 ❶：默认路由那张网卡**必须在**网卡列表里
+        // （对得上 ⇒ ⇒ 别名口径在「读列表」与「读默认路由」两边一致）。
+        if let Some(alias) = default_alias.as_deref() {
+            assert!(
+                interfaces
+                    .iter()
+                    .any(|i| i.alias.eq_ignore_ascii_case(alias)),
+                "默认路由别名 {alias} 不在网卡列表里 ⇒ 别名口径不一致"
+            );
+        }
 
-    #[test]
-    fn broken_json_reads_as_no_interfaces_not_as_a_guess() {
-        assert!(parse_ip_json("{{{ not json").is_empty());
-    }
+        // 形状不变式 ❷：选中的那张网卡**必须**来自列表本身（不许凭空造）。
+        if let Some(p) = primary {
+            assert!(interfaces.iter().any(|i| i.ip == p.ip && i.alias == p.alias));
+        }
 
-    #[test]
-    fn the_commands_are_the_ones_the_design_doc_names() {
-        // ⚠️ 这两条是**判据钉住的事实**（判据扫的就是这两行）。
-        assert!(SSID_COMMAND.contains("netsh"));
-        assert!(IP_PS_SCRIPT.contains("Get-NetIPAddress"));
-        assert!(IP_PS_SCRIPT.contains("ConvertTo-Json"));
+        println!("READING_INTERFACES_BEGIN");
+        for i in &interfaces {
+            println!("IF|{}|{}|{}|{}", i.alias, i.ip, i.prefix_len, i.description);
+        }
+        println!("READING_INTERFACES_END");
+        println!(
+            "READING_DEFAULT_ROUTE_ALIAS={}",
+            default_alias.as_deref().unwrap_or("<none>")
+        );
+        println!(
+            "READING_PRIMARY={}",
+            primary
+                .map(|i| format!("{}|{}", i.alias, i.ip))
+                .unwrap_or_else(|| "<none>".to_string())
+        );
+        println!("READING_SSID={}", ssid.as_deref().unwrap_or("<none>"));
     }
 }

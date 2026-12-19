@@ -19870,6 +19870,8 @@ dependencies = [
  "hex",
  "hmac 0.12.1",
  "http 1.5.0",
+ "if-addrs",
+ "libc",
  "md5 0.7.0",
  "mdns-sd",
  "mirage-core",

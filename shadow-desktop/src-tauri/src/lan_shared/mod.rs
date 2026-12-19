@@ -29,6 +29,7 @@ pub mod client;
 pub mod credential;
 pub mod face;
 pub mod identity;
+pub mod net_native;
 pub mod net_probe;
 pub mod pairing;
 pub mod table;

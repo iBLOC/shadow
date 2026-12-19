@@ -4,8 +4,11 @@
 //!
 //! 这一族全是**纯函数**（读一段文本 ⇒ 读出一个事实）⇒ ⇒ 不带任何
 //! 大脑仓类型 ⇒ ⇒ 于是它能**独立**编译、**独立**跑单测
-//! （`rustc --test` 就能跑）⇒ ⇒ 「netsh 解析」这一格不必等大脑仓的
-//! `lan_shared` 落地才有读数。
+//! （`rustc --test` 就能跑）⇒ ⇒ 「网段换算／网络类型判别」这几格不必等
+//! 大脑仓的 `lan_shared` 落地才有读数。
+//!
+//! ⚠️ **读系统那一档不在这里** —— 读网卡／读默认路由／读 SSID 都在
+//! `net_native`（原生 API，不起子进程）⇒ ⇒ 这里只留**纯换算**。
 
 use std::net::Ipv4Addr;
 
@@ -45,37 +48,6 @@ pub struct NetInterface {
     pub ip: Ipv4Addr,
     /// 前缀长度。
     pub prefix_len: u8,
-}
-
-/// `netsh wlan show interfaces` 的输出 ⇒ ⇒ SSID。
-///
-/// ⚠️ **本地化输出里没有 `ssid` 这一行 ⇒ ⇒ `None`**（诚实地说「读不到」）
-/// ⇒ ⇒ **绝不猜**（猜一个 SSID ＝ 把授权判到别的网络上去）。
-pub fn parse_netsh_ssid(output: &str) -> Option<String> {
-    for line in output.lines() {
-        let Some((key, value)) = split_key_value(line) else {
-            continue;
-        };
-        if key.eq_ignore_ascii_case("ssid") {
-            // netsh 会给 SSID 加引号 ⇒ ⇒ 掐掉。
-            let value = value.trim().trim_matches('"').trim();
-            if value.is_empty() {
-                return None;
-            }
-            return Some(value.to_string());
-        }
-    }
-    None
-}
-
-/// 拆 `key : value` —— **只按第一个冒号拆**（BSSID 那种带冒号的值不许被切碎）。
-fn split_key_value(line: &str) -> Option<(String, String)> {
-    let idx = line.find(':')?;
-    let key = line[..idx].trim();
-    if key.is_empty() {
-        return None;
-    }
-    Some((key.to_string(), line[idx + 1..].trim().to_string()))
 }
 
 /// 链路本地（169.254/16）不参与白名单网段判定。
@@ -127,47 +99,6 @@ pub fn classify_kind(alias: &str, description: &str) -> NetKind {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const NETSH_EN: &str = r#"There is 1 interface on the system:
-
-    Name                   : Wi-Fi
-    Description            : Intel(R) Wireless-AC 9560
-    GUID                   : 1f2e3d4c-0000-1111-2222-333344445555
-    Physical address       : a4:b1:c2:d3:e4:f5
-    State                  : connected
-    SSID                   : HomeWiFi
-    BSSID                  : 00:11:22:33:44:55
-    Radio type             : 802.11ac
-    Authentication         : WPA2-Personal
-    Connection mode        : Profile
-    Channel                : 44
-    Receive rate (Mbps)    : 867
-    Transmit rate (Mbps)   : 867
-    Signal                 : 99%"#;
-
-    #[test]
-    fn netsh_ssid_is_read_from_the_ssid_line() {
-        assert_eq!(parse_netsh_ssid(NETSH_EN).as_deref(), Some("HomeWiFi"));
-    }
-
-    #[test]
-    fn netsh_ssid_strips_the_quotes_netsh_adds() {
-        let out = "    SSID                   : \"Home WiFi\"\n";
-        assert_eq!(parse_netsh_ssid(out).as_deref(), Some("Home WiFi"));
-    }
-
-    #[test]
-    fn a_localized_output_without_an_ssid_key_reads_as_none() {
-        // ⚠️ **诚实「读不到」** —— 不许猜。
-        let out = "    名称                   : WLAN\n    状态                  : 已连接\n";
-        assert_eq!(parse_netsh_ssid(out), None);
-    }
-
-    #[test]
-    fn bssid_colons_do_not_break_the_parse() {
-        let out = "    SSID                   : HomeWiFi\n    BSSID                  : 00:11:22:33:44:55\n";
-        assert_eq!(parse_netsh_ssid(out).as_deref(), Some("HomeWiFi"));
-    }
 
     #[test]
     fn network_address_is_the_network_number() {
