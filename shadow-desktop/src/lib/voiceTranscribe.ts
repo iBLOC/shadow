@@ -21,6 +21,7 @@
 import { bytesToBase64, webmToWav16k } from './audio';
 import { AsrTranscribeError, classifyAsrFailure } from './asrFailure';
 import { EncephalonError, encephalonClient } from './encephalonClient';
+import { notifyAvatarUserEvent } from './mirageAvatar';
 
 /**
  * ⚠️ 这里直说叶区名，**不**递会话 id：大脑**没有**「会话 → 叶区」那张映射
@@ -49,7 +50,15 @@ export async function transcribeBlobToText(
       undefined,
       VOICE_LOBE,
     );
-    return result.text ?? '';
+    const text = result.text ?? '';
+    // ⚠️ **说话被识别出来了** ⇒ ⇒ 上报一个「说话」事件
+    // ⇒ ⇒ 形象转一圈（判定、防抖、冷却全在 mirage 侧 ⇒ ⇒ 客户端只报事件）。
+    // ⚠️ **这一处是共用实现** —— 「按住说话」那一枚钮与长对话条走同一条路
+    // ⇒ ⇒ 一个接缝盖住两个界面（不许各写一份）。
+    if (text) {
+      void notifyAvatarUserEvent('speech');
+    }
+    return text;
   } catch (e) {
     // ⚠️ **按错误体的形状分因** —— 「这台大脑没装语音识别引擎」是**配置
     // 缺口**，「大脑转写失败」是**服务故障** ⇒ ⇒ 两件事不许混成一句

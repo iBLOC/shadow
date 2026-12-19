@@ -17,10 +17,14 @@
 //! ⚠️ **失败必须说得出为什么** —— 「数字人起不来」对用户没有用
 //!    ⇒ ⇒ 错误带**真实原因**（模型找不到／GPU 起不来／这个 build 没带 vrm）。
 
-use super::mirage_avatar_core::{encode_error, encode_frame, Avatar, AvatarError, AvatarPose};
+use super::mirage_avatar_core::{
+    encode_error, encode_frame, Avatar, AvatarError, AvatarPose, AvatarUserEventOutcome,
+};
 use std::sync::{Arc, Mutex};
 
-pub use super::mirage_avatar_core::{AvatarFrame, AvatarNaturalState, AvatarStatus};
+pub use super::mirage_avatar_core::{
+    AvatarFrame, AvatarNaturalState, AvatarStatus, AvatarUserEventOutcome,
+};
 
 /// 进程里那**一份**数字人（第一次访问时才建 —— 建它要 GPU 冷启动 ＋ 着色器编译）。
 fn avatar() -> &'static Arc<Mutex<Avatar>> {
@@ -155,6 +159,26 @@ pub async fn mirage_avatar_natural_state() -> Result<AvatarNaturalState, AvatarE
         // ⇒ ⇒ 用 `?` 把它拆出来（拆不掉就当失败说清楚，别吞）。
         Ok(r) => Ok(r?),
         Err(e) => Err(AvatarError::Render(format!("自然动作读数没拿到：{e}"))),
+    }
+}
+
+/// **上报一个用户事件**（发消息／说话）—— 由 mirage 侧判要不要转一圈。
+///
+/// ⚠️ **薄壳** —— 判定在核心层（`Avatar::user_event`）⇒ ⇒ 这里只做
+/// 「收命令 → 扔到阻塞线程池 → 回结果」⇒ ⇒ 客户端**不许**自己判「要不要转」。
+///
+/// ⚠️ **回执带原因** —— 没转的时候说清是防抖／冷却／同动作去重哪一种。
+#[tauri::command]
+pub async fn mirage_avatar_user_event(kind: String) -> Result<AvatarUserEventOutcome, AvatarError> {
+    let out = tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = avatar().lock().unwrap_or_else(|e| e.into_inner());
+        guard.user_event(&kind)
+    })
+    .await;
+    match out {
+        // ⚠️ **双层 Result** —— 同上（原样交出内层那层 Result）。
+        Ok(r) => Ok(r?),
+        Err(e) => Err(AvatarError::Render(format!("用户事件任务没跑完：{e}"))),
     }
 }
 
