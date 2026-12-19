@@ -284,10 +284,10 @@
     },
     {
       "file": "src/server/dispatch.rs",
-      "knife": "第六轮：准入前把盘上真实字节交给调度器（weight_bytes_on_disk → acquire_with_artifact）",
+      "knife": "第六轮：准入前把盘上真实字节交给调度器（llm_resident_weight_bytes → acquire_with_artifact）",
       "why": "准入门是最后一道真实判定 ⇒ ⇒ 它必须拿到这一条腿真实的权重字节 ⇒ ⇒ 否则客户端看到的可用与真机放行会出现分叉。",
       "anchors": [
-        "weight_bytes_on_disk"
+        "llm_resident_weight_bytes"
       ]
     }
   ]
