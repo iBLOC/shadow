@@ -4,6 +4,7 @@
 > 核查时点：2026-12-19
 > 基线提交：shadow master `3d6f770d` ｜ neuron `origin/main 522eb98`
 > 口径：**只诊断与给建议 —— 不落代码、不合线、不推远端**
+> 落笔位置：工作树 `C:\Projects\iBLOC\shadow\.worktrees\audit-model-download-20261219` ／ 分支 `docs/audit-model-download-20261219` ／ 提交 `cbefc653`（**未合 master、未推远端**；主检出仍在 master `3d6f770d`，跟踪面干净，只剩那 5 个既有未跟踪文件）
 > ⚠️ **行号会随代码漂** ⇒ 复核请按**函数名／文件名**定位。shadow 侧行号以 master `3d6f770d` 为准；neuron 侧以 `522eb98` 为准（neuron 主检出另有他人在飞改动，落在 `catalog.rs`／`handlers.rs`／`resumable.rs` 的**测试段**与 `catalog.rs` 的一个新增方法，本报告引用的**生产行号**不受影响）。
 
 ## ❶ 判定总表
@@ -186,15 +187,40 @@
 | 桌面端类型检查 | `cd shadow-desktop && npx tsc --noEmit` | **EXIT=0** |
 | 桌面端百分比闸 | `cd shadow-desktop && npx vitest run src/lib/__tests__/pullPercent.shared.test.ts src/components/models/__tests__/neuronPullPercent.test.ts` | **2 文件 8 条全过，EXIT=0** |
 | 移动端下载/进度测试 | `cd shadow-mobile && flutter test test/widget/neuron_download_percent_test.dart test/widget/model_management_screen_test.dart test/widget/models_screen_test.dart` | **11 条全过，EXIT=0** |
+| **neuron 模型面判据** | `cargo test --manifest-path C:\Projects\iBLOC\neuron\Cargo.toml --lib models:: -- --test-threads=4`（MSVC 环境按 `scripts/release-desktop.mjs:241-276` 的口径注入 `vcvars64.bat`） | **test result: ok. 165 passed; 0 failed; 0 ignored; 0 measured; 1233 filtered out; finished in 32.77s** —— 含 `models::resumable::tests::resume_accepts_200_with_content_range`／`resume_truncates_on_200_without_content_range`／`models::puller::tests::the_verifying_phase_reaches_the_job_with_the_right_percent` 等**逐条 ok** |
 | 桌面接线闸 | `node scripts/check-neuron-model-download.mjs` | **15/15 绿，EXIT=0** |
 | 客户端模型面闸 | `node scripts/check-neuron-client-catalog-only.mjs` | **12/12 条判据成立，EXIT=0** |
 | 替换字符闸 | `node scripts/check-replacement-chars.mjs` | **EXIT=1 ＝ 3 处存量债**（`AGENTS.md|a2878c8e9c1ffc10`、`AGENTS.md|3f0316c10ad5cd18`、`shadow-desktop/src-tauri/src/lan_shared/client.rs|c184b9dab78ec4b8`）＝ 与基线**同三处同哈希** ⇒ ⇒ **本报告零新增** |
 
+### 闸表（本报告落笔前 ／ 落笔后 · 同一组定向闸的差分）
+
+⚠️ **为什么是「两处」而不是「一处」** —— 本报告落在**工作树**（分支 `docs/audit-model-download-20261219`）上，**主检出的 master 工作树一字未动**（跟踪面干净、只剩那 5 个既有未跟踪文件）⇒ ⇒ **两处各跑同一组闸，差分即「这份文档对闸的影响」**。
+
+| 闸 | 主检出（master，**未落**本报告） | 工作树（**已落**本报告） | 差分 |
+|---|---|---|---|
+| `check-replacement-chars.mjs` | EXIT=1（3 处存量债，同哈希） | EXIT=1（**同 3 处存量债，同哈希**） | **零新增** ✔ —— 这条**真正判到了本报告本身**：它的判绿面是**提交树面**（`git grep HEAD`），本报告已提交在那棵树上 ⇒ ⇒ 它零命中 ＝ 本报告**零 U+FFFD** |
+| `check-secret-plaintext.mjs` | EXIT=1（既存债清单，两条） | EXIT=1（**同两条**） | 零新增 ✔ |
+| `check-capability-wording-cross-repo.mjs` | EXIT=0（24 格逐字一致） | EXIT=0 | 同 ✔ |
+| `check-language-vocabulary-cross-repo.mjs` | EXIT=0 | EXIT=0 | 同 ✔ |
+| `check-ledger-codepoints.mjs` | EXIT=0（234 处歧义引用 ＝ R1 那笔基线豁免债，不重复红） | EXIT=0（同） | 同 ✔ |
+| `check-ledger-readability.mjs` | EXIT=0（可读性 6/6） | EXIT=0 | 同 ✔ |
+| `check-landing-claims.mjs` | EXIT=0（12/12 族） | EXIT=0 | 同 ✔ |
+| `check-readme-claims.mjs` | EXIT=0 | EXIT=0 | 同 ✔ |
+| `check-i18n-key-completeness.mjs` | EXIT=0（1356/1356） | EXIT=0 | 同 ✔ |
+| `check-neuron-model-download.mjs` | EXIT=0（15/15 绿） | EXIT=0 | 同 ✔ |
+| `check-neuron-client-catalog-only.mjs` | EXIT=0（12/12） | EXIT=0 | 同 ✔ |
+| `check-neuron-unified-table.mjs` | EXIT=0（546 行口径一致） | **EXIT=2（判不了）** | **路径产物**：它要 `cargo run --offline benchmark` 的 Rust bench 二进制，工作树里没编 ⇒ ⇒ 「没判」**≠**「有问题」 |
+| `check-bookkeeping.mjs` | EXIT=0（记账闸绿：18/18 条判据） | **EXIT=2（判不了）** | **路径产物**：它要**兄弟仓**（`sibling(REPO_ROOT,'occipital')`）⇒ ⇒ 工作树在 `.worktrees\` 下 ⇒ ⇒ 兄弟仓没在那儿 ⇒ ⇒ 「没判」**≠**「有问题」 |
+| `check-gate-discipline.mjs` | 见下方注 | 见下方注 | 它的扫描面＝`scripts/` ＋ `.github/workflows/`（+ 各闸源码闭包）⇒ ⇒ **本报告在 `docs/` ⇒ ⇒ 不可能被它判红** |
+
+⚠️ **两处 EXIT=2 的读法** —— 退出码 **2 ＝「判不了」**（脚本自己这么写：「这不是『没问题』，是『没判』」），**不是红** ⇒ ⇒ 那两格以**主检出的读数**为准；工作树那两格之所以判不了，是**工作树路径**导致（兄弟仓／bench 二进制不在那儿），与本报告的内容无关。
+
 ### 跑不了的（说清为什么，不拿推测当读数）
 
-- **neuron 的 `cargo test --lib` 读数**：本机**没有 neuron's 编译产物**（`C:\Projects\iBLOC\neuron\target` 不存在）⇒ ⇒ 要从零编 `Cargo.lock` 里的 **1051 个包**（含 `llama-cpp-sys` 的 CMake/MSVC 那条）。依赖**源码**已缓存（`~/.cargo/registry/cache` 6315 个文件 ⇒ 不用联网），Rust 工具链在位（`cargo 1.100.1`／`rustc 1.100.1`），MSVC 环境按 `scripts/release-desktop.mjs:241-276` 的口径可注入（`C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Build\vcvars64.bat`）—— 但**整棵依赖树的首次编译以小时计**。
-  ⇒ ⇒ **本报告关于 neuron 的结论全部是「源码级读数」（文件:行号），不是测试读数。** 事项简报给定的 neuron 判据读数（`cargo test --lib` 1369 passed／0 failed、契约测试 21、puller 15）是**给定事实**，本报告引用而不冒充本机跑出来的。
-  ⚠️ 即便跑，测的也是**含另一会话在飞改动的工作树**（`src/models/catalog.rs`／`handlers.rs`／`resumable.rs`／`src/server/dispatch.rs`／`src/server/state.rs` 有未提交改动），**不是纯 `origin/main 522eb98`** ⇒ ⇒ 引用时必须写清这一点。
+- **neuron 的 `cargo test --lib models::` 已经真跑出来了**（见上表）—— 但**要写清两件事**：
+  ❶ **跑的是工作树，不是纯 `origin/main 522eb98`**：neuron 主检出另有另一会话的**在飞改动**（`src/models/catalog.rs`／`handlers.rs`／`resumable.rs`／`src/server/dispatch.rs`／`src/server/state.rs` 有未提交内容）⇒ ⇒ 本次 165 条是**含那些改动**的结果；整库条数也因此是 165＋1233＝**1398**，比事项简报给定的 1369 多（多的那条来自在飞改动）⇒ ⇒ 引用时必须写清这一点。
+  ❷ **只跑了 `models::` 这一族**（1398 条里过了 165 条）⇒ ⇒ 事项简报给定的整库读数（`cargo test --lib` 1369 passed／0 failed）本刀**未复跑**，本报告引用而不冒充本机跑出来的。
+- **首次编译的代价**：本机原本**没有** neuron's 编译产物（`C:\Projects\iBLOC\neuron\target` 不存在）⇒ ⇒ 从零编 `Cargo.lock` 里的 **1051 个包**（含 `llama-cpp-sys` 的 CMake/MSVC 那条）。依赖**源码**已缓存（`~/.cargo/registry/cache` 6315 个文件 ⇒ 不用联网），Rust 工具链在位（`cargo 1.100.1`／`rustc 1.100.1`），MSVC 环境按 `scripts/release-desktop.mjs:241-276` 的口径注入（`C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Build\vcvars64.bat`）—— 本刀真编真跑了。
 - **真机级（装好的整包 ＋ 真下载）未取** —— 本刀是纯只读诊断，未编包、未装机、未起真下载。
 - **全量闸批（145 枚 `check-*.mjs`）未跑完** —— 部分闸（`check-gate-discipline.mjs`）在本机重负载下耗时过长 ⇒ ⇒ 改用**「落笔前／落笔后」同一组定向闸**做差分（见 ❽）。
 
