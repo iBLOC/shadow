@@ -37,6 +37,7 @@ import {
   devDependencyNames,
   judgeRegistrant,
   registeredPluginNames,
+  registrantShapeIssues,
   stripDevPluginRegistrations,
 } from './lib/android-release-registrant.mjs';
 
@@ -159,6 +160,32 @@ function selfTest() {
   check('变异 4（形状不认识）⇒ unresolved 非空', brokenStrip.unresolved.length === 1);
   check('变异 4 ⇒ 不许改坏原文', brokenStrip.text === broken);
 
+  // ⚠ **变异 5**（2026-12-19 真撞）：摘块必须**连 `try {` 一起摘掉**
+  //    ⇒ ⇒ 不许留下一个**孤儿 `try {`**（那份文件 Java 编不过 ⇒ ⇒ 包出不来）。
+  const strippedTries = stripped.text.split(/\r?\n/).filter((l) => l.trim() === 'try {').length;
+  const strippedCatches = stripped.text.split(/\r?\n/).filter((l) => l.trim().startsWith('} catch (')).length;
+  check('变异 5（摘完不留孤儿 try）⇒ try 与 catch 配平', strippedTries === strippedCatches);
+  check('变异 5 ⇒ 形状判定无问题', registrantShapeIssues(stripped.text).length === 0);
+
+  // ⚠ **变异 6**：一份**带孤儿 `try {`** 的文件 ⇒ ⇒ 判定必须红（不许放绿）。
+  const orphanRegistrant = [
+    'public final class GeneratedPluginRegistrant {',
+    '  public static void registerWith(FlutterEngine flutterEngine) {',
+    '    try {',
+    '    try {',
+    '      flutterEngine.getPlugins().add(new io.flutter.plugins.camerax.CameraAndroidCameraxPlugin());',
+    '    } catch (Exception e) {',
+    '      Log.e(TAG, "Error registering plugin camera_android_camerax, io.flutter.plugins.camerax.CameraAndroidCameraxPlugin", e);',
+    '    }',
+    '  }',
+    '}',
+    '',
+  ].join('\n');
+  const orphanVerdict = judgeRegistrant({ registrantText: orphanRegistrant, pubspecText: GOOD_PUBSPEC });
+  check('变异 6（孤儿 try ⇒ dev 插件 0 个）', orphanVerdict.devRegistered.length === 0);
+  check('变异 6 ⇒ 判定红', orphanVerdict.ok === false);
+  check('变异 6 ⇒ 点名形状不配平', orphanVerdict.shapeIssues.length > 0);
+
   console.log('');
   console.log('自检 ' + pass + '/' + total + (pass === total ? ' ⇒ ⇒ ✅ 全过' : ' ⇒ ⇒ ❌ 有红的'));
   return pass === total ? 0 : 1;
@@ -194,6 +221,13 @@ if (process.argv.includes('--fix')) {
     console.log('✅ 注册表里没有 dev 插件 ⇒ ⇒ 不用改（摘了 0 块）');
     process.exit(0);
   }
+  // ⚠ **摘完的形状必须配平** —— 不然就写出一份**Java 编不过**的文件（2026-12-19 真撞）。
+  const shapeIssues = registrantShapeIssues(result.text);
+  if (shapeIssues.length > 0) {
+    console.error('❌ 摘完之后注册块**形状不配平**：' + shapeIssues.join('；'));
+    console.error('   ⇒ ⇒ **不写盘**（不许写出一份编不过的文件）⇒ ⇒ 请手改 ' + REGISTRANT);
+    process.exit(1);
+  }
   writeFileSync(REGISTRANT, result.text, 'utf8');
   console.log('✅ 摘掉了 ' + result.removed.length + ' 个 dev 插件的注册块：' + result.removed.join(', '));
   console.log('   ⇒ ⇒ 落盘：' + REGISTRANT);
@@ -203,6 +237,12 @@ if (process.argv.includes('--fix')) {
 const verdict = judgeRegistrant({ registrantText, pubspecText });
 console.log('插件注册表：' + REGISTRANT);
 console.log('  注册插件 ' + verdict.registered.length + ' 个 ／ dev 依赖 ' + verdict.devNames.length + ' 个');
+if (verdict.shapeIssues.length > 0) {
+  console.error('  ❌ 注册块**形状不配平**：' + verdict.shapeIssues.join('；'));
+  console.error('     ⇒ ⇒ Java 编不过（`compileReleaseJavaWithJavac` 报「缺少右花括号」）⇒ ⇒ **包出不来**');
+  console.error('     ⇒ ⇒ 修法：node scripts/check-android-release-registrant.mjs --fix');
+  process.exit(1);
+}
 if (verdict.ok) {
   console.log('  dev 插件 0 个 ⇒ ⇒ ✅ 绿（release 构建踩不到这一格）');
   process.exit(0);

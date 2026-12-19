@@ -63,9 +63,18 @@ export function pluginBlockRange(lines, name) {
   const marker = 'Error registering plugin ' + name + ',';
   const hit = lines.findIndex((l) => l.includes(marker));
   if (hit < 0) return null;
-  let start = hit;
-  while (start > 0 && lines[start - 1].trim() !== 'try {') start--;
-  if (start === 0 && lines[start].trim() !== 'try {') return null;
+  // ⚠ 2026-12-19 真撞：老写法停在「`try {` 的**下一行**」⇒ ⇒ 摘完留下一个
+  //    **孤儿 `try {`** ⇒ ⇒ Java 编不过（缺右花括号）⇒ ⇒ 而判定还照样放绿
+  //    ⇒ ⇒ **失败长得像成功**。
+  let start = hit - 1;
+  while (start >= 0) {
+    const trimmed = lines[start].trim();
+    if (trimmed === 'try {') break;
+    // ⚠ 撞到上一块的收尾 ⇒ ⇒ 本块没有 `try {` ⇒ ⇒ 形状不认识（不许瞎删）。
+    if (trimmed === '}') return null;
+    start--;
+  }
+  if (start < 0) return null;
   let end = hit;
   while (end < lines.length && lines[end].trim() !== '}') end++;
   if (end >= lines.length) return null;
@@ -101,16 +110,41 @@ export function stripDevPluginRegistrations(registrantText, devNames) {
   };
 }
 
+/**
+ * 注册块的**形状**是否配平 —— 「`try {`／`catch`／注册条目」三者对得上。
+ *
+ * ⚠ 为什么要有这一格（2026-12-19 真撞）：`--fix` 摘块摘坏了 ⇒ ⇒ 文件里留下
+ * 一个**孤儿 `try {`** ⇒ ⇒ Java 编不过 ⇒ ⇒ 而**判定只看「有没有 dev 插件」**
+ * ⇒ ⇒ **照样放绿** ⇒ ⇒ 到出包那一刻才炸。
+ * ⇒ ⇒ 这一格让「形状坏了」在**判定层**就红。
+ */
+export function registrantShapeIssues(registrantText) {
+  const text = String(registrantText || '');
+  const lines = text.split(/\r?\n/);
+  const tries = lines.filter((l) => l.trim() === 'try {').length;
+  const catches = lines.filter((l) => l.trim().startsWith('} catch (')).length;
+  const registered = registeredPluginNames(text).length;
+  const issues = [];
+  if (tries !== catches) {
+    issues.push('`try {`(' + tries + ') 与 `catch`(' + catches + ') 不配平');
+  }
+  if (tries !== registered) {
+    issues.push('`try {`(' + tries + ') 与注册条目(' + registered + ') 不配平');
+  }
+  return issues;
+}
 /** 判据本体：两份文本 ⇒ 结论。 */
 export function judgeRegistrant({ registrantText, pubspecText }) {
   const devNames = devDependencyNames(pubspecText);
   const registered = registeredPluginNames(registrantText);
   const dev = new Set(devNames);
   const devRegistered = registered.filter((n) => dev.has(n));
+  const shapeIssues = registrantShapeIssues(registrantText);
   return {
-    ok: devRegistered.length === 0,
+    ok: devRegistered.length === 0 && shapeIssues.length === 0,
     devNames,
     registered,
     devRegistered,
+    shapeIssues,
   };
 }
