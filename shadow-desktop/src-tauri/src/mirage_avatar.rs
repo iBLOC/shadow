@@ -18,7 +18,7 @@
 //!    ⇒ ⇒ 错误带**真实原因**（模型找不到／GPU 起不来／这个 build 没带 vrm）。
 
 use super::mirage_avatar_core::{
-    encode_error, encode_frame, Avatar, AvatarError, AvatarPose, AvatarUserEventOutcome,
+    encode_error, encode_frame, Avatar, AvatarError, AvatarPose,
 };
 use std::sync::{Arc, Mutex};
 
