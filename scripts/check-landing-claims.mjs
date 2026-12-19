@@ -193,6 +193,8 @@ export const PLANNED_ITEMS = [
   { id: 'shared-infer', label: '全家共用一台机器做推理', anchor: '跨网络推理路由' },
   { id: 'public-private', label: '海马体按人分公私区', anchor: '公共记忆区' },
   { id: 'inject-filter', label: '注入侧按可见域二次过滤', anchor: '二次过滤' },
+  // 会议接入与纪要（2026-12-19）—— 整条能力尚未实现 ⇒ ⇒ 页面任何一处提到它都必须挨着「规划中」。
+  { id: 'meeting-access', label: '会议接入与纪要', anchor: '会议接入' },
 ];
 
 /** **P4 零依赖** —— 页面不许有这些。 */
@@ -231,6 +233,20 @@ export function hits(src, needle) {
   return src.split(needle).length - 1;
 }
 
+/**
+ * **去掉 HTML 注释** —— 注释**不渲染给读者** ⇒ ⇒ 它不算「页面上写了什么」。
+ *
+ * ⚠️ **为什么要有这一刀** —— 2026-12-19 加「会议接入」那枚规划中项时，变异演练照出来：
+ *   页面里的 `<!-- ── 会议接入与纪要（规划中） ── -->` **一个注释**就把 P2 骗过了
+ *   ⇒ ⇒ 页面正文里那一行 h2 的「规划中」标签被删掉，闸**照样绿**
+ *   ⇒ ⇒ **失败长得像成功**（尺子被注释钻了空子）。
+ * ⇒ ⇒ 锚点、标签窗口、主张标记**一律只在去注释后的正文里找**。
+ * ⛔ **P1（禁语）例外**：禁语一个字都不许出现在页面文件里 ⇒ ⇒ 仍然扫**含注释的全文**。
+ */
+export function stripComments(html) {
+  return String(html || '').replace(/<!--[\s\S]*?-->/g, '');
+}
+
 /** 读页面。读不到 ⇒ ⇒ 判不了。 */
 export function readPage() {
   if (!existsSync(PAGE)) return null;
@@ -252,22 +268,28 @@ export function judge(html, claims = COMMITABLE_CLAIMS) {
   const violations = [];
   const counts = {};
 
+  // ⚠️ **判据只看「渲染出来的那一面」** —— 锚点、标签窗口、主张标记都在**去注释后的正文**里找
+  //    ⇒ ⇒ 一条写在注释里的「规划中」骗不过 P2（见 stripComments 的自陈）。
+  //    ⛔ P1（禁语）**例外**：禁语一个字都不许出现在页面文件里 ⇒ ⇒ 仍扫**含注释的全文**。
+  const raw = String(html || '');
+  const view = stripComments(raw);
+
   // P1 禁语（逐字）
   for (const lit of FORBIDDEN_LITERALS) {
-    const n = hits(html, lit);
+    const n = hits(raw, lit);
     counts['p1:' + lit] = n;
     if (n > 0) violations.push({ rule: 'P1', kind: 'forbidden-literal', literal: lit, count: n });
   }
 
   // P2 状态标注：规划中几件必须挨着「规划中」标签
   for (const item of PLANNED_ITEMS) {
-    const at = html.indexOf(item.anchor);
+    const at = view.indexOf(item.anchor);
     counts['p2:' + item.id] = at >= 0 ? 1 : 0;
     if (at < 0) {
       violations.push({ rule: 'P2', kind: 'planned-missing', item: item.id, label: item.label });
       continue;
     }
-    const window = html.slice(Math.max(0, at - 160), at + 160);
+    const window = view.slice(Math.max(0, at - 160), at + 160);
     if (!window.includes('规划中')) {
       violations.push({ rule: 'P2', kind: 'planned-unlabelled', item: item.id, label: item.label });
     }
@@ -275,13 +297,13 @@ export function judge(html, claims = COMMITABLE_CLAIMS) {
 
   // P3 能承诺的事：都要有出处标记（证据表里有它的锚）
   for (const claim of claims) {
-    const n = hits(html, claim.anchor);
+    const n = hits(view, claim.anchor);
     counts['p3:' + claim.id] = n;
     if (n === 0) {
       violations.push({ rule: 'P3', kind: 'claim-missing', item: claim.id, label: claim.label });
       continue;
     }
-    if (!html.includes(claim.evidence)) {
+    if (!view.includes(claim.evidence)) {
       violations.push({ rule: 'P3', kind: 'claim-without-evidence', item: claim.id, label: claim.label, evidence: claim.evidence });
     }
   }
@@ -326,7 +348,7 @@ export function judge(html, claims = COMMITABLE_CLAIMS) {
   }
 
   // P8 出处表每一行都必须带一个 7 位以上的十六进制提交号
-  const block = evidenceBlock(html);
+  const block = evidenceBlock(view);
   counts['p8:evidence-table'] = block ? 1 : 0;
   if (!block) {
     violations.push({ rule: 'P8', kind: 'evidence-table-missing', label: '出处表' });
@@ -342,7 +364,7 @@ export function judge(html, claims = COMMITABLE_CLAIMS) {
 
   // P9 主张 ↔ 出处行绑定：每个 data-claim 要有出处行，且不许有孤行
   const claimIds = new Set();
-  for (const m of html.matchAll(/data-claim="([^"]*)"/g)) {
+  for (const m of view.matchAll(/data-claim="([^"]*)"/g)) {
     for (const id of m[1].split(/\s+/)) {
       if (id) claimIds.add(id);
     }
@@ -364,7 +386,7 @@ export function judge(html, claims = COMMITABLE_CLAIMS) {
     }
   }
   // 出处标记只许出现在出处表里；主张标记只许出现在表外（表与页面不许混写）
-  const outsideTable = html.split(block).join('');
+  const outsideTable = view.split(block).join('');
   for (const m of outsideTable.matchAll(/data-evidence="([^"]*)"/g)) {
     violations.push({ rule: 'P9', kind: 'evidence-marker-outside-table', item: m[1], label: m[1] });
   }
@@ -407,7 +429,7 @@ export function judge(html, claims = COMMITABLE_CLAIMS) {
   // P12 架构图那一层：不许再把已废除的「端脑」画成一层
   // ⚠️ **判词本体在 archLayerViolations() 里**（端脑残留闸的 R4 也调它 ⇒ ⇒ 单一真源）
   counts['p12:arch-layers'] = 0;
-  for (const m of html.matchAll(ARCH_LAYER_LABEL_RE)) counts['p12:arch-layers'] += 1;
+  for (const m of view.matchAll(ARCH_LAYER_LABEL_RE)) counts['p12:arch-layers'] += 1;
   for (const label of archLayerViolations(html)) {
     violations.push({ rule: 'P12', kind: 'retired-arch-layer', label });
   }
@@ -438,6 +460,7 @@ export function selfTest() {
     '<p>跨网络推理路由 <span class="tag planned">规划中</span></p>',
     '<p>公共记忆区／私人记忆区 <span class="tag planned">规划中</span></p>',
     '<p>注入侧还没有二次过滤 <span class="tag planned">规划中</span></p>',
+    '<p>会议接入与纪要 <span class="tag planned">规划中</span></p>',
     '<table class="evidence-table"><tbody>',
     '</tbody></table>',
     '<code>src/models/supported.rs</code><code>src/models/resumable.rs</code><code>src/llm/llamacpp_runtime.rs</code>',

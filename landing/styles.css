@@ -213,6 +213,8 @@ h3 { margin: 0 0 var(--space-sm); font-size: 17px; font-weight: 600; line-height
 }
 .tag.ok { color: var(--status-ok); background: var(--status-ok-soft); border-color: #34D39940; }
 .tag.planned { color: var(--status-planned); background: var(--status-planned-soft); border-color: #FBBF2440; }
+/* 第三档：未测到 —— 中性色，绝不与「已具备」「规划中」混用（影子没有颜色，只有灰）。 */
+.tag.untested { color: var(--text-secondary); background: var(--surface-overlay); border-color: var(--border-strong); }
 
 .card-tag { margin: 0 0 var(--space-md) !important; font-size: 12px !important; }
 .card-tag.ok { display: inline-block; }
