@@ -110,7 +110,7 @@ export function ContextMenu({
        *   内边距全部由 styles/menus.css 接管（与下拉／子菜单同一把尺）。
        */
       className={cn('menu-surface', contentProps.className)}
-      menuWidth="10rem"
+      menuWidth="var(--menu-surface-preferred-width)"
     >
       {triggerProps.children}
     </AstryxContextMenu>

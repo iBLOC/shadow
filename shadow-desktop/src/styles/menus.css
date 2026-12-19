@@ -125,7 +125,7 @@
 [role='listbox'] {
   min-width: max(
     var(--menu-surface-min-width),
-    min(var(--radix-select-trigger-width), var(--menu-surface-max-width))
+    min(var(--radix-select-trigger-width), var(--menu-surface-trigger-width))
   ) !important;
 }
 

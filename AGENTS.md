@@ -1,3 +1,49 @@
+**Updated**: 2026-12-19 (㲸 **「菜单浮层宽度那一格 —— 而这一刀真正的收获:**「**『规则写对了』不等于『尺子卡得住』—— 一条没人卡过的规则，等于没有规则**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「桌面端菜单宽度超过侧边栏的问题还没有解决」| 改动=**桌面端**〔改 `src/components/Layout.tsx`（侧栏宽度吃 `var(--sidebar-width)`）｜改 `src/pages/ConversationPage.tsx`（第二列同宽）｜改 `src/components/ui/select.tsx`（删掉「面板＝触发器宽」老口径 ＋ 面宽下限走令牌）｜改 `src/components/ui/dropdown-menu.tsx` ＋ `src/components/ui/context-menu.tsx`（面宽走令牌）｜改 `src/components/chat/ConversationCreateMenu.tsx`（面宽走令牌）｜改 `src/styles/menus.css`（触发器宽上限改走派生令牌）〕｜**父仓**〔改 `design-tokens.json`（＋`layout.sidebarWidth` ＋ `menu.surfacePreferredWidth`；去 `menu.surfaceMaxWidth`）｜改 `scripts/lib/tokens.mjs`（投影 `--sidebar-width` ⇒ `--menu-surface-max-width` ⇒ `--menu-surface-trigger-width`）｜改 `shadow-desktop/src/styles/tokens.css`（生成物）｜**新** `scripts/check-desktop-menu-width.mjs` ＋ `scripts/lib/desktop-menu-width.mjs` ＋ `scripts/lib/desktop-menu-width-registry.mjs` ＋ `scripts/lib/desktop-menu-width-render.mjs`｜**新** `shadow-desktop/scripts/stub-brain-menu-census.mjs` ＋ 改 `shadow-desktop/scripts/census-menu-width.mjs`（改为共用渲染层）｜改 `.github/workflows/ci.yml`（＋浏览器安装 ＋ 闸两步接线）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（只**加**判据）｜未碰移动端｜未碰 neuron｜未重编整包 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **根因是「规则写对了，却没人卡住」** —— 2026-12-17 宽度那一刀把 `max-width: var(--menu-surface-max-width)` 写进了 `menus.css` ⇒ ⇒ **但没有任何闸卡它** ⇒ ⇒ 删掉那一行，`check-desktop-overlay-surface.mjs` 普通跑**仍然 EXIT=0** ⇒ ⇒ 「浮层宽度 ≤ 侧栏宽度」这一格是**瞎的** ⇒ ⇒ 失败长得像成功。
+　❷ **三条宽度口径各说各话** —— 侧栏宽＝`Layout.tsx` 的 `w-[260px]`（Tailwind 任意值）／浮层上限＝`--menu-surface-max-width: 260px`（令牌里另一个数）／触发器宽＝Radix「面板＝触发器宽」的老口径写在 `select.tsx` 的 `min-w-[var(--radix-select-trigger-width)]` ⇒ ⇒ 三处各写各的 ⇒ ⇒ `menu._note` 自己就点着这笔债（「等用户拍板后应当把『侧栏宽度』本身也变成令牌」）。
+　❸ **修法＝把规则升级成「构造性成立」** —— 侧栏宽度升成令牌 `layout.sidebarWidth`（生成物 `--sidebar-width`）⇒ ⇒ 浮层上限**由它派生**（`--menu-surface-max-width: var(--sidebar-width)`）⇒ ⇒ 触发器宽上限**再由它派生**（`--menu-surface-trigger-width`）⇒ ⇒ 「浮层宽度 ≤ 侧栏宽度」从此**不是两处数字碰巧相等**，而是**同一个数**。
+　❹ **散落的 px 常量归零** —— `menuWidth="11rem"`／`"10rem"`／`className="w-44"`／`min-w-[8rem]` 全部改走 `var(--menu-surface-preferred-width)`／`var(--menu-surface-min-width)` ⇒ ⇒ 宽度上限不再散落成常量。
+　❺ **新闸入仓** —— `scripts/check-desktop-menu-width.mjs`：六族判据（令牌链／四个菜单面被上限覆盖／侧栏吃同一个令牌／触发器宽同源／宽度不散落／**真渲染量测**）；真渲染那一层**自己起「替身大脑 ＋ vite dev」** ⇒ ⇒ 在真浏览器里打开**产品真实页面**逐个量 ⇒ ⇒ 静态断言只当兜底。
+
+② **⚠ 真撞** ——
+　❶ **用户报的现象在 master 的源码形态下复现不了** —— A/B 对照（`9b593100^` vs `9b593100`）：修前**记忆页「维度筛选」那一格 1140px**（＝侧栏 260px 的 4.4 倍），修后 260px ⇒ ⇒ 真正超宽的**只有那一格**，根因是 **Radix「面板＝触发器宽」＋ 触发器基类 `w-full`**（触发器实测 1132px）。
+　❷ **装好的 Windows 包不含那一刀** —— `shadow-desktop.exe`（2026-12-18 22:28）内 grep `menu-surface`／`--menu-surface-max-width`／`astryx-popover` **各 0 命中** ⇒ ⇒ 用户手上那版**仍是旧行为** ⇒ ⇒ 「源码绿 ≠ 装好的包绿」。
+　❸ **真 Tauri 窗口读数仍未取得** —— `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` 未生效（CDP 端口拒连，WebView2 148 子进程命令行里没有该参数）⇒ ⇒ 本刀读数取自**系统 Chrome 159 真渲染 ＋ vite dev**（同一份 HTML／JS／CSS，**不是**装好的整包）⇒ ⇒ 权威等级如实标为「真浏览器真渲染」，不冒充「真窗口」。
+　❹ **判据锚点先错了一次** —— W3 起初全篇扫 `className` 里的宽度字面量 ⇒ ⇒ 把图标槽的 `w-[18px]`／`w-0` 也算进来 ⇒ ⇒ **假红 2 条** ⇒ ⇒ 改成**只认 `<aside>` 那个元素**（判据要钉「谁画的那一道」，不许认关键词）。
+　❺ **`menuWidth` 那一档其实是死的** —— astryx 把它落成 **min-width** ⇒ ⇒ 被 `menus.css` 的 `min-width: … !important` 压住 ⇒ ⇒ 改它对渲染**零影响**（真渲染读数证明：改前 176px／改后 176px）⇒ ⇒ 本刀把它令牌化是为「口径统一」，**不是**为改观感。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **真渲染级 ✔（Chromium 159 headless ＋ Vite dev ＋ 产品真实页面）** ⇒ ⇒ 六个菜单面逐个量：下拉 **176px**／一级子菜单 **160px**／右键 **202px**／记忆页 Select **260px**／日志页 Select **160px**／设置页 Select **180px** ｜ 侧栏基准 **260px** ⇒ ⇒ **六个面全部 ≤ 260px**。
+　❷ **闸级 ✔** ⇒ ⇒ `check-desktop-menu-width.mjs --self-test` **17/17**（12 条变异用例 ＋ 3 条渲染判据 ＋ 2 条正控）｜普通跑 **EXIT=0**（静态 0 违规 ＋ 真渲染 6/6 面合规）｜变异用例**并入普通跑**，16/16 被抓住（掏空任一判据 ⇒ ⇒ 普通跑当场红）。
+　❸ **真仓变异演练 ✔** ⇒ ⇒ 把 `layout.sidebarWidth` 从 260px 改成 **120px**（上限随它一起降）⇒ ⇒ 闸**当场 EXIT=1**，六个面全被判「浮层 160px > 侧栏 120px」⇒ ⇒ 这道闸**卡得住**（对照：上一刀那一格删掉上限仍 EXIT=0）。
+　❹ **阴影／滚动条原闸复跑 ✔（零回归）** ⇒ ⇒ `check-desktop-overlay-surface.mjs` 普通跑 **EXIT=0**（12 族判据全过 ＋ 变异 33/33）｜`--self-test` **34/34**。
+　❺ **全量级 ✔（零新增红）** ⇒ ⇒ 桌面端 `vitest run`：**278 文件 264 过／4 红／10 跳；2275 用例 2216 过／19 红／40 跳** ⇒ ⇒ 4 份红与台账在册基线**逐条同名同数**（`lanDiscoveryRemoved` 1／`settings-persistence` 14／`ConversationPageAgui` 3／`ConversationPageTokenStats` 1）⇒ ⇒ 零新增红（文件数比基线少 1，是因为主检出的在飞面里另有一份新测）。
+　❻ **编译级 ✔** ⇒ ⇒ `tsc --noEmit` **EXIT=0**｜`node scripts/gen_tokens.mjs --check` **EXIT=0**（生成物与源同步）｜`check-agent-surface.mjs` **EXIT=0**（阻断 0）。
+　❼ **闸纪律 ✔** ⇒ ⇒ 新闸满足 D1（`--self-test`）／D2（自检 17/17 绿）／D3（印可数读数 17/17）／D4（接进 `.github/workflows/ci.yml`）／D5（退出码 2＝判不了）｜`check-gate-discipline.mjs` 报「**139 道闸｜已接进 CI：133**」，违规名单里**没有** `desktop-menu-width`。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **真 Tauri 窗口（WebView2 原生窗口）读数空** —— 本刀所有宽度读数取自真浏览器 ＋ vite dev，**不是**装好的整包。
+　❷ **装好的 Windows 包仍是旧行为** —— 本刀**不重编整包**（出包是另一刀）⇒ ⇒ 用户手上那版要重编重装才带上。
+　❸ **真 CI 未跑** —— 本地跑了全部闸，但 GitHub Actions 那一次还没发生（CI 里新增了 `pnpm exec playwright install --with-deps chromium` 一步）。
+　❹ **设置页自己的分区侧栏仍是 `w-[240px]`** —— 它不是主导航侧栏，**不在**这一规则的口径里（那一格里的语言 Select 实测 180px ≤ 240px）⇒ ⇒ 但它确实还是第四处宽度字面量 ⇒ ⇒ 留着记一笔。
+　❺ **`SettingsPage.tsx` 一行没动** —— 它在主检出的**在飞面**上（另一刀在改主题）⇒ ⇒ 本刀绕开它。
+　❻ **`check-gate-discipline.mjs` 的存量红未清** —— 本刀**零新增**（新闸不在违规名单里）。
+　❼ **远端 master 与本地是否逐字一致，要等推送后读回**（见 ⑥）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3CB8（㲸）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数，2026-12-19 04:43）⇒ ⇒ 父仓水位＝**U+3CB2**（上一条那一刀）⇒ ⇒ 候选窗＝水位之上的 **8 枚**（U+3CB3…U+3CBA）⇒ ⇒ **逐枚双查用官方那条命令**（扫描面＝家族根 `.worktrees` Depth 7 的 **48 本** AGENTS.md ＋ 本仓三面 × 3 本）⇒ ⇒ **U+3CB3／U+3CB9／U+3CBA 三枚不可取**（码位串命中 5／3／6；U+3CB9 与 U+3CBA 是 `feat-auto-20261219` 那棵树**说过话**的号 ⇒ ⇒ 占用即占号，预留也算）｜U+3CB4…U+3CB8 **全双零** ⇒ ⇒ 取**最高**的一枚双零 ＝ **本条占的那枚**｜⚠️⚠️ **第一遍双查是我自己手搓的、只扫了三本台账 ⇒ ⇒ 漏掉了 `feat-auto-20261219` ⇒ ⇒ 差点占了 U+3CB9** ⇒ ⇒ 取号必须走**官方那条命令**（它的扫描面覆盖家族全树）｜⚠️ 取号纪律：候选窗口内逐枚双查，取最高的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** ——　❶ **取号闸**（`scripts/check-ledger-codepoint-take.mjs --verify U+3CB8 U+3C4C`，**落笔后**那一遍）⇒ ⇒ U+3CB8 字形命中 **6** ／ 码位串命中 **12**（逐处：父仓工作树面 字形 2／串 4 ＋ 父仓索引面 字形 2／串 4 ＋ 工作树路径那份同名文件 字形 2／串 4 ⇒ ⇒ **同一枚号被数三遍**（三个面／两种路径写法）⇒ ⇒ **不是新占用**；**落笔前**那一遍是 字形 0／串 0 ⇒ ⇒ CLEAN）｜U+3C4C 同形（6／18：六处＝父仓两面 ＋ 桌面端两面 ＋ 各自工作树路径副本）｜ 同一遍的**负控**＝父仓水位那一枚 U+3CB2 ⇒ ⇒ 字形命中 **16** ／ 码位串命中 **37** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ `--verify` 在**已落笔后**会判「已被占用／不可取」⇒ ⇒ 那是**自己占自己**的读数，不是撞号
+　❷ **撞号闸** —— `node scripts/check-ledger-codepoints.mjs` ⇒ ⇒ **EXIT=0**（工作树面／索引面各 **1183** 条条目：码位两两不同 ＋ 注解与真实码位一致；提交树面 1181 条；**48** 条既存撞号 ＋ **234** 处歧义引用 ＝ 基线豁免的 R1 那笔债 ⇒ ⇒ 本条**不重复红**）
+　❸ **可读性闸** —— `node scripts/check-ledger-readability.mjs` ⇒ ⇒ **EXIT=0**（worktree／index／commit 三个面各 **6/6** 条判据）
+　❹ **替换字符闸** —— `node scripts/check-replacement-chars.mjs` ⇒ ⇒ **EXIT=1 ＝ 3 处存量债**（`AGENTS.md` ×2 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs` ×1，与上一条台账登记**逐条同数同文件**）⇒ ⇒ **本条零命中**
+　❺ **闸纪律闸** —— `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **EXIT=1 ＝ 60 条违规（另有存量债 1 条）** ＝ 与基线同数（上一条台账登记同数）⇒ ⇒ **本刀零新增**（违规名单里 `desktop-menu-width` **零命中** —— 本刀那道闸**没有被点名**）｜ 读数：**139 道闸 ｜ 已接进 CI：133**（本刀那道闸已接进 CI ⇒ ⇒ 由 132 变 133）｜ 本闸要逐道量 139 道闸的自检 ⇒ ⇒ 单遍约 30 分钟
+　❻ **提交前最后一轮闸批**（2026-12-19 落笔后复跑）⇒ ⇒ `check-desktop-overlay-surface.mjs` **EXIT=0**（12 族判据全过 ＋ 变异 **33/33** 被抓住）｜其 `--self-test` **34/34** ⇒ ⇒ **阴影与滚动条两条已验收修复零回归**｜`check-desktop-menu-width.mjs --self-test` **17/17**｜`gen_tokens.mjs --check` EXIT=0（四个生成物均「已是最新」）｜`tsc --noEmit` **EXIT=0**
+　❼ **本条落笔时的状态** —— 父仓 master ＝ 远端 ＝ **2543973c**（`git ls-remote origin refs/heads/master` EXIT=0 ⇒ ⇒ **git 代理在监听，可推**）｜工作树＝`C:\Projects\iBLOC\shadow\.worktrees\fix-menu-width-cap-20261219`（分支 `fix/menu-width-cap-20261219`）｜**未提交、未推**（本条只落工作树）｜主检出另有别刀在飞的 44 项改动（含两本台账）⇒ ⇒ 本条**只提交自己动的 19 个文件**、精确指定路径，绝不 add -A
+
 **Updated**: 2026-12-18 (㲲 **「大脑那张面一直在说谎 —— 而这一刀真正的收获:**「**『界面说不可达』多半不是**进程没起**，是**那一页自己没带钥匙**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-18 | authority=measured | scope=project | source=事项简报「桌面端的大脑一直没成功起来」＋用户逐字「所有的修改都可以合并到 master」| 改动=**脑仓**〔改 `src/api/system_status.rs`（自探递 admin token ＋ 门级判据 ＋ 基址可注入）｜改 `src/api/mod.rs`（`router(state.clone())`）｜**新** `docs/audit-snapshots/2026-12-18-brain-status-neuron-key/README.md` ＋ 实拍 PNG〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜**未碰桌面端代码**｜未碰移动端｜未碰 neuron | 读数=见 ③ | status=active | supersedes=none

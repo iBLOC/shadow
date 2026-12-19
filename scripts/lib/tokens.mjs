@@ -260,7 +260,14 @@ export function buildCss(tokens) {
   L.push(`  --menu-surface-radius: ${tokens.menu.surfaceRadius};`);
   L.push(`  --menu-surface-padding: ${tokens.menu.surfacePadding};`);
   L.push(`  --menu-surface-min-width: ${tokens.menu.surfaceMinWidth};`);
-  L.push(`  --menu-surface-max-width: ${tokens.menu.surfaceMaxWidth};`);
+  L.push(`  --menu-surface-preferred-width: ${tokens.menu.surfacePreferredWidth};`);
+  // ⚠️⚠️ **宽度三条口径同源**（2026-12-19 菜单宽度那一刀）——
+  //    侧栏宽度是**地基** ⇒ ⇒ 浮层宽度上限由它派生 ⇒ ⇒ 触发器宽上限再由它派生。
+  //    ⇒ ⇒ 「浮层宽度 ≤ 侧栏宽度」是**构造性成立**的规则
+  //    ⇒ ⇒ 不是「侧栏写 260、浮层上限也写 260」两处数字碰巧相等。
+  L.push(`  --sidebar-width: ${tokens.layout.sidebarWidth};`);
+  L.push(`  --menu-surface-max-width: var(--sidebar-width);`);
+  L.push(`  --menu-surface-trigger-width: var(--menu-surface-max-width);`);
   L.push(`  --menu-surface-max-height: ${tokens.menu.surfaceMaxHeight};`);
   L.push(`  --menu-row-radius: ${tokens.menu.rowRadius};`);
   L.push(`  --menu-row-min-height: ${tokens.menu.rowMinHeight};`);

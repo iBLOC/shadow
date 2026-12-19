@@ -106,13 +106,16 @@ export function DropdownMenu({
       placement={placement}
       alignment={alignment}
       /**
-       * ⚠️ **最小宽度**：astryx 的菜单默认「与触发器同宽」⇒ ⇒ 触发器是个
-       * 图标钮（40px）⇒ ⇒ 菜单会被压成 40px ⇒ ⇒ 这里给一个地板
-       * （176px ＝ Tailwind 的 w-44，与调用点写的 `className="w-44"` 一致）。
-       * 调用点若给了更宽的 `w-*`，Tailwind 工具类（utilities 层）压过
-       * astryx-base ⇒ ⇒ 以调用点为准。
+       * ⚠️ **面宽来自令牌**（2026-12-19 菜单宽度那一刀）—— 菜单自己想要的宽
+       *   （176px）写在 design-tokens.json 的 menu.surfacePreferredWidth 里
+       *   ⇒ ⇒ 生成物是 `--menu-surface-preferred-width`
+       *   ⇒ ⇒ 这里**不写数字** ⇒ ⇒ 四个菜单面共用一把尺。
+       *   ⚠️ astryx 把它落成 **min-width**（只是地板，不是上限）
+       *   ⇒ ⇒ 真正压住上限的是 styles/menus.css 那条
+       *   `max-width: var(--menu-surface-max-width)`
+       *   ⇒ ⇒ 而那一档由**侧栏宽度令牌**派生。
        */
-      menuWidth="11rem"
+      menuWidth="var(--menu-surface-preferred-width)"
       /**
        * ⚠️ **表面类**：astryx 的下拉面是 popover 宿主里那一层（`.astryx-popover`）
        *   ⇒ ⇒ 我们的 `menu-surface` 挂上去 ⇒ ⇒ 底色／圆角／投影／内边距

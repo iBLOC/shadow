@@ -521,6 +521,30 @@ jobs:
       - name: Desktop overlay surface check (self-test)
         run: node scripts/check-desktop-overlay-surface.mjs --self-test
 
+      # 桌面端菜单浮层**宽度**闸 —— 「浮层宽度 ≤ 侧栏宽度」这句话的守门人。
+      # ⚠️ 2026-12-17 宽度那一刀把上限写进了 menus.css ⇒ ⇒ **但没有任何闸卡它**
+      #   ⇒ ⇒ 删掉那一行，普通跑仍然 EXIT=0 ⇒ ⇒ 「宽度」那一格是**瞎的**
+      #   ⇒ ⇒ 失败长得像成功（本刀补的就是这一格）。
+      # ⚠️ 两层判据（真实渲染优先，静态断言兜底）：
+      #   · **真渲染（主判据）** —— 真浏览器里打开**产品真实页面**的菜单，
+      #     逐个量浮层实际宽度与侧栏宽度 ⇒ ⇒ 判「浮层 ≤ 侧栏」。
+      #     ⚠️ 宽度只有真浏览器能量（jsdom 没有布局 ⇒ 量出 0）。
+      #   · **静态（兜底）** —— 宽度三条口径（侧栏宽／浮层上限／触发器宽）
+      #     是不是从**同一个令牌**出；四个菜单面是不是都被上限覆盖；
+      #     源码里是不是还有散落的 px 常量。
+      # ⚠️ 走**跑批器的默认档**（不是 --strict）⇒ ⇒ 这一闸的退出码 2
+      #   （判不了：浏览器起不来／量不到）会打印显眼提示但**不当红**
+      #   ⇒ ⇒ 环境问题不会伪装成「产品有问题」，也不会伪装成「验过了」。
+      - name: Install browser for the menu width render gate
+        working-directory: shadow-desktop
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Desktop menu width check
+        run: node scripts/run-gate-once.mjs scripts/check-desktop-menu-width.mjs
+
+      - name: Desktop menu width check (self-test)
+        run: node scripts/check-desktop-menu-width.mjs --self-test
+
       # 桌面端 ↔ 数字人（mirage）接线闸 —— 「**桌面端真的接上数字人了**」这句话的守门人。
       # ⚠️ 2026-12-16 那一刀：桌面端按规格 §3.1 走 **rlib 主路**（`use mirage_embed::Mirage`，
       #    **不过 C ABI**）⇒ ⇒ 帧 → canvas ⇒ ⇒ 模型载不动 ⇒ ⇒ 退回那张 2D 脸（§6）。

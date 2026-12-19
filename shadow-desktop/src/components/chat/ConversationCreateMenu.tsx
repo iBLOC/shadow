@@ -67,7 +67,7 @@ export function ConversationCreateMenu({
           data-testid="conversation-new-button"
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent align="end" className="w-[var(--menu-surface-preferred-width)]">
         {/* ⚠️ **子菜单行** —— astryx 的 `DropdownMenuSubMenu` 把「行」与
             「它的子行」合成一个组件；wrapper 把 Radix 的 Sub／SubTrigger／
             SubContent 三件收拢成这一件（见 ui/dropdown-menu.tsx）。*/}

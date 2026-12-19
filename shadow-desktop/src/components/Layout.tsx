@@ -132,13 +132,18 @@ export function Layout() {
 
   return (
     <div className="flex h-screen bg-background text-foreground shadow-ambient">
-      {/* ⚠️ **宽度必须显式给**（`w-[260px]`）—— B2 第一版只写了
+      {/* ⚠️ **宽度必须显式给** —— B2 第一版只写了
           `flex-shrink-0`，想着「让 astryx `SideNav` 自己决定宽度」
           ⇒ ⇒ 真渲染量出来是 **293px**（上游默认宽度 + 我们的 p-4）
           ⇒ ⇒ 侧栏比设计值宽 33px ⇒ ⇒ 主区被挤窄
           ⇒ ⇒ 而 **jsdom 判据看不见这件事**（它没有布局）
-          ⇒ ⇒ 这一格只有真浏览器量得到。 */}
-      <aside className="flex w-[260px] flex-shrink-0 flex-col border-r border-border glass p-4">
+          ⇒ ⇒ 这一格只有真浏览器量得到。
+          ⚠️⚠️ **2026-12-19 菜单宽度那一刀**：这个宽度**不再是写死的数字**
+          ⇒ ⇒ 它是 `var(--sidebar-width)`（design-tokens.json 的
+          layout.sidebarWidth ⇒ 生成物 --sidebar-width）
+          ⇒ ⇒ 因为**菜单浮层的宽度上限由同一个令牌派生**
+          ⇒ ⇒ 「浮层宽度 ≤ 侧栏宽度」才是构造性成立的规则。 */}
+      <aside className="flex w-[var(--sidebar-width)] flex-shrink-0 flex-col border-r border-border glass p-4">
         {/* Logo / Header —— 原样保留（品牌几何在 brand/geom.mjs） */}
         <div className={cn('mb-6 p-3', narrow && 'px-1')}>
           <div className={cn('flex items-center gap-3', narrow && 'justify-center')}>

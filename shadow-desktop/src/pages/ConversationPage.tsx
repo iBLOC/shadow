@@ -1301,8 +1301,11 @@ export function ConversationPage() {
       {/* ⚠️ **宽度与主导航侧栏对齐**（2026-12-17 宽度那一刀）—— 此前是
           `w-[280px]` ⇒ ⇒ 比主导航侧栏（Layout.tsx 的 `w-[260px]`）宽 20px
           ⇒ ⇒ 左边两列宽度不一致（实测：侧栏 260px vs 本列 280px）
-          ⇒ ⇒ 那 280px 是 ee529464 带进来的，从没跟侧栏对齐过 ⇒ ⇒ 现在对齐。 */}
-      <aside className="flex w-[260px] flex-shrink-0 flex-col border-r border-border bg-card">
+          ⇒ ⇒ 那 280px 是 ee529464 带进来的，从没跟侧栏对齐过 ⇒ ⇒ 现在对齐。
+          ⚠️⚠️ **2026-12-19 菜单宽度那一刀**：对齐不再靠「两处都写 260」
+          ⇒ ⇒ 两列都吃 `var(--sidebar-width)`（侧栏宽度令牌）
+          ⇒ ⇒ 与菜单浮层的宽度上限**同源**。 */}
+      <aside className="flex w-[var(--sidebar-width)] flex-shrink-0 flex-col border-r border-border bg-card">
         <div className="flex items-center justify-between border-b border-border p-4">
           <div className="flex items-center gap-1">
             <h3 className="text-sm font-semibold text-foreground">

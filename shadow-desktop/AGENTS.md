@@ -1,3 +1,42 @@
+**Updated**: 2026-12-19 (㱌 **「桌面端菜单浮层的宽度 —— 而这一刀真正的收获:**「**『浮层宽度 ≤ 侧栏宽度』要成为一条**可判定的规则**，不是两处碰巧相等的数字**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-19 | authority=measured | scope=desktop | source=用户逐字「桌面端菜单宽度超过侧边栏的问题还没有解决」| 改动=**shadow-desktop**〔改 `src/components/Layout.tsx`（主导航侧栏宽度 → `var(--sidebar-width)`）｜改 `src/pages/ConversationPage.tsx`（第二列同宽）｜改 `src/components/ui/select.tsx`（删 `min-w-[var(--radix-select-trigger-width)]`；下限走 `var(--menu-surface-min-width)`）｜改 `src/components/ui/dropdown-menu.tsx` ＋ `src/components/ui/context-menu.tsx`（`menuWidth` → `var(--menu-surface-preferred-width)`）｜改 `src/components/chat/ConversationCreateMenu.tsx`（`w-44` → `w-[var(--menu-surface-preferred-width)]`）｜改 `src/styles/menus.css`（listbox 公式改用 `--menu-surface-trigger-width`）｜改 `src/styles/tokens.css`（生成物：＋`--sidebar-width`／`--menu-surface-preferred-width`／`--menu-surface-trigger-width`；`--menu-surface-max-width` 改成派生）｜**新** `scripts/stub-brain-menu-census.mjs`｜改 `scripts/census-menu-width.mjs`（改为共用仓根渲染层）〕｜**父仓**〔改 `design-tokens.json` ＋ `scripts/lib/tokens.mjs`｜**新** `scripts/check-desktop-menu-width.mjs` ＋ `scripts/lib/desktop-menu-width*.mjs`｜改 `.github/workflows/ci.yml`〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（只**加**判据）｜未碰移动端｜未碰 neuron｜未重编整包 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面端）** ——
+　❶ **侧栏宽度从「Tailwind 任意值」升成令牌** —— `Layout.tsx` 的 `w-[260px]` ⇒ ⇒ `w-[var(--sidebar-width)]`；对话页第二列 `w-[260px]` 同改 ⇒ ⇒ 两列不再靠「都写 260」对齐。
+　❷ **浮层宽度上限由侧栏宽度派生** —— 生成物里 `--menu-surface-max-width: var(--sidebar-width)` ⇒ ⇒ `menus.css` 那条 `max-width` 不用改写法，**含义**变了：它不再是「另一个 260px」，它**就是**侧栏宽。
+　❸ **触发器宽那一档也同源** —— `--menu-surface-trigger-width: var(--menu-surface-max-width)` ⇒ ⇒ `menus.css` 的 listbox 公式用它 ⇒ ⇒ Radix「面板＝触发器宽」越不过侧栏宽。
+　❹ **散落的宽度常量归零** —— `11rem`／`10rem`／`w-44`／`min-w-[8rem]` 四处全部令牌化 ⇒ ⇒ 四个菜单面共用一把尺。
+　❺ **新闸跑真渲染** —— `check-desktop-menu-width.mjs` 的真渲染那一层自己起替身大脑 ＋ vite dev，在真浏览器里打开**产品真实页面**逐个量六个菜单面。
+
+② **⚠ 真撞（桌面端那一侧）** ——
+　❶ **修前真正超宽的只有「记忆页维度筛选」那一格**（1140px，＝侧栏的 4.4 倍），根因是 Radix「面板＝触发器宽」＋ 触发器 `w-full`（1132px）⇒ ⇒ 其余三个面 176／202／168／188px 都合规。
+　❷ **`menuWidth` 那一档是死的** —— astryx 落成 min-width，被 `menus.css` 的 `!important` 压住 ⇒ ⇒ 令牌化对渲染零影响（读数：改前 176px／改后 176px）。
+　❸ **W3 判据锚点先错了一次** ⇒ ⇒ 全篇扫 className 会把图标槽的 `w-[18px]`／`w-0` 算进来 ⇒ ⇒ 假红 2 条 ⇒ ⇒ 改成只认 `<aside>` 元素。
+
+③ **⚠ 读数与权威等级（桌面端那一侧）** ——
+　❶ **真渲染级 ✔（Chromium 159 headless ＋ Vite dev ＋ 产品真实页面）** ⇒ ⇒ 下拉 **176px**／一级子菜单 **160px**／右键 **202px**／记忆页 Select **260px**／日志页 Select **160px**／设置页 Select **180px** ｜ 侧栏 **260px** ⇒ ⇒ **六面全 ≤ 260px**。
+　❷ **闸级 ✔** ⇒ ⇒ 新闸 `--self-test` **17/17**｜普通跑 **EXIT=0**｜真仓变异（侧栏令牌 260→120）⇒ ⇒ **当场 EXIT=1**。
+　❸ **原闸复跑 ✔（零回归）** ⇒ ⇒ `check-desktop-overlay-surface.mjs` **EXIT=0**（12 族 ＋ 变异 33/33）｜`--self-test` **34/34**。
+　❹ **全量 ✔（零新增红）** ⇒ ⇒ `vitest run`：**278 文件 264 过／4 红／10 跳；2275 用例 2216 过／19 红／40 跳**（4 份红与在册基线同名同数）。
+　❺ **编译级 ✔** ⇒ ⇒ `tsc --noEmit` **EXIT=0**｜`gen_tokens.mjs --check` **EXIT=0**。
+
+④ **⚠ 仍然欠着的（桌面端那一侧）** ——
+　❶ **真 Tauri 窗口读数空**（WebView2 的 CDP 口没开成）⇒ ⇒ 读数取自真浏览器 ＋ vite dev。
+　❷ **装好的 Windows 包仍是旧行为** ⇒ ⇒ 本刀不重编整包 ⇒ ⇒ 用户手上那版要重编重装才带上。
+　❸ **设置页自己的分区侧栏仍是 `w-[240px]`**（不是主导航侧栏，不在本规则口径内；那一格里的 Select 实测 180px）。
+　❹ **`SettingsPage.tsx` 未动**（在飞面上）｜**真 CI 未跑**。
+
+⑤ **⚠️ 圈码（桌面端那一侧）** —— 本条占 **U+3C4C（㱌）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数，2026-12-19 04:43）⇒ ⇒ 桌面端水位＝**U+3C47** ⇒ ⇒ 候选窗＝水位之上的 **8 枚**（U+3C49…U+3C51）⇒ ⇒ **官方口径逐枚双查**（扫描面＝家族根 `.worktrees` Depth 7 的 48 本 AGENTS.md ＋ 本仓三面 × 3 本）⇒ ⇒ U+3C49／U+3C4A／U+3C4B／U+3C4D／U+3C4E／U+3C4F／U+3C51 **七枚不可取**（码位串命中 16／2／2／2／8／8／16）｜**U+3C4C 字形 0 ／ 码位串 0 ⇒ ⇒ CLEAN（真空闲）** ⇒ ⇒ 取它（窗口里唯一双零的一枚）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** ——　❶ **取号闸**（`scripts/check-ledger-codepoint-take.mjs --verify U+3C4C`，**落笔后**那一遍）⇒ ⇒ U+3C4C 字形命中 **6** ／ 码位串命中 **18**（六处＝桌面端工作树面 字形 2／串 4 ＋ 桌面端索引面 字形 2／串 4 ＋ 桌面端工作树路径副本 字形 2／串 4 ＋ 父仓两处跨账本引用 字形 0／串 2）⇒ ⇒ **自己占自己**，不是新占用（**落笔前**是 字形 0／串 0 ⇒ ⇒ CLEAN）｜ 同一遍的**负控**＝父仓水位那一枚 U+3CB2 ⇒ ⇒ 字形命中 **16** ／ 码位串命中 **37** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔
+　❷ **撞号闸** —— `node scripts/check-ledger-codepoints.mjs` ⇒ ⇒ **EXIT=0**（工作树面／索引面各 **1183** 条、提交树面 1181 条，零违规；**48** 条既存撞号 ＋ **234** 处歧义引用 ＝ 基线豁免的 R1 那笔债 ⇒ ⇒ 本条**不重复红**）
+　❸ **可读性闸** —— `node scripts/check-ledger-readability.mjs` ⇒ ⇒ **EXIT=0**（worktree／index／commit 三个面各 **6/6** 条判据）
+　❹ **替换字符闸** —— `node scripts/check-replacement-chars.mjs` ⇒ ⇒ **EXIT=1 ＝ 3 处存量债**（`AGENTS.md` ×2 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs` ×1）⇒ ⇒ **本条零命中**
+　❺ **闸纪律闸** —— `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **EXIT=1 ＝ 60 条违规（另有存量债 1 条）** ＝ 与基线同数 ⇒ ⇒ **本刀零新增**（违规名单里 `desktop-menu-width` **零命中**）｜ 读数：**139 道闸 ｜ 已接进 CI：133**（本刀那道闸已接进 CI ⇒ ⇒ 由 132 变 133）
+　❻ **提交前最后一轮闸批**（2026-12-19 落笔后复跑）⇒ ⇒ 阴影／滚动条原闸 `check-desktop-overlay-surface.mjs` **EXIT=0**（12 族判据全过 ＋ 变异 **33/33**）、其自检 **34/34** ⇒ ⇒ **两条已验收修复零回归**｜新闸 `check-desktop-menu-width.mjs --self-test` **17/17**｜`gen_tokens.mjs --check` EXIT=0（桌面端生成物「已是最新」）｜`tsc --noEmit` **EXIT=0**
+　❼ **本条落笔时的状态** —— 父仓 master ＝ 远端 ＝ **2543973c**｜工作树＝`C:\Projects\iBLOC\shadow\.worktrees\fix-menu-width-cap-20261219`（分支 `fix/menu-width-cap-20261219`）｜**未提交、未推**｜桌面端这一面本条只动 **6 个产品文件** ＋ **2 个脚本** ＋ 生成物 `src/styles/tokens.css`；令牌源（`design-tokens.json` ／ `scripts/lib/tokens.mjs`）在父仓那一面
+
 **Updated**: 2026-12-18 (㱇 **「菜单浮层的观感闭环（桌面端那一侧）—— 而这一刀真正的收获:**「**『观感对不上』多半是**两处各画一道**，不是**风格没对齐** ⇒ ⇒ 判据要认**谁画的那一道**，不许认关键词**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-18 | authority=measured | scope=project | source=用户逐字「整体重新设计菜单使用组件库组件」＋用户逐字「已装的最新 Windows 包里菜单仍有阴影」| 改动=**shadow-desktop**〔改 `src/styles/menus.css`（删 `.astryx-popover > [role='menu'] { padding: 0 !important; }` 那一行）｜改 `src/index.css`（加 `.astryx-popover { box-shadow: none !important; }`）｜**新** `src/components/chat/ConversationCreateMenu.tsx`（活体子菜单）｜改 `src/pages/ConversationPage.tsx`（改调新组件 ＋ 删 4 个不再用的 `DropdownMenu*` 导入）｜改 `src/i18n/zh-CN.json` ＋ `src/i18n/en-US.json`（＋`conversation.newSessionType`）｜**新** `scripts/capture-menu-overlays.mjs` ＋ `scripts/menu-overlay-harness/` ＋ `scripts/drill-menu-overlay-gate.mjs`〕｜**父仓**〔改 `scripts/lib/desktop-overlay-surface.mjs`（runGate 真接线 R11／R12 ＋ 子菜单活体调用点判据）｜改 `scripts/lib/desktop-overlay-surface-registry.mjs`（＋`MENU_SUBMENU_LIVE_MARKERS`／`MENU_SUBMENU_EXCLUDED_PREFIX`）〕｜**新** `docs/superpowers/architecture/2026-12-18-shadow-desktop-menu-overlay-closure-report.md` —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（只**加**判据）｜未改移动端｜未碰 neuron | 读数=见 ③ | status=active | supersedes=none

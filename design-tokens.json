@@ -181,11 +181,16 @@
     "_note": "滚动条是**桌面端浏览器原生控件** ⇒ 它的两套写法（标准 scrollbar-width/scrollbar-color ＋ WebKit 私有伪元素）必须同时存在，否则 Firefox 与 Chromium 各走一半。取值按明暗分两套 —— 旧实现取 hsl(var(--border))，那个值在暗色下是 12% 白、在亮色下是 90% 亮度 ⇒ 两套主题里滑块都几乎看不见。"
   },
 
+  "layout": {
+    "sidebarWidth": "260px",
+    "_note": "布局骨架 —— **侧栏宽度从今天起是令牌**（2026-12-19 菜单宽度那一刀）｜主导航侧栏（Layout.tsx 那个 aside）宽 260px（d12636da 亲手钉死：astyx SideNav 量到 293px ⇒ 修回 260px）｜**菜单面的宽度上限由它派生**（生成物里是 `--menu-surface-max-width: var(--sidebar-width)`）⇒ ⇒ 「浮层宽度 ≤ 侧栏宽度」这条规则因此是**构造性成立**的，不是两处数字碰巧相等 ⇒ ⇒ 改侧栏宽，四个菜单面的上限一起动｜对话页第二列（ConversationPage.tsx）同宽，也吃这一个令牌。"
+  },
+
   "menu": {
     "surfaceRadius": "10px",
     "surfacePadding": "4px",
     "surfaceMinWidth": "160px",
-    "surfaceMaxWidth": "260px",
+    "surfacePreferredWidth": "176px",
     "surfaceMaxHeight": "320px",
     "rowRadius": "6px",
     "rowMinHeight": "32px",
@@ -194,7 +199,7 @@
     "rowGap": "8px",
     "iconSize": "16px",
     "separatorInset": "6px",
-    "_note": "菜单几何 —— 桌面端**所有**菜单面（下拉／右键／子菜单／下拉选择）共用这一把尺（2026-12-17 菜单整体重建那一刀）。｜表面：圆角 10px ＋ 内边距 4px ＋ 最小宽 160px ＋ **最大宽 260px** ＋ 最大高 320px（超出在面内滚动，滚动条走全局令牌那一套）。｜行：最小高 32px ＋ 圆角 6px ＋ 纵向内边距 6px ＋ 横向内边距 10px ＋ 图标与文字间距 8px ＋ 图标位 16px。｜**表面阴影不在这里** —— 那一档是 --shadow-overlay（由 elevation-lg ＋ 1px 内描边组出来），菜单面与其它浮层共用同一个令牌。｜**最大宽 260px 的口径（2026-12-17 宽度那一刀）**：仓里**没有**既有的「菜单面与侧栏宽度关系」约定（2026-12-17 菜单规格只写了最小宽与最大高）⇒ ⇒ 这一档按**最保守口径**取「**浮层宽度不超过侧边栏容器宽度**」⇒ ⇒ 数值取主导航侧栏的 **260px**（那个值是 d12636da 亲手钉死的：astryx SideNav 量到 293px ⇒ 修回 w-[260px]）⇒ ⇒ **推断**：这一档是**推断**出来的，不是抄来的既有约定；等用户拍板后应当把「侧栏宽度」本身也变成令牌（今天是 Layout.tsx 里一个 Tailwind 任意值）⇒ ⇒ 免得两处数字各自漂。"
+    "_note": "菜单几何 —— 桌面端**所有**菜单面（下拉／右键／子菜单／下拉选择）共用这一把尺（2026-12-17 菜单整体重建那一刀）。｜表面：圆角 10px ＋ 内边距 4px ＋ 最小宽 160px ＋ **最大宽 260px** ＋ 最大高 320px（超出在面内滚动，滚动条走全局令牌那一套）。｜行：最小高 32px ＋ 圆角 6px ＋ 纵向内边距 6px ＋ 横向内边距 10px ＋ 图标与文字间距 8px ＋ 图标位 16px。｜**表面阴影不在这里** —— 那一档是 --shadow-overlay（由 elevation-lg ＋ 1px 内描边组出来），菜单面与其它浮层共用同一个令牌。｜****面宽上限的口径（2026-12-19 菜单宽度那一刀改判）**：上限**不再在本段写数字** ⇒ ⇒ 它由 `layout.sidebarWidth`（侧栏宽度令牌）派生 ⇒ ⇒ 生成物里是 `--menu-surface-max-width: var(--sidebar-width)` ⇒ ⇒ 「浮层宽度 ≤ 侧栏宽度」因此是**构造性成立**的规则，不是两处数字碰巧相等 ⇒ ⇒ 2026-12-17 那一刀把 260px 直接写死在这里，是**推断**出来的（仓里当时没有既有的「菜单面 vs 侧栏」约定）⇒ ⇒ 今天把这个推断升级成**令牌派生**｜**面宽 176px**（surfacePreferredWidth）＝ 菜单自己想要的宽（生成物 `--menu-surface-preferred-width`）⇒ ⇒ 触发器宽的**上限**同样由侧栏令牌派生（`--menu-surface-trigger-width`）⇒ ⇒ Radix 那条「面板＝触发器宽」的老口径越不过它。"
   },
 
   "radius": {
