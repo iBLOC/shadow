@@ -30,6 +30,8 @@
 
 ⑤ **⚠️ 圈码** —— 本条占 **U+3BA3（㮣）** —— 官方口径（`scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`，落笔前那一遍才作数，2026-12-19，父仓 HEAD `2543973c`）⇒ 移动端水位＝**U+3BA1（㮡 那条）** ⇒ 候选窗＝水位之上的 **8 枚** ⇒ 逐枚双查（字形 ＋ 码位串）：U+3BA5/6/7/9/BAB/BAC 全被占（串 21–119 ⇒ 占用即占号）⇒ 双零只剩 **U+3BA2／U+3BA3** ⇒ 取**最高**的一枚双零 ＝ **本条占的那枚**｜同一遍的负控＝父仓水位那一枚 U+3CB2 ⇒ 字形 19／串 47 ⇒ 扫描器不是恒零的假读数 ✔｜⚠️ 本条不写别的裸号当候选｜⚠️ 字形由码位算出，不凭手打。
 
+⑥ **⚠️ 合线补记（2026-12-19）** —— 本刀已提交并推上远端：代码笔＝**`030cf845`**（feat(mobile) 记忆页重设计），台账笔＝**`16b71586`**（docs(ledger)，与 㮢 同笔）；推送＝`git push --no-follow-tags origin master` ⇒ **`88d477af..16b71586  master -> master`**（EXIT=0；远端标签一律不推）｜三面读回逐字一致：本地 master ＝ fetch 后 `refs/remotes/origin/master` ＝ `git ls-remote origin refs/heads/master` ＝ **`16b71586`**（tree **`bb0eec88`**）｜⚠️ 同一笔推送里还有兄弟刀（㲺 明暗三档 `cbee09d8`＋台账 `d332395f`、㮢 IO 线程 `ae347c40`）——共享工作树各刀同车，推送点同格｜**真 CI 仍未跑**（推上去了，Actions 这一轮没量）。
+
 **Updated**: 2026-12-19 (㮢 **「启动动画没上场 —— 而这一刀真正的收获:**「**『装了没变化』追到底多半是**测错了对象** ⇒ ⇒ debug 变体挂独立 applicationId 之后，`pm path` 的包名与 `am start` 的组件名必须同一 applicationId，不然量的是**另一台 App****」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「移动端的loding没有动画只有一个固定页面是对的吗」| 改动=**shadow-mobile**〔改 `android/app/src/main/kotlin/com/ibloc/shadow/MainActivity.kt`（`"start"`／`"stop"` 两个 MethodChannel 分支**挪 IO 线程**：`scope.launch { withContext(Dispatchers.IO) { … } }`，答复回主线程；起大脑三步（装内置权重／`runtime.start`／读回两把钥匙）提成 `bootBrainBlocking`，**不碰 `result`**；与既有 `"infer"` 同一条纪律）〕｜**父仓**〔**新** `scripts/lib/mobile-brain-start-thread.mjs`（判据 K1–K7 纯函数：花括号祖先链量 `withContext(Dispatchers.IO)`，剥注释后量——注释冒充骗不过）｜**新** `scripts/check-mobile-brain-start-thread.mjs`（真判 ＋ `--self-test` **13/13**：10 枚变异＋变体＋好夹具＋「形状不认识判不了」）｜改 `.github/workflows/unwired-gates.yml`（接进 CI 两步）〕 —— 未改任何版本号｜未改 API 契约｜未删任何闸｜未改弱任何既有闸（只加一道）| 读数=见 ③ | status=active | supersedes=none
@@ -59,6 +61,8 @@
 　❹ MIUI 权限框每装必弹（fresh 包重置授权）——自动走查脚本该把授权轮询固化。
 
 ⑤ **⚠️ 圈码** —— 本条占 **U+3BA2（㮢）** —— 官方口径（`scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`，落笔前那一遍才作数）⇒ 移动端候选窗内双零只剩 U+3BA2／U+3BA3，**U+3BA3 已被上一条（㮣）占** ⇒ 本条取次高的一枚双零 ＝ **U+3BA2**｜负控＝父仓水位那一枚 U+3CB2 ⇒ 字形 19／串 47 ⇒ 扫描器不是恒零的假读数 ✔｜⚠️ 本条不写别的裸号当候选｜⚠️ 字形由码位算出，不凭手打。
+
+⑥ **⚠️ 合线补记（2026-12-19）** —— 本刀已提交并推上远端：代码笔＝**`ae347c40`**（fix(mobile) IO 线程＋新闸＋CI 接线两步），台账与 㮣 同笔 `16b71586`；推送读回见 㮣⑥（同一笔 `88d477af..16b71586`，三面一致 `16b71586`／tree `bb0eec88`）｜⚠️ **「测错对象」那一格的预防针落在闸里**：`check-mobile-brain-start-thread` 真判读的就是**源码树**，与包名无关；装机验证时 `pm path` 的包名必须与 `am start` 的 applicationId 同一（devicetest ≠ 正式包）——这条纪律已写进本条 ②❶，防下一次再绕一小时。
 
 **Updated**: 2026-12-19 (㮡 **「移动端明暗档落盘 ＋ 第三项不再借「跟随主题」的文案 —— 而这一刀真正的收获:**「**『三态在界面上』不等于『三态成立』 —— 下拉里有第三项、内存默认也对 ⇒ ⇒ 但选了深色重启就丢、那一行写的还是对话框底色那一档的用语**」** —— 承父仓 U+3CBA 条（两端明暗档那一刀），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
