@@ -4,7 +4,7 @@
 > 核查时点：2026-12-19
 > 基线提交：shadow master `3d6f770d` ｜ neuron `origin/main 522eb98`
 > 口径：**只诊断与给建议 —— 不落代码、不合线、不推远端**
-> 落笔位置：工作树 `C:\Projects\iBLOC\shadow\.worktrees\audit-model-download-20261219` ／ 分支 `docs/audit-model-download-20261219` ／ 提交 `cbefc653`（**未合 master、未推远端**；主检出仍在 master `3d6f770d`，跟踪面干净，只剩那 5 个既有未跟踪文件）
+> 落笔位置：工作树 `C:\Projects\iBLOC\shadow\.worktrees\audit-model-download-20261219` ／ 分支 `docs/audit-model-download-20261219` ／ 提交 `cbefc653` → `43b5202a` → `8cc5bc88`（3 个提交，**未合 master、未推远端**；主检出仍在 master `3d6f770d`，跟踪面干净，只剩那 5 个既有未跟踪文件）
 > ⚠️ **行号会随代码漂** ⇒ 复核请按**函数名／文件名**定位。shadow 侧行号以 master `3d6f770d` 为准；neuron 侧以 `522eb98` 为准（neuron 主检出另有他人在飞改动，落在 `catalog.rs`／`handlers.rs`／`resumable.rs` 的**测试段**与 `catalog.rs` 的一个新增方法，本报告引用的**生产行号**不受影响）。
 
 ## ❶ 判定总表
