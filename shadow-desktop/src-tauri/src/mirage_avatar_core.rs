@@ -42,11 +42,31 @@ pub const FRAME_WIDTH: u32 = 360;
 /// 帧的高。
 pub const FRAME_HEIGHT: u32 = 640;
 
-/// 自然动作层每帧走多少毫秒。
+/// 自然动作层每帧走多少毫秒（**名义帧间隔**）。
 ///
-/// ⚠️ **为什么是 100** —— 桌面端帧循环是 **10 fps**（前端 `FRAME_INTERVAL_MS`）
-/// ⇒ ⇒ 动作每帧走 100 ms ⇒ ⇒ 动作**按真实时间**走（不是半速）。
-pub const NATURAL_STEP_MS: u32 = 100;
+/// ⚠️ **口径（2026-12-19 改钉）** —— 这一格早先写的是 **100**，注释说
+/// 「桌面端帧循环是 **10 fps**」⇒ ⇒ **那是一句假话**：前端 `FRAME_INTERVAL_MS`
+/// 当时是 **83 ms（＝12 fps）** ⇒ ⇒ 每 83 ms 来一帧、却每帧推进 100 ms
+/// ⇒ ⇒ **动作比真实时间快约 20%** ⇒ ⇒ 这就是「动作太生硬」的第二真因。
+///
+/// ⚠️ **新口径（三条同时成立）** ——
+/// ❶ **这一格必须等于前端那个 `FRAME_INTERVAL_MS`**（两边同名同值）
+///    ⇒ ⇒ 判据钉的是「**前后端对齐**」，不是某个会漂的帧率；
+/// ❷ **桌面端切到真实时间模式**（`set_motion_realtime(true)`）
+///    ⇒ ⇒ 动作时钟按**两次取帧之间真实经过的毫秒**推进
+///    ⇒ ⇒ **帧率抖动不再改动作速度**（这一格退化成「真实时间模式没开成」时的兜底）；
+/// ❸ **采样点密度** —— 83 ms → 50 ms ⇒ ⇒ 每秒姿势采样点 **12 → 20**
+///    ⇒ ⇒ 「一跳一跳」的直接来源（采样太稀）被治掉。
+pub const NATURAL_STEP_MS: u32 = 50;
+
+/// 动作的**混合（渐变）时长**（毫秒）—— 进入与退出各用它。
+///
+/// ⚠️ **为什么桌面端要显式设** —— mirage 侧的默认也是 300 ms
+/// ⇒ ⇒ 但「产品可调的面」在**宿主**手上 ⇒ ⇒ 显式写出来，
+/// 这一格才看得出是**接上了**（早先：产品代码从头到尾没碰过渐变 ⇒ ⇒ 硬切）。
+///
+/// ⚠️ **0 ＝ 硬切** —— 那是判据要的「确定的起点」，产品不要那一档。
+pub const BLEND_MS: u32 = 300;
 
 /// 数字人**此刻**的状态 —— 界面照它说。
 #[derive(Debug, Clone, Serialize)]
@@ -348,6 +368,18 @@ impl Avatar {
         // ⚠️ **步长必须 > 0** —— 否则动作层**冻住**（自然动作层不会自己走）。
         mirage
             .set_motion_step(NATURAL_STEP_MS)
+            .map_err(|e| AvatarError::Render(e.to_string()))?;
+        // ⚠️ **真实时间模式** —— 动作时钟按**两次取帧之间真实经过的毫秒**推进
+        // ⇒ ⇒ 帧率抖动不再改动作速度（早先固定 100 ms/帧 ⇒ ⇒ 快约 20%）。
+        // ⇒ ⇒ 这一格要**新**的 mirage API ⇒ ⇒ 桌面端分支**先于**本条落地时编不过
+        // ⇒ ⇒ 那是**跨仓次序**，不是缺陷（见本刀的交付说明）。
+        mirage
+            .set_motion_realtime(true)
+            .map_err(|e| AvatarError::Render(e.to_string()))?;
+        // ⚠️ **渐变** —— 动作**淡入**、播完**淡出**回 idle
+        // ⇒ ⇒ 观感不再「一格一格地蹦」（早先产品路径上这一格是**空的**）。
+        mirage
+            .set_blend_ms(BLEND_MS)
             .map_err(|e| AvatarError::Render(e.to_string()))?;
         // ⚠️ **呼吸也开着** —— 自然动作只覆盖它点名的骨
         // ⇒ ⇒ 呼吸那一层在底下继续走（两层不互相踩坏）。
@@ -698,9 +730,57 @@ mod tests {
 
     #[test]
     fn the_natural_step_matches_the_desktop_frame_interval() {
-        // ⚠️ **动作步长必须等于帧间隔** —— 否则动作按**半速**走
-        // ⇒ ⇒ 桌面上看着「慢半拍」。
-        assert_eq!(NATURAL_STEP_MS, 100, "桌面端帧循环是 10 fps");
+        // ⚠️ **这一格钉的是「前后端对齐」**，不是「某个帧率」。
+        //
+        // ⚠️ **为什么改钉** —— 早先那格钉的是「桌面端帧循环是 **10 fps**」
+        // ⇒ ⇒ **它自己就是错的**：前端 `FRAME_INTERVAL_MS` 当时是 **83 ms（＝12 fps）**
+        // ⇒ ⇒ 后端每 83 ms 来一帧却每帧推进 100 ms ⇒ ⇒ **动作比真实时间快约 20%**
+        // ⇒ ⇒ 也就是说：那一格**测的是一个不存在的帧率**，且**测不出真实的速度差**
+        // ⇒ ⇒ 钉一个会漂的数字 ⇒ ⇒ 下次改帧率它就假红，而真正的错位它又抓不住。
+        //
+        // ⇒ ⇒ 新口径：**后端的 `NATURAL_STEP_MS` 必须等于前端的 `FRAME_INTERVAL_MS`**
+        // ⇒ ⇒ 直接读前端的源文件（不是抄一份表）⇒ ⇒ 单边改会被逮到。
+        let ts = include_str!("../../src/lib/mirageAvatar.ts");
+        let frontend = frontend_frame_interval_ms(ts);
+        assert_eq!(
+            NATURAL_STEP_MS,
+            frontend,
+            "桌面端后端步长 {NATURAL_STEP_MS} ms 与前端帧间隔 {frontend} ms 不一致 \
+             ⇒ ⇒ 动作的速度会被帧间隔错开（实测：83/100 ⇒ ⇒ 快约 20%）"
+        );
+        // ⚠️ **顺带钉住采样点密度** —— 「一跳一跳」的直接来源是**采样太稀」。
+        assert!(
+            NATURAL_STEP_MS <= 50,
+            "桌面端帧间隔 {NATURAL_STEP_MS} ms ⇒ ⇒ 每秒只有 {} 个姿势采样点 \
+             ⇒ ⇒ 采样太稀 ⇒ ⇒ 「一跳一跳」没治掉",
+            1000 / NATURAL_STEP_MS.max(1)
+        );
+        println!(
+            "产物级读数（桌面端帧间隔）：前后端都是 {NATURAL_STEP_MS} ms ⇒ ⇒ \
+             {} fps ⇒ ⇒ 每秒 {} 个姿势采样点（早先 83 ms/12 fps ⇒ ⇒ 100 ms 步长 ⇒ ⇒ 快约 20%）",
+            1000 / NATURAL_STEP_MS,
+            1000 / NATURAL_STEP_MS
+        );
+    }
+
+    /// 从前端源文件里读出 `FRAME_INTERVAL_MS` 的值（**直接读源，不是抄表**）。
+    fn frontend_frame_interval_ms(ts: &str) -> u32 {
+        let needle = "export const FRAME_INTERVAL_MS";
+        let at = ts
+            .find(needle)
+            .unwrap_or_else(|| panic!("前端源文件里没有 {needle} ⇒ ⇒ 判据问错了地方"));
+        let rest = &ts[at + needle.len()..];
+        let eq = rest
+            .find('=')
+            .unwrap_or_else(|| panic!("前端 {needle} 没有赋值"));
+        let digits: String = rest[eq + 1..]
+            .chars()
+            .skip_while(|c| c.is_whitespace())
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        digits
+            .parse::<u32>()
+            .unwrap_or_else(|_| panic!("前端 {needle} 的值读不出来（读到 {digits:?}）"))
     }
 
     #[test]
