@@ -7622,6 +7622,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'neuron gave no reason'**
   String get neuronUnavailableUnknown;
+
+  /// No description provided for @neuronCategoryLocalReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Local (ready)'**
+  String get neuronCategoryLocalReady;
+
+  /// No description provided for @neuronCategoryLocalDownloadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Local (downloadable)'**
+  String get neuronCategoryLocalDownloadable;
+
+  /// No description provided for @neuronCategoryRuntimeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported, but there is no one-click download'**
+  String get neuronCategoryRuntimeOnly;
+
+  /// No description provided for @neuronCategoryCloudOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud API only (no open weights)'**
+  String get neuronCategoryCloudOnly;
+
+  /// No description provided for @neuronCategoryHardwareInsufficient.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware insufficient (does not fit this machine)'**
+  String get neuronCategoryHardwareInsufficient;
+
+  /// No description provided for @neuronCategoryArchitectureUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Architecture unsupported'**
+  String get neuronCategoryArchitectureUnsupported;
+
+  /// No description provided for @neuronTypeFaceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The model-type face could not be read — the groups below fall back to the old engine grouping for now (download and removal still work).'**
+  String get neuronTypeFaceUnavailable;
+
+  /// No description provided for @neuronTypeUnknownGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'neuron gave no type'**
+  String get neuronTypeUnknownGroup;
 }
 
 class _AppLocalizationsDelegate

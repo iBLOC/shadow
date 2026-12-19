@@ -27,9 +27,14 @@ import {
  * 以为「这产品没有 OCR」）⇒ ⇒ 「不可用时按 neuron 给的原因显示」这一格
  * 也就无从谈起（那一档压根没露出来）。
  *
- * ⇒ ⇒ **档名来自 neuron**（`lib/neuronModelSurface.ts` 的
- * `neuronCapabilityWords`）⇒ ⇒ 客户端只补**图标** ＋ **原样显示档名**
- * （翻译档名＝客户端自造一份词表 ⇒ ⇒ neuron 将来加一档客户端就不认识）。
+ * ⇒ ⇒ **档名来自 neuron 的类型面**（`lib/neuronModelSurface.ts` 的
+ * `neuronLocalTypeIds` —— 入参就是 neuron's `types[].id`）⇒ ⇒ 客户端只补
+ * **图标** ＋ **原样显示档名**（翻译档名＝客户端自造一份词表 ⇒ ⇒ neuron
+ * 将来加一档客户端就不认识）。
+ *
+ * ⚠️ **入参换成了类型 id**（施工单 D9）—— 逻辑一个字未改（类型 id ＝ 引擎
+ * 槽位，图标表已覆盖那 11 档）⇒ ⇒ **兜底图标保留**（neuron 将来加一档
+ * 立刻能露出来）。
  *
  * ## ⚠️ 图标表是**开放的**
  *

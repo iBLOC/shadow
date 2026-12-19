@@ -1397,7 +1397,10 @@
     "sourceUnreachable": "This source is unreachable right now",
     "unavailableTitle": "Models that cannot be downloaded / used right now (neuron says why)",
     "unsupported": "Explicitly unsupported by neuron",
-    "runtimeOnly": "Supported, but there is no one-click download"
+    "runtimeOnly": "Supported, but there is no one-click download",
+    "typeFaceUnavailable": "The model-type face could not be read — this page cannot group by type for now (download and removal still work).",
+    "typeUnknownTitle": "Entries neuron gave no type for (not missing — unclassified)",
+    "typeUnknown": "neuron gave no type"
   },
   "neuronFailure": {
     "insufficientDiskSpace": "Not enough disk space",
@@ -1413,6 +1416,14 @@
   },
   "neuronUnavailable": {
     "unknown": "neuron gave no reason"
+  },
+  "neuronCategory": {
+    "localReady": "Local (ready)",
+    "localDownloadable": "Local (downloadable)",
+    "runtimeOnly": "Supported, but there is no one-click download",
+    "cloudOnly": "Cloud API only (no open weights)",
+    "hardwareInsufficient": "Hardware insufficient (does not fit this machine)",
+    "architectureUnsupported": "Architecture unsupported"
   },
   "clientTools": {
     "imageGenerated": "Generated {{count}} image(s) ({{size}}) and showed them to the user.",

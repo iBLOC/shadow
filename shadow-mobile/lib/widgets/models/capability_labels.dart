@@ -54,6 +54,17 @@ String catalogCapabilityLabel(AppLocalizations l10n, String? capability) {
   }
 }
 
+/// **模型类型 ⇒ 用户语言**（neuron's 类型面给的类型 id）。
+///
+/// ⚠️ **类型 id ＝ 引擎槽位** ⇒ ⇒ 那张表就是 [catalogCapabilityLabel]
+/// ⇒ ⇒ **不另造一份**（两份表必然漂 ⇒ ⇒ 用户在手机上和桌面上看到的不是
+/// 同一个东西）。
+///
+/// ⚠️ **认不出的原样显示**（不吞）—— neuron's 将来加一档，客户端不会把它
+/// 说成「其它」。
+String neuronTypeLabel(AppLocalizations l10n, String? typeId) =>
+    catalogCapabilityLabel(l10n, typeId);
+
 /// **模型形态**的用户语言（llm / vlm / slm / vslm）。
 ///
 /// ⚠️ **形态 ≠ 能力档** —— 能力档说的是「做什么」（asr / tts / forecast …）；

@@ -2459,5 +2459,13 @@
   "neuronUnavailableTitle": "Models that cannot be downloaded / used right now (neuron says why)",
   "neuronUnavailableUnsupported": "Explicitly unsupported by neuron",
   "neuronUnavailableRuntimeOnly": "Supported, but there is no one-click download",
-  "neuronUnavailableUnknown": "neuron gave no reason"
+  "neuronUnavailableUnknown": "neuron gave no reason",
+  "neuronCategoryLocalReady": "Local (ready)",
+  "neuronCategoryLocalDownloadable": "Local (downloadable)",
+  "neuronCategoryRuntimeOnly": "Supported, but there is no one-click download",
+  "neuronCategoryCloudOnly": "Cloud API only (no open weights)",
+  "neuronCategoryHardwareInsufficient": "Hardware insufficient (does not fit this machine)",
+  "neuronCategoryArchitectureUnsupported": "Architecture unsupported",
+  "neuronTypeFaceUnavailable": "The model-type face could not be read — the groups below fall back to the old engine grouping for now (download and removal still work).",
+  "neuronTypeUnknownGroup": "neuron gave no type"
 }

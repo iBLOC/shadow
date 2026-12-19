@@ -2355,5 +2355,13 @@
   "neuronUnavailableTitle": "此刻下不了 / 用不了的模型（neuron 给了原因）",
   "neuronUnavailableUnsupported": "neuron 明确不支持",
   "neuronUnavailableRuntimeOnly": "支持，但没有一键下载的办法",
-  "neuronUnavailableUnknown": "neuron 没给原因"
+  "neuronUnavailableUnknown": "neuron 没给原因",
+  "neuronCategoryLocalReady": "本地已就绪",
+  "neuronCategoryLocalDownloadable": "本地可下载",
+  "neuronCategoryRuntimeOnly": "支持，但没有一键下载的办法",
+  "neuronCategoryCloudOnly": "仅云端 API（没有开放权重）",
+  "neuronCategoryHardwareInsufficient": "硬件不够（这台机器放不下）",
+  "neuronCategoryArchitectureUnsupported": "架构不支持",
+  "neuronTypeFaceUnavailable": "模型类型面读不到 —— 下面的分组暂时退回旧的引擎分组口径（下载与删除照常用）。",
+  "neuronTypeUnknownGroup": "neuron 没给类型"
 }

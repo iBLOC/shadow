@@ -8,6 +8,7 @@ import '../l10n/current_l10n.dart';
 import '../router/app_router.dart';
 import '../services/background/background_run_provider.dart';
 import '../services/models/known_models.dart';
+import '../services/models/neuron_model_surface.dart';
 import '../services/encephalon/encephalon_client.dart';
 import 'model_metadata_provider.dart';
 import 'encephalon_provider.dart';
@@ -42,6 +43,17 @@ class NeuronPullState {
   /// 它们 ⇒ ⇒ 用户以为「这产品没有 OCR」⇒ ⇒ 这一族必须从**支持面**来。
   final List<NeuronSupportedEntry>? supported;
 
+  /// ⚠️ **类型/分类面**（neuron `GET /v1/models/categories`）—— 「模型类型」
+  /// 与「为什么下不了」的**唯一来源**（2026-12-19「两端模型页改走 neuron
+  /// 类型面」那一刀）。
+  ///
+  /// ⚠️ **读不到 ⇒ null**（不是空面）—— 「读不到」与「这台大脑没有类型」
+  /// 是两件不同的事 ⇒ ⇒ 界面要能说「读不到」，不许假装「没有类型」。
+  final NeuronCategoryFace? categories;
+
+  /// 类型面读不到的原因（界面说真话）。
+  final String? categoriesError;
+
   /// **读不到目录**的原因（界面说真话，不画成「没有模型」）。
   final String? error;
 
@@ -61,6 +73,8 @@ class NeuronPullState {
   const NeuronPullState({
     this.catalog,
     this.supported,
+    this.categories,
+    this.categoriesError,
     this.error,
     this.jobs = const {},
     this.starting = const {},
@@ -74,6 +88,8 @@ class NeuronPullState {
   NeuronPullState copyWith({
     List<NeuronCatalogEntry>? catalog,
     List<NeuronSupportedEntry>? supported,
+    NeuronCategoryFace? categories,
+    String? categoriesError,
     String? error,
     Map<String, NeuronPullJob>? jobs,
     Set<String>? starting,
@@ -83,6 +99,8 @@ class NeuronPullState {
     return NeuronPullState(
       catalog: catalog ?? this.catalog,
       supported: supported ?? this.supported,
+      categories: categories ?? this.categories,
+      categoriesError: categoriesError ?? this.categoriesError,
       error: error ?? this.error,
       jobs: jobs ?? this.jobs,
       starting: starting ?? this.starting,
@@ -145,6 +163,10 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
     state = NeuronPullState(
       catalog: state.catalog,
       supported: state.supported,
+      categories: state.categories,
+      // ⚠️ 显式清掉上一轮的类型面错误（copyWith 是「保留」语义 ⇒ 清空走
+      // 整字段重建）。
+      categoriesError: null,
       jobs: state.jobs,
       starting: state.starting,
       deleting: state.deleting,
@@ -172,6 +194,14 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
       //    目录那一面**先出**，那一族**后到** ⇒ ⇒ 「整个下载页卡在转圈」
       //    比「那一族晚到几秒」糟得多。
       unawaited(_loadSupported());
+      // ⚠️⚠️ **类型/分类面**另读 —— **不挡列表**。
+      //
+      // ❶ 档位（本地模型页那一组的分组）**只**从这一面来 ⇒ ⇒ 客户端
+      //    不许再从 `capabilities`／`engine` 两个字面自己派生（那样会把
+      //    `engine_impl="cloud"` 的那几行派生成一档「Cloud」）。
+      // ❷ 读不到 ⇒ ⇒ **只丢档位分组**（目录照常）⇒ ⇒ 老大脑（没有这一面）
+      //    也能用这一页 ⇒ ⇒ 失败长得像「没有模型」比「下载页打不开」更糟。
+      unawaited(_loadCategories());
     } catch (e) {
       // ⚠️ **读不到 ≠ 没有** —— 原因必须留给界面说真话。
       if (!mounted) return;
@@ -190,6 +220,22 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
       state = state.copyWith(supported: supported);
     } catch (e) {
       _log.warning('读 neuron 支持面失败（那一族不露，目录照常）：$e');
+    }
+  }
+
+  /// **读类型/分类面**（neuron `GET /v1/models/categories`）—— **不挡列表**。
+  ///
+  /// ⚠️ 读不到 ⇒ ⇒ **只丢档位分组**（目录照常）⇒ ⇒ 老大脑（没有这一面）
+  /// 也能用这一页 ⇒ ⇒ 失败长得像「没有模型」比「下载页打不开」更糟。
+  Future<void> _loadCategories() async {
+    try {
+      final face = await _client.neuronCategories();
+      if (!mounted) return;
+      state = state.copyWith(categories: face);
+    } catch (e) {
+      _log.warning('读 neuron 类型面失败（档位分组退回旧口径，目录照常）：$e');
+      if (!mounted) return;
+      state = state.copyWith(categoriesError: e.toString());
     }
   }
 
@@ -300,12 +346,16 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
   /// 失败，轮询不该被它打断）。
   Future<void> _saveDefaultsFor(NeuronCatalogEntry entry) async {
     try {
+      // ⚠️ **类型来自 neuron's 类型面** —— 客户端**不许**用自己那张
+      //    「出厂默认表」里的能力词（那是客户端自造的第二份词表 ⇒ ⇒ 与
+      //    neuron 的类型面必然漂 ⇒ ⇒ 两端看到的不是同一个东西）。
+      final typeId = neuronTypeOf(state.categories, entry.id);
       await _ref
           .read(modelMetadataProvider.notifier)
           .save(
             catalogDownloadMetadata(
               modelId: entry.modelId,
-              catalogCapabilities: entry.capabilities,
+              neuronTypes: typeId.isEmpty ? const <String>[] : <String>[typeId],
             ),
           );
     } catch (e) {

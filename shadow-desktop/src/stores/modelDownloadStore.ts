@@ -8,6 +8,7 @@ import {
   type NeuronRemovalReport,
   type NeuronSupportedEntry,
 } from '../lib/encephalonClient';
+import type { NeuronCategoryFace } from '../lib/encephalonClient';
 
 /**
  * **本地模型下载面** —— **neuron 驱动**（2026-12-18「客户端只消费 neuron
@@ -52,6 +53,17 @@ interface ModelDownloadStoreState {
    * （界面说「不知道」），**但下载面照常能用**。
    */
   catalog: NeuronCatalogEntry[];
+  /**
+   * **类型/分类面**（neuron 的 `GET /v1/models/categories`）—— 「模型类型」
+   * 与「为什么下不了」的**唯一来源**（2026-12-19「两端模型页改走 neuron
+   * 类型面」那一刀）。
+   *
+   * ⚠️ **读不到 ⇒ null**（不是空面）—— 「读不到」与「这台大脑没有类型」
+   * 是两件不同的事 ⇒ ⇒ 界面要能说「读不到」，不许画一个空的档位栏。
+   */
+  categories: NeuronCategoryFace | null;
+  /** 类型面读不到的原因（界面说真话）。 */
+  categoriesError: string | null;
   /** 下载任务（按 job_id）—— 进度与失败分型都在这里。 */
   jobs: Record<string, NeuronPullJob>;
   /** 读不到面的原因（界面说真话，不画成「没有模型」）。 */
@@ -157,6 +169,8 @@ export const useModelDownloadStore = create<ModelDownloadStoreState>((set, get) 
   available: [],
   supported: [],
   catalog: [],
+  categories: null,
+  categoriesError: null,
   jobs: {},
   loadError: null,
   isInitialized: false,
@@ -177,7 +191,17 @@ export const useModelDownloadStore = create<ModelDownloadStoreState>((set, get) 
       // ⚠️ **支持面读不到不许拖垮可得面** —— 老大脑没有这一面（404）⇒ ⇒
       //    「下不了的那族」不露，**但下载面照常能用** ⇒ ⇒ 失败长得像
       //    「没有模型」比「整个下载页打不开」更糟。
-      const [available, supported, catalog] = await Promise.all([
+      // ⚠️ **类型面单独读** —— 读失败**不许**拖垮别的面（老大脑没有这一面
+      //    ⇒ 404 ⇒ ⇒ 那一格说「读不到」，但下载面照常能用）⇒ ⇒ 失败长得
+      //    像「这台大脑没有类型」比「整个下载页打不开」更糟。
+      const categoriesPromise = encephalonClient.neuron.categories().then(
+        (face) => ({ face, error: null as string | null }),
+        (e) => ({
+          face: null,
+          error: e instanceof Error ? e.message : String(e),
+        }),
+      );
+      const [available, supported, catalog, categoriesResult] = await Promise.all([
         encephalonClient.neuron.available(),
         encephalonClient.neuron
           .supported()
@@ -187,8 +211,16 @@ export const useModelDownloadStore = create<ModelDownloadStoreState>((set, get) 
         encephalonClient.neuron
           .catalog()
           .catch(() => [] as NeuronCatalogEntry[]),
+        categoriesPromise,
       ]);
-      set({ available, supported, catalog, loadError: null });
+      set({
+        available,
+        supported,
+        catalog,
+        categories: categoriesResult.face,
+        categoriesError: categoriesResult.error,
+        loadError: null,
+      });
     } catch (e) {
       set({ loadError: e instanceof Error ? e.message : String(e) });
     }

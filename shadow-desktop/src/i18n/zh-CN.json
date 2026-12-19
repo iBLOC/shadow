@@ -1321,7 +1321,10 @@
     "sourceUnreachable": "这一源此刻取不到",
     "unavailableTitle": "此刻下不了 / 用不了的模型（neuron 给了原因）",
     "unsupported": "neuron 明确不支持",
-    "runtimeOnly": "支持，但没有一键下载的办法"
+    "runtimeOnly": "支持，但没有一键下载的办法",
+    "typeFaceUnavailable": "模型类型面读不到 —— 这一页暂时分不出档位（下载与删除照常用）。",
+    "typeUnknownTitle": "neuron 没给类型的那几条（不是「没有」，是没分类）",
+    "typeUnknown": "neuron 没给类型"
   },
   "neuronFailure": {
     "insufficientDiskSpace": "磁盘空间不足",
@@ -1337,6 +1340,14 @@
   },
   "neuronUnavailable": {
     "unknown": "neuron 没给原因"
+  },
+  "neuronCategory": {
+    "localReady": "本地已就绪",
+    "localDownloadable": "本地可下载",
+    "runtimeOnly": "支持，但没有一键下载的办法",
+    "cloudOnly": "仅云端 API（没有开放权重）",
+    "hardwareInsufficient": "硬件不够（这台机器放不下）",
+    "architectureUnsupported": "架构不支持"
   },
   "clientTools": {
     "imageGenerated": "已生成 {{count}} 张图片（{{size}}），已展示给用户。",
