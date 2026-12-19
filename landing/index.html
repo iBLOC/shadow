@@ -33,6 +33,7 @@
       <a href="#memory-learns">记忆会学习 / Memory</a>
       <a href="#brain-architecture">大脑架构 / Architecture</a>
       <a href="#capabilities">能力 / Capabilities</a>
+      <a href="#meeting-access">会议纪要 / Meetings</a>
       <a href="#download">下载 / Download</a>
       <a href="#evidence">出处 / Evidence</a>
     </nav>
@@ -540,6 +541,76 @@
   </div>
 </section>
 
+<!-- ── 会议接入与纪要（规划中） ─────────────────────────── -->
+<section class="section" id="meeting-access">
+  <div class="wrap">
+    <h2>会议接入与纪要 <span class="h2-en">Meeting access &amp; minutes</span> <span class="tag planned">规划中</span></h2>
+    <p class="section-intro">
+      这一节讲的是<strong>接下来的方向</strong>，不是今天就能用的功能 —— 它还在设计与可行性评估阶段，
+      <strong>代码还没写</strong>。我们把它写在这里，是因为它关系到每个要开会的人。
+      两种模式的区别<strong>只有一个</strong>：会议记录全程不出声，参与会议在需要时才作答 ——
+      <strong>两种都会整场录制、持续转写</strong>。
+    </p>
+
+    <div class="cards cards-2">
+      <article class="card">
+        <p class="card-tag"><span class="tag planned">规划中</span></p>
+        <h3>会议记录：只听、只记，不出声</h3>
+        <p><strong>角色：</strong>会后想要一份能回头看的纪要的人。</p>
+        <p><strong>痛点：</strong>会开完了，决定和待办散在几十页聊天记录里；手抄一遍，或者干脆没记。</p>
+        <p><strong>能力：</strong>整场持续录下<strong>系统声音</strong>（这一刻机器上所有应用发出的声音都在里面）、持续转成文字，会后在本机生成纪要；<strong>全程不回复、不出声</strong>。</p>
+        <p><strong>价值：</strong>会后拿到一份纪要；存哪里、要不要分享，由你自己决定。</p>
+      </article>
+
+      <article class="card">
+        <p class="card-tag"><span class="tag planned">规划中</span></p>
+        <h3>参与会议：该答的时候答</h3>
+        <p><strong>角色：</strong>开会时希望有人能搭把手的人（一个人参会，既要记又要接话）。</p>
+        <p><strong>痛点：</strong>一个人开会，纪要顾不上记；被临时问一句，只能尴尬地说一句「我查一下」。</p>
+        <p><strong>能力：</strong>同样整场录制与转写；由内容理解判断<strong>这段话是不是在对它说</strong>，
+          需要回应时在本机生成答案（<strong>本地生成，有延迟</strong>），再用语音把它说给会议听。</p>
+        <p><strong>价值：</strong>不用全程盯着；需要它答的时候，它在。</p>
+      </article>
+    </div>
+
+    <div class="callout">
+      <h3>你大概会先问的几个问题 <span class="h3-en">Questions worth answering</span></h3>
+      <ul class="plain-list">
+        <li>
+          <strong>它怎么知道该不该开口？</strong> —— 不靠喊名字，也不靠关键词命中。
+          只有当发言的<strong>接收方就是它</strong>（在叫它、直接对它提问、或把任务派给它）时，它才判断该回应；
+          只是聊到它、提到它，都不算。
+        </li>
+        <li>
+          <strong>它在会上叫什么？</strong> —— 你在设置里自己定，改名即时生效；
+          <strong>每一场会议以开场时的名字为准</strong>，中途改名不影响已经开的那一场。
+        </li>
+        <li>
+          <strong>录音要你同意吗？</strong> —— 必须你<strong>亲自点一下</strong>才开录，没有默认动作；
+          这一场你拒绝过，它不会再问第二次。
+        </li>
+        <li>
+          <strong>它的声音怎么进会议？</strong> —— 需要你自己先装一个虚拟麦克风声卡，我们只做引导与检测，
+          <strong>不替你装</strong>；没装好会明确告诉你「这一场用不了」，不会悄悄改用别的设备。
+        </li>
+        <li>
+          <strong>数据在不在自己机器上？</strong> —— 设计上全程在本机：录音、转写、判断、回答都在你的电脑上完成，
+          不上传；原始录音默认不留，只留转写与纪要。
+          ⚠️ 录的是<strong>系统声音</strong>（整机混音）—— 那一刻机器上别的应用发出的声音也会一起进去。
+        </li>
+        <li>
+          <strong>它回答得快吗？</strong> —— <strong>本地生成，有延迟</strong>。
+          今天设计的形态是「被问到时作答」，<strong>不是</strong>像人一样实时接话。
+        </li>
+        <li>
+          <strong>哪些还没定？</strong> —— <span class="tag untested">未测到</span>
+          识别准确率、要占多大模型，都还没测；上线后的响应快慢也没有读数；首批能接哪些会议软件也还没定。
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
 <!-- ── 下载 ─────────────────────────────────────────────── -->
 <section class="section" id="download">
   <div class="wrap">
@@ -591,6 +662,7 @@
       <li><span class="tag planned">规划中</span> 零信任身份签发流程，以及不可用时的显式失败。</li>
       <li><span class="tag planned">规划中</span> 对话级自动抽取接线 —— 抽取器已在仓内，服务端还没有调用点。</li>
       <li><span class="tag planned">规划中</span> 音乐能力：还在选型与规范里。</li>
+      <li><span class="tag planned">规划中</span> 会议接入与纪要 —— 开会时整场录制并转写、会后出纪要；需要时它也能在会中作答（本地生成，有延迟）。</li>
     </ul>
   </div>
 </section>
