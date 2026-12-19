@@ -250,12 +250,18 @@ export function familyOf(model, quants) {
   return m;
 }
 
-/** 这一行**能不能进排名**（有真读数 ＋ 正确性不是失败）。 */
+/**
+ * 这一行**能不能进排名**。
+ *
+ * ⚠️ **答错的不许被推荐**：families 里「可用但答错」（`correctness.verdict =
+ * mismatch`）那一档**不进排名** ⇒ ⇒ 那一档仍然出现在候选表里（带它的判定），
+ * 但**不许**成为推荐 ⇒ ⇒ 「跑得快但答错」不会变成一条推荐。
+ */
 export function isSelectable(row) {
   if (!row.measurement) return false;
   if (row.availability === 'unavailable') return false;
   const verdict = row.correctness && row.correctness.verdict;
-  if (verdict === 'fail' || verdict === 'error') return false;
+  if (verdict === 'fail' || verdict === 'error' || verdict === 'mismatch') return false;
   if (typeof row.measurement.tokens_per_s_median !== 'number') return false;
   return true;
 }
@@ -365,6 +371,17 @@ export function derive(unified, runtimeModelsPath, opts = {}) {
       reasonBits.push(
         '⚠️ 这一格是 **partial**（加速档回落：' +
         (winner.accel_fallback_reason || '未给出原因') + '）'
+      );
+    }
+    const wrongOnes = measured.filter((r) => {
+      const v = r.correctness && r.correctness.verdict;
+      return v === 'mismatch' || v === 'fail' || v === 'error';
+    });
+    if (wrongOnes.length > 0) {
+      reasonBits.push(
+        '⚠️ 有 ' + wrongOnes.length + ' 个候选**没答对**（correctness=' +
+        (wrongOnes[0].correctness && wrongOnes[0].correctness.verdict) +
+        '）⇒ ⇒ 它们不进排名（可推荐的那一档必须答对），但仍留在候选表里带着判定'
       );
     }
     if (winner.accel_effective === false) {
@@ -563,6 +580,9 @@ export function selfCheck(artifact) {
     const win = e.candidates.find((c) => c.cell_id === e.recommended.evidence_cell);
     if (!win) bad.push(id + '：推荐那一格不在候选表里');
     if (win && typeof win.tok_per_s_p50 !== 'number') bad.push(id + '：推荐那一格没有真读数');
+    if (win && ['mismatch', 'fail', 'error'].includes(String(win.correctness))) {
+      bad.push(id + '：推荐的那一格没答对（correctness=' + win.correctness + '）');
+    }
     for (const c of e.candidates) {
       if (c.availability === 'unavailable' && typeof c.tok_per_s_p50 === 'number') {
         bad.push(id + '：不可用的格却带着速度读数（' + c.cell_id + '）');
