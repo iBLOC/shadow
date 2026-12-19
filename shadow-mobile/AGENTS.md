@@ -1,3 +1,65 @@
+**Updated**: 2026-12-19 (㮣 **「记忆页重设计 —— 而这一刀真正的收获:**「**『空』不是一种状态，是三种：真没有、读不到、藏在脚注里 ⇒ ⇒ 界面每格都要给出口，数字不许替行说话**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「重新评估移动端记忆页面的页面设计尝试重新设计」| 改动=**shadow-mobile**〔改 `lib/screens/memory_center_screen.dart`（**默认格 manage**（底 tab「记忆」第一眼是记忆，不是相册）＋ chips 裸灰退场走 `colorScheme` ＋ **任务经验三档全列**（「没有质量分」从脚注一个数字变成真档、每条带「无分」芯片）＋ 语义色 token（`Colors.green/orange` 退场）＋ **图格瘦身**（头行只说中心是谁；节点列表收进 `ExpansionTile` 且**子树懒构建**——收起时不建几十行；`ontology:entity:…` 工程字降成弱色小字）＋ **统一空态 `_EmptyState`**（图空/图错/经验空/经验错四处一个形状））｜改 `lib/router/app_router.dart`（`/memory` 不带 `?tab=` 的 else 分支改递 `manage`）｜改 `lib/widgets/brain/memory_manage_panel.dart`（「还没选哪一类」那一屏加**空态出口**：「记忆从对话里长出来」一句 ＋ 「去对话」按钮（`context.go(AppRoutes.chat)`））｜改 `lib/l10n/app_zh.arb` ＋ `app_en.arb`（**＋4 键**：memoryManageFromChat／memoryGoToChat／memoryExperienceUnscored／memoryExperienceNoScore，原格式 CRLF 插入）＋ 重生成 `lib/generated/l10n/*`｜改 `test/widget/memory_center_test.dart`（＋2 判据：无分档逐条列出；节点抽屉默认收起、点开才展开；两条重置判据按新形状重写——默认格 manage 后面板 initState 会为概览卡读一次图，读数口径 1→2→3）｜改 `test/widget/memory_center_screen_test.dart`（＋2 判据：默认落记忆管理（面板在、资料库不在）；**路由源码钉住** else 分支递 manage（bootTheme ❹ 同款「认接线不认词元」）；chip 面改四块）〕 —— 未改任何版本号｜未改 API 契约｜未删任何闸｜未改弱任何既有闸｜2026-11-23/11-25 的裁定**一字未翻**（四格 IA、本体记忆=图＋条目、账目归本体浏览器都照旧；「记忆条目」卡在图下保留）| 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **六格问题清单**（读码 ＋ 旧包真机实拍得出）：①同份数据两个门两套名（管理格「图记忆/文档」＝第四格图／第二格资料库）；②空态死屏（0/0/0/2 时四卡下面 700px 空白）；③**看得见的数字、看不见的行**（任务经验「另有 3 条没有质量分」只给计数不给行——数据在、界面藏）；④本体格混装（头卡＋图＋每节点裸贴工程 id＋又一份记忆条目卡）；⑤chip 行＋格内标题行＋计数行三行堆叠；⑥视觉破规（裸 `Colors.green/grey`、Card/GlassCard/Container 三种皮）。
+　❷ **治法不翻裁定**：IA 照旧（四格是 2026-11-25 用户口径），只治形状——默认格、三档全列、抽屉、空态出口、token。
+　❸ **「没有质量分」升档**：`_TraceTone` 三态（success→primary／failure→error／unknown→onSurfaceVariant），每条 trace 一张小卡（outlineVariant 描边＋输入原文＋meta＋`qualityScore==null` 时挂「无分」芯片）。
+　❹ **节点抽屉懒构建是真省**：`ExpansionTile` 收起时 children 仍会被 `AnimatedCrossFade` 建出来藏着 ⇒ ⇒ 自己拿捏 `_nodesOpen`，收起时 children 传空表 ⇒ 几十枚节点的行**一次都不建**。
+
+② **⚠ 真撞** ——
+　❶ **默认格改 manage 把两份旧判据的口径撞翻了**：①「重取」两条判据的读数 1→2→3（面板 initState 为概览卡读一次图 ＋ 本体格自己读一次 ＝ 两份缓存）；②`find.text('Memory management')` 撞**多重匹配**（chip ＋ 面板标题都是这四个字）⇒ ⇒ 判据改锚 `find.byType(MemoryCenterScreen)`＋按新形状重写。
+　❸ **「收起不上屏」第一版判据是假的**：`ExpansionTile` 的 children 在收起时也会被建出来（AnimatedCrossFade 两孩子都留在树里），`find.text` 一样命中 ⇒ ⇒ 治法两层：生产侧**真懒构建**（收起传空表）＋判据钉「默认收起 ⇒ id 不上屏、点开 ⇒ 在」。
+　❹ **路由钉那格两次写错**：正则先撞到三元第一支（`?tab=ontology` ⇒ graph）把对的路由判成错；窗口 400 又被注释挤出界（距离 434）⇒ ⇒ 改钉 **else 分支字面**＋窗口放到 600。
+　❺ **本体记忆 chip 的真机坐标**：x=790 落在缝隙上（chip 真中心 ≈925）——tap 没生效时先怀疑坐标，别怀疑代码。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级 ✔** ⇒ `flutter test test/widget/memory_center_test.dart test/widget/memory_center_screen_test.dart` ⇒ **13/13**（EXIT=0；其中 4 条新判据 ＋ 2 条按新形状重写）。
+　❷ **变异演练级 ✔（3 枚，每枚恰好红、逐字还原）** ⇒ M-a 路由退 `library` → 「路由落点」红｜M-b 无分档清空 → 「三档全列」红｜M-c `initiallyExpanded: true` → 「默认收起」红｜还原后哈希逐字同基线（screen `f4d1e2e3`／router `519152b0`）。
+　❸ **真机走查级 ✔（MIX 4 / ee6b4832，重设计 debug 包 `bc0af683`，devicetest 包名）** ⇒ 底 tab「记忆」第一眼＝**记忆管理**（chips 首枚高亮）；空态出口上屏（「记忆从对话里长出来……」＋「去对话」按钮）；任务经验空态走统一空态卡（图标＋一句＋重新读取）；本体记忆格＝瘦头行（「中心节点」＋诚实空态）＋图/本体分段＋记忆条目卡。
+　❹ **闸级 ✔** ⇒ `flutter analyze`（本刀 5 文件）零问题｜`check-l10n-generated-sync` 五条全绿｜`check-mobile-test-assertions` EXIT=0｜兄弟套件 `management_hub_screen_test` ＋ `memory_screen_list` ＋ `memory_reset_section` **16/16** 全绿。
+　❺ **CI 级 ⛔** —— 未推远端，真 CI 未跑。
+
+④ **⚠ 仍然欠着的** ——
+　❶ ~~全量 `flutter test` 在跑~~ **已回填（2026-12-19 12:33）**：**2134 过／17 跳／0 红（EXIT=0）**——基线 2095/17/0，本刀净增 39 条全绿 ⇒ **零新增红**。
+　❷ **资料库格没动**（LibraryScreen 原样嵌入——它自己那页的重设计归另一刀）。
+　❸ **真机 fresh 数据下本体格没有节点** ⇒ 节点抽屉展开那一幕只在进程内判据里走过（真数据多节点的展开/中心切换没在真机走）。
+　❹ 「记忆管理/本体记忆」两份图缓存各读一次（默认格挂面板后多一次读）⇒ 合一份共享缓存归下一刀。
+　❺ 旧 deep link `/library` → `/resources` 的重定向没在本刀回归测（路由源码只钉了 else 分支）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3BA3（㮣）** —— 官方口径（`scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`，落笔前那一遍才作数，2026-12-19，父仓 HEAD `2543973c`）⇒ 移动端水位＝**U+3BA1（㮡 那条）** ⇒ 候选窗＝水位之上的 **8 枚** ⇒ 逐枚双查（字形 ＋ 码位串）：U+3BA5/6/7/9/BAB/BAC 全被占（串 21–119 ⇒ 占用即占号）⇒ 双零只剩 **U+3BA2／U+3BA3** ⇒ 取**最高**的一枚双零 ＝ **本条占的那枚**｜同一遍的负控＝父仓水位那一枚 U+3CB2 ⇒ 字形 19／串 47 ⇒ 扫描器不是恒零的假读数 ✔｜⚠️ 本条不写别的裸号当候选｜⚠️ 字形由码位算出，不凭手打。
+
+**Updated**: 2026-12-19 (㮢 **「启动动画没上场 —— 而这一刀真正的收获:**「**『装了没变化』追到底多半是**测错了对象** ⇒ ⇒ debug 变体挂独立 applicationId 之后，`pm path` 的包名与 `am start` 的组件名必须同一 applicationId，不然量的是**另一台 App****」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「移动端的loding没有动画只有一个固定页面是对的吗」| 改动=**shadow-mobile**〔改 `android/app/src/main/kotlin/com/ibloc/shadow/MainActivity.kt`（`"start"`／`"stop"` 两个 MethodChannel 分支**挪 IO 线程**：`scope.launch { withContext(Dispatchers.IO) { … } }`，答复回主线程；起大脑三步（装内置权重／`runtime.start`／读回两把钥匙）提成 `bootBrainBlocking`，**不碰 `result`**；与既有 `"infer"` 同一条纪律）〕｜**父仓**〔**新** `scripts/lib/mobile-brain-start-thread.mjs`（判据 K1–K7 纯函数：花括号祖先链量 `withContext(Dispatchers.IO)`，剥注释后量——注释冒充骗不过）｜**新** `scripts/check-mobile-brain-start-thread.mjs`（真判 ＋ `--self-test` **13/13**：10 枚变异＋变体＋好夹具＋「形状不认识判不了」）｜改 `.github/workflows/unwired-gates.yml`（接进 CI 两步）〕 —— 未改任何版本号｜未改 API 契约｜未删任何闸｜未改弱任何既有闸（只加一道）| 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **根因：起大脑是同步 JNI，跑在 MethodChannel 的 platform 主线程上** ⇒ boot 没完它不回 ⇒ 主线程被**占死** ⇒ Flutter 一帧都画不出（没有 traversal、没有 vsync）⇒ 冷启动那整段屏幕上只有原生底图那张静态蚀标 ⇒ 启动画（彗星/光晕/字标）**一帧都没赶上**——等主线程松开时大脑已就绪，那张脸只在 320ms 退场里闪了一下。
+　❷ **修法＝挪线程，不改形状**：`"infer"` 分支早就有这条纪律（阻塞 JNI ⇒ IO 线程 ⇒ 回主线程答复），`"start"`/`"stop"` 补齐同款；`nativeStart` 期间主线程自由 ⇒ 首帧先上、启动画带动画地活到大肭就绪再退场。
+　❸ **为什么要有闸**：这一格**没有任何别的测试会红**——回退是静默的（只是启动画面又变回静态）⇒ K1–K7 把「start 分支经 `bootBrainBlocking` 且外面有 IO 层」「同步函数三步都在、不答复」「`.start(port` 只此一处」「stop/infer 同纪律」「Dart 侧 runApp 先于 ensureStarted」全钉住。
+
+② **⚠ 真撞** ——
+　❶ **「装了没变化」的真相是测错对象**：debug 变体 applicationId 是 **`com.ibloc.shadow.devicetest`**（㲛 那刀的防误卸设计），而我一直 `pm path com.ibloc.shadow`（正式包）＋ `am start com.ibloc.shadow/.MainActivity` ⇒ 反复「Success 但 lastUpdateTime 不动」全是对着**另一台 App**量。诊断钥匙是 logcat：`AdbInstallActivity` **60ms 自关**（`adb_install_need_confirm=0` ＝ 自动放行，弹窗根本等不到人点）＋ `Force stopping com.ibloc.shadow.devicetest … installPackageLI` ⇒ 装的从来都是 devicetest。
+　❷ **MIUI 安装墙的假 Success**：`adb install`／`pm install` 都回 Success、不弹窗、包不动（中途那阵 ANR 框压屏又添乱）——判据只有一条：**装完必读 `pm path` 的 md5 与 `lastUpdateTime`**，Success 不算数。
+　❸ **K5 第一版钉错分支**：`"stop"` 在真文件里有**两条**（TTS 通道也有）⇒ 全文找第一个 ⇒ 红在 `ttsManager?.stop()` ⇒ 治法：判据先锚 `setupEncephalonRuntimeChannel` 成员，再在成员内找分支（自检夹具里放一条**别家的 stop** 当负控）。
+　❹ **重装清授权**：devicetest 每次重装 ⇒ 麦克风/附近设备/通知权限框重新排队 ⇒ 走查前先批量放行（`GrantPermissionsActivity` 焦点轮询 ＋ 「始终允许」坐标）。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级 ✔** ⇒ `check-mobile-brain-start-thread --self-test` **13/13**；真树 **7/7** 绿（K1 start 分支 IO 层／K2 三步都在／K3 同步函数不答复／K4 `.start(port` 唯一／K5 stop 在 IO／K6 infer 在 IO／K7 runApp 先于 ensureStarted）；`check-gate-discipline` 本刀零新增点名（60 条既存）。
+　❷ **编译级 ✔** ⇒ `:app:compileDebugKotlin`／`flutter build apk --debug` EXIT=0。
+　❸ **真机级（前后对照，MIX 4 / ee6b4832 / Android 13）✔** ⇒ **修前**（正式包 00:13 build，两次冷启动）：`am start -W` TotalTime **9251ms**／9022ms；主线程逐 200ms 采样 **R 态连续 9.0s**（utime 1→899）；`.so loaded` +0.25s、`started on port` +9.3s ⇒ boot 在主线程上。**修后**（devicetest `78dfe0c8`）：TotalTime **2076ms**（另一次 3122ms——首测含权限弹窗）；主线程 R **~2.6s**（正常启动工作）后**全程 S 态**；`.so loaded` +1.8s、Displayed +2.1s、`started on port` +2.4s（IO 线程，不碰 UI）。
+　❹ **录屏级 ✔** ⇒ 修后冷启动录屏帧序列：launcher → **2s 静态蚀标**（原生底图）→ **启动画完整上场**（光晕环＋SHADOW 影字标＋「大脑启动中…」＋提示语，帧间环在转）→ 淡入对话页 ⇒ 用户的观察（「没有动画只有一个固定页面」）在修后包上不复存在。
+　❺ **CI 级 ⛔** —— 未推远端，真 CI 未跑。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **正式包没修**：`com.ibloc.shadow`（release，00:13）还是旧代码 ⇒ 用户手机上那份要等下一次出包（Kotlin 修法在源码里，出包自动带上）。
+　❷ **带真实数据的 boot 时长没量**：devicetest 是全新数据目录（路由载荷 54B vs 正式包 433B）⇒ 修后 boot 只 0.7s；真实数据的 boot 时长（启动画活多久）没在真机量过。
+　❸ 全量 `flutter test` 在跑（回填）；真 CI 未跑。
+　❹ MIUI 权限框每装必弹（fresh 包重置授权）——自动走查脚本该把授权轮询固化。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3BA2（㮢）** —— 官方口径（`scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`，落笔前那一遍才作数）⇒ 移动端候选窗内双零只剩 U+3BA2／U+3BA3，**U+3BA3 已被上一条（㮣）占** ⇒ 本条取次高的一枚双零 ＝ **U+3BA2**｜负控＝父仓水位那一枚 U+3CB2 ⇒ 字形 19／串 47 ⇒ 扫描器不是恒零的假读数 ✔｜⚠️ 本条不写别的裸号当候选｜⚠️ 字形由码位算出，不凭手打。
+
 **Updated**: 2026-12-19 (㮡 **「移动端明暗档落盘 ＋ 第三项不再借「跟随主题」的文案 —— 而这一刀真正的收获:**「**『三态在界面上』不等于『三态成立』 —— 下拉里有第三项、内存默认也对 ⇒ ⇒ 但选了深色重启就丢、那一行写的还是对话框底色那一档的用语**」** —— 承父仓 U+3CBA 条（两端明暗档那一刀），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「桌面端和移动端除了深色和浅色默认应该是跟随系统 两端增加这跟随系统这个选项 并且作为默认值」| 改动=**shadow-mobile**〔改 `lib/services/app_config_service.dart`（**新** `themeMode` 槽：只认 `light`/`dark`、只写非默认、坏值当没选过 ＋ `setThemeMode()`）｜改 `lib/providers/theme_provider.dart`（notifier **构造时同步读盘** ＋ `setThemeMode` 落盘 ＋ `_modeOf`）｜改 `lib/widgets/settings/appearance_section.dart`（第三项改用**自己的**键 `settingsThemeModeSystem`；`unawaited` 落盘）｜改 `lib/services/client_tools/client_tool_registry.dart`（`set_theme` ＋`system` 参数，与桌面端逐字同形；那一半**可空注入** ＋ 缺了响亮失败）｜改 `lib/providers/chat_provider.dart`（宿主接线 `setFollowSystem`）｜改 `lib/l10n/app_zh.arb` ＋ `app_en.arb`（**＋1 键**）＋ 重生成 `lib/generated/l10n/*`（EXIT=0）｜**新** `test/unit/theme_mode_persistence_test.dart`（7 条）｜改 `test/unit/client_tool_registry_test.dart` ＋ `test/widget/settings_screen_test.dart` ＋ `test/widget/test_helper.dart`（mock 的 `setThemeMode` 改 async、不落盘）〕 —— 未改任何版本号｜未改 API 契约（端点集合一字未增）｜未删任何闸｜未改任何闸｜`pubspec.lock` 未被动（`flutter` 命令全程带国内镜像环境变量）｜**未提交、未推**（只落工作树）| 读数=见 ③ | status=active | supersedes=none
@@ -31,6 +93,8 @@
 ⑤ **⚠ 圈码** —— 本条占 **U+3BA1（㮡）** —— 官方口径（`scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`，**落笔前**那一遍才作数，2026-12-19，父仓 HEAD `f545cd99`）⇒ 移动端水位＝**U+3B98**（上一条那一刀）⇒ 候选窗＝水位之上的 **8 枚**（官方 `--next` 清单，三个面同数）⇒ **逐枚双查（字形 ＋ 码位串）** ⇒ **8 枚全双零** ⇒ 取**最高**的一枚 ＝ **本条占的那枚**｜同一遍的负控＝父仓水位那一枚 U+3CB2 ⇒ 字形命中 **21** ／ 码位串命中 **39** ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 取号纪律：候选窗口内逐枚双查，取最高的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打。
 
 ⑥ **⚠ 落笔后取号闸读数 ＋ 闸批读数** —— `--verify U+3BA1`（落笔**后**）⇒ **已被本条占用**：字形 **4**／串 **2**（＝ `shadow-mobile/AGENTS.md` 的两种路径写法各 2／1；落笔前 **0／0** ⇒ CLEAN）｜负控 U+3CB2 ⇒ 字形 **21**／串 **43** ⇒ 不是恒零假读数 ✔｜撞号闸 EXIT=0（工作树面 **1184**／索引 **1181**／提交树 **1181**）｜可读性闸 EXIT=0（三面各 6/6）｜替换字符闸 EXIT=1＝3 处存量债（本条前 42 行 U+FFFD＝**0**）｜落笔时：移动端工作树（主检出内），本条**未提交**。
+
+⑦ **⚠ 合线与推送读数（提交后回填）** —— 随父仓 U+3CBA 条那一笔进 master：提交＝`cbee09d83747402f66b0de90b1aa0388453aa917`（索引精确装配 ⇒ 本台账工作树里 㮣／㮢 两条别人的在飞条目**未携带**；`lib/l10n/*.arb` ＋ 生成物里记忆页那一刀的在飞 l10n 键按「同源同笔」**逐字携带**，在先判例＝U+3CA2 条 ②❼）⇒ 推送 `git push --no-follow-tags origin master`（EXIT=0；远端标签一律不推）⇒ 读回三处逐字一致｜提交前判据复跑：3 份 **58 条全过**（analyze 的 20 条 info 全在 `client_tool_registry.dart` 存量段，零新增）｜「未提交」是落笔时状态，由本节收口。
 
 **Updated**: 2026-12-18 (㮘 **「陪伴模式页面 —— 而这一刀真正的收获:**「**『失败本身』与『失败被藏在哪一句里』是两件事 —— 这一族最骗人的地方在于：界面明明有话，只是不说那一句**」** —— 承移动端 U+3B85 条（陪伴模式页面分析那一刀）＋ U+3B83 条（陪伴模式打开视频那一刀），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 > 信封：epoch=2026-12-18 | authority=measured | scope=project | source=本刀自主选定（事项两半已落地 ⇒ ⇒ 「继续」不去重做已得读数 ⇒ ⇒ 改做**第三轮**：陪伴模式页面的缺陷普查） | 改动=**shadow 隔离工作树**〔**改** `shadow-mobile/lib/providers/conversation_mode_provider.dart`（**改** `closeVideoConversation()`：**逐段兜住** ＋ **不甩异常** ＋ 按**实际结果**写 `videoState` ＋ 返回 `bool`；**改** `startMessageMode()`：**逐段兜住** ＋ **一定**翻回打字态 ＋ **删掉**那里无条件写的 `videoState: off`；**改** `startConversationMode()`：**收走**上一段那已经不成立的旧错）｜**改** `shadow-mobile/lib/providers/chat_provider.dart`（麦克风权限文案走 l10n ＋ **新** `reportFailure`）｜**改** `shadow-mobile/lib/widgets/chat/long_conversation_bar.dart`（**新** 失败清单 `errorLines` —— **一句一行、互不吞** ＋ 退出走那一份）｜**改** `shadow-mobile/lib/widgets/chat/companion_mode_entry.dart`（退出走那一份）｜**新** `shadow-mobile/lib/widgets/chat/companion_mode_exit.dart`（退出陪伴的**一份实现**）｜**改** `shadow-mobile/lib/l10n/app_zh.arb` ＋ `app_en.arb`（**新 3 键**）＋ **改** `shadow-mobile/lib/generated/l10n/`（`flutter gen-l10n` EXIT=0）｜**新** `shadow-mobile/test/unit/companion_mode_page_audit_test.dart`（**9 条**）｜**新** `shadow-mobile/test/widget/companion_mode_page_audit_test.dart`（**4 条**）｜**新** `shadow-mobile/docs/2026-12-18-companion-mode-page-second-audit-report.md`（交付报告）｜**改** `shadow-mobile/AGENTS.md`（本条）〕 —— 工作树 `.worktrees/companion-survey-20261218`（分支 `feat/companion-survey-20261218`，基线 master `90a87233`）⇒ ⇒ **未改任何版本号**｜**未改 API 契约**（端点集合一字未增）｜**未删任何闸**｜**未动在飞项**（主检出的在飞面一个字没碰）｜**`pubspec.lock` 本刀不提交**（开新工作树时 `flutter pub get` 顺手改的镜像 URL ＋ 9 个包版本 ⇒ ⇒ 与本刀无关 ⇒ ⇒ 不带进提交）｜读数=见 ③ | status=active | supersedes=none
