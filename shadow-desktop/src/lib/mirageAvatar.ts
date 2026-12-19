@@ -203,6 +203,17 @@ export function playAvatarMotion(): Promise<AvatarCall<boolean>> {
   return callAvatar<boolean>('mirage_avatar_play_motion');
 }
 
+/**
+ * **按 id 播一条**（动作库管理页的「预览」走这一条）。
+ *
+ * ⚠️ **用户动作与内置同域唯一** ⇒ ⇒ 宿主只递 id，**不递动作字节**
+ *    ⇒ ⇒ 「库里有没有这一条」「这一条能不能播」**全在 mirage 侧判**
+ *    ⇒ ⇒ 客户端**没有第二份动作表**。
+ */
+export function playAvatarMotionById(id: string): Promise<AvatarCall<boolean>> {
+  return callAvatar<boolean>('mirage_avatar_play_motion_id', { id });
+}
+
 export function resetAvatar(): Promise<AvatarCall<boolean>> {
   return callAvatar<boolean>('mirage_avatar_reset');
 }

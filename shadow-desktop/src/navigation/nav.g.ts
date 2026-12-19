@@ -82,6 +82,7 @@ export const desktopNav: NavManifest = {
         { id: "providers", labelKey: "surface.providers", route: "/providers", icon: Plug, alsoRoutes: [] },
         { id: "models", labelKey: "surface.models", route: "/models", icon: Box, alsoRoutes: [] },
         { id: "model-defaults", labelKey: "surface.modelSettings", route: "/models/defaults", icon: SlidersHorizontal, alsoRoutes: [] },
+        { id: "motion-library", labelKey: "surface.motionLibrary", route: "/motion-library", icon: Activity, alsoRoutes: [] },
         { id: "mcp", labelKey: "surface.mcp", route: "/mcp", icon: Wrench, alsoRoutes: [] },
         { id: "skills", labelKey: "surface.skills", route: "/skills", icon: Sparkles, alsoRoutes: [] },
         { id: "memory", labelKey: "surface.memory", route: "/memory", icon: Database, alsoRoutes: [] },

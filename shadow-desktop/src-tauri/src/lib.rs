@@ -31,6 +31,11 @@ mod mirage_avatar;
 /// **数字人核心那一层** —— 零 Tauri 依赖 ⇒ ⇒ 探针 crate 能直接 include **这一份**
 /// ⇒ ⇒ 验的是桌面端真正用的代码，不是抄一份（见该文件头注）。
 mod mirage_avatar_core;
+/// **动作库管理** —— 能力在 mirage 侧（动作库那一族接口）⇒ ⇒ 桌面端只调接口。
+mod mirage_motion_library;
+/// **动作库管理核心那一层** —— 零 Tauri 依赖 ⇒ ⇒ 探针 crate 能直接 include
+/// ⇒ ⇒ **这一份**（验的是桌面端真正用的代码，不是抄一份）。
+mod mirage_motion_library_core;
 mod model_store;
 mod opencode_manager;
 mod preview_window;
@@ -572,6 +577,16 @@ pub fn run() {
             // ── 用户事件（2026-12-19）—— 发消息／说话 ⇒ ⇒ 形象转一圈 ──
             // ⚠️ **客户端只报事件**（不传动作 id）⇒ ⇒ 判定与冷却全在 mirage 侧。
             mirage_avatar::mirage_avatar_user_event,
+            // ── 动作库管理（2026-12-19）—— 清单／导入／删除／改名 ──────────
+            // ⚠️ **库在 mirage 侧** ⇒ ⇒ 这五条只是薄壳（不许自己管目录）。
+            // ⚠️ **没有「换一个库」这一格** —— 库根由 mirage 决定（不许客户端拼路径）。
+            mirage_motion_library::motion_library_root,
+            mirage_motion_library::motion_library_list,
+            mirage_motion_library::motion_library_register,
+            mirage_motion_library::motion_library_delete,
+            mirage_motion_library::motion_library_rename,
+            // ⚠️ **按 id 播一条**（预览走这一条）—— 内置与用户动作同域唯一。
+            mirage_avatar::mirage_avatar_play_motion_id,
             // ── 局域网大脑共享（第 1 刀）───────────────────────────────
             lan_shared_pair_begin,
             lan_shared_pair_claims,

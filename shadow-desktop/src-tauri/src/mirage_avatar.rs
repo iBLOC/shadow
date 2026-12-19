@@ -107,6 +107,28 @@ pub async fn mirage_avatar_play_motion() -> Result<bool, AvatarError> {
     }
 }
 
+/// **播库里的一条动作（按 id）** —— 动作库管理页的「预览」走这一条。
+///
+/// ⚠️ **薄壳** —— 播放在核心层（`Avatar::play_motion_id`）⇒ ⇒ 这里只做
+/// 「收命令 → 扔到阻塞线程池 → 回结果」。
+///
+/// ⚠️ **用户动作与内置同域唯一** ⇒ ⇒ 宿主只递 id ⇒ ⇒ 库里没有这一条时
+///    **mirage 侧**说了算（回执里带它自己的原话）。
+#[tauri::command]
+pub async fn mirage_avatar_play_motion_id(id: String) -> Result<bool, AvatarError> {
+    let out = tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = avatar().lock().unwrap_or_else(|e| e.into_inner());
+        guard.play_motion_id(&id)?;
+        Ok::<bool, AvatarError>(true)
+    })
+    .await;
+    match out {
+        // ⚠️ **双层 Result** —— 同上（原样交出内层那层 Result）。
+        Ok(r) => Ok(r?),
+        Err(e) => Err(AvatarError::Render(format!("动作任务没跑完：{e}"))),
+    }
+}
+
 /// 开／关**自然动作层**（一小套自然动作 ＋ 会挑动作的触发策略）。
 ///
 /// ⚠️ **这一格走的是 rlib 主路**（规格 §3.1）⇒ ⇒ **不过 C ABI**

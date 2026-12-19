@@ -154,6 +154,8 @@ String navLabel(AppLocalizations l10n, String labelKey) {
       return l10n.surfaceModelSettings;
     case 'surface.models':
       return l10n.surfaceModels;
+    case 'surface.motionLibrary':
+      return l10n.surfaceMotionLibrary;
     case 'surface.ontology':
       return l10n.surfaceOntology;
     case 'surface.ontologyBrowser':

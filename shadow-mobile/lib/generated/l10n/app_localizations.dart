@@ -3631,6 +3631,12 @@ abstract class AppLocalizations {
   /// **'Model settings'**
   String get surfaceModelSettings;
 
+  /// No description provided for @surfaceMotionLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion library'**
+  String get surfaceMotionLibrary;
+
   /// No description provided for @surfaceProviders.
   ///
   /// In en, this message translates to:

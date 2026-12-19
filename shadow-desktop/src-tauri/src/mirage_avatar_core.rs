@@ -538,6 +538,35 @@ impl Avatar {
             .map_err(|e| AvatarError::Render(e.to_string()))
     }
 
+    /// **播库里的一条动作（按 id）** —— 动作库管理页的「预览」走这一条。
+    ///
+    /// ⚠️ **用户动作与内置同域唯一** ⇒ ⇒ 宿主只递 id，**不递动作字节**
+    ///    ⇒ ⇒ 「库里有没有这一条」「这一条能不能播」**全在 mirage 侧判**
+    ///    ⇒ ⇒ 宿主自己那份静态动作表**用不上**（也不许有）。
+    pub fn play_motion_id(&mut self, motion_id: &str) -> Result<(), AvatarError> {
+        let Some(mirage) = self.mirage.as_mut() else {
+            return Err(AvatarError::Unavailable(
+                self
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| "数字人还没起来".to_string()),
+            ));
+        };
+        // ⚠️ **步长与自然动作层同一条** ⇒ ⇒ 预览那条走得跟待机动作一样快。
+        mirage
+            .set_motion_step(NATURAL_STEP_MS)
+            .map_err(|e| AvatarError::Render(e.to_string()))?;
+        // ⚠️ **先重开一次库** —— 库是**磁盘上的账**，而这一份 mirage 起来时
+        //    读的那份索引**已经过时**（动作库管理页是在**另一个** mirage 实例上
+        //    导入的）⇒ ⇒ 不重开 ⇒ ⇒ 「预览刚导入的那条」永远失败。
+        mirage
+            .motion_library_open(None)
+            .map_err(|e| AvatarError::Render(e.reason().to_string()))?;
+        mirage
+            .play_motion_id(motion_id)
+            .map_err(|e| AvatarError::Render(e.to_string()))
+    }
+
     /// 回中性 —— 姿态清空 ＋ 动作停掉。
     pub fn reset(&mut self) -> Result<(), AvatarError> {
         let Some(mirage) = self.mirage.as_mut() else {

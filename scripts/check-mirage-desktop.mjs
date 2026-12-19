@@ -86,6 +86,62 @@ const USER_EVENT_FNS = [
   'notifyAvatarUserEvent',
 ];
 
+/**
+ * 动作库管理那一组（2026-12-19 那一刀）—— **能力在 mirage 侧**，桌面端只调接口。
+ *
+ * ⚠️ 这一组不许省 —— 「代码写了、闸没钉」⇒ ⇒ 闸当没接 ⇒ ⇒ 失败长得像成功。
+ */
+const MOTION_LIBRARY_COMMANDS = [
+  'motion_library_root',
+  'motion_library_list',
+  'motion_library_register',
+  'motion_library_delete',
+  'motion_library_rename',
+];
+
+/**
+ * ⚠️ **没有「换一个库」这一格** —— 库根**由 mirage 决定**
+ *    （MIRAGE_MOTION_DIR → LOCALAPPDATA → HOME → 临时目录）
+ *    ⇒ ⇒ 客户端**不许自己挑路径** ⇒ ⇒ 界面不提供「挑一个目录当库」。
+ */
+const MOTION_LIBRARY_FNS = [
+  'fetchMotionLibraryRoot',
+  'fetchMotionLibrary',
+  'registerMotion',
+  'deleteMotion',
+  'renameMotion',
+];
+
+/** 动作库页的文案键（用户可见的词不许只在一端有）。 */
+const MOTION_LIBRARY_I18N_KEYS = [
+  'title', 'subtitle', 'builtin', 'user', 'builtinTitle', 'userTitle',
+  'import', 'refresh', 'preview', 'playing', 'rename', 'renameSave',
+  'renameCancel', 'renamePlaceholder', 'delete', 'deleteConfirmTitle',
+  'deleteConfirmBody', 'duration', 'bones', 'size', 'loading',
+  // ⚠️ **错误四族各有一句** —— 「没装」「越界」「真失败」「接口不可用」
+  //    处置完全不同 ⇒ ⇒ 不许共用一句。
+  'errorFailed', 'errorNotInstalled', 'errorOutOfScope', 'errorUnavailable',
+  'missingFile', 'fps', 'keys',
+  'emptyTitle', 'emptyDescription', 'userEmptyTitle', 'userEmptyDescription',
+  'imported', 'renamed', 'deleted', 'previewUnavailable', 'webBuild',
+];
+
+/**
+ * **内置那七条的 id 与顺序**（判据钉住的那一份）。
+ *
+ * ⚠️ **顺序也有意义** —— 它与 mirage 侧内置动作库的顺序**逐条一致**
+ *    ⇒ ⇒ 界面按 index 取也对得上 ⇒ ⇒ 这一条不许改。
+ */
+const BUILTIN_MOTION_IDS = [
+  'gaze_sway',
+  'weight_shift',
+  'nod',
+  'talk_emphasis',
+  'greet_wave',
+  'look_around',
+  'turn_around',
+];
+
 /** 取「含有某个标记的那一行」。 */
 function lineWith(src, needle) {
   const hit = src.split('\n').find((l) => l.includes(needle));
@@ -127,6 +183,15 @@ export function judgeWiring(sources) {
   // ⚠️ **用户事件那两处**（发消息／说话）—— 接线在不在就钉这两处。
   const convoTs = sources.convoTs || '';
   const transcribeTs = sources.transcribeTs || '';
+  // ⚠️ **动作库那一族**（2026-12-19）—— 库在 mirage 侧 ⇒ ⇒ 客户端只调接口。
+  const motionRust = sources.motionRust || '';
+  const motionRustCore = sources.motionRustCore || '';
+  // ⚠️ **两层合起来读** —— 命令层是薄壳，核心层才有实现。
+  const motionRustAll = motionRust + '\n' + motionRustCore;
+  const motionTs = sources.motionTs || '';
+  const motionPageTs = sources.motionPageTs || '';
+  const appTs = sources.appTs || '';
+  const settingsTs = sources.settingsTs || '';
 
   // ⚠️ **实现形状在两层里** —— 命令层是薄壳，核心层才有实现 ⇒ ⇒ 两层合起来读。
   const rustAll = rust + '\n' + rustCore;
@@ -544,6 +609,204 @@ export function judgeWiring(sources) {
     '命令层出现了「Ok(r) => Ok(r)」⇒ ⇒ spawn_blocking 那层的 Result 被又包了一层 ⇒ ⇒ 编译不过',
   );
 
+  // ❿ **动作库管理**（2026-12-19）—— **能力在 mirage 侧** ⇒ ⇒ 客户端只调接口。
+  //
+  // ⚠️ **这一族钉的是「分家」** —— 库根目录、格式解析、校验**全在 mirage**
+  //    ⇒ ⇒ 客户端**不许**自己管目录、不许自己解 .mirage-motion、不许自己算校验。
+  for (const cmd of MOTION_LIBRARY_COMMANDS) {
+    check(
+      '❿ 命令 ' + cmd + ' 已注册',
+      libRs.includes(cmd),
+      'lib.rs 的 generate_handler! 里没有 ' + cmd + ' ⇒ ⇒ 界面调不到动作库那一族',
+    );
+  }
+  for (const fn of MOTION_LIBRARY_FNS) {
+    check(
+      '❿ 界面调得到 ' + fn,
+      motionTs.includes(fn),
+      'src/lib/motionLibrary.ts 里没有 ' + fn + ' ⇒ ⇒ 界面调不到',
+    );
+  }
+  // ⚠️ **钉的是 mirage 侧那一族的真实形状**（2026-12-19 订正）——
+  //    那一族接口**长在 mirage 实例上**（不是独立的 MotionLibrary 类型）
+  //    ⇒ ⇒ 桌面端调的是 motion_library_open／root／list／register／delete／rename。
+  check(
+    '❿ Rust 那一层**调的是 mirage 的动作库接口**（真实形状：长在 mirage 实例上）',
+    motionRustAll.includes('motion_library_open(') &&
+      motionRustAll.includes('motion_library_root(') &&
+      motionRustAll.includes('motion_library_list(') &&
+      motionRustAll.includes('motion_library_register(') &&
+      motionRustAll.includes('motion_library_delete(') &&
+      motionRustAll.includes('motion_library_rename('),
+    '桌面端那一层没有调 mirage 的 motion_library_* ⇒ ⇒ 库被客户端接管了',
+  );
+  check(
+    '❿ 桌面端**不许自己持有动作库**（不许有独立的 MotionLibrary 类型）',
+    !motionRustAll.includes('MotionLibrary::') &&
+      !motionRustAll.includes('motion_library::MotionLibrary'),
+    '桌面端那一层自己建了一座库 ⇒ ⇒ 库就不在 mirage 侧了',
+  );
+  check(
+    '❿ 库根**由 mirage 决定**（客户端不许挑路径）',
+    motionRustAll.includes('motion_library_open(None)') &&
+      !/motion_library_open\(Some/.test(motionRustAll) &&
+      !motionRustAll.includes('motion_library_open(path'),
+    '桌面端自己传了库根路径 ⇒ ⇒ 客户端接管了目录',
+  );
+  check(
+    '❿ 错误**三族分开**（不许合成一句「导入失败」）',
+    motionRustAll.includes('NotInstalled') &&
+      motionRustAll.includes('OutOfScope') &&
+      motionRustAll.includes('Failed') &&
+      motionRustAll.includes('not_installed') &&
+      motionRustAll.includes('out_of_scope'),
+    '桌面端那一层没有把 mirage 的三族错误分开透出 ⇒ ⇒ 用户只看到一句废话',
+  );
+  check(
+    '❿ 动作库**核心层零 Tauri 依赖**（探针才编得起来）',
+    motionRustCore.length > 0 && !motionRustCore.includes('tauri::'),
+    '动作库核心层里出现了 tauri:: ⇒ ⇒ 探针编不起来 ⇒ ⇒ 那一段 Rust 永远只能「源码看着对」',
+  );
+  check(
+    '❿ DTO 字段**与 mirage 侧 MotionEntry 逐字段对齐**',
+    [
+      'display_name',
+      'origin',
+      'file_name',
+      'path',
+      'size_bytes',
+      'duration_ms',
+      'fps',
+      'bone_count',
+      'key_count',
+      'tags',
+      'installed',
+    ].every((f) => motionRustCore.includes(f)),
+    'DTO 少了 mirage 侧 MotionEntry 的字段 ⇒ ⇒ 界面拿不到那一格',
+  );
+  check(
+    '❿ 桌面端**不许自己管目录**（库根不许硬编码在客户端）',
+    !motionRustAll.includes('AppData') &&
+      !motionRustAll.includes('.local/share') &&
+      !motionRustAll.includes('mirage/motions'),
+    '桌面端那一层硬编码了库目录 ⇒ ⇒ 库在 mirage 侧，客户端不该知道它在哪',
+  );
+  check(
+    '❿ 桌面端**不许自己解 .mirage-motion**（格式与校验都在 mirage 侧）',
+    !motionRustAll.includes('MGMO') &&
+      !motionRustAll.includes('from_entries') &&
+      !motionRustAll.includes('fn decode'),
+    '桌面端那一层出现了解码／魔数 ⇒ ⇒ 解析与校验跑到客户端了',
+  );
+  check(
+    '❿ 桌面端**不许自己算校验**（摘要不在客户端）',
+    !/sha256|sha2|md5|digest|checksum/i.test(motionRustAll),
+    '桌面端那一层算起了摘要 ⇒ ⇒ 校验不在能力提供方那边',
+  );
+  check(
+    '❿ 动作库管理页**只调那几扇门**（页面自己不碰目录）',
+    motionPageTs.includes('registerMotion(') &&
+      motionPageTs.includes('deleteMotion(') &&
+      motionPageTs.includes('renameMotion(') &&
+      motionPageTs.includes('fetchMotionLibrary('),
+    '动作库管理页没有调动作库那一层 ⇒ ⇒ 页面自己管事了',
+  );
+  check(
+    '❿ **预览按 id 走 mirage 那条通道**（用户动作与内置同域）',
+    motionPageTs.includes('playAvatarMotionById') &&
+      ts.includes('playAvatarMotionById') &&
+      rustCore.includes('play_motion_id') &&
+      libRs.includes('mirage_avatar_play_motion_id'),
+    '预览没有走「按 id 播」那条通道 ⇒ ⇒ 用户动作与内置动作两套口径',
+  );
+  check(
+    '❿ 失败**透出后端原话**（不许合成一句「导入失败」）',
+    motionTs.includes('toMotionLibraryFailure') &&
+      motionPageTs.includes('motion-failure-reason'),
+    '失败那一格没有后端原话 ⇒ ⇒ 用户只看到一句废话',
+  );
+  check(
+    '❿ 界面**按分型处置**（没装＝安静跳过／越界＝安全事件）',
+    motionTs.includes('not_installed') &&
+      motionTs.includes('out_of_scope') &&
+      motionPageTs.includes('errorNotInstalled') &&
+      motionPageTs.includes('errorOutOfScope'),
+    '界面没有按分型分派 ⇒ ⇒ 「本来就没有」与「越界」被揉成同一句',
+  );
+  check(
+    '❿ 预览之前**要重开一次库**（刚导入的那条此刻才在账上）',
+    rustCore.includes('motion_library_open(None)'),
+    '预览没有重开库 ⇒ ⇒ 刚导入的动作永远播不了（索引是起来时的那一份）',
+  );
+  check(
+    '❿ 没有「换一个库」这一格（客户端不许挑库根）',
+    !libRs.includes('mirage_motion_library::motion_library_open'),
+    '命令层暴露了「带路径打开库」⇒ ⇒ 客户端能自己挑目录 ⇒ ⇒ 库根不再由 mirage 决定',
+  );
+  const builtinPositions = BUILTIN_MOTION_IDS.map((id) => motionTs.indexOf("'" + id + "'"));
+  check(
+    '❿ 内置那七条的 id 与顺序**不许改**',
+    builtinPositions.every((p) => p >= 0) &&
+      builtinPositions.every((p, i) => i === 0 || p > builtinPositions[i - 1]),
+    '内置七条的 id 或顺序变了 ⇒ ⇒ 与 mirage 侧内置动作库对不上',
+  );
+  check(
+    '❿ 动作库管理页**有独立路由**（独立成页）',
+    appTs.includes('motion-library') && appTs.includes('MotionLibraryPage'),
+    'App.tsx 里没有那条路由 ⇒ ⇒ 这一页进不来',
+  );
+  check(
+    '❿ 设置里**有入口**（导航可达）',
+    settingsTs.includes('/motion-library'),
+    '设置页里没有动作库的入口 ⇒ ⇒ 用户找不到那一页',
+  );
+  let zhMotion = {};
+  let enMotion = {};
+  try {
+    zhMotion = JSON.parse(zh).motionLibrary || {};
+  } catch (e) {
+    zhMotion = {};
+  }
+  try {
+    enMotion = JSON.parse(en).motionLibrary || {};
+  } catch (e) {
+    enMotion = {};
+  }
+  for (const key of MOTION_LIBRARY_I18N_KEYS) {
+    check(
+      '❿ 文案 motionLibrary.' + key + ' 两端都在',
+      Object.prototype.hasOwnProperty.call(zhMotion, key) &&
+        Object.prototype.hasOwnProperty.call(enMotion, key),
+      'i18n 里 motionLibrary.' + key + ' 有一端缺（用户可见的词必须两端都有）',
+    );
+  }
+  let zhSettings = {};
+  let enSettings = {};
+  try {
+    zhSettings = JSON.parse(zh).settings || {};
+  } catch (e) {
+    zhSettings = {};
+  }
+  try {
+    enSettings = JSON.parse(en).settings || {};
+  } catch (e) {
+    enSettings = {};
+  }
+  for (const key of ['motionLibrary', 'motionLibraryDescription', 'openMotionLibrary']) {
+    check(
+      '❿ 文案 settings.digitalHuman.' + key + ' 两端都在',
+      Object.prototype.hasOwnProperty.call(zhSettings.digitalHuman || {}, key) &&
+        Object.prototype.hasOwnProperty.call(enSettings.digitalHuman || {}, key),
+      'i18n 里 settings.digitalHuman.' + key + ' 有一端缺（用户可见的词必须两端都有）',
+    );
+  }
+  check(
+    '❿ 文案 settings.section.digitalHuman 两端都在',
+    Object.prototype.hasOwnProperty.call(zhSettings.section || {}, 'digitalHuman') &&
+      Object.prototype.hasOwnProperty.call(enSettings.section || {}, 'digitalHuman'),
+    'i18n 里 settings.section.digitalHuman 有一端缺（设置侧栏那一格必须有名字）',
+  );
+
   return { errors, checks };
 }
 
@@ -565,6 +828,15 @@ function fixture() {
       naturalSwitches: 'x',
       naturalCounters: 'x',
     },
+    motionLibrary: Object.fromEntries(MOTION_LIBRARY_I18N_KEYS.map((k) => [k, 'x'])),
+    settings: {
+      section: { digitalHuman: 'x' },
+      digitalHuman: {
+        motionLibrary: 'x',
+        motionLibraryDescription: 'x',
+        openMotionLibrary: 'x',
+      },
+    },
   });
   return {
     cargo:
@@ -577,7 +849,10 @@ function fixture() {
       'use mirage_embed::Mirage;\nVrmShot::FullBody\nSHADOW_MIRAGE_VRM\ndir.join("models").join("anna.vrm")\n' +
       'set_natural_enabled(true)\nNATURAL_STEP_MS: u32 = 100\nset_motion_step(NATURAL_STEP_MS)\n' +
       'mirage.natural_state()\nbuiltin_motion_library\ngreet_wave\n' +
-      'pub fn user_event\npub triggered: bool\npub reason: Option<u32>\npub motion_id: Option<String>\n',
+      'pub fn user_event\npub triggered: bool\npub reason: Option<u32>\npub motion_id: Option<String>\n' +
+      'pub fn play_motion_id\n' +
+      // ⚠️ **预览之前要重开一次库** —— 刚导入的那条此刻才在账上。
+      'mirage.motion_library_open(None)\n',
     probe: '#[path = "../../src-tauri/src/mirage_avatar_core.rs"]\nmod core;\n',
     probeCargo:
       'mirage-core = { path = "../../../../../mirage/crates/mirage-core" }\n' +
@@ -585,8 +860,11 @@ function fixture() {
       'mirage-render = { path = "../../../../../mirage/crates/mirage-render", features = ["vrm"] }',
     libRs:
       COMMANDS.concat(NATURAL_COMMANDS).concat(USER_EVENT_COMMANDS).map((c) => 'mirage_avatar::' + c + ',').join('\n') +
+      '\nmirage_avatar::mirage_avatar_play_motion_id,' +
+      '\n' + MOTION_LIBRARY_COMMANDS.map((c) => 'mirage_motion_library::' + c + ',').join('\n') +
       '\npet_window::enter_pet_mode\npet_window::enter_app_mode\n"pet"\nCloseRequested\n',
     ts: COMMANDS.concat(NATURAL_COMMANDS).concat(USER_EVENT_COMMANDS).concat(NATURAL_FNS).concat(USER_EVENT_FNS).join(' ') +
+      'playAvatarMotionById' +
       '\nputImageData\nArrayBuffer\nFRAME_HEADER_BYTES\n',
     comp:
       'useAvatarFrames(canvasRef, ready)\nAvatarFace\nmirage-reason\n' +
@@ -640,6 +918,38 @@ function fixture() {
     hookTs: 'drawAvatarFrame(canvasRef.current, frame)\n',
     convoTs: "notifyAvatarUserEvent('message')\n",
     transcribeTs: "notifyAvatarUserEvent('speech')\n",
+    motionRust:
+      'use super::mirage_motion_library_core::{self, MotionLibraryEntryDto, MotionLibraryError};\n' +
+      '#[tauri::command]\npub async fn motion_library_root()\n' +
+      'pub async fn motion_library_list()\n' +
+      'pub async fn motion_library_register(file_name: String, bytes: Vec<u8>)\n' +
+      'pub async fn motion_library_delete(id: String)\n' +
+      'pub async fn motion_library_rename(id: String, display_name: String)\n',
+    motionRustCore:
+      'use mirage_core::motion_store::{MotionEntry, MotionOrigin, MotionStoreError};\n' +
+      'use mirage_embed::Mirage;\n' +
+      'mirage.motion_library_open(None)\n' +
+      'mirage.motion_library_root()\n' +
+      'mirage.motion_library_list()\n' +
+      'mirage.motion_library_register(source)\n' +
+      'mirage.motion_library_delete(id)\n' +
+      'mirage.motion_library_rename(id, display_name)\n' +
+      'MotionStoreError::NotInstalled(_)\nMotionStoreError::OutOfScope(_)\nMotionStoreError::Failed(_)\n' +
+      '"not_installed"\n"out_of_scope"\n"failed"\n"unavailable"\n' +
+      'pub display_name: String\npub origin: String\npub file_name: String\npub path: String\n' +
+      'pub size_bytes: u64\npub duration_ms: u32\npub fps: u32\npub bone_count: u32\n' +
+      'pub key_count: u32\npub tags: Vec<String>\npub installed: bool\n',
+    motionTs:
+      MOTION_LIBRARY_FNS.join(' ') + '\n' +
+      'toMotionLibraryFailure\nmotion_library_list\nmotion_library_register\n' +
+      'not_installed\nout_of_scope\n' +
+      BUILTIN_MOTION_IDS.map((id) => "'" + id + "',").join('\n') + '\n',
+    motionPageTs:
+      'registerMotion(\ndeleteMotion(\nrenameMotion(\nfetchMotionLibrary(\n' +
+      'playAvatarMotionById\nmotion-failure-reason\n' +
+      'errorNotInstalled\nerrorOutOfScope\n',
+    appTs: 'motion-library\nMotionLibraryPage\n',
+    settingsTs: "/motion-library\n",
     capPet: JSON.stringify({
       windows: ['pet'],
       permissions: ['core:window:allow-start-dragging'],
@@ -866,6 +1176,87 @@ function selfTest() {
     return v.errors.some((e) => e.includes('说话'));
   });
 
+  add('动作库命令没注册 ⇒ ⇒ 红', () => {
+    const v = with_({ libRs: good.libRs.replace('motion_library_rename', '') });
+    return v.errors.some((e) => e.includes('motion_library_rename'));
+  });
+  add('界面调不到那几扇门 ⇒ ⇒ 红', () => {
+    const v = with_({ motionTs: good.motionTs.replace('registerMotion', '') });
+    return v.errors.some((e) => e.includes('registerMotion'));
+  });
+  add('桌面端自己解 .mirage-motion ⇒ ⇒ 红', () => {
+    const v = with_({ motionRust: good.motionRust + '\nconst MAGIC: &[u8] = b"MGMO";\n' });
+    return v.errors.some((e) => e.includes('自己解'));
+  });
+  add('桌面端硬编码库目录 ⇒ ⇒ 红', () => {
+    const v = with_({ motionRust: good.motionRust + '\nconst LIB: &str = "C:/x/AppData/mirage/motions";\n' });
+    return v.errors.some((e) => e.includes('自己管目录'));
+  });
+  add('桌面端自己算校验 ⇒ ⇒ 红', () => {
+    const v = with_({ motionRust: good.motionRust + '\nlet checksum = sha256(bytes);\n' });
+    return v.errors.some((e) => e.includes('自己算校验'));
+  });
+  add('Rust 那一层不调 mirage 的接口 ⇒ ⇒ 红', () => {
+    const v = with_({ motionRustCore: good.motionRustCore.replace('motion_library_open(', 'SelfMade::open(') });
+    return v.errors.some((e) => e.includes('mirage 的动作库接口'));
+  });
+  add('客户端自己挑了库根 ⇒ ⇒ 红（库根由 mirage 决定）', () => {
+    const v = with_({ motionRustCore: good.motionRustCore.replace('motion_library_open(None)', 'motion_library_open(Some(root))') });
+    return v.errors.some((e) => e.includes('库根'));
+  });
+  add('三族错误揉成一句 ⇒ ⇒ 红', () => {
+    const v = with_({ motionRustCore: good.motionRustCore.replace('OutOfScope', 'Failed') });
+    return v.errors.some((e) => e.includes('三族'));
+  });
+  add('客户端自己建了一座库 ⇒ ⇒ 红', () => {
+    const v = with_({ motionRustCore: good.motionRustCore + '\nMotionLibrary::open(None)\n' });
+    return v.errors.some((e) => e.includes('自己持有动作库'));
+  });
+  add('预览之前不重开库 ⇒ ⇒ 红', () => {
+    const v = with_({ rustCore: good.rustCore.replace('mirage.motion_library_open(None)\n', '') });
+    return v.errors.some((e) => e.includes('重开一次库'));
+  });
+  add('暴露「换一个库」这一格 ⇒ ⇒ 红（客户端不许挑库根）', () => {
+    const v = with_({ libRs: good.libRs + '\nmirage_motion_library::motion_library_open,\n' });
+    return v.errors.some((e) => e.includes('换一个库'));
+  });
+  add('内置七条的顺序变了 ⇒ ⇒ 红', () => {
+    const v = with_({ motionTs: good.motionTs.replace("'weight_shift',", "'weight_shift_x',") });
+    return v.errors.some((e) => e.includes('内置那七条'));
+  });
+  add('页面自己管库（不调那几扇门）⇒ ⇒ 红', () => {
+    const v = with_({ motionPageTs: good.motionPageTs.replace('registerMotion(', 'doIt(') });
+    return v.errors.some((e) => e.includes('自己管事'));
+  });
+  add('预览不走「按 id 播」⇒ ⇒ 红', () => {
+    const v = with_({ motionPageTs: good.motionPageTs.replace('playAvatarMotionById', 'playSomething') });
+    return v.errors.some((e) => e.includes('按 id 播'));
+  });
+  add('失败不透出后端原话 ⇒ ⇒ 红', () => {
+    const v = with_({ motionTs: good.motionTs.replace('toMotionLibraryFailure', 'nope') });
+    return v.errors.some((e) => e.includes('后端原话'));
+  });
+  add('动作库页的路由没了 ⇒ ⇒ 红', () => {
+    const v = with_({ appTs: '' });
+    return v.errors.some((e) => e.includes('独立路由'));
+  });
+  add('设置里没入口 ⇒ ⇒ 红', () => {
+    const v = with_({ settingsTs: '' });
+    return v.errors.some((e) => e.includes('入口'));
+  });
+  add('动作库页的文案一端缺 ⇒ ⇒ 红', () => {
+    const enObj = JSON.parse(good.en);
+    delete enObj.motionLibrary;
+    const v = with_({ en: JSON.stringify(enObj) });
+    return v.errors.some((e) => e.includes('motionLibrary.'));
+  });
+  add('设置侧栏那一格的名字一端缺 ⇒ ⇒ 红', () => {
+    const enObj = JSON.parse(good.en);
+    delete enObj.settings.section.digitalHuman;
+    const v = with_({ en: JSON.stringify(enObj) });
+    return v.errors.some((e) => e.includes('settings.section.digitalHuman'));
+  });
+
   let failed = 0;
   for (const c of cases) {
     let ok = false;
@@ -910,6 +1301,12 @@ const FILES = {
   hookTs: 'shadow-desktop/src/lib/useAvatarFrames.ts',
   convoTs: 'shadow-desktop/src/pages/ConversationPage.tsx',
   transcribeTs: 'shadow-desktop/src/lib/voiceTranscribe.ts',
+  motionRust: 'shadow-desktop/src-tauri/src/mirage_motion_library.rs',
+  motionRustCore: 'shadow-desktop/src-tauri/src/mirage_motion_library_core.rs',
+  motionTs: 'shadow-desktop/src/lib/motionLibrary.ts',
+  motionPageTs: 'shadow-desktop/src/pages/MotionLibraryPage.tsx',
+  appTs: 'shadow-desktop/src/App.tsx',
+  settingsTs: 'shadow-desktop/src/pages/SettingsPage.tsx',
 };
 
 const missing = Object.values(FILES).filter((f) => !existsSync(join(ROOT, f)));

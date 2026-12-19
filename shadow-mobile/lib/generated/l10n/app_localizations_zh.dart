@@ -1927,6 +1927,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get surfaceModelSettings => '模型设置';
 
   @override
+  String get surfaceMotionLibrary => '动作库';
+
+  @override
   String get surfaceProviders => '提供商';
 
   @override
