@@ -1,3 +1,39 @@
+**Updated**: 2026-12-19 (㳀 **「UI 与文档面的「端脑」复查 —— 而这一刀真正的收获:**「**『零命中』和『没人看见』长得一模一样 —— 所以『绿』不算证据，『扫到了几个面』才算**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「端脑的概念已经没有了及时清理ui和文档中的过时内容」＋ 本轮收窄指令「只做『复查 + 真残留处理』……③ **不要新造负向闸**：直接复跑既有那两道闸」 | 改动=**父仓 shadow 隔离工作树**〔**新** `docs/superpowers/architecture/2026-12-19-endbrain-ui-doc-recheck.md`（盘点清单 ＋ 两道闸读数 ＋ 代码层残留清单）｜**改** `AGENTS.md`（本条，只追加）〕 —— **清理改动 0 行**（UI 文案面命中 0／文档现状面 7 行全是史证／假阳性词形）｜未新造闸｜未改任何既有闸的判据／豁免表／允许清单｜未改任何产品代码｜未碰兄弟仓｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **用户可见面命中是真 0** —— 逐面扫过（桌面 i18n／桌面 `src`／`index.html`／移动 `l10n`＋生成物／移动 `lib`／落地页／Android `res`／`AndroidManifest`／Tauri conf／NSIS）⇒ ⇒ **每个面都是 0** ⇒ ⇒ 「界面上不许再出现『端脑』字样」这一条**今天已经成立**。
+　❷ **文档现状真相源面只剩 7 行，且全部合规** —— R6 LIVE 面（68 个 `.md`）⇒ ⇒ **5 行史证词形**（「端脑这一层已废除」×2／「端脑仓」×3）＋ **2 行假阳性词形**（「移动端脑…」「桌面端脑面…」）⇒ ⇒ **零违规** ⇒ ⇒ **可改写的对象不存在**。
+　❸ **清理改动＝0 行** —— 那 5 行史证词形说的不是「端脑还在」，而是「**端脑这一层已废除**」⇒ ⇒ **改掉＝把现状说明改假**；注册表明写「根 README.md 与根 ARCHITECTURE.md 的那两行**必须留**」⇒ ⇒ 改它＝**改闸的判据口径** ⇒ ⇒ 与「不许改判据、放宽白名单来凑绿」直接冲突 ⇒ ⇒ 不动。
+　❹ **代码层残留清单交回** —— 闸面之内（已判合规）＋ **闸面之外的盲区 336 行**（`shadow-esp32` 19／Kotlin 宿主 48／`integration_test` 145／夹具 10／CI 7／…）＋ 兄弟仓只读（encephalon 36／synapse 12／neuron 2／mirage 0）⇒ ⇒ **一行未动**，是否另开一刀由主对话拍板。
+　❺ **两道既有闸的复跑读数** —— 端脑残留闸 **EXIT=0（判据 6/6，2327 文件，白名单 15 条都在成立）**；跨仓 legacy 闸 **EXIT=0（17 个本表管的仓逐仓「残留 0 处」＋ 判据 ④ 引擎副本逐字节相同）** ⇒ ⇒ 改动后复跑**逐条相同** ⇒ ⇒ **零新增**。
+
+② **⚠ 真撞** ——
+　❶ **从隔离工作树跑跨仓闸会拿到「假绿」** —— 工作树里那一遍：`EXIT=0`，输出却写着「扫描位置：`C:\Projects\iBLOC\shadow\.worktrees`」⇒ ⇒ 家族布局被解析到**工作树的父目录**⇒ ⇒ **14 个兄弟仓一个都没扫到**（「本地也没 clone 这些仓」）⇒ ⇒ **绿，但覆盖面是空的** ⇒ ⇒ 改从仓根跑才是真读数 ⇒ ⇒ **「绿」不是证据，「扫到了几个仓」才是**。
+　❷ **闸的盲区是「看不见」而不是「干净」** —— 既有闸的 R1 面＝`shadow-desktop/src`／`shadow-desktop/src-tauri/src`／`shadow-mobile/lib`／`shadow-desktop/tests`／`shadow-mobile/test`；R5 面＝i18n／l10n／生成物／落地页 ⇒ ⇒ **`shadow-esp32`（19 行）／Kotlin 宿主（48 行）／`integration_test`（145 行）／夹具／CI 一律不在任何面里** ⇒ ⇒ 「端脑清理完了」在那一族**没有自动化证据**。
+　❸ **文档面的「7 行」要分清三种东西** —— 史证词形（真史证）／假阳性词形（`移动端`＋`脑` 挨着，根本不是这个词）／史证档案（文件名带日期 ⇒ 不改原文）⇒ ⇒ 逐字扫会误判 ⇒ ⇒ 假红 ⇒ ⇒ 尺子被关掉 ⇒ ⇒ 本刀按**既有闸自己的面定义**算，而不是另起一套口径。
+　❹ **在飞面不影响读数，但要说清** —— 主检出 34 个在飞文件里目标词命中**只落在 `AGENTS.md`**（文档行 ⇒ 历史豁免族），另 33 个文件零命中 ⇒ ⇒ 仓根那一遍跨仓闸的读数**不受在飞面影响**。
+　❺ **`fixtures/release/coverage-matrix.json` 的 `feature` 文本其实可以改** —— 闸（`scripts/check-release-coverage.mjs`）按 **`id`／路径**匹配，不按 `feature` 文本 ⇒ ⇒ 改那 6 个标签不影响闸读数 ⇒ ⇒ 但它属**闸的输入夹具**（用户 2026-12-16 明令「闸的允许清单／负控夹具」不许动）⇒ ⇒ 本刀**不动**，交回主对话拍板。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **盘点级（主机级）✔** —— 全仓 tracked 命中 **8600 行** ＝ 台账 **3890** ＋ 文档面 **3946**（现状真相源面 **7** ＋ 史证档案 **3939**）＋ 非文档非台账 **764**（`scripts` 390／`shadow-mobile` 293／`shadow-desktop` 28／`shadow-esp32` 19／`benchmark` 12／`fixtures` 10／`.github` 7／`agent-surface.json` 3／`.gitignore` 2）。
+　❷ **闸级（主机级）✔** —— 端脑残留闸普通跑 ⇒ ⇒ **EXIT=0**（判据 **6/6**／**2327** 个文件／判据内白名单「**15 条都在成立**」）｜跨仓 legacy 闸（仓根）⇒ ⇒ **EXIT=0**（**19 个仓**被发现／**17 个**逐仓「残留 0 处」／判据 ④ 引擎副本**逐字节相同**：行尾归一后 24732 字符／磁盘 36766 字节／判据族 **cortex＋endbrain** 默认全开）｜shadow 自有 legacy 闸 ⇒ ⇒ **EXIT=1（存量红，改前改后逐条相同：仓根残留 3 处 ＋ 桌面端 3 处 ＋ 顶层对账 2 处缺口 ＋ 移动端 0 处 ＋ 3/4 个范围有阻断问题）** ⇒ ⇒ 那 6 处 = 判据族必须保留的三行 ＋ 兼容层旧拼法 ＋ vendor 的 ARM「Cortex A7」 ⇒ ⇒ **按设计红**（口径：改前＝master `78221c52` 的 `git archive` 纯净副本）
+　❸ **改动后复跑 ✔（零新增）** —— 两道闸逐条相同 ⇒ ⇒ **零新增违规**（本刀的改动只落**新增的两份留痕** ⇒ ⇒ 它们都落在 R6 的史证族排除规则之内 ⇒ ⇒ 不进闸的面）。
+　❹ **台账级 ✔** —— 取号闸落笔前逐枚双查（官方口径 `--next` ＋ `--verify`，扫描面＝家族根 Depth 7 的 225 本 AGENTS.md ＋ 本仓三面）⇒ ⇒ 候选窗 8 枚里 **3 枚已被占用**（占用即占号，预留也算）、**5 枚双零** ⇒ ⇒ 取**最高**的一枚双零；负控＝水位那一枚 ⇒ ⇒ 命中数非零 ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜撞号闸 ⇒ ⇒ **EXIT=0**（码位两两不同 ＋ 注解与真实码位一致）｜可读性闸 ⇒ ⇒ **EXIT=0**（三个面各 6/6 条判据）。
+　❺ **真机级 —— 未测到**（原因：本刀只动文档／台账，不涉及设备面）｜**真 CI 级 —— 未测到**（原因：本刀**未推任何远端**）｜**装好的整包未复跑**（原因：本刀零产品代码改动 ⇒ ⇒ 那一格不适用）。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **史证档案 3939 行里的「端脑」仍然可见** —— 带日期的决策／实测记录不改原文（改了就是把历史改假）⇒ ⇒ 若要给它们加「史证标注」banner ⇒ ⇒ **另开一刀**。
+　❷ **闸的盲区 336 行没有自动化证据** —— `shadow-esp32`／Kotlin 宿主／`integration_test`／夹具／CI ⇒ ⇒ 要不要给这几族**补面**（＝改既有闸的扫描范围）**由主对话拍板**（本刀按约定**不新造闸、也不改既有闸的范围**）。
+　❸ **`synapse/src/tenant.rs:144`** 是唯一一个活代码里的 `endbrain` 标识符（测试函数名 `the_endbrains_own_principal_shape_survives_intact`）⇒ ⇒ 归「代码层」那一刀。
+　❹ **`fixtures/release/coverage-matrix.json` 的 6 个 `feature` 标签**（"端脑连接／状态页" 等）⇒ ⇒ 闸按 `id` 匹配 ⇒ ⇒ 改文本零风险 ⇒ ⇒ 但属闸的输入夹具 ⇒ ⇒ 本刀不动，交回。
+　❺ **真 CI 未跑**（本刀未推远端）｜**真机级未测到**（不涉及设备面）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3CC0（㳀）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数，2026-12-19 13:29）⇒ ⇒ 父仓水位＝**U+3CB8**（上一条那一刀）⇒ ⇒ 候选窗＝水位之上的 **8 枚** ⇒ ⇒ **逐枚双查**（字形 ＋ 码位串，扫描面＝家族根 Depth 7 的 225 本 AGENTS.md ＋ 本仓三面 × 3 本）⇒ ⇒ **3 枚已被占用**（占用即占号，预留也算）＋ **5 枚双零** ⇒ ⇒ 取**最高**的一枚双零 ＝ **本条占的那枚**｜⚠️ 取号纪律：候选窗口内逐枚双查，取最高的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）⇒ ⇒ 候选窗里那 8 枚**一个都不落笔**（只在本段用文字描述数量与命中数）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`scripts/check-ledger-codepoint-take.mjs --verify U+3CC0`，**落笔后**那一遍）⇒ ⇒ 判「已被占用」⇒ ⇒ 那是**自己占自己**（落笔前那一遍是 字形 0／串 0 ⇒ ⇒ CLEAN）｜❷ **撞号闸**（`scripts/check-ledger-codepoints.mjs`）⇒ ⇒ **EXIT=0**｜❸ **可读性闸**（`scripts/check-ledger-readability.mjs`）⇒ ⇒ **EXIT=0**｜❹ **端脑残留闸** ⇒ ⇒ **EXIT=0（6/6，2327 文件）**｜❺ **跨仓 legacy 闸** ⇒ ⇒ **EXIT=0（17 仓逐仓残留 0 处）**｜❻ **本条落笔时的状态** —— 父仓 master ＝ **78221c52**（本条**未提交、未推**，只落隔离工作树）｜工作树＝`C:\Projects\iBLOC\shadow\.worktrees\endbrain-ui-doc-recheck-20261219`（分支 `chore/endbrain-ui-doc-recheck-20261219`）｜主检出的在飞面（34 个文件，含 `AGENTS.md` 与主题那一刀）**逐字节未动**。
+
 **Updated**: 2026-12-19 (㲸 **「菜单浮层宽度那一格 —— 而这一刀真正的收获:**「**『规则写对了』不等于『尺子卡得住』—— 一条没人卡过的规则，等于没有规则**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「桌面端菜单宽度超过侧边栏的问题还没有解决」| 改动=**桌面端**〔改 `src/components/Layout.tsx`（侧栏宽度吃 `var(--sidebar-width)`）｜改 `src/pages/ConversationPage.tsx`（第二列同宽）｜改 `src/components/ui/select.tsx`（删掉「面板＝触发器宽」老口径 ＋ 面宽下限走令牌）｜改 `src/components/ui/dropdown-menu.tsx` ＋ `src/components/ui/context-menu.tsx`（面宽走令牌）｜改 `src/components/chat/ConversationCreateMenu.tsx`（面宽走令牌）｜改 `src/styles/menus.css`（触发器宽上限改走派生令牌）〕｜**父仓**〔改 `design-tokens.json`（＋`layout.sidebarWidth` ＋ `menu.surfacePreferredWidth`；去 `menu.surfaceMaxWidth`）｜改 `scripts/lib/tokens.mjs`（投影 `--sidebar-width` ⇒ `--menu-surface-max-width` ⇒ `--menu-surface-trigger-width`）｜改 `shadow-desktop/src/styles/tokens.css`（生成物）｜**新** `scripts/check-desktop-menu-width.mjs` ＋ `scripts/lib/desktop-menu-width.mjs` ＋ `scripts/lib/desktop-menu-width-registry.mjs` ＋ `scripts/lib/desktop-menu-width-render.mjs`｜**新** `shadow-desktop/scripts/stub-brain-menu-census.mjs` ＋ 改 `shadow-desktop/scripts/census-menu-width.mjs`（改为共用渲染层）｜改 `.github/workflows/ci.yml`（＋浏览器安装 ＋ 闸两步接线）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（只**加**判据）｜未碰移动端｜未碰 neuron｜未重编整包 | 读数=见 ③ | status=active | supersedes=none
