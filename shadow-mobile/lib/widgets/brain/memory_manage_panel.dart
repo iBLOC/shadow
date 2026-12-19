@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/memory_generation_provider.dart';
 import '../../providers/encephalon_provider.dart';
+import '../../router/app_router.dart';
 import '../../screens/memory_screen.dart';
 import '../../services/documents/documents_client.dart';
 import '../../services/encephalon/encephalon_client.dart';
@@ -345,11 +347,42 @@ class _MemoryManagePanelState extends ConsumerState<MemoryManagePanel> {
     switch (_category) {
       case null:
         // 还没选哪一类 ⇒ ⇒ 把「怎么往下走」说出来，而不是留一屏空白。
+        // ⚠️ **空态要给出口**（2026-12-19 重设计）—— 旧版只有一行提示，
+        //    数字全是 0 的时候下面一整屏空白。现在：提示 ＋ 「记忆从对话
+        //    来」的一句话 ＋ 去对话的按钮。
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Text(
-            l10n.memoryManagePickHint,
-            style: Theme.of(context).textTheme.bodySmall,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                l10n.memoryManagePickHint,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.forum_outlined,
+                    size: 16,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.memoryManageFromChat,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                onPressed: () => context.go(AppRoutes.chat),
+                icon: const Icon(Icons.arrow_forward, size: 16),
+                label: Text(l10n.memoryGoToChat),
+              ),
+            ],
           ),
         );
       case _ManageCategory.hot:

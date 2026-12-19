@@ -70,6 +70,88 @@ void main() {
       );
     });
 
+    // ⚠️ **「没有质量分」那一档也是档**（2026-12-19 重设计）—— 旧版只列
+    //    成功／失败两档，无分的行**只给计数不给行**（真机 2026-12-19：
+    //    3 条 unknown 只剩脚注里一个数字）⇒ ⇒ 数据在、界面藏。
+    testWidgets('没有质量分的轨迹照样列出（三档全列，不许只给计数）', (
+      WidgetTester tester,
+    ) async {
+      await pumpWidgetForTest(
+        tester,
+        ProviderScope(
+          overrides: [
+            encephalonClientProvider.overrideWithValue(_UnscoredTraceClient()),
+            prefrontalClientProvider.overrideWithValue(_EmptyRowsClient()),
+          ],
+          child: app(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.tap(find.text('Task Experience'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // 第三档的档头在。
+      expect(
+        find.text('Unscored'),
+        findsOneWidget,
+        reason: '「没有质量分」是一档（不是脚注里一个数字）',
+      );
+      // 三条无分行**逐条都在**（有内容，不是只有 (3)）。
+      expect(
+        find.text('unscored one'),
+        findsOneWidget,
+        reason: '无分行要看得见',
+      );
+      expect(find.text('unscored two'), findsOneWidget);
+      expect(find.text('unscored three'), findsOneWidget);
+    });
+
+    // ⚠️ **节点列表默认收起**（2026-12-19 重设计）—— 旧版把每个节点连同
+    //    `ontology:entity:…` 工程字平铺在图下面 ⇒ ⇒ 一屏全是标识符。
+    testWidgets('节点列表默认收起（工程 id 不上屏），点开才展开', (
+      WidgetTester tester,
+    ) async {
+      await pumpWidgetForTest(
+        tester,
+        ProviderScope(
+          overrides: [
+            encephalonClientProvider.overrideWithValue(_GraphClient()),
+            prefrontalClientProvider.overrideWithValue(_EmptyRowsClient()),
+          ],
+          child: app(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.tap(find.text('Ontology Memory'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // 收起 ⇒ 节点 id（工程字）不上屏。
+      expect(
+        find.text('ontology:entity:user'),
+        findsNothing,
+        reason: '默认收起 ⇒ 工程节点 id 不许平铺上屏',
+      );
+      // ⚠️ 抽屉多半在视口外 ⇒ 先完整滚进视口再点（部分可见的 tap 落不到）。
+      final tileTitle = find.text('Nodes (tap one to make it the center)');
+      await tester.scrollUntilVisible(tileTitle, 160, maxScrolls: 20);
+      await tester.ensureVisible(tileTitle);
+      await tester.pump();
+      await tester.tap(tileTitle);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.text('ontology:entity:user'),
+        findsOneWidget,
+        reason: '点开之后节点行在（id 用弱色小字核对）',
+      );
+    });
+
     testWidgets('删掉最后一条之后 ⇒ 空态说「还没有」，**不许**说成「读不到」', (
       WidgetTester tester,
     ) async {
@@ -220,6 +302,10 @@ void main() {
     /// ⚠️ **记忆被整体改过 ⇒ 缓存的图必须重取**（2026-12-05 真机：「清空所有
     ///   记忆，本体记忆页面还能看到」）—— 图谱住在这一屏的状态里，还带一道
     ///   「读过了」的闩 ⇒ ⇒ 闩上了就不再读 ⇒ ⇒ 重置完回来的仍是重置前的旧图。
+    /// ⚠️ **新形状（2026-12-19 重设计）**：默认落「记忆管理」⇒ 面板 initState
+    ///    就为概览卡读一次图（calls=1）；切到本体格，这一格**自己**也读一次
+    ///    （两份缓存 ⇒ calls=2）；重置时本体格在前面板已卸 ⇒ 只有这一格重取
+    ///    （calls=3）。
     testWidgets('记忆被整体改过（完全重置）⇒ 本体记忆那一格的图重取，不拿旧图', (
       tester,
     ) async {
@@ -240,7 +326,11 @@ void main() {
       await tester.tap(find.text('Ontology Memory'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(graph.calls, 1, reason: '第一次进这一格读一次（懒加载）');
+      expect(
+        graph.calls,
+        2,
+        reason: '默认格（记忆管理概览卡）读 1 次 ＋ 本体格自己读 1 次',
+      );
 
       // 负控：切走再切回**不多读**（闩的行为照旧 —— 重取只认「整体改过」）。
       await tester.tap(find.text('Task Experience'));
@@ -249,7 +339,7 @@ void main() {
       await tester.tap(find.text('Ontology Memory'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(graph.calls, 1, reason: '没被整体改过 ⇒ 不许多余读');
+      expect(graph.calls, 2, reason: '没被整体改过 ⇒ 不许多余读');
 
       // 完全重置成功 ⇒ 世代号 +1。
       final container = ProviderScope.containerOf(
@@ -261,7 +351,7 @@ void main() {
 
       expect(
         graph.calls,
-        2,
+        3,
         reason: '「读过了」那道闩不许把重置前的旧图一直挂着',
       );
     });
@@ -283,9 +373,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      await tester.tap(find.text('Memory management'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      // ⚠️ 默认就落在记忆管理 ⇒ 面板 initState 已经为概览卡读过一次。
       expect(graph.calls, 1, reason: '进这一格读一次');
 
       final container = ProviderScope.containerOf(
@@ -320,6 +408,17 @@ class _CountingGraphClient extends _GraphClient {
   @override
   Future<List<FlowTraceSummary>> fetchRecentFlowTraces({int limit = 50}) async =>
       const <FlowTraceSummary>[];
+}
+
+/// 假客户端：三条**没有质量分**的轨迹（2026-12-19 重设计的证据面）。
+class _UnscoredTraceClient extends _GraphClient {
+  @override
+  Future<List<FlowTraceSummary>> fetchRecentFlowTraces({int limit = 50}) async =>
+      const <FlowTraceSummary>[
+        FlowTraceSummary(id: 't1', source: 'adk', userInput: 'unscored one'),
+        FlowTraceSummary(id: 't2', source: 'adk', userInput: 'unscored two'),
+        FlowTraceSummary(id: 't3', source: 'adk', userInput: 'unscored three'),
+      ];
 }
 
 /// 假的大脑客户端：图里有两枚节点。

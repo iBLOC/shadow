@@ -38,30 +38,31 @@ enum MemoryCenterTab { manage, library, graph, experience }
 /// ③ **任务经验** —— ADK2.0 的**成功**／**失败**工作流经验（大脑的执行轨迹面）
 /// ⇒ ⇒ 成功/失败按质量分分档，**没有分＝未知**（第三种状态，不塞进任何一边）。
 class MemoryCenterScreen extends ConsumerStatefulWidget {
-  const MemoryCenterScreen({super.key, this.initialTab = MemoryCenterTab.library});
+  // ⚠️ **默认落「记忆管理」**（2026-12-19 重设计）—— 底 tab「记忆」第一眼
+  // 看到的应该是**记忆**，不是相册；资料库退居第二格。
+  // 旧 deep link `/library` 早已重定向到 `/resources`（app_router.dart），
+  // 不再经过这个构造函数 ⇒ ⇒ 「旧链接不落 manage」的那道护栏随之退役。
+  const MemoryCenterScreen({super.key, this.initialTab = MemoryCenterTab.manage});
 
   /// 旧 deep link（/library）落到哪一块。
   final MemoryCenterTab initialTab;
-
-
 
   @override
   ConsumerState<MemoryCenterScreen> createState() => _MemoryCenterScreenState();
 }
 
 class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
-  // ⚠️ **旧 deep link（/library）落到「资料库」那一格** —— 而「记忆管理」
-  // 是**第一格**（用户 2026-11-25：「记忆」这一个入口要看得见四类记忆）
-  // ⇒ ⇒ 一个旧链接不该把用户丢进一个它不认识的新格。
-  late MemoryCenterTab _tab = widget.initialTab == MemoryCenterTab.manage
-      ? MemoryCenterTab.library
-      : widget.initialTab;
+  late MemoryCenterTab _tab = widget.initialTab;
 
   // ⚠️ **「本体记忆」那一格里的两个子视图**（2026-11-24）：
   // **图**（记忆派生出来的那张投影）／**本体**（schema ＋ 三元组 ⇒ ⇒
   // 「我的模型 ＋ 本体模型」）⇒ ⇒ ⇒ 两个面**摆在一格** ⇒ ⇒ 用户不必在
   // 两个地方找「本体」。
   bool _showFacts = false;
+
+  // ⚠️ **节点列表的展开状态**（2026-12-19 重设计）—— 收起时子树**不构建**
+  //    （大图几十枚节点 ⇒ ⇒ 平铺 ＝ 一次建几十行；收起 ＝ 零成本）。
+  bool _nodesOpen = false;
 
   // ── 图谱 ─────────────────────────────────────────────────
   MemoryGraphView? _graph;
@@ -230,6 +231,7 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
     IconData icon,
   ) {
     final active = _tab == tab;
+    final theme = Theme.of(context);
     // ⚠️ **Expanded 是对的**（2026-11-30 复归）—— 那一行是**固定宽度**的
     // Row ⇒ ⇒ 五格均分、任何屏宽都点得到；只有把它塞进横向滚动时
     // Expanded 才会撞「无界宽度下 non-zero flex」那条断言。
@@ -241,19 +243,27 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
             color: active
-                ? AppColors.primary.withValues(alpha: 0.18)
+                ? theme.colorScheme.primary.withValues(alpha: 0.14)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: active
-                  ? AppColors.primary
-                  : Colors.grey.withValues(alpha: 0.35),
+                  ? theme.colorScheme.primary
+                  // ⚠️ **裸灰退场**（2026-12-19）—— 未选中的描边用主题的
+                  // outlineVariant（token 规矩：不许 `Colors.grey`）。
+                  : theme.colorScheme.outlineVariant,
             ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 15),
+              Icon(
+                icon,
+                size: 15,
+                color: active
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -262,6 +272,7 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                    color: active ? theme.colorScheme.primary : null,
                   ),
                 ),
               ),
@@ -347,8 +358,7 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
     final error = _graphError;
     if (error != null) {
       // ⚠️ **读不到就说读不到** —— 不画成「还没有节点」（那是两件事）。
-      return _centeredCard(
-        l10n,
+      return _EmptyState(
         icon: Icons.cloud_off_outlined,
         title: l10n.memoryGraphUnreadable,
         detail: error,
@@ -357,82 +367,89 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
     }
     final view = _graph;
     if (view == null) {
-      return _centeredCard(
-        l10n,
+      return _EmptyState(
         icon: Icons.hub_outlined,
         title: l10n.memoryGraphEmpty,
-        detail: '',
         action: _reloadButton(l10n, _loadGraph),
       );
     }
     final center = view.center;
+    final theme = Theme.of(context);
     return RefreshIndicator(
       onRefresh: _loadGraph,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          GlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          // ⚠️ **头行瘦身**（2026-12-19 重设计）—— 旧版头行是一整块
+          // GlassCard（标签行 ＋ 中心名 ＋ 图 ＋ 计数 ＋ 节点列表全在里面）
+          // ⇒ ⇒ 一屏四种关注点。现在头行只说「中心是谁」，按钮跟在旁边。
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        l10n.memoryGraphCenterLabel,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
+                    Text(
+                      l10n.memoryGraphCenterLabel,
+                      style: theme.textTheme.titleSmall,
                     ),
-                    // ⚠️ **复制为 JSON**（2026-12-04 用户逐字：「图增加一个
-                    // 复制为json的按钮方便调试」）—— 原样丢进剪贴板，
-                    // 「图很乱」那一类的现场可以原样带走取证。
-                    IconButton(
-                      tooltip: l10n.memoryGraphCopyJson,
-                      icon: const Icon(Icons.copy_all_outlined, size: 20),
-                      onPressed: () async {
-                        await Clipboard.setData(
-                          ClipboardData(text: buildMemoryGraphDebugJson(view)),
-                        );
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(l10n.messageCopiedToast),
-                            duration: const Duration(seconds: 1),
-                          ),
-                        );
-                      },
-                    ),
-                    if (_centerOverride != null)
-                      TextButton(
-                        onPressed: () {
-                          setState(() => _centerOverride = null);
-                          _loadGraph();
-                        },
-                        child: Text(l10n.memoryGraphBackToSelf),
+                    const SizedBox(height: 2),
+                    // ⚠️ **中心显示名字，不显示节点 id**（2026-11-30；2026-12-04
+                    // 改口径）—— 中心是**自己**（缺省解析）⇒ 显示**用户教过的
+                    // 姓名**（大脑注入；没教过显示「我」），不再贴助手的名字
+                    // 「影」——中心是 user:{租户}＝用户实体，不是影。用户点开
+                    // 别的节点看邻域时，显示那一枚**给人看的名字**。节点 id
+                    // （`ontology:entity:user:xxx`）是命名空间，用户不需要知道。
+                    Text(
+                      graphCenterDisplayName(
+                        center,
+                        isSelfSource: view.centerSource != 'requested',
+                        fallback: l10n.memoryGraphNoCenter,
                       ),
+                      style: theme.textTheme.bodySmall,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                // ⚠️ **中心显示名字，不显示节点 id**（2026-11-30；2026-12-04
-                // 改口径）—— 中心是**自己**（缺省解析）⇒ 显示**用户教过的
-                // 姓名**（大脑注入；没教过显示「我」），不再贴助手的名字
-                // 「影」——中心是 user:{租户}＝用户实体，不是影。用户点开
-                // 别的节点看邻域时，显示那一枚**给人看的名字**。节点 id
-                // （`ontology:entity:user:xxx`）是命名空间，用户不需要知道。
-                Text(
-                  graphCenterDisplayName(
-                    center,
-                    isSelfSource: view.centerSource != 'requested',
-                    fallback: l10n.memoryGraphNoCenter,
-                  ),
-                  style: Theme.of(context).textTheme.bodySmall,
+              ),
+              // ⚠️ **复制为 JSON**（2026-12-04 用户逐字：「图增加一个
+              // 复制为json的按钮方便调试」）—— 原样丢进剪贴板，
+              // 「图很乱」那一类的现场可以原样带走取证。
+              IconButton(
+                tooltip: l10n.memoryGraphCopyJson,
+                icon: const Icon(Icons.copy_all_outlined, size: 20),
+                onPressed: () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: buildMemoryGraphDebugJson(view)),
+                  );
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(l10n.messageCopiedToast),
+                      duration: const Duration(seconds: 1),
+                    ),
+                  );
+                },
+              ),
+              if (_centerOverride != null)
+                TextButton(
+                  onPressed: () {
+                    setState(() => _centerOverride = null);
+                    _loadGraph();
+                  },
+                  child: Text(l10n.memoryGraphBackToSelf),
                 ),
-                const SizedBox(height: 12),
-                // ⚠️ **整张图一次画出来**（2026-11-23）—— 旧的那张手写放射图
-                // 只有「中心 ＋ 一圈邻域」⇒ ⇒ 本体里的东西分散在很多节点上
-                // ⇒ ⇒ 用户只看见中心那一圈 ⇒ ⇒ **"看不到"被读成"没有"**
-                // ⇒ ⇒ 换成 **graphview** 的力导向图（可缩放、可拖拽）。
-                if (view.nodes.isNotEmpty)
+            ],
+          ),
+          const SizedBox(height: 8),
+          // ⚠️ **整张图一次画出来**（2026-11-23）—— 旧的那张手写放射图
+          // 只有「中心 ＋ 一圈邻域」⇒ ⇒ 本体里的东西分散在很多节点上
+          // ⇒ ⇒ 用户只看见中心那一圈 ⇒ ⇒ **"看不到"被读成"没有"**
+          // ⇒ ⇒ 换成 **graphview** 的力导向图（可缩放、可拖拽）。
+          if (view.nodes.isNotEmpty)
+            GlassCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   OntologyGraphView(
                     graph: view,
                     onNodeTap: (node) {
@@ -440,50 +457,88 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                       _loadGraph();
                     },
                   ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.memoryGraphCounts(
-                    '${view.nodes.length}',
-                    '${view.edges.length}',
-                    '${view.nodesTotal}',
-                  ),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.memoryGraphNodeList,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                for (final node in view.nodes)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      node.nodeId == center?.nodeId
-                          ? Icons.adjust
-                          : Icons.circle_outlined,
-                      size: 18,
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.memoryGraphCounts(
+                      '${view.nodes.length}',
+                      '${view.edges.length}',
+                      '${view.nodesTotal}',
                     ),
-                    // ⚠️ 自我节点（＝图中心）不显示节点 id ⇒ 显示**教过的
-                    // 姓名**（没教显示「我」）；其余节点显示给人看的名字
-                    // （值节点读 `properties.value` 的原始大小写）。
-                    title: Text(
-                      graphNodeDisplayName(
-                        node,
-                        isSelf: node.nodeId == center?.nodeId,
-                      ),
-                    ),
-                    subtitle: Text(node.nodeId),
-                    onTap: node.nodeId == center?.nodeId
-                        ? null
-                        : () {
-                            setState(() => _centerOverride = node.nodeId);
-                            _loadGraph();
-                          },
+                    style: theme.textTheme.bodySmall,
                   ),
-              ],
+                ],
+              ),
             ),
-          ),
+          const SizedBox(height: 8),
+          // ⚠️ **节点列表收进抽屉**（2026-12-19 重设计）—— 旧版把**每一个
+          // 节点**（连同 `ontology:entity:…` 那串工程 id）平铺在图下面
+          // ⇒ ⇒ 一屏全是标识符。现在默认收起，要点开才展开；id 用小号
+          // 弱色字（命名空间是给人核对用的，不是主内容）。
+          if (view.nodes.isNotEmpty)
+            GlassCard(
+              child: Theme(
+                data: theme.copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 4),
+                  // ⚠️ **子树懒构建**（2026-12-19）—— 收起时不建节点行
+                  //    （AnimatedCrossFade 会把 children 建出来藏着 ⇒
+                  //    平铺的成本一点没省）⇒ ⇒ 这里自己拿捏展开态。
+                  initiallyExpanded: _nodesOpen,
+                  onExpansionChanged: (open) => setState(() => _nodesOpen = open),
+                  title: Text(
+                    l10n.memoryGraphNodeList,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  subtitle: Text(
+                    l10n.memoryGraphCounts(
+                      '${view.nodes.length}',
+                      '${view.edges.length}',
+                      '${view.nodesTotal}',
+                    ),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  children: _nodesOpen
+                      ? [
+                          for (final node in view.nodes)
+                            ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(
+                                node.nodeId == center?.nodeId
+                                    ? Icons.adjust
+                                    : Icons.circle_outlined,
+                                size: 18,
+                              ),
+                              // ⚠️ 自我节点（＝图中心）不显示节点 id ⇒ 显示**教过的
+                              // 姓名**（没教显示「我」）；其余节点显示给人看的名字
+                              // （值节点读 `properties.value` 的原始大小写）。
+                              title: Text(
+                                graphNodeDisplayName(
+                                  node,
+                                  isSelf: node.nodeId == center?.nodeId,
+                                ),
+                              ),
+                              subtitle: Text(
+                                node.nodeId,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              onTap: node.nodeId == center?.nodeId
+                                  ? null
+                                  : () {
+                                      setState(() => _centerOverride = node.nodeId);
+                                      _loadGraph();
+                                    },
+                            ),
+                        ]
+                      : const <Widget>[],
+                ),
+              ),
+            ),
           const SizedBox(height: 16),
           // ⚠️ **记忆条目管理并进这一格**（2026-11-23）—— 以前「记忆管理」
           // 只存在于「能力」那一侧（`/manage/memory` 独立页）⇒ ⇒ 移动端底
@@ -500,7 +555,7 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Text(
                       l10n.memoryRowsTitle,
-                      style: Theme.of(context).textTheme.titleSmall,
+                      style: theme.textTheme.titleSmall,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -522,52 +577,18 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
     );
   }
 
-  Widget _centeredCard(
-    AppLocalizations l10n, {
-    required IconData icon,
-    required String title,
-    required String detail,
-    Widget? action,
-  }) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: GlassCard(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 28, color: Colors.grey),
-              const SizedBox(height: 8),
-              Text(title, textAlign: TextAlign.center),
-              if (detail.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  detail,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-              if (action != null) ...[
-                const SizedBox(height: 6),
-                action,
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   // ── 任务经验 ───────────────────────────────────────────────
 
+  /// **三档全列**（2026-12-19 重设计）—— 旧版只列成功／失败两档，「没有质量分」
+  /// 的那几条**只给计数不给行** ⇒ ⇒ 数据在、界面藏（真机 2026-12-19：3 条
+  /// unknown 只有脚注里一个数字）⇒ ⇒ 第三档也是档，照样列出。
   Widget _experienceTab(AppLocalizations l10n) {
     if (_traceLoading) {
       return const Center(child: CircularProgressIndicator());
     }
     final error = _traceError;
     if (error != null) {
-      return _centeredCard(
-        l10n,
+      return _EmptyState(
         icon: Icons.cloud_off_outlined,
         title: l10n.memoryExperienceUnreadable,
         detail: error,
@@ -575,32 +596,25 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
       );
     }
     if (_traces.isEmpty) {
-      return _centeredCard(
-        l10n,
+      return _EmptyState(
         icon: Icons.history_toggle_off,
         title: l10n.memoryExperienceEmpty,
-        detail: '',
         action: _reloadButton(l10n, _loadTraces),
       );
     }
     final success = _traces.where((t) => t.isSuccess).toList();
     final failure = _traces.where((t) => t.isFailure).toList();
-    final unknown = _traces.where((t) => t.isUnknown).length;
+    final unknown = _traces.where((t) => t.isUnknown).toList();
     return RefreshIndicator(
       onRefresh: _loadTraces,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _traceSection(l10n, l10n.memoryExperienceSuccess, success, true),
+          _traceSection(l10n, l10n.memoryExperienceSuccess, success, _TraceTone.success),
           const SizedBox(height: 12),
-          _traceSection(l10n, l10n.memoryExperienceFailure, failure, false),
-          if (unknown > 0) ...[
-            const SizedBox(height: 8),
-            Text(
-              l10n.memoryExperienceUnknown(unknown),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
+          _traceSection(l10n, l10n.memoryExperienceFailure, failure, _TraceTone.failure),
+          const SizedBox(height: 12),
+          _traceSection(l10n, l10n.memoryExperienceUnscored, unknown, _TraceTone.unknown),
         ],
       ),
     );
@@ -610,25 +624,29 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
     AppLocalizations l10n,
     String title,
     List<FlowTraceSummary> rows,
-    bool success,
+    _TraceTone tone,
   ) {
+    final theme = Theme.of(context);
+    // ⚠️ **语义色走 token**（2026-12-19 重设计）—— 成功＝primary（强调色是
+    // 信号）、失败＝error、无分＝onSurfaceVariant；不许 `Colors.green` 裸色。
+    final (toneIcon, toneColor) = switch (tone) {
+      _TraceTone.success => (Icons.check_circle_outline, theme.colorScheme.primary),
+      _TraceTone.failure => (Icons.error_outline, theme.colorScheme.error),
+      _TraceTone.unknown => (Icons.help_outline, theme.colorScheme.onSurfaceVariant),
+    };
     return GlassCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                success ? Icons.check_circle_outline : Icons.error_outline,
-                size: 16,
-                color: success ? Colors.green : Colors.orange,
-              ),
+              Icon(toneIcon, size: 16, color: toneColor),
               const SizedBox(width: 6),
-              Text(title, style: Theme.of(context).textTheme.titleSmall),
+              Text(title, style: theme.textTheme.titleSmall),
               const SizedBox(width: 6),
               Text(
                 '(${rows.length})',
-                style: Theme.of(context).textTheme.bodySmall,
+                style: theme.textTheme.bodySmall,
               ),
             ],
           ),
@@ -638,35 +656,122 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 l10n.memoryExperienceEmpty,
-                style: Theme.of(context).textTheme.bodySmall,
+                style: theme.textTheme.bodySmall,
               ),
             ),
           for (final row in rows)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    (row.userInput?.trim().isNotEmpty ?? false)
-                        ? row.userInput!.trim()
-                        : l10n.memoryExperienceNoInput,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    l10n.memoryExperienceMeta(
-                      row.source,
-                      row.qualityScore?.toStringAsFixed(2) ?? '-',
+              padding: const EdgeInsets.only(top: 6),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: theme.colorScheme.outlineVariant),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      (row.userInput?.trim().isNotEmpty ?? false)
+                          ? row.userInput!.trim()
+                          : l10n.memoryExperienceNoInput,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium,
                     ),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.memoryExperienceMeta(
+                              row.source,
+                              row.qualityScore?.toStringAsFixed(2) ?? '-',
+                            ),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                        if (row.qualityScore == null)
+                          // ⚠️ 「没有分」要**看得见**（不是默默画个「-」）——
+                          //    一枚小芯片说明第三态，与档头呼应。
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              l10n.memoryExperienceNoScore,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// 经验档的**三种语气**（2026-12-19）—— 成功／失败／无分。
+enum _TraceTone { success, failure, unknown }
+
+/// **统一空态**（2026-12-19 重设计）—— 图空／图错／经验空／经验错四处共用
+/// 一个形状：图标 ＋ 一句话 ＋（可选）细节 ＋（可选）动作。
+/// 以前四处各写各的（有的灰图标、有的没动作）⇒ ⇒ 「空」长得不一样。
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({
+    required this.icon,
+    required this.title,
+    this.detail,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? detail;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: GlassCard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 28, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(height: 8),
+              Text(title, textAlign: TextAlign.center),
+              if (detail != null && detail!.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  detail!,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+              if (action != null) ...[
+                const SizedBox(height: 6),
+                action!,
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

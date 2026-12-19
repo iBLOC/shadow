@@ -241,7 +241,9 @@ final GoRouter appRouter = GoRouter(
           MemoryCenterScreen(
             initialTab: state.uri.queryParameters['tab'] == 'ontology'
                 ? MemoryCenterTab.graph
-                : MemoryCenterTab.library,
+                // ⚠️ **底 tab「记忆」第一眼是记忆**（2026-12-19 重设计）——
+                // 不带 `?tab=` 的落点从资料库改成「记忆管理」；资料库退居第二格。
+                : MemoryCenterTab.manage,
           ),
         ),
       ),
