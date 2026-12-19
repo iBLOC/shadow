@@ -1,3 +1,53 @@
+**Updated**: 2026-12-19 (㱕 **「发消息／说话 ⇒ ⇒ 形象转一圈 —— 而这一刀真正的收获:**「**『动作在能力提供方，事件在客户端』—— 两头都要有尺**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-19 | authority=measured | scope=desktop | source=用户逐字「数字形象新增内置动作『原地转身一圈』，用户发消息或说话时触发一次，不循环播放；冷却、防抖、同动作去重由 mirage 持有，客户端只上报事件」＋事项「shadow 客户端安装包」 | 改动=**shadow-desktop**〔改 `src-tauri/src/mirage_avatar_core.rs`（`Avatar::user_event(kind)` ＋ 回执 `AvatarUserEventOutcome{triggered,reason,motionId}`；不认识的事件名明确失败）｜改 `src-tauri/src/mirage_avatar.rs`（薄壳命令 `mirage_avatar_user_event`；**同文件再去掉 `AvatarUserEventOutcome` 的重复导入**）｜改 `src-tauri/src/lib.rs`（注册该命令）｜改 `src/lib/mirageAvatar.ts`（`notifyAvatarUserEvent(kind)` ＋ 回执类型 ＋ 原因码表）｜改 `src/pages/ConversationPage.tsx`（**聊天发送成功**那一处报 `message`）｜改 `src/lib/voiceTranscribe.ts`（**语音识别出文本**那一处报 `speech`；共用接缝 ⇒ ⇒ 一处盖两个界面）｜改 `scripts/check-mirage-desktop.mjs`（新符号进 grep 清单 ＋ 6 条新判据 ＋ 6 枚变异演练）〕｜**mirage**（另一仓那一刀，本条只消费它：`turn_around`「原地转身」已合 master 并推远端 `cf093fd`；既有六条内置动作的 id／权重／骨签名一字未动）—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（只**加**判据）｜未碰移动端｜未碰 neuron｜未碰主检出的在飞面（44 项一件未动）｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面端那一侧）** ——
+　❶ **七处接线，判定权全在 mirage 侧** —— 客户端**只报事件、不传动作 id** ⇒ ⇒ 「要不要转」「转哪条」「这次转没转」三件事都归能力提供方 ⇒ ⇒ 新增动作不用再改客户端一行。
+　❷ **接缝是两条，但都落在事件发生的真地方** —— 「聊天发送成功」那一处报 `message`；「语音识别出文本」那一处报 `speech` ⇒ ⇒ 后者放在**共用接缝** `voiceTranscribe.ts` ⇒ ⇒ **一处盖两个界面**（「按住说话」钮 ＋ 长对话条）。
+　❸ **回执带原因** —— 没转的时候说清是**防抖／冷却／同动作去重／动作库缺失**哪一种（原因码 1／2／3／4，与 mirage 侧 `UserEventReject::code()` 同形）⇒ ⇒ 界面与日志都拿得到真实原因，不猜。
+　❹ **不认识的事件名明确失败** —— `AvatarError::Event`（码 `AVATAR_EVENT_INVALID`）⇒ ⇒ 客户端传错名字不会被静默吞掉。
+　❺ **判据跟着接线长** —— `check-mirage-desktop.mjs` 加 `USER_EVENT_COMMANDS`／`USER_EVENT_FNS` 两张清单 ＋ **6 条新判据**（❺′族）＋ **6 枚变异演练** ⇒ ⇒ 「命令注册了没」「前端调了没」「两个界面都调了没」三件事都可判。
+　❻ **出包装机走的是隔离构建根** —— `C:\Projects\iBLOC\build-20261219`：mirage@`cf093fd`／encephalon@`471fb31`／neuron@`63a2553` **三个干净工作树** ＋ 另四个仓走 junction；构建树＝`build-20261219\shadow\.worktrees\build`（分支 `build/turn-desktop-20261219`，基于 `4d4aea1b`）⇒ ⇒ 主检出那 44 项在飞面**一件都没进包**（见 ③ 的纯度读数）。
+　❼ **资源两处 gitignore 盲区逐项补齐** —— `src-tauri/resources/**` 与 `assets/models/**.onnx` 从主检出拷入并**逐条比 sha** ⇒ ⇒ 新版 `anna.vrm`（158,181,240 B／sha `79AF10A4…F0D`）随包，旧那份 7,744,412 B 没被退回。
+
+② **⚠ 真撞（桌面端那一侧）** ——
+　❶ **第 2 处编辑把同一个名字导进了两次** —— `AvatarUserEventOutcome` 同时进 `use` 行与 `pub use` 行 ⇒ ⇒ `error[E0252]: the name ... is defined multiple times` ⇒ ⇒ **STEP 2 直接 EXIT=101**（第一次出包就死在这一格）⇒ ⇒ 治法＝去掉 `use` 行那一项、保留 `pub use` 再导出（命令层签名靠它进作用域）。
+　❷ **脑仓单独编 server 时 sherpa 走的是 crates.io 的 static 档** —— 它要**静态 core 库**（`sherpa-onnx-core`），而本机磁盘上**只有 shared 档** ⇒ ⇒ `could not find native static library 'sherpa-onnx-core'` ⇒ ⇒ STEP 3 EXIT=101 ⇒ ⇒ 治法＝构建树的脑仓 `Cargo.toml` 补上**与桌面端同源**的 vendored shared 补丁（`sherpa-onnx = { path = …/vendor/sherpa-onnx }`）⇒ ⇒ 只改构建树，真实脑仓一个字未动。
+　❸ **审计脚本自己三处错，读数差点「长得像通过」** —— ①资源暂存目录查错了（实际在 `target/release/build/`，不是 `target/release/`）⇒ ⇒ 九项资源全报「NOT STAGED」；②中文正控用 **latin1** 去搜 **UTF-8** 字节 ⇒ ⇒ `数字人起来了` 假报 MISSING；③把 **master 里本来就有**的 `prefers-color-scheme`（theme-color meta 标签）当成在飞标记 ⇒ ⇒ 假报泄漏 ⇒ ⇒ 三处修完才是真读数（见 ③）。
+　❹ **正脸画面取不到 canvas 像素** —— `canvas.toDataURL()` 对 WebGL 是**空白**（没开 preserveDrawingBuffer）⇒ ⇒ 只能整窗截图取像素；桌宠窗（270×480）又只渲染出一个加载球 ⇒ ⇒ 正脸读数取自主窗「数字人」弹窗。
+　❺ **记忆页不在主导航侧栏** —— 侧栏只有 `/chat`／`/tasks`／`/group`／`/settings` ⇒ ⇒ 第一版探针用 `pushState` 撞到了**桌宠窗**上 ⇒ ⇒ 报「trigger not found」⇒ ⇒ 改成点真链接进页才量到。
+
+③ **⚠ 读数与权威等级（桌面端那一侧）** ——
+　❶ **闸级 ✔** ⇒ ⇒ `check-mirage-desktop.mjs` 普通跑 **85 条判据 0 条不成立**（79→85）｜`--self-test` **48/48**｜`tsc -b` **EXIT=0**。
+　❷ **构建级 ✔** ⇒ ⇒ 四步全 **EXIT=0**（前端 → 桌面 rust release → 脑仓 server → NSIS）｜`pnpm tauri build` 的 `beforeBuildCommand` **真跑**了 API 契约闸（不是 `--config` 绕过）⇒ ⇒ **70 通过／1 跳过／0 失败**。
+　❸ **产物级 ✔** ⇒ ⇒ NSIS 安装包 **239,690,163 B**／sha256 `984DE8F1AA1BBF3ED41F312062ECBCBA222440E3EBD8158C6D98B89D8D5E76C7`｜exe 607,003,648 B／sha `0F99E874…`｜**九项映射资源 sha 全部 MATCH**（含 `anna.vrm` `79AF10A4…F0D`）｜三个 `.lib` 只参与链接、**未进包**｜**纯度**：主检出在飞标记 `VisualQaCtx`／`synthetic_resident_bytes`／`budget_with_resident`／`plan_from_facts`／`resident_bytes_from_disk` **各 0 命中**｜**正控**：`turn_around`／`mirage_avatar_user_event`／`数字人起来了`／`AVATAR_EVENT_INVALID` **各 PRESENT**｜前端 `matchMedia` **0 命中** ⇒ ⇒ 「跟随系统」那刀**没漏进包**。
+　❹ **装机级 ✔** ⇒ ⇒ NSIS 静默安装 **EXIT=0**（装前结束旧进程）｜安装位 **`%LOCALAPPDATA%\Shadow Desktop\`**｜`models\anna.vrm` **158,181,240 B**／sha256 **`79AF10A4148AF7D98C1A00F780B3D8B027941D8C93BA9107F21BCF011EA1AF0D`**（**与新模型一致**；旧 7,744,412 B 未被还原）｜同目录另有 `campplus.onnx` 28,303,423 B ＋ `face/*` 三件 ＋ 四个 dll。
+　❺ **真机级 ✔（装好的整包 ＋ WebView2 CDP 口 9333 ＋ 真渲染）** ⇒ ⇒ **三项全部有读数与实拍**：
+　　· **人偶正脸** ⇒ ⇒ `mirage_avatar_status` = `{ready:true, reason:null, width:360, height:640, naturalEnabled:true, model:"C:\\Users\\87462\\AppData\\Local\\Shadow Desktop\\models\\anna.vrm"}`｜应用日志 **07:59:39Z「数字人起来了（真 VRM ＋ 全身取景）」**｜「数字人」弹窗实拍：**正面站立全身**。
+　　· **记忆页维度筛选浮层 ≤260px** ⇒ ⇒ 面板实测 **260px**（`role=listbox`，class 带 `menu-surface … min-w-[var(--menu-surface-min-width)]`）／侧栏实测 **260px** ⇒ ⇒ **260 ≤ 260 成立**（触发器本身 892px，但面板被上限压住）；实拍＝浮层打开状态。
+　　· **发消息触发一次转身** ⇒ ⇒ **真 UI 路径**：在聊天输入框敲「验收消息：发一条看看会不会转身」＋ Enter ⇒ ⇒ 消息**落库**（16:03）⇒ ⇒ 自然动作状态 `switches` 末尾出现 **`{atMs:218233, id:"turn_around", nameZh:"原地转身"}`** ⇒ ⇒ 应用自己的「数字人」面板动作切换列表里也有 `218233ms turn_around`｜命令层另测：`mirage_avatar_user_event('message')` → `{triggered:true, reason:null, motionId:"turn_around"}`｜实拍三帧：**正脸 → 背影 → 转回侧身**。
+　❻ **顺带读到的一条** ⇒ ⇒ 同一天 03:25／03:26（本地）那次日志是「**数字人起不来（渲染器没起来）… 当前平台不可用：这个 VRM 1.0 里一个我们认得的口…**」⇒ ⇒ 旧包那份模型**当时是真的加载不了** ⇒ ⇒ 换新版 `anna.vrm` 后这一格才真的通了。
+　❼ **动作库读数** ⇒ ⇒ `libraryLen:7`（既有六条 ＋ `turn_around`）｜`played=106`｜`debounce=0 dedup=0 cooldown=0`｜`gap=632`（密集探针调用被间隔规则挡掉的那部分）｜`skipped=0`。
+
+④ **⚠ 仍然欠着的（桌面端那一侧）** ——
+　❶ **本条分支未合 master、未推远端**（事项约定「出包刀不合 master」）⇒ ⇒ 留在分支 `feat/turn-desktop-20261219`（`4d4aea1b` ＋ `6aabf007`）⇒ ⇒ 合线留给用户（主检出 44 项在飞面 ＋ 两笔排在后面的同仓改动待一并处理）。
+　❷ **`speech` 那一条没在真机上量** —— 本机没跑真实 ASR ⇒ ⇒ 语音接缝的读数只到「命令层 ＋ 闸 ＋ 类型检查」。
+　❸ **桌宠窗（270×480）没渲染出人偶** —— 只出加载球 ⇒ ⇒ 正脸读数取自主窗「数字人」弹窗（248×440）⇒ ⇒ 桌宠那条路未验。
+　❹ **对话那侧没配 LLM 引擎** ⇒ ⇒ 消息发出后回执报 `404 no engine registered for model 'llm/Qwen/Qwen3.5-4B'` ⇒ ⇒ **但这不影响本刀读数**（消息落库与转身都在回执之前发生）⇒ ⇒ 「模型回话时也会转身」那一格仍欠。
+　❺ **真 CI 未跑**（本地闸全绿，GitHub Actions 那一次还没发生）。
+　❻ **构建树三处改动只在构建树** —— `src-tauri/Cargo.toml`（跨仓 path 依赖改绝对路径唯一化）＋ 脑仓 `Cargo.toml`（补 vendored sherpa-onnx）＋ `Cargo.lock`／`tests/api-contract/endpoints.json` ⇒ ⇒ **未回主干**。
+
+⑤ **⚠️ 圈码（桌面端那一侧）** —— 本条占 **U+3C55（㱕）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数，2026-12-19 15:17）⇒ ⇒ 桌面端**提交树面**水位＝**U+3C4C** ⇒ ⇒ 候选窗＝水位之上的 **8 枚**（U+3C4D／U+3C4E／U+3C4F／U+3C51／U+3C52／U+3C53／U+3C54／U+3C55）⇒ ⇒ **逐枚双查用官方那条命令**（字形 ＋ 码位串；扫描面＝家族根 Depth 7 的 234 本 AGENTS.md ＋ 本仓三面 × 3 本）⇒ ⇒ U+3C4D／U+3C4E／U+3C4F／U+3C51 **四枚不可取**（字形／码位串＝6／14、0／22、0／23、0／42）｜**U+3C52／U+3C53／U+3C54／U+3C55 四枚全双零** ⇒ ⇒ 取**最高**的一枚双零 ＝ **U+3C55（㱕）**｜⚠️ 同一遍的负控＝工具自选的水位那一枚 U+3C4C ⇒ ⇒ 字形命中 6／码位串 14 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** ——
+　❶ **取号闸**（`scripts/check-ledger-codepoint-take.mjs --verify U+3C55`，**落笔后、提交后**那一遍）⇒ ⇒ **已被本条占用**（**落笔前**那一遍是 字形 0／码位串 0 ⇒ ⇒ CLEAN ⇒ ⇒ **自己占自己**，不是撞号）：字形命中 **1**（只有本条那一处）／码位串命中 **0**｜同一遍的负控 U+3CB8 ⇒ ⇒ 字形 16／串 33 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔
+　❷ **撞号闸** —— `node scripts/check-ledger-codepoints.mjs` ⇒ ⇒ **EXIT=0**（工作树面 **1188** 条／索引面 **1183**／提交树面 **1183**：码位两两不同 ＋ 注解与真实码位一致；**48** 条既存撞号 ＋ **234** 处歧义引用 ＝ 基线豁免的 R1 那笔债 ⇒ ⇒ 本条**不重复红**）
+　❸ **可读性闸** —— `node scripts/check-ledger-readability.mjs` ⇒ ⇒ **EXIT=0**（worktree／index／commit 三个面各 **6/6** 条判据）
+　❹ **替换字符闸** —— `node scripts/check-replacement-chars.mjs` ⇒ ⇒ **EXIT=1 ＝ 3 处存量债**（父仓 `AGENTS.md` ×2 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs` ×1，与上一条台账登记**逐条同数同处**）⇒ ⇒ **本条零命中**（桌面端那本 U+FFFD 计数＝0；本条新增 0）
+　❺ **闸纪律闸** —— `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **EXIT=1 ＝ 60 条违规（另有存量债 1 条）** ＝ 与上一条台账登记**同数** ⇒ ⇒ **本刀零新增**（违规名单里 `mirage-desktop` **零命中**；读数：**140 道闸｜已接进 CI：134｜本轮量了 140 道**）
+　❻ **本条落笔时的状态** —— 父仓 master ＝ 远端 ＝ **78221c52**（本条**未合 master、未推远端**，只落分支 `feat/turn-desktop-20261219`）｜工作树＝`C:\Projects\iBLOC\shadow\.worktrees\feat-turn-desktop-20261219`｜主检出那 44 项在飞面**一件未动**｜**出包装机那一面**（构建根 `C:\Projects\iBLOC\build-20261219`）**不在仓内**，不入任何提交
+
 **Updated**: 2026-12-19 (㱌 **「桌面端菜单浮层的宽度 —— 而这一刀真正的收获:**「**『浮层宽度 ≤ 侧栏宽度』要成为一条**可判定的规则**，不是两处碰巧相等的数字**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=desktop | source=用户逐字「桌面端菜单宽度超过侧边栏的问题还没有解决」| 改动=**shadow-desktop**〔改 `src/components/Layout.tsx`（主导航侧栏宽度 → `var(--sidebar-width)`）｜改 `src/pages/ConversationPage.tsx`（第二列同宽）｜改 `src/components/ui/select.tsx`（删 `min-w-[var(--radix-select-trigger-width)]`；下限走 `var(--menu-surface-min-width)`）｜改 `src/components/ui/dropdown-menu.tsx` ＋ `src/components/ui/context-menu.tsx`（`menuWidth` → `var(--menu-surface-preferred-width)`）｜改 `src/components/chat/ConversationCreateMenu.tsx`（`w-44` → `w-[var(--menu-surface-preferred-width)]`）｜改 `src/styles/menus.css`（listbox 公式改用 `--menu-surface-trigger-width`）｜改 `src/styles/tokens.css`（生成物：＋`--sidebar-width`／`--menu-surface-preferred-width`／`--menu-surface-trigger-width`；`--menu-surface-max-width` 改成派生）｜**新** `scripts/stub-brain-menu-census.mjs`｜改 `scripts/census-menu-width.mjs`（改为共用仓根渲染层）〕｜**父仓**〔改 `design-tokens.json` ＋ `scripts/lib/tokens.mjs`｜**新** `scripts/check-desktop-menu-width.mjs` ＋ `scripts/lib/desktop-menu-width*.mjs`｜改 `.github/workflows/ci.yml`〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（只**加**判据）｜未碰移动端｜未碰 neuron｜未重编整包 | 读数=见 ③ | status=active | supersedes=none
