@@ -29,13 +29,14 @@
 
 ⑤ **⚠️ 圈码（桌面端那一侧）** —— 本条占 **U+3C4C（㱌）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数，2026-12-19 04:43）⇒ ⇒ 桌面端水位＝**U+3C47** ⇒ ⇒ 候选窗＝水位之上的 **8 枚**（U+3C49…U+3C51）⇒ ⇒ **官方口径逐枚双查**（扫描面＝家族根 `.worktrees` Depth 7 的 48 本 AGENTS.md ＋ 本仓三面 × 3 本）⇒ ⇒ U+3C49／U+3C4A／U+3C4B／U+3C4D／U+3C4E／U+3C4F／U+3C51 **七枚不可取**（码位串命中 16／2／2／2／8／8／16）｜**U+3C4C 字形 0 ／ 码位串 0 ⇒ ⇒ CLEAN（真空闲）** ⇒ ⇒ 取它（窗口里唯一双零的一枚）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打。
 
-⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** ——　❶ **取号闸**（`scripts/check-ledger-codepoint-take.mjs --verify U+3C4C`，**落笔后**那一遍）⇒ ⇒ U+3C4C 字形命中 **6** ／ 码位串命中 **18**（六处＝桌面端工作树面 字形 2／串 4 ＋ 桌面端索引面 字形 2／串 4 ＋ 桌面端工作树路径副本 字形 2／串 4 ＋ 父仓两处跨账本引用 字形 0／串 2）⇒ ⇒ **自己占自己**，不是新占用（**落笔前**是 字形 0／串 0 ⇒ ⇒ CLEAN）｜ 同一遍的**负控**＝父仓水位那一枚 U+3CB2 ⇒ ⇒ 字形命中 **16** ／ 码位串命中 **37** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** ——　❶ **取号闸**（`scripts/check-ledger-codepoint-take.mjs --verify U+3C4C`，**落笔后、提交后**那一遍）⇒ ⇒ **已被本条占用**（**落笔前**是 字形 0／串 0 ⇒ ⇒ CLEAN）⇒ ⇒ **自己占自己**，不是撞号：U+3C4C 字形命中 **8** ／ 码位串命中 **24**（八处＝桌面端三面各 字形 2／串 4 ＋ 父仓三面各 串 2 ＋ 各自工作树路径副本）｜ 同一遍工具**自选**的**负控**（＝本条那一枚）⇒ ⇒ 字形命中 **8** ／ 码位串命中 **16** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔
 　❷ **撞号闸** —— `node scripts/check-ledger-codepoints.mjs` ⇒ ⇒ **EXIT=0**（工作树面／索引面各 **1183** 条、提交树面 1181 条，零违规；**48** 条既存撞号 ＋ **234** 处歧义引用 ＝ 基线豁免的 R1 那笔债 ⇒ ⇒ 本条**不重复红**）
 　❸ **可读性闸** —— `node scripts/check-ledger-readability.mjs` ⇒ ⇒ **EXIT=0**（worktree／index／commit 三个面各 **6/6** 条判据）
 　❹ **替换字符闸** —— `node scripts/check-replacement-chars.mjs` ⇒ ⇒ **EXIT=1 ＝ 3 处存量债**（`AGENTS.md` ×2 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs` ×1）⇒ ⇒ **本条零命中**
 　❺ **闸纪律闸** —— `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **EXIT=1 ＝ 60 条违规（另有存量债 1 条）** ＝ 与基线同数 ⇒ ⇒ **本刀零新增**（违规名单里 `desktop-menu-width` **零命中**）｜ 读数：**139 道闸 ｜ 已接进 CI：133**（本刀那道闸已接进 CI ⇒ ⇒ 由 132 变 133）
 　❻ **提交前最后一轮闸批**（2026-12-19 落笔后复跑）⇒ ⇒ 阴影／滚动条原闸 `check-desktop-overlay-surface.mjs` **EXIT=0**（12 族判据全过 ＋ 变异 **33/33**）、其自检 **34/34** ⇒ ⇒ **两条已验收修复零回归**｜新闸 `check-desktop-menu-width.mjs --self-test` **17/17**｜`gen_tokens.mjs --check` EXIT=0（桌面端生成物「已是最新」）｜`tsc --noEmit` **EXIT=0**
-　❼ **本条落笔时的状态** —— 父仓 master ＝ 远端 ＝ **2543973c**｜工作树＝`C:\Projects\iBLOC\shadow\.worktrees\fix-menu-width-cap-20261219`（分支 `fix/menu-width-cap-20261219`）｜**未提交、未推**｜桌面端这一面本条只动 **6 个产品文件** ＋ **2 个脚本** ＋ 生成物 `src/styles/tokens.css`；令牌源（`design-tokens.json` ／ `scripts/lib/tokens.mjs`）在父仓那一面
+　❼ **本条落笔时的状态** —— 父仓 master ＝ 远端 ＝ **2543973c**｜工作树＝`C:\Projects\iBLOC\shadow\.worktrees\fix-menu-width-cap-20261219`（分支 `fix/menu-width-cap-20261219`）
+⑦ **⚠️ 合线与推送读数（落笔后回填）** —— ❶ **提交**＝`38b05e5ddd2fe6255e6f53ac6b6143a7aba1fe4c`（桌面端这一面：6 个产品文件 ＋ 2 个脚本 ＋ 生成物 `src/styles/tokens.css`）｜ ❷ **合线**＝CAS 快进 `git update-ref refs/heads/master <sha> 2543973c`；主检出那 44 项别刀在飞面**逐条保留**（两本台账走**加性**拼接 ⇒ ⇒ 对方那一条逐字节未动）｜ ❸ **推送**＝`git push --no-follow-tags origin master` ⇒ ⇒ `2543973c..38b05e5d  master -> master`（EXIT=0）｜ ❹ **读回**＝本地 master ＝ `origin/master` ＝ `git ls-remote`，三处逐字一致｜**落笔那一遍**的状态（未提交、未推，只落工作树）｜桌面端这一面本条只动 **6 个产品文件** ＋ **2 个脚本** ＋ 生成物 `src/styles/tokens.css`；令牌源（`design-tokens.json` ／ `scripts/lib/tokens.mjs`）在父仓那一面｜**合线与推送读数见 ⑦**
 
 **Updated**: 2026-12-18 (㱇 **「菜单浮层的观感闭环（桌面端那一侧）—— 而这一刀真正的收获:**「**『观感对不上』多半是**两处各画一道**，不是**风格没对齐** ⇒ ⇒ 判据要认**谁画的那一道**，不许认关键词**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
