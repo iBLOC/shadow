@@ -993,36 +993,33 @@ class MainActivity : FlutterActivity() {
                         // （`encephalon/src/mobile/host.rs`）。Android 只在
                         // **start 之后**把它们读回来交给 App 自己的客户端
                         // （客户端要用同一把钥匙敲门：X-Shadow-Key / X-Admin-Token）。
-                        try {
-                            val runtime = EncephalonRuntime.getInstance()
-                            // ⚠️ **内置权重（声纹）先落地** —— APK 的 assets 是
-                            // 压缩包里的条目，neuron（.so）读不到 ⇒ ⇒ 拷到
-                            // filesDir/models（大脑那一侧的 model_dir 就是它）
-                            // ⇒ ⇒ 必须在 brain 起来**之前**。
-                            BuiltinModels.install(applicationContext)
-                            val started = runtime.start(port, dataDir)
-                            // 第一次启动时这两个文件是大脑刚写下的 ⇒ 必须
-                            // start 之后读（否则读到空串 ⇒ 客户端不带钥匙 ⇒ 401）。
-                            val shadowKey =
-                                HostSecrets.read(filesDir, HostSecrets.SHADOW_KEY_FILE)
-                            val adminToken =
-                                HostSecrets.read(filesDir, HostSecrets.ADMIN_TOKEN_FILE)
-                            result.success(mapOf(
-                                "success" to started,
-                                "port" to runtime.getPort(),
-                                "agentPort" to runtime.getAgentPort(),
-                                // 客户端要靠它给端脑请求带 X-Shadow-Key。
-                                // 同一把，端脑守门、客户端敲门。
-                                "shadowKey" to shadowKey,
-                                // 同理：客户端要靠它给 admin 请求带
-                                // X-Admin-Token ⇒ **App 自己的** MCP/agent
-                                // 管理功能在手机上才不是 401。
-                                "adminToken" to adminToken
-                            ))
-                        } catch (e: UnsatisfiedLinkError) {
-                            result.error("SO_NOT_LOADED", "Encephalon .so not loaded: ${e.message}", null)
-                        } catch (e: Exception) {
-                            result.error("START_FAILED", e.message ?: "Unknown error", null)
+                        // ⚠️⚠️ **起大脑不许跑在 platform 主线程上**（2026-12-19 真机冷启动取证）
+                        // —— `nativeStart` 是**同步** JNI：boot 没完它不回 ⇒ ⇒
+                        // 在主线程上调它 ＝ 主线程被**占死**。真机（MIX 4 / Android 13）：
+                        // 主线程 R 态连续 **9.0 秒**（`/proc/<pid>/task/<pid>/stat`
+                        // 逐 200ms 采样），`am start -W` ⇒ `TotalTime 9251ms`
+                        // ⇒ Flutter **一帧都画不出来**（没有 traversal、没有 vsync）
+                        // ⇒ 启动画面那整段时间屏幕上只有原生底图那张静态的标
+                        // ⇒ 等主线程松开时大脑已经就绪 ⇒ 启动动画只在退场里闪一下。
+                        // 与下面 "infer" 同一条纪律：**阻塞 JNI ⇒ IO 线程 ⇒ 回主线程答复**
+                        // （`scope` 是 `Dispatchers.Main` ⇒ `withContext` 返回后就在主线程）。
+                        // ⚠️ 上下文先在主线程取好再进 IO 线程（IO 线程上不碰 Activity）。
+                        val appContext = applicationContext
+                        val secretsDir: File? = filesDir
+                        scope.launch {
+                            val reply = withContext(Dispatchers.IO) {
+                                bootBrainBlocking(port, dataDir, appContext, secretsDir)
+                            }
+                            val values = reply.values
+                            if (values != null) {
+                                result.success(values)
+                            } else {
+                                result.error(
+                                    reply.errorCode ?: "START_FAILED",
+                                    reply.errorMessage ?: "Unknown error",
+                                    null
+                                )
+                            }
                         }
                     }
 
@@ -1059,10 +1056,18 @@ class MainActivity : FlutterActivity() {
                     }
 
                     "stop" -> {
-                        try {
-                            result.success(EncephalonRuntime.getInstance().stop())
-                        } catch (e: Exception) {
-                            result.success(false)
+                        // ⚠️ 与 "start" 同一条纪律：`nativeStop` 要抢大脑那把槽位锁 ⇒ ⇒
+                        // boot 途中（锁被起大脑那条线程握着）在主线程上调它 ＝
+                        // 主线程干等到 boot 结束 ⇒ ⇒ 挪到 IO 线程，答复回主线程。
+                        scope.launch {
+                            val stopped = withContext(Dispatchers.IO) {
+                                try {
+                                    EncephalonRuntime.getInstance().stop()
+                                } catch (e: Exception) {
+                                    false
+                                }
+                            }
+                            result.success(stopped)
                         }
                     }
 
@@ -1206,6 +1211,59 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /// `"start"` 的答复 —— **在 IO 线程里拼好**，回主线程再发。
+    ///
+    /// `values` 非空 ＝ 成功（运行态 ＋ 两把读回来的钥匙）；否则 `errorCode` 有货。
+    private class StartReply(
+        val values: Map<String, Any?>? = null,
+        val errorCode: String? = null,
+        val errorMessage: String? = null,
+    )
+
+    /// 起大脑 —— **同步阻塞，秒级**（真机 9 秒）⇒ **只许在 IO 线程上调**。
+    ///
+    /// 调用点纪律见 `"start"` 分支：`withContext(Dispatchers.IO) { bootBrainBlocking(...) }`。
+    /// 这里**不碰 `result`** —— 答复属于主线程。
+    private fun bootBrainBlocking(
+        port: Int,
+        dataDir: String?,
+        appContext: Context,
+        secretsDir: File?,
+    ): StartReply = try {
+        val runtime = EncephalonRuntime.getInstance()
+        // ⚠️ **内置权重（声纹）先落地** —— APK 的 assets 是
+        // 压缩包里的条目，neuron（.so）读不到 ⇒ ⇒ 拷到
+        // filesDir/models（大脑那一侧的 model_dir 就是它）
+        // ⇒ ⇒ 必须在 brain 起来**之前**。
+        BuiltinModels.install(appContext)
+        val started = runtime.start(port, dataDir)
+        // 第一次启动时这两个文件是大脑刚写下的 ⇒ 必须
+        // start 之后读（否则读到空串 ⇒ 客户端不带钥匙 ⇒ 401）。
+        val shadowKey =
+            HostSecrets.read(secretsDir, HostSecrets.SHADOW_KEY_FILE)
+        val adminToken =
+            HostSecrets.read(secretsDir, HostSecrets.ADMIN_TOKEN_FILE)
+        StartReply(mapOf(
+            "success" to started,
+            "port" to runtime.getPort(),
+            "agentPort" to runtime.getAgentPort(),
+            // 客户端要靠它给端脑请求带 X-Shadow-Key。
+            // 同一把，端脑守门、客户端敲门。
+            "shadowKey" to shadowKey,
+            // 同理：客户端要靠它给 admin 请求带
+            // X-Admin-Token ⇒ **App 自己的** MCP/agent
+            // 管理功能在手机上才不是 401。
+            "adminToken" to adminToken
+        ))
+    } catch (e: UnsatisfiedLinkError) {
+        StartReply(
+            errorCode = "SO_NOT_LOADED",
+            errorMessage = "Encephalon .so not loaded: ${e.message}",
+        )
+    } catch (e: Exception) {
+        StartReply(errorCode = "START_FAILED", errorMessage = e.message ?: "Unknown error")
     }
 
     override fun onDestroy() {

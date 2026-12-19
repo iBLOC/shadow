@@ -191,6 +191,15 @@ jobs:
       # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
       - name: android-release-registrant (self-test)
         run: node scripts/check-android-release-registrant.mjs --self-test
+      # ⚠️ **阻塞 JNI 不许跑在 platform 主线程上**（2026-12-19 那一刀）——
+      #   起大脑是**同步** JNI（真机冷启动实测占死主线程 9 秒），跑在主线程上
+      #   ＝ Flutter 一帧都画不出来 ⇒ ⇒ 启动画面永远静态。这一格**没有任何
+      #   别的测试会红** ⇒ ⇒ 回退是静默的 ⇒ ⇒ 所以要有这道闸。
+      - name: mobile-brain-start-thread
+        run: node scripts/run-gate-once.mjs scripts/check-mobile-brain-start-thread.mjs
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
+      - name: mobile-brain-start-thread (self-test)
+        run: node scripts/check-mobile-brain-start-thread.mjs --self-test
       # ⚠️ 后门：放行分支 / 字面量默认凭据 / 前端硬编码
       - name: auth-backdoors
         run: node scripts/run-gate-once.mjs scripts/check-auth-backdoors.mjs
