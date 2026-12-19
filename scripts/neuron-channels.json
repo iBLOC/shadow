@@ -93,7 +93,7 @@
         "build_prerequisite_keywords": [
           "cmake"
         ],
-        "note": "llama.cpp（GGUF 直读 ＋ mtmd 多模态）⇒ ⇒ **构建期要 cmake ＋ C++ 工具链 ＋ libclang**（build.rs 自己编 llama.cpp ⇒ ⇒ 缺前置条件就在 build.rs 挂，连 Rust 错都到不了）⇒ ⇒ 桌面端出厂档从此**必须**有这套工具链"
+        "note": "llama.cpp（GGUF 直读 ＋ mtmd 多模态）⇒ ⇒ **构建期要 cmake ＋ C++ 工具链**（build.rs 自己编 llama.cpp ⇒ ⇒ 缺前置条件就在 build.rs 挂，连 Rust 错都到不了）⇒ ⇒ 桌面端出厂档从此**必须**有这套工具链（Windows 上要 CMAKE_GENERATOR=Ninja，默认的 MSBuild 生成器会炸）⚠️ **libclang 不是前提**〔`llama-cpp-sys-2` 的 Rust 绑定是预生成并入库的〕⇒ ⇒ 2026-12-11 实测：`cargo build --features llamacpp --lib` EXIT=0（9m50s）⇒ ⇒ 这一格不再是「编不出」，剩下的是「真机上还没跑过一次对话」"
       },
       {
         "backend": "mistralrs",
@@ -221,14 +221,14 @@
       "release":       {
         "command": "pnpm tauri build --features face-embedding,speaker-embedding,voxcpm,sherpa,litert,llamacpp,mistralrs,ocr,ort,tract",
         "requires": [
-          "cmake ＋ C++ 工具链 ＋ libclang（llama.cpp 静态编入 —— build.rs 自己编 llama.cpp ⇒ ⇒ 缺 cmake／libclang 就在 build.rs 挂；Windows 上要 CMAKE_GENERATOR=Ninja，默认的 MSBuild 生成器会炸）"
+          "cmake ＋ C++ 工具链（llama.cpp 静态编入 —— build.rs 自己编 llama.cpp ⇒ ⇒ 缺 cmake 就在 build.rs 挂；Windows 上要 CMAKE_GENERATOR=Ninja，默认的 MSBuild 生成器会炸）⚠️ libclang 不是前提〔`llama-cpp-sys-2` 的 Rust 绑定预生成并入库；2026-12-11 实测 `cargo build --features llamacpp --lib` EXIT=0〕"
         ],
         "runtime_requires": [
           "onnxruntime.dll（ort 是 load-dynamic ⇒ ⇒ 宿主提供：ORT_DYLIB_PATH 或 PATH；缺了 ⇒ ⇒ ort 那条路（ONNX 视觉／OCR 快执行器）跑不起来 ⇒ ⇒ 其余引擎不受影响）",
           "LiteRT-LM 的 lit 二进制（按需下载 ⇒ ⇒ 编进去的是客户端；缺了 ⇒ ⇒ litert 那条路跑不起来）"
         ],
         "missing_requirement_behavior": "fail-the-build",
-        "note": "三个平台的**出厂默认**发行档 —— 没有 CUDA toolkit 的机器与 CI runner 都编得过。⚠ **但从 2026-12-10 起这一档必须带齐每一个引擎**（用户裁决：「neuron 的每个引擎只要是支持的都要在 Android 打包时编译进去 其他系统同理」）⇒ ⇒ 而 llamacpp 那一档**构建期要 cmake ＋ C++ 工具链 ＋ libclang** ⇒ ⇒ ⇒ 缺前置条件就**编不过**（fail-the-build ⇒ ⇒ 不许静默编出一个没有那条腿的产物）。⚠ **ort 那一档是 load-dynamic** ⇒ ⇒ 运行时还要 onnxruntime.dll（见 runtime_requires）。"
+        "note": "三个平台的**出厂默认**发行档 —— 没有 CUDA toolkit 的机器与 CI runner 都编得过。⚠ **但从 2026-12-10 起这一档必须带齐每一个引擎**（用户裁决：「neuron 的每个引擎只要是支持的都要在 Android 打包时编译进去 其他系统同理」）⇒ ⇒ 而 llamacpp 那一档**构建期要 cmake ＋ C++ 工具链**（Windows 上要 Ninja；⚠️ libclang 不是前提〔绑定预生成入库〕——2026-12-11 实测 EXIT=0） ⇒ ⇒ ⇒ 缺前置条件就**编不过**（fail-the-build ⇒ ⇒ 不许静默编出一个没有那条腿的产物）。⚠ **ort 那一档是 load-dynamic** ⇒ ⇒ 运行时还要 onnxruntime.dll（见 runtime_requires）。"
       }
     },
     {
@@ -280,7 +280,7 @@
         "command": "pnpm tauri build --features flash-attn,face-embedding,speaker-embedding,voxcpm,sherpa,litert,llamacpp,mistralrs,ocr,ort,tract",
         "requires": [
           "nvcc",
-          "cmake ＋ C++ 工具链 ＋ libclang（llama.cpp 静态编入 —— build.rs 自己编 llama.cpp ⇒ ⇒ 缺 cmake／libclang 就在 build.rs 挂；Windows 上要 CMAKE_GENERATOR=Ninja，默认的 MSBuild 生成器会炸）"
+          "cmake ＋ C++ 工具链（llama.cpp 静态编入 —— build.rs 自己编 llama.cpp ⇒ ⇒ 缺 cmake 就在 build.rs 挂；Windows 上要 CMAKE_GENERATOR=Ninja，默认的 MSBuild 生成器会炸）⚠️ libclang 不是前提〔`llama-cpp-sys-2` 的 Rust 绑定预生成并入库；2026-12-11 实测 `cargo build --features llamacpp --lib` EXIT=0〕"
         ],
         "runtime_requires": [
           "onnxruntime.dll（ort 是 load-dynamic ⇒ ⇒ 宿主提供：ORT_DYLIB_PATH 或 PATH；缺了 ⇒ ⇒ ort 那条路（ONNX 视觉／OCR 快执行器）跑不起来 ⇒ ⇒ 其余引擎不受影响）",
@@ -291,7 +291,7 @@
           "windows": "choco install cuda-toolkit -y --no-progress",
           "linux": "（发行 runner 暂不带 CUDA ⇒ ⇒ linux 发行档仍走 desktop-cpu）"
         },
-        "note": "⚠ **没有 nvcc 就不许假装着这一档** —— 发行入口（scripts/release-desktop.mjs）会退回 desktop-cpu 并出声（机器没卡时运行时自动走 CPU，见 neuron 的降级段）。⚠ **退档的前提是「退档目标自己也编得过」** —— desktop-cpu 现在也要 cmake ＋ libclang ⇒ ⇒ ⇒ 缺了 ⇒ ⇒ **两边都编不过** ⇒ ⇒ 发行入口必须**出声并停下**（不许拿一个编不出来的档当退路）。"
+        "note": "⚠ **没有 nvcc 就不许假装着这一档** —— 发行入口（scripts/release-desktop.mjs）会退回 desktop-cpu 并出声（机器没卡时运行时自动走 CPU，见 neuron 的降级段）。⚠ **退档的前提是「退档目标自己也编得过」** —— desktop-cpu 现在也要 cmake ＋ C++ 工具链（Windows 上要 Ninja） ⇒ ⇒ ⇒ 缺了 ⇒ ⇒ **两边都编不过** ⇒ ⇒ 发行入口必须**出声并停下**（不许拿一个编不出来的档当退路）。"
       }
     },
     {
