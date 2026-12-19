@@ -249,6 +249,17 @@
       "_note": "2026-12-18：桌面端这一格是**供应商接入** —— 旧「模型管理」页里那半张云供应商表（web 构建那一支）**归位**到这里 ⇒ ⇒ 模型那三页里不再混着供应商 CRUD。"
     },
     {
+      "id": "motion-library",
+      "group": "capability",
+      "labelKey": "surface.motionLibrary",
+      "canonical": "/motion-library",
+      "form": { "desktop": "page", "mobile": "none" },
+      "icon": "activity",
+      "desktop": { "route": "/motion-library", "nav": true },
+      "mobile": { "route": null, "nav": false },
+      "_note": "2026-12-19：**「动作库管理」独立成页**（/motion-library）—— 动作库在 **mirage 侧**（能力提供方持有状态，客户端只调接口）⇒ ⇒ 桌面端这一格**只调接口**：列出／导入／删除／改名／预览五件事都由 mirage 那一侧执行。**移动端本刀不动**（mirage 的桌面宿主走 rlib 直用 Rust API，移动端那条 C ABI／JNI 路还没接这一族）⇒ ⇒ 两端 form 不一致是端侧专属 ⇒ ⇒ C2 不判（有一端是 none ⇒ 端侧专属 ⇒ 不判）。"
+    },
+    {
       "id": "mcp",
       "group": "capability",
       "labelKey": "surface.mcp",
@@ -480,6 +491,7 @@
             "providers",
             "models",
             "model-defaults",
+            "motion-library",
             "mcp",
             "skills",
             "memory",

@@ -1,3 +1,52 @@
+**Updated**: 2026-12-19 (㱤 **「动作库管理页（桌面端）—— 而这一刀真正的收获:**「**『客户端只调接口』不是一句承诺，是十枚判据 —— 真实形状、库根不许客户端挑、三族不许揉成一句、预览之前要重开一次库**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-19 | authority=measured | scope=desktop | source=用户逐字「mirage 提供动作库管理接口 shadow 提供动作库管理页面对接」＋事项「Mirage 实时数字人」＋用户逐字「实际 API 形状与先前给的契约有出入，按真实形状实现」 | 改动=**shadow-desktop**〔**新** `src-tauri/src/mirage_motion_library_core.rs`（**核心那一层，零 Tauri 依赖**：错误四族 ＋ DTO ＋ mirage 实例宿主 ＋ 六个 mirage 调用 ＋ 暂存 ＋ 4 条单测）｜**新** `src-tauri/src/mirage_motion_library.rs`（Tauri 薄壳：**五条**命令）｜改 `src-tauri/src/mirage_avatar_core.rs`（`Avatar::play_motion_id`：**播之前 `motion_library_open(None)` 重开一次库**；两个用不到的 `use` 撤回）｜改 `src-tauri/src/mirage_avatar.rs`（薄壳命令 `mirage_avatar_play_motion_id`）｜改 `src-tauri/src/lib.rs`（`mod mirage_motion_library_core;` ＋ 注册**五条**）｜**新** `src/lib/motionLibrary.ts`（前端接缝 ＋ 失败分型 ＋ 读文件字节 ＋ 内置七条常量）｜改 `src/lib/mirageAvatar.ts`（`playAvatarMotionById`）｜**新** `src/pages/MotionLibraryPage.tsx`（独立页：列出／导入／删除确认／改名／预览 ＋ 空态／加载／错误／文件不在位标记）｜改 `src/App.tsx`（路由 `/motion-library`）｜改 `src/pages/SettingsPage.tsx`（设置页「数字人」分区 ＋ 入口）｜改 `src/i18n/zh-CN.json` ＋ `en-US.json`（motionLibrary **37 键** ＋ surface.motionLibrary ＋ settings.digitalHuman）｜**新** `src/pages/__tests__/MotionLibraryPage.test.tsx`（10 条）｜**新** `src/lib/__tests__/motionLibrary.test.ts`（9 条）｜改 `src/navigation/nav.g.ts`（生成物）〕｜**父仓**〔改 `agent-surface.json`（登记 motion-library 能力 ＋ 侧栏一格）｜改 `shadow-mobile/lib/l10n/app_zh.arb` ＋ `app_en.arb`（surfaceMotionLibrary）｜生成物 `shadow-mobile/lib/navigation/nav.g.dart` ＋ 移动端 l10n 三份｜改 `scripts/check-mirage-desktop.mjs`（❿ 族**改钉真实契约**：141 → **154** 条；自检 61 → **67** 条；6 枚新变异演练；FILES 加 `motionRustCore`）｜**新** `docs/superpowers/architecture/2026-12-19-motion-library-page-delivery.md`（交付文档） —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（❿ 族**只加**判据）｜未碰 neuron｜未碰脑仓｜未碰移动端**代码**（只补两条 ARB 文案 ＋ 生成物）｜未碰主检出的在飞面｜**未合 master、未推远端** | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **按订正后的真实契约重写**（不是按先前那份没写死的契约）—— 那一族接口**长在 `mirage_embed::Mirage` 实例上**（**不是**独立的 `MotionLibrary` 类型）⇒ ⇒ 调用面＝`motion_library_open／root／list／register／delete／rename`；字段＝`display_name／origin／file_name／path／size_bytes／duration_ms／fps／bone_count／key_count／tags／installed`；错误＝`MotionStoreError` 的**三个变体**。
+　❷ **核心层与薄壳分家** —— **新** `src-tauri/src/mirage_motion_library_core.rs`（**零 Tauri 依赖** ⇒ ⇒ 探针能直接 include **这一份**）＋ `mirage_motion_library.rs` 只做「收命令／扔阻塞线程池／回结果」⇒ ⇒ 与数字人那一族（core ⇄ shell）**同一口径**。
+　❸ **错误四族分型透出** —— mirage 三族（`NotInstalled／OutOfScope／Failed`）**照原样分型** ＋ 客户端自己那一族（`Unavailable`）⇒ ⇒ 「本来就没有」**安静跳过**（不弹红条，只留一句轻回执）／「越界」**当安全事件**（界面说「那个路径不在动作库里」）／「真失败」**原因原文透出**⇒ ⇒ **不许合成一句「导入失败」**。
+　❹ **DTO 与 mirage 侧 `MotionEntry` 逐字段对齐** ⇒ ⇒ 界面拿的是**后端那一格**，不自己猜；`installed === false` ⇒ ⇒ 「文件不在位」**标出来** ＋ **预览按钮禁用**（预览它必然失败 ⇒ 不许让它看着像一条好动作）。
+　❺ **库根由 mirage 决定（客户端不许挑路径）** —— 桌面端只调 `motion_library_open(None)`；原先那条**带路径**的 `motion_library_open` 命令**被撤掉**⇒ ⇒ 界面**没有「换一个库」这一格**（家族口径：客户端只调接口，不自己管目录）。
+　❻ **导入姿势** —— webview 拿不到文件真实路径 ⇒ ⇒ 客户端只把字节**原样**暂存成临时文件，把**那个路径**交给 mirage 的 register（**拷进库根、源文件不动**）⇒ ⇒ **不解魔数／不解轨／不算摘要／不看扩展名**。
+　❼ **预览之前要重开一次库** —— 库是**磁盘上的账**；数字人那个 mirage 实例起来时读的那份索引**已经过时** ⇒ ⇒ 不重开 ⇒ ⇒ 「刚导入的那条」永远播不了 ⇒ ⇒ 播之前 `motion_library_open(None)` 重读一遍（**只调 mirage 那一族接口**）。
+　❽ **两处「静默缺失」报出来** —— 内置库读不出来（`builtinError`）／索引读不出来（`loadError`）⇒ ⇒ mirage 只把原因存着、不报 ⇒ ⇒ 不报出来 ⇒ ⇒ 界面看着像「库里只有用户那几条」⇒ ⇒ **静默缺失长得像成功** ⇒ ⇒ 这一格必须报。
+　❾ **内置那七条的 id 与顺序钉住** —— `gaze_sway／weight_shift／nod／talk_emphasis／greet_wave／look_around／turn_around`（与 mirage 侧内置动作库**逐条一致**）⇒ ⇒ 判据钉住，不许改。
+　❿ **判据跟着长** —— `check-mirage-desktop.mjs` 从 **141 条到 154 条**、自检从 **61 条到 67 条**（6 枚新变异演练）⇒ ⇒ 新增十枚判据：真实形状／不许自己建库／库根不许客户端挑／三族不许揉成一句／核心层零 Tauri／DTO 字段对齐／界面按分型处置／预览前要重开库／没有「换一个库」／内置七条顺序。
+
+② **⚠ 真撞** ——
+　❶ **前一版是按「没写死的契约」写的 ⇒ ⇒ 真实形状一落地就得重写** —— 旧版给 open／list／register／delete／rename 都做了「两种形状都收」的适配 trait（`MotionLibrary::open` vs `Result<…>`、`&self` vs `&mut self`、String vs 枚举）⇒ ⇒ 真实形状一落地（接口在实例上、错误三族、字段名换过）⇒ ⇒ 那些适配**全是废纸**，还把**闸的判据钉在假形状上** ⇒ ⇒ 本刀**按真实契约重写**，闸的判据一并改钉。
+　❷ **「谁持有那份账」差点被做错** —— 动作库管理**是文件与账的事**（列／导入／删／改名）⇒ ⇒ 若把它挂在**数字人那个 mirage 实例**上 ⇒ ⇒ 数字人起不来（模型没找到／GPU 不行）时动作库那一页**整页死掉** ⇒ ⇒ 治法＝**另起一个 mirage 实例**（`Mirage::new` 占位渲染器 ⇒ ⇒ **零 GPU 代价**）专管库 ⇒ ⇒ 预览仍走数字人那个真渲染器 ⇒ ⇒ 两份实例**同一个默认根** ⇒ ⇒ 靠「播之前重开一次库」对齐。
+　❸ **索引是快照，不重开就是「刚导入的那条永远播不了」** —— mirage 实例起来时读一次索引 ⇒ ⇒ 管理页导入的那条**不在**数字人那份索引里 ⇒ ⇒ `play_motion_id` 找不到它 ⇒ ⇒ 「预览」那一格会失败得像坏了 ⇒ ⇒ 治法＝播之前 `motion_library_open(None)` 重读一遍。
+　❹ **闸的判据钉在假形状上 ⇒ ⇒ 闸是绿的、代码是错的** —— 旧判据查 `MotionLibrary::open`／`.list()` ⇒ ⇒ 改完代码闸照样绿（**判据本身写错了**）⇒ ⇒ 治法＝判据改钉**真实调用面**（`motion_library_open(` 等）＋ 加一枚变异演练（把那几行换掉 ⇒ ⇒ 闸必须红）。
+　❺ **i18n 补键那次「正则打错地方」** —— 补键脚本用「第一处 `"failed": …`」定位 ⇒ ⇒ 打在**语音识别**那一节的 failed 上（不是 motionLibrary 那一节）⇒ ⇒ 那一节的文案被替换掉 ⇒ ⇒ 治法＝**从 HEAD 重建**（HEAD 的 JSON 与 `JSON.stringify(…, null, 2)` **逐字相同** ⇒ ⇒ 可无损重建）＋ 按**块**定位重打 ⇒ ⇒ 改完 `git diff` 只剩预期的 50 行。
+　❻ **`motion_library_open` 那条命令被撤掉了** —— 原先有「带路径打开库」⇒ ⇒ 那等于**让客户端挑库根** ⇒ ⇒ 库根归 mirage 决定 ⇒ ⇒ 撤掉 ⇒ ⇒ 闸加一条判据钉「不许暴露这一格」。
+　❼ **整仓 `cargo check` 在本机取不到读数** —— `llama-cpp-sys` 的 CMake/MSBuild 试编译炸了（MSB6003，长路径下通配展开失效）⇒ ⇒ 与本刀零交集 ⇒ ⇒ 治法＝**两个隔离 crate**（见 ③❸），**不动**桌面端的 Cargo.toml（path 依赖仍指 mirage **主检出**）。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级 ✔** ⇒ ⇒ `node scripts/check-mirage-desktop.mjs` ⇒ ⇒ **154 条判据 0 条不成立**（141 → 154）｜`--self-test` ⇒ ⇒ **67/67**（61 → 67）。
+　❷ **自动化测试级 ✔** ⇒ ⇒ 新增 **19 条**（接线层 9 ＋ 页面 10）⇒ ⇒ **19/19 绿**｜覆盖：清单形状／命令名／字节原样递过去／**三族分型不揉成一句**／web 构建说真话／内置七条 id 与顺序｜页面：分区 ＋ 显示名 ＋ 库根／导入成功回执／导入失败透后端原话／删除要确认／改名只动显示名／**没装＝安静跳过**（无红条）／**越界＝安全事件**（界面那句在）／**文件不在位标出来且不许预览**／读不到 ≠ 空库／**内置读不出来要报出来**。
+　❸ **承载级（形状校验）✔ —— 这一版对着**真 mirage**编、跑** —— 独立 crate ①：**真 mirage-core ＋ 真 mirage-embed**（不开 vrm ⇒ 零 Bevy）＋ 桌面端核心层**逐字节副本**（sha256 一致 `E710A2D8…ADF`）⇒ ⇒ **编过**（25.66 s）＋ 核心层自带单测 **4/4 绿** ＋ **运行时契约探针 11 项全绿**（库根由 mirage 决定／内置七条 id 与顺序逐条对齐／导入成功且**源文件仍在原处**／改名只动显示名／删除后回到七条／内置不许删＝failed／没装＝not_installed／坏文件＝failed 且原话带「魔数不对（读到 "not "，要的是 "MGMO"）」／DTO 字段名对齐／错误 kind 词形）｜独立 crate ②：**再加真 tauri 2.11.2**（default-features=false）＋ 薄壳**逐字节副本**（sha256 一致）⇒ ⇒ **编过**（1m53s，EXIT=0）｜⚠️ **这一级验的是「桌面端这一份代码对着真 mirage 成立」** ⇒ ⇒ **不**等于整仓编过（见 ③❺）。
+　❹ **类型级 ✔** ⇒ ⇒ `pnpm exec tsc -b` ⇒ ⇒ **EXIT=0**。
+　❺ **闸批读数** ⇒ ⇒ 能力清单闸 **EXIT=0**（阻断 0；提示 2 ＝ 与改前同数）｜l10n 生成同步闸 **EXIT=0**｜i18n 键位完整性闸 **EXIT=0**（1395/1395）｜撞号闸 **EXIT=0**｜可读性闸 **EXIT=0**（三面 6/6）｜测试断言纪律闸 **EXIT=0**（R1–R5）｜全局替换泄漏闸 **EXIT=0**｜测试环境竞争闸 **EXIT=0**｜替换字符闸 **EXIT=1 ＝ 3 处存量债**（`AGENTS.md` 两处 ＋ `lan_shared/client.rs` 一处，**与基线同处同哈希** ⇒ ⇒ **本条零命中**）｜闸纪律闸见 ⑥❸。
+　❻ **真编译级（整仓）—— 未取到** —— 两个原因：① mirage **主检出**还没有 `motion_library_*`（那一刀还在工作树里 ⇒ ⇒ 桌面端 path 依赖指向主检出 ⇒ ⇒ 整仓必然编不过，**这不是写错了，是等对家**）；② 本机 `llama-cpp-sys` 的 CMake 试编译炸了。
+　❼ **真机级 —— 未测到**（没出包、没装机）｜**真 CI 级 —— 未跑**（未推远端）｜装好的整包 —— 未复跑（本刀零依赖变更 ⇒ ⇒ 那一格不适用）。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **整仓真编译要等 mirage 侧那一刀落进主检出**（`C:\Projects\iBLOC\mirage`）⇒ ⇒ 桌面端的 path 依赖**不用改** ⇒ ⇒ 只需在那棵构建树上跑一次 `cargo check`。
+　❷ **预览的「真播放」那一格没量** —— 探针证的是「库那一族接口的行为」，**没证**「数字人真的把用户动作播出来」⇒ ⇒ 那要真渲染器 ＋ 真机 ⇒ ⇒ 真机级仍空。
+　❸ **移动端那一族没接** —— 移动端走 C ABI／JNI ⇒ ⇒ 桌面端这一页在移动端**没有对应**（能力清单里 form 写 none ＋ 理由）⇒ ⇒ 移动端只补了两条 ARB 文案 ＋ 生成物。
+　❹ **「拖文件进窗口」那种导入姿势没有** —— 仓内刻意没接 dialog/fs 插件 ⇒ ⇒ 导入走 `<input type="file">` ＋ 字节搬运。
+　❺ **客户端暂存那一份落在系统临时目录** ⇒ ⇒ 成功与失败都清 ⇒ ⇒ **若 mirage 侧把 register 改成「原地登记」（不复制），`drop_staged` 那一行要删**（交付文档已记）。
+　❻ **`MotionStore::open` 会建目录** ⇒ ⇒ 桌面端每次动手前重开一次库 ⇒ ⇒ 本机第一次用会在 `%LOCALAPPDATA%\mirage\motions` 落一个目录（**mirage 那一族的事**，客户端没拼路径）。
+　❼ **真 CI 未跑**（未推远端）｜**真机级未测到**（未出包）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3C64（㱤）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数，2026-12-19 22:0x）⇒ ⇒ 桌面端**提交树面**水位＝**U+3C55** ⇒ ⇒ 候选窗＝水位之上的 **8 枚** ⇒ ⇒ 逐枚双查 ⇒ ⇒ **8 枚全被占**（在飞的两棵工作树占了其中五枚；另三枚在父仓账本里出现过）⇒ ⇒ **窗口不够 ⇒ ⇒ 往上再取 8 枚** ⇒ ⇒ 其中**三枚双零** ⇒ ⇒ 取**最高**的一枚双零 ＝ **本条占的那枚**｜⚠️ 同一遍的负控＝水位那一枚 ⇒ ⇒ 字形命中 21 ／ 码位串命中 38 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 取号纪律：候选窗口内**逐枚双查**，取**最高**的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** ——
+　❶ **取号闸** —— `node scripts/check-ledger-codepoint-take.mjs --verify U+3C64`（**落笔后**那一遍）⇒ ⇒ 已被本条占用（字形 4 ／ 码位串 2 ＝ **自己占自己**）｜**落笔前**那一遍 ＝ 字形 0 ／ 串 0 ⇒ ⇒ CLEAN｜负控 ＝ 水位那一枚 U+3CC8 ⇒ ⇒ 字形 21 ／ 串 38 ✔（扫描器**不是恒零的假读数**）｜⚠️ **本条重写时码位不变**（改的是正文，不是编号）⇒ ⇒ 那一组读数不变。
+　❷ **闸批读数（合线后 ＝ 工作树／索引／提交树三面）** —— 撞号闸 **EXIT=0**｜可读性闸 **EXIT=0**｜替换字符闸 **EXIT=1 ＝ 3 处存量债**（`AGENTS.md` 两处 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs` 一处，**与基线同处同哈希** ⇒ ⇒ **本条零命中**）｜闸纪律闸见 ❸。
+　❸ **闸纪律闸** —— （落笔后复跑读数待补）
 **Updated**: 2026-12-19 (㱕 **「发消息／说话 ⇒ ⇒ 形象转一圈 —— 而这一刀真正的收获:**「**『动作在能力提供方，事件在客户端』—— 两头都要有尺**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=desktop | source=用户逐字「数字形象新增内置动作『原地转身一圈』，用户发消息或说话时触发一次，不循环播放；冷却、防抖、同动作去重由 mirage 持有，客户端只上报事件」＋事项「shadow 客户端安装包」 | 改动=**shadow-desktop**〔改 `src-tauri/src/mirage_avatar_core.rs`（`Avatar::user_event(kind)` ＋ 回执 `AvatarUserEventOutcome{triggered,reason,motionId}`；不认识的事件名明确失败）｜改 `src-tauri/src/mirage_avatar.rs`（薄壳命令 `mirage_avatar_user_event`；**同文件再去掉 `AvatarUserEventOutcome` 的重复导入**）｜改 `src-tauri/src/lib.rs`（注册该命令）｜改 `src/lib/mirageAvatar.ts`（`notifyAvatarUserEvent(kind)` ＋ 回执类型 ＋ 原因码表）｜改 `src/pages/ConversationPage.tsx`（**聊天发送成功**那一处报 `message`）｜改 `src/lib/voiceTranscribe.ts`（**语音识别出文本**那一处报 `speech`；共用接缝 ⇒ ⇒ 一处盖两个界面）｜改 `scripts/check-mirage-desktop.mjs`（新符号进 grep 清单 ＋ 6 条新判据 ＋ 6 枚变异演练）〕｜**mirage**（另一仓那一刀，本条只消费它：`turn_around`「原地转身」已合 master 并推远端 `cf093fd`；既有六条内置动作的 id／权重／骨签名一字未动）—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（只**加**判据）｜未碰移动端｜未碰 neuron｜未碰主检出的在飞面（44 项一件未动）｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none

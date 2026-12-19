@@ -7,7 +7,9 @@ import {
   Trash2, Plus, Brain, ChevronDown,
   AlertCircle, Boxes, Search, ScanLine, Link2, Unlink, Wand2,
   Sparkles, Settings, Play, Camera, PlugZap, Bluetooth, Pipette,
+  AudioWaveform,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { safeInvoke, safeInvokeOrThrow } from '../lib/tauriSafe';
 import { isTauri } from '../lib/platform';
 import { useThemeStore } from '../stores/themeStore';
@@ -59,11 +61,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Input } from '../components/ui/input';
 import { cn } from '../lib/utils';
 
-type SettingsSection = 'service' | 'video' | 'ui' | 'shortcuts' | 'data' | 'system' | 'subsystem' | 'integrations';
+type SettingsSection = 'service' | 'video' | 'ui' | 'shortcuts' | 'data' | 'system' | 'subsystem' | 'integrations' | 'digitalHuman';
 type AgentSection = 'internal' | 'custom' | 'wasm' | 'external';
 
 const SECTIONS: { id: SettingsSection; icon: typeof Server; labelKey: string }[] = [
   { id: 'service', icon: Server, labelKey: 'settings.section.service' },
+  // ⚠️ **数字人那一节**（2026-12-19）—— 动作库管理页的入口在这里
+  //    ⇒ ⇒ 「独立成页 ＋ 导航可达」（与「模型那三页」同一口径）。
+  { id: 'digitalHuman', icon: AudioWaveform, labelKey: 'settings.section.digitalHuman' },
   { id: 'video', icon: Camera, labelKey: 'settings.section.video' },
   { id: 'shortcuts', icon: Keyboard, labelKey: 'settings.section.shortcuts' },
   { id: 'subsystem', icon: Server, labelKey: 'settings.section.subsystem' },
@@ -98,6 +103,7 @@ export function SettingsPage({
       <main className="flex-1 overflow-y-auto pr-2">
         <SettingsHeader />
         {activeSection === 'service' && <ServiceAndAgentsSection />}
+        {activeSection === 'digitalHuman' && <DigitalHumanSection />}
         {activeSection === 'video' && <VideoSourcesCard />}
         {activeSection === 'shortcuts' && <ShortcutsSection />}
         {activeSection === 'subsystem' && <SubsystemPanel />}
@@ -123,6 +129,41 @@ function SettingsHeader() {
     <div className="mb-6">
       <h1 className="text-2xl font-semibold text-foreground">{t('settings.title')}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t('settings.subtitle')}</p>
+    </div>
+  );
+}
+
+/**
+ * **数字人那一节** —— 形象 ＋ 它的动作库。
+ *
+ * ⚠️ **动作库在 mirage 侧** ⇒ ⇒ 这一节只是**入口**（去那一页）
+ *    ⇒ ⇒ 清单／导入／删除／改名／预览**全由 mirage 说了算**
+ *    ⇒ ⇒ 这一节**不复制**任何一份动作表（复制＝第二个真相来源）。
+ */
+function DigitalHumanSection() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <div className="space-y-4">
+      <SettingsCard
+        title={t('settings.digitalHuman.title')}
+        description={t('settings.digitalHuman.description')}
+        icon={<AudioWaveform className="h-5 w-5" />}
+        testId="settings-card-digital-human"
+      >
+        <SettingRow
+          label={t('settings.digitalHuman.motionLibrary')}
+          description={t('settings.digitalHuman.motionLibraryDescription')}
+        >
+          <Button
+            data-testid="settings-open-motion-library"
+            onClick={() => navigate('/motion-library')}
+            icon={<ChevronRight className="h-4 w-4" />}
+          >
+            {t('settings.digitalHuman.openMotionLibrary')}
+          </Button>
+        </SettingRow>
+      </SettingsCard>
     </div>
   );
 }

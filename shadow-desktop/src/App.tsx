@@ -33,6 +33,9 @@ import { IdentityPage } from './pages/IdentityPage';
 //    「默认模型」＝行为配置（每种能力默认用哪个）；
 //    「供应商接入」＝另开一页（/providers），不再混在模型页里。
 import { LocalModelsPage } from './pages/LocalModelsPage';
+// ⚠️ **动作库管理**（2026-12-19）—— 独立成页（与「模型那三页」同一口径）：
+//    列出／导入／删除／改名／预览；**库在 mirage 侧**，这一页只调接口。
+import { MotionLibraryPage } from './pages/MotionLibraryPage';
 import { DefaultModelsPage } from './pages/DefaultModelsPage';
 import { SetupPage } from './pages/SetupPage';
 import { DiscoveryPage } from './pages/DiscoveryPage';
@@ -164,6 +167,9 @@ function App() {
           <Route path="models" element={<LocalModelsPage />} />
           {/* ⚠️ **默认模型**（行为配置）—— 每种能力默认用哪个、绑给哪个叶区。 */}
           <Route path="models/defaults" element={<DefaultModelsPage />} />
+          {/* ⚠️ **动作库管理**（2026-12-19）—— 动作库在 mirage 侧 ⇒ ⇒
+              这一页**只调接口**（不自己管目录、不自己解 .mirage-motion）。 */}
+          <Route path="motion-library" element={<MotionLibraryPage />} />
           {/* ⚠️ **旧入口保留为重定向** —— 旧深链、书签、ASR 快捷出口都还进
               得来 ⇒ ⇒ 落在「本地模型」那一页（旧「模型下载」页已归位）。 */}
           <Route path="models/download" element={<Navigate to="/models" replace />} />

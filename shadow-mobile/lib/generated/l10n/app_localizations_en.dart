@@ -1984,6 +1984,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get surfaceModelSettings => 'Model settings';
 
   @override
+  String get surfaceMotionLibrary => 'Motion library';
+
+  @override
   String get surfaceProviders => 'Providers';
 
   @override
