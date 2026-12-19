@@ -243,6 +243,39 @@ export function fetchAvatarNaturalState(): Promise<AvatarCall<AvatarNaturalState
 }
 
 /**
+ * 一次**用户事件**的回执 —— 与 Rust 侧 AvatarUserEventOutcome 一一对应。
+ *
+ * ⚠️ **原因码**（没转的时候说清是**哪一种**）：
+ * 1 ＝ 防抖／2 ＝ 冷却／3 ＝ 同动作去重／4 ＝ 动作库里没有。
+ */
+export interface AvatarUserEventOutcome {
+  triggered: boolean;
+  reason: number | null;
+  motionId: string | null;
+}
+
+/** 原因码 → 字面量（界面／日志要说清「为什么没转」）。 */
+export const AVATAR_USER_EVENT_REASONS: Record<number, string> = {
+  1: 'debounce',
+  2: 'cooldown',
+  3: 'busy',
+  4: 'unavailable',
+};
+
+/**
+ * **上报一个用户事件**（发消息／说话）—— 由 mirage 侧判要不要转一圈。
+ *
+ * ⚠️ **客户端只报事件，不传动作 id** —— 「转哪一条」「什么时候转」
+ * ⇒ ⇒ 全在 mirage 侧判定（家族纪律：能力提供方实现接口并持有状态）。
+ * ⇒ ⇒ 桌面端连「转圈」这个动作 id 都不该知道。
+ */
+export function notifyAvatarUserEvent(
+  kind: 'message' | 'speech',
+): Promise<AvatarCall<AvatarUserEventOutcome>> {
+  return callAvatar<AvatarUserEventOutcome>('mirage_avatar_user_event', { kind });
+}
+
+/**
  * 帧 → canvas —— **真的把它画出来**（不是「拿到帧就算数」）。
  *
  * ⚠️ **alpha 留着** —— 桌宠是**透明背景**的 ⇒ ⇒ 画布的底色要透出来

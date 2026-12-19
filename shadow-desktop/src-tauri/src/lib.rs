@@ -569,6 +569,9 @@ pub fn run() {
             mirage_avatar::mirage_avatar_natural_enabled,
             mirage_avatar::mirage_avatar_natural_speaking,
             mirage_avatar::mirage_avatar_natural_state,
+            // ── 用户事件（2026-12-19）—— 发消息／说话 ⇒ ⇒ 形象转一圈 ──
+            // ⚠️ **客户端只报事件**（不传动作 id）⇒ ⇒ 判定与冷却全在 mirage 侧。
+            mirage_avatar::mirage_avatar_user_event,
             // ── 局域网大脑共享（第 1 刀）───────────────────────────────
             lan_shared_pair_begin,
             lan_shared_pair_claims,

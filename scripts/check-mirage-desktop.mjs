@@ -71,6 +71,21 @@ const NATURAL_FNS = [
   'fetchAvatarNaturalState',
 ];
 
+/**
+ * 用户事件那一组（2026-12-19 那一刀）—— **客户端只报事件**（不传动作 id）。
+ *
+ * ⚠️ 这一组不许省 —— 2026-12-19 那一刀就是「代码写了、闸没钉」⇒ ⇒
+ * ⇒ 闸当没接 ⇒ ⇒ 失败长得像成功。
+ */
+const USER_EVENT_COMMANDS = [
+  'mirage_avatar_user_event',
+];
+
+/** 前端那一个入口（界面报事件用）。 */
+const USER_EVENT_FNS = [
+  'notifyAvatarUserEvent',
+];
+
 /** 取「含有某个标记的那一行」。 */
 function lineWith(src, needle) {
   const hit = src.split('\n').find((l) => l.includes(needle));
@@ -109,6 +124,9 @@ export function judgeWiring(sources) {
   const widgetTs = sources.widgetTs || '';
   const layoutTs = sources.layoutTs || '';
   const hookTs = sources.hookTs || '';
+  // ⚠️ **用户事件那两处**（发消息／说话）—— 接线在不在就钉这两处。
+  const convoTs = sources.convoTs || '';
+  const transcribeTs = sources.transcribeTs || '';
 
   // ⚠️ **实现形状在两层里** —— 命令层是薄壳，核心层才有实现 ⇒ ⇒ 两层合起来读。
   const rustAll = rust + '\n' + rustCore;
@@ -203,6 +221,49 @@ export function judgeWiring(sources) {
       'lib.rs 的 generate_handler! 里没有 ' + cmd + ' ⇒ ⇒ 前端调不到',
     );
   }
+
+  // ❺′ **用户事件那一格**（2026-12-19 那一刀）—— 客户端只报事件。
+  for (const cmd of USER_EVENT_COMMANDS) {
+    check(
+      '❺′ 命令 ' + cmd + ' 已注册',
+      libRs.includes(cmd),
+      'lib.rs 的 generate_handler! 里没有 ' + cmd + ' ⇒ ⇒ 前端调不到',
+    );
+  }
+  for (const fn of USER_EVENT_FNS) {
+    check(
+      '❺′ 前端有 ' + fn,
+      ts.includes(fn),
+      'src/lib/mirageAvatar.ts 里没有 ' + fn + ' ⇒ ⇒ 界面报不了事件',
+    );
+  }
+  check(
+    '❺′ 前端调得到 mirage_avatar_user_event',
+    ts.includes('mirage_avatar_user_event'),
+    'src/lib/mirageAvatar.ts 里没有 mirage_avatar_user_event ⇒ ⇒ 界面调不到',
+  );
+  check(
+    '❺′ 判定在**核心层**（客户端不许自己判「要不要转」）',
+    rustCore.includes('pub fn user_event'),
+    '核心层没有 user_event ⇒ ⇒ 判定跑到了客户端那一侧 ⇒ ⇒ 三端行为会漂',
+  );
+  check(
+    '❺′ 回执带 triggered／reason／motionId（失败要说得出为什么）',
+    rustCore.includes('pub triggered: bool') &&
+      rustCore.includes('pub reason: Option<u32>') &&
+      rustCore.includes('pub motion_id: Option<String>'),
+    '回执缺字段 ⇒ ⇒ 宿主没法说清「转了没有」「为什么没转」',
+  );
+  check(
+    '❺′ **发消息**那一处报了事件',
+    convoTs.indexOf("notifyAvatarUserEvent('message')") >= 0,
+    '聊天发送那一处没报 message 事件 ⇒ ⇒ 发消息不会转圈',
+  );
+  check(
+    '❺′ **说话**那一处报了事件',
+    transcribeTs.indexOf("notifyAvatarUserEvent('speech')") >= 0,
+    '语音识别出文本那一处没报 speech 事件 ⇒ ⇒ 说话不会转圈',
+  );
 
   // ❹ **前端那一侧** —— 命令名要对得上 ＋ 帧要真的画上去。
   for (const cmd of COMMANDS) {
@@ -515,16 +576,18 @@ function fixture() {
     rustCore:
       'use mirage_embed::Mirage;\nVrmShot::FullBody\nSHADOW_MIRAGE_VRM\ndir.join("models").join("anna.vrm")\n' +
       'set_natural_enabled(true)\nNATURAL_STEP_MS: u32 = 100\nset_motion_step(NATURAL_STEP_MS)\n' +
-      'mirage.natural_state()\nbuiltin_motion_library\ngreet_wave\n',
+      'mirage.natural_state()\nbuiltin_motion_library\ngreet_wave\n' +
+      'pub fn user_event\npub triggered: bool\npub reason: Option<u32>\npub motion_id: Option<String>\n',
     probe: '#[path = "../../src-tauri/src/mirage_avatar_core.rs"]\nmod core;\n',
     probeCargo:
       'mirage-core = { path = "../../../../../mirage/crates/mirage-core" }\n' +
       'mirage-embed = { path = "../../../../../mirage/crates/mirage-embed", features = ["vrm"] }\n' +
       'mirage-render = { path = "../../../../../mirage/crates/mirage-render", features = ["vrm"] }',
     libRs:
-      COMMANDS.concat(NATURAL_COMMANDS).map((c) => 'mirage_avatar::' + c + ',').join('\n') +
+      COMMANDS.concat(NATURAL_COMMANDS).concat(USER_EVENT_COMMANDS).map((c) => 'mirage_avatar::' + c + ',').join('\n') +
       '\npet_window::enter_pet_mode\npet_window::enter_app_mode\n"pet"\nCloseRequested\n',
-    ts: COMMANDS.concat(NATURAL_FNS).join(' ') + '\nputImageData\nArrayBuffer\nFRAME_HEADER_BYTES\n',
+    ts: COMMANDS.concat(NATURAL_COMMANDS).concat(USER_EVENT_COMMANDS).concat(NATURAL_FNS).concat(USER_EVENT_FNS).join(' ') +
+      '\nputImageData\nArrayBuffer\nFRAME_HEADER_BYTES\n',
     comp:
       'useAvatarFrames(canvasRef, ready)\nAvatarFace\nmirage-reason\n' +
       'mirage-natural-now\nmirage-natural-switches\nmirage-natural-counters\n',
@@ -575,6 +638,8 @@ function fixture() {
     widgetTs: 'data-testid="companion-canvas"\n',
     layoutTs: '<CompanionWidget />\n',
     hookTs: 'drawAvatarFrame(canvasRef.current, frame)\n',
+    convoTs: "notifyAvatarUserEvent('message')\n",
+    transcribeTs: "notifyAvatarUserEvent('speech')\n",
     capPet: JSON.stringify({
       windows: ['pet'],
       permissions: ['core:window:allow-start-dragging'],
@@ -610,9 +675,9 @@ function selfTest() {
     const v = with_({ en: JSON.stringify({ mirage: { title: 'x' } }) });
     return v.errors.some((e) => e.includes('文案'));
   });
-  add('前端不调命令 ⇒ ⇒ 八条红（5 条旧 ＋ 3 条自然动作）', () => {
+  add('前端不调命令 ⇒ ⇒ 九条红（5 条旧 ＋ 3 条自然动作 ＋ 1 条用户事件）', () => {
     const v = with_({ ts: 'putImageData\n' });
-    return v.errors.filter((e) => e.includes('前端调得到')).length === COMMANDS.length + NATURAL_FNS.length;
+    return v.errors.filter((e) => e.includes('前端调得到')).length === COMMANDS.length + NATURAL_FNS.length + USER_EVENT_COMMANDS.length;
   });
   add('画帧函数没被调用 ⇒ ⇒ 红', () => {
     const v = with_({ hookTs: good.hookTs.replace('drawAvatarFrame(', 'void 0; (') });
@@ -776,6 +841,31 @@ function selfTest() {
     return v.errors.some((e) => e.includes('拖动权限'));
   });
 
+  add('用户事件命令没注册 ⇒ ⇒ 红', () => {
+    const v = with_({ libRs: good.libRs.replace('mirage_avatar_user_event', '') });
+    return v.errors.some((e) => e.includes('mirage_avatar_user_event'));
+  });
+  add('前端没有 notifyAvatarUserEvent ⇒ ⇒ 红', () => {
+    const v = with_({ ts: good.ts.replace('notifyAvatarUserEvent', '') });
+    return v.errors.some((e) => e.includes('notifyAvatarUserEvent'));
+  });
+  add('判定跑到了客户端那一侧 ⇒ ⇒ 红', () => {
+    const v = with_({ rustCore: good.rustCore.replace('pub fn user_event', 'pub fn not_user_event') });
+    return v.errors.some((e) => e.includes('核心层'));
+  });
+  add('回执缺 reason ⇒ ⇒ 红', () => {
+    const v = with_({ rustCore: good.rustCore.replace('pub reason: Option<u32>', 'pub reason_x: Option<u32>') });
+    return v.errors.some((e) => e.includes('回执缺字段'));
+  });
+  add('发消息那一处没报事件 ⇒ ⇒ 红', () => {
+    const v = with_({ convoTs: '' });
+    return v.errors.some((e) => e.includes('发消息'));
+  });
+  add('说话那一处没报事件 ⇒ ⇒ 红', () => {
+    const v = with_({ transcribeTs: '' });
+    return v.errors.some((e) => e.includes('说话'));
+  });
+
   let failed = 0;
   for (const c of cases) {
     let ok = false;
@@ -818,6 +908,8 @@ const FILES = {
   widgetTs: 'shadow-desktop/src/components/pet/CompanionWidget.tsx',
   layoutTs: 'shadow-desktop/src/components/Layout.tsx',
   hookTs: 'shadow-desktop/src/lib/useAvatarFrames.ts',
+  convoTs: 'shadow-desktop/src/pages/ConversationPage.tsx',
+  transcribeTs: 'shadow-desktop/src/lib/voiceTranscribe.ts',
 };
 
 const missing = Object.values(FILES).filter((f) => !existsSync(join(ROOT, f)));

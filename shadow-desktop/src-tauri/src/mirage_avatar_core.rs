@@ -23,6 +23,7 @@ use std::time::Instant;
 use mirage_core::motion::MotionClip;
 use mirage_core::natural::{builtin as builtin_motion_library, NaturalStateReport};
 use mirage_core::pose::{BoneName, BoneRotation, PoseFrame};
+use mirage_core::user_event::UserEvent;
 use mirage_embed::Mirage;
 use mirage_render::{BevyRenderer, VrmShot};
 use serde::{Deserialize, Serialize};
@@ -134,6 +135,9 @@ pub enum AvatarError {
     Render(String),
     #[error("姿态不合法：{0}")]
     Pose(String),
+    /// **不认识的用户事件** —— 客户端报错了事件名（只认 message／speech）。
+    #[error("用户事件不合法：{0}")]
+    Event(String),
 }
 
 impl serde::Serialize for AvatarError {
@@ -143,6 +147,7 @@ impl serde::Serialize for AvatarError {
             Self::Unavailable(m) => ("AVATAR_UNAVAILABLE", m.as_str()),
             Self::Render(m) => ("AVATAR_RENDER_FAILED", m.as_str()),
             Self::Pose(m) => ("AVATAR_POSE_INVALID", m.as_str()),
+            Self::Event(m) => ("AVATAR_EVENT_INVALID", m.as_str()),
         };
         let mut s = ser.serialize_struct("AvatarError", 2)?;
         s.serialize_field("code", code)?;
@@ -220,6 +225,21 @@ pub struct AvatarNaturalState {
     pub cooldown_skipped: u32,
     /// 动作切换的**时间戳序列**（最近若干条）。
     pub switches: Vec<AvatarSwitch>,
+}
+
+/// 一次**用户事件**的回执 —— 界面照它说。
+///
+/// ⚠️ **回执带原因** —— 没转的时候会说清是**哪一种**原因
+/// ⇒ ⇒ 宿主不用自己猜「为什么没转」。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AvatarUserEventOutcome {
+    /// 转了没有。
+    pub triggered: bool,
+    /// 没转的话，是**哪一种**原因（原因码：1 防抖／2 冷却／3 同动作去重／4 动作库缺失）。
+    pub reason: Option<u32>,
+    /// 转了的话，是**哪一条**动作（`turn_around`）。
+    pub motion_id: Option<String>,
 }
 
 impl Avatar {
@@ -396,6 +416,42 @@ impl Avatar {
             rejected_no_candidate: st.counters.rejected_no_candidate,
             cooldown_skipped: st.counters.cooldown_skipped,
             switches: self.switches.iter().cloned().collect(),
+        })
+    }
+
+    /// **上报一个用户事件**（发消息／说话）—— 由 mirage 侧判要不要转一圈。
+    ///
+    /// ⚠️ **客户端只报事件，不传动作 id** —— 「转哪一条」「什么时候转」
+    /// ⇒ ⇒ 全在 mirage 侧判定（家族纪律：能力提供方实现接口并持有状态）。
+    /// ⇒ ⇒ 桌面端连「转圈」这个动作 id 都不该知道。
+    ///
+    /// ⚠️ **不认识的事件名 ⇒ ⇒ 明确失败** —— 不许静默忽略
+    /// ⇒ ⇒ 否则「上报了却什么都没发生」会长得像「转了」。
+    pub fn user_event(&mut self, kind: &str) -> Result<AvatarUserEventOutcome, AvatarError> {
+        let event = match kind {
+            "message" => UserEvent::MessageSent,
+            "speech" => UserEvent::SpeechRecognized,
+            other => {
+                return Err(AvatarError::Event(format!(
+                    "不认识的用户事件「{other}」（只认 message／speech）"
+                )))
+            }
+        };
+        let Some(mirage) = self.mirage.as_mut() else {
+            return Err(AvatarError::Unavailable(
+                self
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| "数字人还没起来".to_string()),
+            ));
+        };
+        let decision = mirage
+            .user_event(event)
+            .map_err(|e| AvatarError::Render(e.to_string()))?;
+        Ok(AvatarUserEventOutcome {
+            triggered: decision.triggered(),
+            reason: decision.reason().map(|r| r.code()),
+            motion_id: decision.motion_id().map(|id| id.to_string()),
         })
     }
 

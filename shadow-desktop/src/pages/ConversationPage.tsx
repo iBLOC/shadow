@@ -56,6 +56,7 @@ import {
 } from '../components/ui';
 import { ConversationCreateMenu } from '../components/chat/ConversationCreateMenu';
 import { VoiceButton } from '../components/ui/voice-button';
+import { notifyAvatarUserEvent } from '../lib/mirageAvatar';
 import { LongConversationBar } from '../components/chat/LongConversationBar';
 import { ConversationErrorBanner } from '../components/chat/ConversationErrorBanner';
 import { isAsrConfigGap, type AsrFailureKind } from '../lib/asrFailure';
@@ -823,6 +824,10 @@ export function ConversationPage() {
     };
 
     addMessage(convLocalId, userMessage);
+
+    // ⚠️ **用户消息真的发出去了** ⇒ ⇒ 上报一个「发消息」事件
+    // ⇒ ⇒ 形象转一圈（判定、防抖、冷却全在 mirage 侧 ⇒ ⇒ 客户端只报事件）。
+    void notifyAvatarUserEvent('message');
 
     try {
       const conversation = conversations.find(c => c.id === convLocalId);
