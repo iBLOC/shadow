@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -86,7 +87,10 @@ class AppearanceSectionBody extends ConsumerWidget {
               ],
               onChanged: (value) {
                 if (value == null) return;
-                ref.read(themeModeProvider.notifier).setThemeMode(value);
+                // 界面立刻变；落盘在后面跟着走（写失败由根部横幅说「没存上」）。
+                unawaited(
+                  ref.read(themeModeProvider.notifier).setThemeMode(value),
+                );
               },
             ),
           ),
@@ -201,7 +205,9 @@ class AppearanceSectionBody extends ConsumerWidget {
       case ThemeMode.dark:
         return l10n.settingsThemeModeDark;
       case ThemeMode.system:
-        return l10n.settingsFollowTheme;
+        // ⚠️ 是「跟随**系统**」不是「跟随主题」—— 后者是对话框底色那一档的
+        // 用语（没设覆盖色 ⇒ 跟着主题走），与明暗档不是一回事。
+        return l10n.settingsThemeModeSystem;
     }
   }
 

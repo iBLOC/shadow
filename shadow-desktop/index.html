@@ -6,11 +6,15 @@
       /* THEME-BOOT-START —— 首帧主题引导。
          ⚠️ 必须是**同步的经典脚本**、且在任何绘制之前跑完：模块脚本 / async /
          defer 都可能晚于第一次绘制 ⇒ ⇒ 暗色用户先看到一帧亮色页（白闪）。
-         ⚠️ 这里的键与默认值必须与 src/stores/themeStore.ts 逐字相同 ——
-         那边导出 THEME_STORAGE_KEY / DEFAULT_THEME，判据钉着这里的字面量。
+         ⚠️ 这里的键、默认值与「问系统」的那一串必须与 src/stores/themeStore.ts
+         逐字相同 —— 那边导出 THEME_STORAGE_KEY / DEFAULT_THEME / SYSTEM_DARK_QUERY，
+         判据钉着这里的字面量。
+         ⚠️ 「跟随系统」在这里也要按**同一条规矩**解析（那边的 resolveTheme）：
+         只有 light / dark 是固定档，其余一律问系统 ⇒ ⇒ 引导画的与随后商店
+         水合画的才是同一档。
          读不到 / 坏 JSON ⇒ 保持默认（与商店 persist 的兜底同一个口径）。 */
       (function () {
-        var theme = 'dark';
+        var theme = 'system';
         try {
           var raw = window.localStorage.getItem('theme-storage');
           var saved = raw ? JSON.parse(raw) : null;
@@ -20,7 +24,19 @@
         } catch (error) {
           /* 读不到 ⇒ 保持默认 */
         }
-        document.documentElement.classList.toggle('dark', theme === 'dark');
+        var dark = true;
+        if (theme === 'light') {
+          dark = false;
+        } else if (theme !== 'dark') {
+          /* 跟随系统 —— 问不到系统（没有 matchMedia / 抛错）⇒ 按深色算
+             （与商店那边的兜底同一个口径：不因为问不到就翻面）。 */
+          try {
+            dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          } catch (error) {
+            dark = true;
+          }
+        }
+        document.documentElement.classList.toggle('dark', dark);
       })();
       /* THEME-BOOT-END */
     </script>

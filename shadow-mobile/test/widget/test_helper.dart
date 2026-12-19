@@ -159,8 +159,9 @@ class MockServiceNotifier extends ServiceNotifier {
 class MockThemeNotifier extends ThemeModeNotifier {
   MockThemeNotifier() : super();
 
+  /// 只改内存、**不落盘** —— 判据里的替身不许真去碰配置文件。
   @override
-  void setThemeMode(ThemeMode mode) {
+  Future<void> setThemeMode(ThemeMode mode) async {
     state = mode;
   }
 

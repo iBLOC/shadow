@@ -861,8 +861,12 @@ export const desktopClientTools = new ClientToolRegistry()
     // **参数声明（给模型看的那一份）** —— 没有它，模型不知道这个工具
     // 要一个 `color` 还是 `dark` ⇒ 只能瞎猜。
     //
-    // 两个参数都**不是必填**：`color` 和 `dark` 给哪个都算一次合法调用，
-    // 两个都不给时工具**明确失败**（不默默什么也不做）。
+    // 三个参数都**不是必填**：`color` / `system` / `dark` 给哪个都算一次合法调用，
+    // 一个都不给时工具**明确失败**（不默默什么也不做）。
+    //
+    // ⚠️ **`system`（跟随系统）不能省** —— 明暗档有三档之后，用户说「跟随系统」
+    // 而工具只认 `dark: true/false` ⇒ 模型只能把它翻成**某一档** ⇒ 界面看着
+    // 像成功了，其实把用户钉死在一档上（系统翻面它不跟）⇒ 那是失败长得像成功。
     parameters: {
       type: 'object',
       properties: {
@@ -876,6 +880,11 @@ export const desktopClientTools = new ClientToolRegistry()
           description:
             'true = switch to dark mode, false = switch to light mode. Use this when the user only asks for light/dark.',
         },
+        system: {
+          type: 'boolean',
+          description:
+            'true = follow the system light/dark setting. Use this when the user asks to follow the system.',
+        },
       },
     },
     execute: async (args) => {
@@ -885,6 +894,13 @@ export const desktopClientTools = new ClientToolRegistry()
         return { applied: 'accent', color };
       }
 
+      // 「跟随系统」排在 `dark` **前面** —— 用户要的是「跟着系统走」，
+      // 不是某一档 ⇒ 两个都给时以它为准。
+      if (args.system === true) {
+        useThemeStore.getState().setTheme('system');
+        return { applied: 'mode', system: true };
+      }
+
       const dark = args.dark;
       if (typeof dark === 'boolean') {
         useThemeStore.getState().setTheme(dark ? 'dark' : 'light');
@@ -892,7 +908,9 @@ export const desktopClientTools = new ClientToolRegistry()
       }
 
       // 参数认不出来 ⇒ 明确失败，别默默什么也不做。
-      throw new Error('set_theme expects "color" (#RRGGBB) or "dark" (boolean)');
+      throw new Error(
+        'set_theme expects "color" (#RRGGBB), "dark" (boolean) or "system" (boolean)',
+      );
     },
   })
   .register({

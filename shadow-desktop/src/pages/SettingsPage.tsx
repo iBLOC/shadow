@@ -1448,6 +1448,15 @@ function UISection() {
             >
               {t('settings.dark')}
             </Button>
+            {/* 跟随系统 —— 默认档：系统翻面，界面跟着翻（解析在 themeStore）。 */}
+            <Button
+              variant={theme === 'system' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setTheme('system')}
+              icon={<Monitor size={14} />}
+            >
+              {t('settings.followSystem')}
+            </Button>
           </div>
         </SettingRow>
 

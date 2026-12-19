@@ -73,6 +73,12 @@ class AppConfigService {
   double? _glassIntensity;
   int? _surfaceOverrideValue;
 
+  // 明暗档 —— 用户在设置里选的：'light' / 'dark'；**null ＝ 跟随系统（默认）**。
+  //
+  // ⚠️ 为什么必须落盘：只活在内存里 ⇒ ⇒ Activity 重建 / 重启就归零
+  // ⇒ ⇒ 用户明明选了「深色」，每次打开都回到「跟随系统」（配了等于没配）。
+  String? _themeMode;
+
   // 聊天页背景图（落盘路径）。只存路径不存字节 —— 图跟着设备走。
   String? _chatBackgroundPath;
 
@@ -213,6 +219,12 @@ class AppConfigService {
   /// 对话框 / 面板背景覆盖（ARGB int）— null 表示跟随主题。
   int? get surfaceOverrideValue => _surfaceOverrideValue;
 
+  /// 明暗档 — 'light' / 'dark'；null ＝ 跟随系统（**默认档**）。
+  ///
+  /// ⚠️ 只可能是这三个值之一：盘上出现别的字符串 ⇒ 读的时候**当作没选过**
+  /// （回到默认「跟随系统」，不把坏值带进界面）。
+  String? get themeMode => _themeMode;
+
   /// 聊天页背景图（落盘路径）— null 表示用默认渐变底。
   String? get chatBackgroundPath => _chatBackgroundPath;
 
@@ -270,6 +282,9 @@ class AppConfigService {
         if (_glassIntensity != null) 'glassIntensity': _glassIntensity,
         if (_surfaceOverrideValue != null)
           'surfaceOverride': _surfaceOverrideValue,
+        // ⚠️ 明暗档：**默认是「跟随系统」⇒ 只在用户明选了固定档时落盘**
+        //    （同一套「只写非默认」的规矩，配置文件里不留默认壳）。
+        if (_themeMode != null) 'themeMode': _themeMode,
         if (_chatBackgroundPath != null)
           'chatBackgroundPath': _chatBackgroundPath,
         if (_chatBackgroundVideoPath != null)
@@ -458,6 +473,9 @@ class AppConfigService {
     _accentColorValue = config['accentColor'] as int?;
     _glassIntensity = (config['glassIntensity'] as num?)?.toDouble();
     _surfaceOverrideValue = config['surfaceOverride'] as int?;
+    // ⚠️ 只认 'light' / 'dark' —— 别的字符串（手改坏的 / 旧版本写的）当作
+    // **没选过** ⇒ 回默认「跟随系统」（与桌面端 themeStore 的 merge 同一条规矩）。
+    _themeMode = _readThemeMode(config['themeMode']);
     _chatBackgroundPath = config['chatBackgroundPath'] as String?;
     _chatBackgroundVideoPath = config['chatBackgroundVideoPath'] as String?;
     _shadowName = config['shadowName'] as String?;
@@ -482,6 +500,8 @@ class AppConfigService {
     _accentColorValue = null;
     _glassIntensity = null;
     _surfaceOverrideValue = null;
+    // 读不到 ⇒ 明暗档回默认**跟随系统**（不是某一档）。
+    _themeMode = null;
     _chatBackgroundPath = null;
     _chatBackgroundVideoPath = null;
     _shadowName = null;
@@ -588,6 +608,16 @@ class AppConfigService {
   /// 设置用户选的主题色（ARGB int）。传 null 恢复默认中性色。
   Future<void> setAccentColor(int? value) async {
     _accentColorValue = value;
+    await _saveConfig();
+  }
+
+  /// 盘上那一格 ⇒ 内存那一档：**只认** 'light' / 'dark'，其余一律 null（跟随系统）。
+  static String? _readThemeMode(Object? raw) =>
+      raw == 'light' || raw == 'dark' ? raw as String : null;
+
+  /// 设置明暗档（持久）。传 null / 'system' ⇒ 回到**跟随系统**（不落空壳）。
+  Future<void> setThemeMode(String? mode) async {
+    _themeMode = _readThemeMode(mode);
     await _saveConfig();
   }
 

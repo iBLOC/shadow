@@ -690,6 +690,11 @@ typedef ReferenceImageResolver = Future<List<int>?> Function(String spec);
 ClientToolRegistry buildMobileClientTools({
   required Future<void> Function(Color color) setAccentColor,
   required Future<void> Function(bool dark) setDarkMode,
+  // ⚠️ **「跟随系统」那一半**（明暗档的默认档）—— **可空**（不是 required）：
+  // 理由同下面那几条 ⇒ 既有那十来个调用点（测试里构造注册表的地方）不必
+  // 全改 ⇒ 不接 ⇒ 工具对 `system=true` **响亮失败**
+  // （「没接线」绝不长得像「跟随了」）。宿主（chat provider）**必须**接。
+  Future<void> Function()? setFollowSystem,
   // ⚠️ **必填** —— 没有它就没有 `show_a2ui_surface` 这个工具
   // ⇒ ⇒ 两端发给模型的 `tools` 数组会**不一样**
   // ⇒ ⇒ 同一个模型在手机上叫不出它 ⇒ ⇒ 「两端一致」就破了。
@@ -911,8 +916,12 @@ ClientToolRegistry buildMobileClientTools({
       // **参数声明（给模型看的那一份）** —— 没有它，模型不知道这个工具
       // 要一个 `color` 还是 `dark` ⇒ 只能瞎猜。
       //
-      // 两个参数都**不是必填**：`color` 和 `dark` 给哪个都算一次合法调用，
-      // 两个都不给时工具**明确失败**（不默默什么也不做）。
+      // 三个参数都**不是必填**：`color` / `system` / `dark` 给哪个都算一次合法调用，
+      // 一个都不给时工具**明确失败**（不默默什么也不做）。
+      //
+      // ⚠️ **`system`（跟随系统）不能省** —— 明暗档有三档之后，用户说「跟随系统」
+      // 而工具只认 `dark: true/false` ⇒ 模型只能把它翻成**某一档** ⇒ 界面看着
+      // 像成功了，其实把用户钉死在一档上（系统翻面它不跟）⇒ 那是失败长得像成功。
       //
       // ⚠️ **这段和桌面端 `clientTools.ts` 里的一字不差** —— 两端发给模型的
       // 东西不一样的话，同一个模型在手机上和桌面上行为就不一样。
@@ -929,6 +938,11 @@ ClientToolRegistry buildMobileClientTools({
             'description':
                 'true = switch to dark mode, false = switch to light mode. Use this when the user only asks for light/dark.',
           },
+          'system': <String, dynamic>{
+            'type': 'boolean',
+            'description':
+                'true = follow the system light/dark setting. Use this when the user asks to follow the system.',
+          },
         },
       },
       execute: (args) async {
@@ -936,6 +950,18 @@ ClientToolRegistry buildMobileClientTools({
         if (color != null) {
           await setAccentColor(color);
           return <String, dynamic>{'applied': 'accent', 'color': args['color']};
+        }
+
+        // 「跟随系统」排在 `dark` **前面** —— 用户要的是「跟着系统走」，
+        // 不是某一档 ⇒ 两个都给时以它为准。（与桌面端同一段。）
+        if (args['system'] == true) {
+          final followSystem = setFollowSystem;
+          // ⚠️ 宿主没接线 ⇒ **响亮失败** —— 「没接线」绝不长得像「跟随了」。
+          if (followSystem == null) {
+            throw StateError('set_theme: follow-system is not wired on this host');
+          }
+          await followSystem();
+          return <String, dynamic>{'applied': 'mode', 'system': true};
         }
 
         final dark = args['dark'];
@@ -946,7 +972,7 @@ ClientToolRegistry buildMobileClientTools({
 
         // 参数认不出来 ⇒ 明确失败，别默默什么也不做。
         throw const FormatException(
-          'set_theme expects "color" (#RRGGBB) or "dark" (bool)',
+          'set_theme expects "color" (#RRGGBB), "dark" (bool) or "system" (bool)',
         );
       },
     ),

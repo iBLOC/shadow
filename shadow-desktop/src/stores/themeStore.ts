@@ -8,17 +8,50 @@ import {
 } from '../styles/accent.g';
 import { recallAccent, rememberAccent } from '../lib/appearanceMemory';
 
-type Theme = 'dark' | 'light';
+/**
+ * 明暗档 —— `system` = **跟随系统**（默认）：实际画哪一档由系统偏好决定，
+ * 用户不替系统做选择；系统翻面，界面跟着翻。
+ */
+export type Theme = 'dark' | 'light' | 'system';
+
+/** 实际在画的那一档（`system` 已按系统解析完，只可能是亮或暗）。 */
+export type ResolvedTheme = 'dark' | 'light';
 
 /**
- * 本地存储的键 ＋ 默认主题 —— **两处读同一个值**：
+ * 本地存储的键 ＋ 默认主题 ＋ 「问系统」的那一串 —— **三处读同一个值**：
  * 这里的 `persist`，与 `index.html` 里那段「首帧主题引导」的内联脚本
  * （它在 React 起来**之前**给 `<html>` 打上 `.dark`，否则暗色用户每次启动
  * 先看到一帧亮色页）。内联脚本 import 不了模块 ⇒ 那边只能是字面量
  * ⇒ 判据钉着两处逐字相等（`src/lib/__tests__/bootTheme.test.ts`）。
  */
 export const THEME_STORAGE_KEY = 'theme-storage';
-export const DEFAULT_THEME: Theme = 'dark';
+export const DEFAULT_THEME: Theme = 'system';
+export const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)';
+
+function hasMatchMedia(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function';
+}
+
+/**
+ * 系统现在是不是深色。
+ *
+ * 问不到（环境里没有 `matchMedia`）⇒ **按深色算** —— 与引入「跟随系统」之前
+ * 的默认一致：不因为「问不到」就把界面翻成另一档。
+ */
+export function systemPrefersDark(): boolean {
+  return hasMatchMedia() ? window.matchMedia(SYSTEM_DARK_QUERY).matches : true;
+}
+
+/**
+ * 把用户选的那一档解析成**实际在画**的那一档。
+ *
+ * 只有 `light` / `dark` 是固定档 —— 其余一律按「跟随系统」算
+ * （与 `index.html` 的引导脚本同一条规矩 ⇒ 两处对同一份存值永远给同一个答案）。
+ */
+export function resolveTheme(theme: Theme): ResolvedTheme {
+  if (theme === 'dark' || theme === 'light') return theme;
+  return systemPrefersDark() ? 'dark' : 'light';
+}
 
 /**
  * 用户的外观偏好 —— 「每个人的影子有自己的样子」。
@@ -49,7 +82,13 @@ export const DEFAULT_APPEARANCE: Appearance = {
 };
 
 interface ThemeState {
+  /** 用户选的那一档（偏好）。`system` = 跟随系统。 */
   theme: Theme;
+  /**
+   * 实际在画的那一档 —— `theme` 为 `system` 时按系统偏好解析的结果。
+   * **派生值**：不落盘（见 `partialize`），系统翻面时由监听刷新。
+   */
+  resolvedTheme: ResolvedTheme;
   appearance: Appearance;
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
@@ -64,9 +103,8 @@ interface ThemeState {
   hydrateFromMemory: () => Promise<void>;
 }
 
-function applyAppearance(appearance: Appearance) {
+function applyAppearance(appearance: Appearance, dark: boolean) {
   const root = document.documentElement;
-  const dark = root.classList.contains('dark');
   const tones = deriveAccentTones(appearance.accentSeed);
 
   // 主色是**反色**：暗底上是光，亮底上是影。
@@ -132,42 +170,52 @@ function applyAppearance(appearance: Appearance) {
   }
 }
 
-function applyTheme(theme: Theme) {
-  const root = document.documentElement;
-  root.classList.toggle('dark', theme === 'dark');
+/**
+ * 把一档主题落到 DOM 上（`system` 先按系统解析）⇒ 返回实际画的那一档。
+ * 整条明暗链只有这一个开关：`<html>` 上的 `.dark`。
+ */
+function applyTheme(theme: Theme): ResolvedTheme {
+  const resolved = resolveTheme(theme);
+  document.documentElement.classList.toggle('dark', resolved === 'dark');
+  return resolved;
 }
 
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set, get) => {
-      /** 落地一次外观变更（DOM + store）。 */
-      const commit = (appearance: Appearance) => {
-        applyAppearance(appearance);
-        set({ appearance });
+      /** 落地一次变更（DOM + store）。明暗变了，主题色的两端色调也要跟着换。 */
+      const commit = (theme: Theme, appearance: Appearance) => {
+        const resolved = applyTheme(theme);
+        applyAppearance(appearance, resolved === 'dark');
+        set({ theme, resolvedTheme: resolved, appearance });
       };
+
+      // 「跟随系统」要**跟到底**：系统翻面（自动深色 / 用户改了系统设置）
+      // 时，只有选了 `system` 的那一档跟着翻 —— 固定档是用户的明确选择，不动。
+      if (hasMatchMedia()) {
+        window.matchMedia(SYSTEM_DARK_QUERY).addEventListener('change', () => {
+          if (get().theme === 'system') commit('system', get().appearance);
+        });
+      }
 
       return {
         theme: DEFAULT_THEME,
+        resolvedTheme: resolveTheme(DEFAULT_THEME),
         appearance: DEFAULT_APPEARANCE,
 
-        setTheme: (theme) => {
-          applyTheme(theme);
-          // 明暗变了，主题色的两端色调也要跟着换。
-          applyAppearance(get().appearance);
-          set({ theme });
-        },
+        setTheme: (theme) => commit(theme, get().appearance),
 
         toggleTheme: () => {
-          const newTheme = get().theme === 'dark' ? 'light' : 'dark';
-          applyTheme(newTheme);
-          applyAppearance(get().appearance);
-          set({ theme: newTheme });
+          // 按**实际在画**的那一档翻 —— 跟随系统时「翻一下」= 改成与现在相反的固定档。
+          const next = resolveTheme(get().theme) === 'dark' ? 'light' : 'dark';
+          commit(next, get().appearance);
         },
 
         setAppearance: (patch) => {
           const previous = get().appearance;
           const next = { ...previous, ...patch };
-          commit(next);
+          applyAppearance(next, resolveTheme(get().theme) === 'dark');
+          set({ appearance: next });
 
           // 主题色变了 → 让影子记住它（海马体 `dimension=Agent`）。
           // 写失败不是致命错误：本地值已经是权威的那一份，下次连上再同步。
@@ -181,17 +229,32 @@ export const useThemeStore = create<ThemeState>()(
         hydrateFromMemory: async () => {
           const seed = await recallAccent().catch(() => null);
           if (seed && seed !== get().appearance.accentSeed) {
-            commit({ ...get().appearance, accentSeed: seed });
+            commit(get().theme, { ...get().appearance, accentSeed: seed });
           }
         },
       };
     },
     {
       name: THEME_STORAGE_KEY,
+      // 只落「用户选的」—— `resolvedTheme` 是**算出来的**（系统翻面就变）⇒ 落盘即陈旧。
+      partialize: (state) => ({ theme: state.theme, appearance: state.appearance }),
+      // 盘上只有用户选的那一档 ⇒ 实际画的那一档**现算**
+      // （上次退出时系统是深色、这次是浅色 ⇒ 存下来的那份就是错的）。
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<ThemeState> | undefined;
+        // 盘上那一档只可能来自本商店 ⇒ 出现别的字符串就是坏了 ⇒ 回当前那一档
+        // （启动时当前 ＝ 默认 ⇒ 界面上亮起的也就是「跟随系统」）。
+        const savedTheme = saved?.theme;
+        const theme: Theme =
+          savedTheme === 'dark' || savedTheme === 'light' || savedTheme === 'system'
+            ? savedTheme
+            : current.theme;
+        return { ...current, ...saved, theme, resolvedTheme: resolveTheme(theme) };
+      },
       onRehydrateStorage: () => (state) => {
         if (state) {
-          applyTheme(state.theme);
-          applyAppearance(state.appearance ?? DEFAULT_APPEARANCE);
+          document.documentElement.classList.toggle('dark', state.resolvedTheme === 'dark');
+          applyAppearance(state.appearance ?? DEFAULT_APPEARANCE, state.resolvedTheme === 'dark');
         }
       },
     },

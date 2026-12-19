@@ -4093,6 +4093,12 @@ abstract class AppLocalizations {
   /// **'Dark'**
   String get settingsThemeModeDark;
 
+  /// No description provided for @settingsThemeModeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get settingsThemeModeSystem;
+
   /// No description provided for @settingsDialogBackgroundDesc.
   ///
   /// In en, this message translates to:
@@ -6304,6 +6310,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The cold layer is empty.'**
   String get memoryManageColdEmpty;
+
+  /// No description provided for @memoryManageFromChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Memories grow from conversation — things you say and relationships you teach.'**
+  String get memoryManageFromChat;
+
+  /// No description provided for @memoryGoToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Open chat'**
+  String get memoryGoToChat;
+
+  /// No description provided for @memoryExperienceUnscored.
+  ///
+  /// In en, this message translates to:
+  /// **'Unscored'**
+  String get memoryExperienceUnscored;
+
+  /// No description provided for @memoryExperienceNoScore.
+  ///
+  /// In en, this message translates to:
+  /// **'no score'**
+  String get memoryExperienceNoScore;
 
   /// No description provided for @memoryManagePickHint.
   ///

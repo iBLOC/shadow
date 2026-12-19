@@ -92,7 +92,7 @@ void main() {
     /// `src/lib/__tests__/clientTools.test.ts` 里有**一模一样**的一份。
     /// 两端发给模型的东西不一样 ⇒ 同一个模型在手机上和桌面上行为不一样
     /// ⇒ 哪一端漂移了，哪一端的这条测试就红。
-    test('set_theme 的参数声明 —— color 是字符串、dark 是布尔', () {
+    test('set_theme 的参数声明 —— color 是字符串、dark 与 system 是布尔', () {
       final tools = toOpenAiTools(mobileRegistry());
       final tool = tools.firstWhere((t) => (t['function'] as Map)['name'] == 'set_theme');
       final parameters = (tool['function'] as Map)['parameters'] as Map;
@@ -110,11 +110,16 @@ void main() {
             'description':
                 'true = switch to dark mode, false = switch to light mode. Use this when the user only asks for light/dark.',
           },
+          'system': {
+            'type': 'boolean',
+            'description':
+                'true = follow the system light/dark setting. Use this when the user asks to follow the system.',
+          },
         },
       });
     });
 
-    test('color 和 dark **都不是必填** —— 给哪个都算一次合法调用', () {
+    test('color / dark / system **都不是必填** —— 给哪个都算一次合法调用', () {
       final tools = toOpenAiTools(mobileRegistry());
       final tool = tools.firstWhere((t) => (t['function'] as Map)['name'] == 'set_theme');
       final parameters = (tool['function'] as Map)['parameters'] as Map;
@@ -143,10 +148,15 @@ void main() {
     ClientToolRegistry registryWith({
       void Function(Color)? onColor,
       void Function(bool)? onDark,
+      void Function()? onFollowSystem,
+      // ⚠️ `false` = 宿主**没接**「跟随系统」那一半（判「没接线」时的行为）。
+      bool wireFollowSystem = true,
     }) {
       return buildMobileClientTools(
         setAccentColor: (c) async => onColor?.call(c),
         setDarkMode: (d) async => onDark?.call(d),
+        setFollowSystem:
+            wireFollowSystem ? () async => onFollowSystem?.call() : null,
         fetchSurfaceEvents: (_) async => const [],
         generateImage: (_) async => <String, dynamic>{},
       );
@@ -201,6 +211,96 @@ void main() {
       expect(
         () => registry.lookup('set_theme')!.execute({'nope': 1}),
         throwsA(isA<FormatException>()),
+      );
+    });
+
+    // ── 「跟随系统」那一半 —— 明暗档有三档之后必须走得到 ──────────
+    //
+    // ⚠️ 工具只认 `dark: true/false` 的时候，用户对模型说「跟随系统」⇒ 模型
+    // 只能翻成某一档 ⇒ 界面看着像成功了，其实用户被钉死在一档上
+    // （系统翻面它不跟）⇒ 那是「失败长得像成功」。
+    test('`system: true` ⇒ 回到跟随系统（不是某一档）', () async {
+      var followed = false;
+      final registry = registryWith(onFollowSystem: () => followed = true);
+
+      final result = await registry.lookup('set_theme')!.execute({'system': true});
+
+      expect(followed, isTrue);
+      expect(result, {'applied': 'mode', 'system': true});
+    });
+
+    test('`system` 与 `dark` 都给 ⇒ 跟随系统为准（用户要的是「跟着系统走」）', () async {
+      var followed = false;
+      var darkApplied = false;
+      final registry = registryWith(
+        onFollowSystem: () => followed = true,
+        onDark: (d) => darkApplied = d,
+      );
+
+      await registry.lookup('set_theme')!.execute({'system': true, 'dark': true});
+
+      expect(followed, isTrue);
+      expect(darkApplied, isFalse);
+    });
+
+    test('只给 `dark` ⇒ 切固定档（不被 system 抢走）', () async {
+      var followed = false;
+      bool? darkApplied;
+      final registry = registryWith(
+        onFollowSystem: () => followed = true,
+        onDark: (d) => darkApplied = d,
+      );
+
+      final result = await registry.lookup('set_theme')!.execute({'dark': false});
+
+      expect(followed, isFalse);
+      expect(darkApplied, isFalse);
+      expect(result, {'applied': 'mode', 'dark': false});
+    });
+
+    test('只给 `system: false` ⇒ 明确失败（「不跟随系统」没说是哪一档），而且**没动**', () async {
+      var followed = false;
+      var darkApplied = false;
+      final registry = registryWith(
+        onFollowSystem: () => followed = true,
+        onDark: (d) => darkApplied = d,
+      );
+
+      expect(
+        () => registry.lookup('set_theme')!.execute({'system': false}),
+        throwsA(isA<FormatException>()),
+      );
+      expect(followed, isFalse);
+      expect(darkApplied, isFalse);
+    });
+
+    test('宿主**没接**「跟随系统」那一半 ⇒ 响亮失败（绝不长得像「跟随了」）', () async {
+      var darkApplied = false;
+      final registry = registryWith(
+        wireFollowSystem: false,
+        onDark: (d) => darkApplied = d,
+      );
+
+      await expectLater(
+        registry.lookup('set_theme')!.execute({'system': true}),
+        throwsA(isA<StateError>()),
+      );
+      // ⚠️ 不许「退而求其次」去切某一档 —— 那正是这个参数要治的病。
+      expect(darkApplied, isFalse);
+    });
+
+    test('报错里三种写法都点到（模型下次才知道该怎么给）', () async {
+      final registry = registryWith();
+
+      expect(
+        () => registry.lookup('set_theme')!.execute({'nope': 1}),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            'set_theme expects "color" (#RRGGBB), "dark" (bool) or "system" (bool)',
+          ),
+        ),
       );
     });
 

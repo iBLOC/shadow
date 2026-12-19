@@ -2705,6 +2705,11 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
       setDarkMode: (dark) async => ref
           .read(themeModeProvider.notifier)
           .setThemeMode(dark ? ThemeMode.dark : ThemeMode.light),
+      // ⚠️ **「跟随系统」那一半**（明暗档的默认档）—— 不接 ⇒ 工具对
+      // `system=true` 响亮失败 ⇒ 模型只好把它翻成某一档（看着像成功了）。
+      setFollowSystem: () async => ref
+          .read(themeModeProvider.notifier)
+          .setThemeMode(ThemeMode.system),
       // ⚠️ **聊天背景**（2026-11-17）—— 与设置页改的是**同一份**
       // （`themeAppearanceProvider`）⇒ ⇒ 模型换完背景，设置页里也是
       // 同一个值 ⇒ ⇒ 两边不会各说各话。

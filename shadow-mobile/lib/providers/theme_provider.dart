@@ -5,7 +5,7 @@ import '../services/app_config_service.dart';
 import '../theme/app_tokens.g.dart';
 import '../theme/theme_appearance.dart';
 
-/// 明暗模式。
+/// 明暗档 —— 三态：浅色 / 深色 / **跟随系统（默认）**。
 ///
 /// 与 [themeAppearanceProvider] 分开是有意的：明暗是「环境」偏好，
 /// 主题色 / 玻璃强度是「外观」偏好。测试里单独 mock 明暗更容易。
@@ -15,11 +15,30 @@ final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>((
   return ThemeModeNotifier();
 });
 
-class ThemeModeNotifier extends StateNotifier<ThemeMode> {
-  ThemeModeNotifier() : super(ThemeMode.system);
+/// 盘上那一档 ⇒ [ThemeMode]：没选过（null）/ 坏值 ⇒ **跟随系统**。
+ThemeMode _modeOf(String? stored) {
+  if (stored == 'light') return ThemeMode.light;
+  if (stored == 'dark') return ThemeMode.dark;
+  return ThemeMode.system;
+}
 
-  void setThemeMode(ThemeMode mode) {
+/// ⚠️ **用户选的那一档落盘**（`AppConfigService.themeMode`）—— 原来只活在
+/// 内存里 ⇒ ⇒ Activity 重建 / 重启就归零 ⇒ ⇒ 用户明明选了「深色」，每次
+/// 打开都回到「跟随系统」（配了等于没配）。
+///
+/// ⚠️ **构造时同步读**（不是异步恢复）：`main()` 在 `runApp` **之前**已经
+/// `await AppConfigService().init()` ⇒ ⇒ 这里读到的就是盘上那一档 ⇒ ⇒
+/// **首帧**就是用户选的档（异步恢复会先按默认画一帧、再翻过去 —— 那是闪一下）。
+/// 配置还没初始化 / 没选过 / 盘上是坏值 ⇒ 留在默认「跟随系统」。
+class ThemeModeNotifier extends StateNotifier<ThemeMode> {
+  ThemeModeNotifier() : super(_modeOf(AppConfigService().themeMode));
+
+  final AppConfigService _config = AppConfigService();
+
+  /// 设置明暗档 —— 界面**立刻**变，同时落盘。
+  Future<void> setThemeMode(ThemeMode mode) async {
     state = mode;
+    await _config.setThemeMode(mode.name);
   }
 
   void toggleTheme() {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   ClientToolRegistry,
@@ -7,6 +7,7 @@ import {
   parseToolArgs,
   toOpenAiTools,
 } from '../clientTools';
+import { useThemeStore } from '../../stores/themeStore';
 
 /**
  * 客户端工具注册表 —— **纯逻辑**那几块。
@@ -111,7 +112,7 @@ describe('toOpenAiTools', () => {
    * 两端发给模型的东西不一样 ⇒ 同一个模型在手机上和桌面上行为不一样
    * ⇒ 哪一端漂移了，哪一端的这条测试就红。
    */
-  it('set_theme 的参数声明 —— color 是字符串、dark 是布尔', () => {
+  it('set_theme 的参数声明 —— color 是字符串、dark 与 system 是布尔', () => {
     const tool = toOpenAiTools(desktopClientTools).find(
       (t) => t.function.name === 'set_theme',
     );
@@ -129,11 +130,16 @@ describe('toOpenAiTools', () => {
           description:
             'true = switch to dark mode, false = switch to light mode. Use this when the user only asks for light/dark.',
         },
+        system: {
+          type: 'boolean',
+          description:
+            'true = follow the system light/dark setting. Use this when the user asks to follow the system.',
+        },
       },
     });
   });
 
-  it('color 和 dark **都不是必填** —— 给哪个都算一次合法调用', () => {
+  it('color / dark / system **都不是必填** —— 给哪个都算一次合法调用', () => {
     const tool = toOpenAiTools(desktopClientTools).find(
       (t) => t.function.name === 'set_theme',
     );
@@ -152,5 +158,66 @@ describe('toOpenAiTools', () => {
 
   it('注册表是空的 ⇒ 没有工具可导出', () => {
     expect(toOpenAiTools(new ClientToolRegistry())).toEqual([]);
+  });
+});
+
+/**
+ * `set_theme` 的**执行契约** —— 明暗档有三档之后，「跟随系统」必须走得到。
+ *
+ * ⚠️ 为什么单独钉它：工具只认 `dark: true/false` 的时候，用户对模型说
+ * 「跟随系统」⇒ 模型只能翻成某一档 ⇒ 界面看着像成功了，其实用户被钉死在
+ * 一档上（系统翻面它不跟）⇒ 那是「失败长得像成功」。
+ *
+ * ⚠️ 量的是**商店里的那一档**（真正生效的东西），不是工具回的那句话。
+ */
+describe('set_theme 的执行契约', () => {
+  const setThemeTool = () => desktopClientTools.lookup('set_theme')!;
+
+  beforeEach(() => {
+    localStorage.clear();
+    document.documentElement.className = '';
+    // 起点：固定深色（这样「回到跟随系统」量得出来）。
+    useThemeStore.getState().setTheme('dark');
+  });
+
+  it('`system: true` ⇒ 明暗档回到跟随系统（不是某一档）', async () => {
+    await expect(setThemeTool().execute({ system: true })).resolves.toEqual({
+      applied: 'mode',
+      system: true,
+    });
+    expect(useThemeStore.getState().theme).toBe('system');
+  });
+
+  it('`system` 与 `dark` 都给 ⇒ 跟随系统为准（用户要的是「跟着系统走」）', async () => {
+    await setThemeTool().execute({ system: true, dark: true });
+    expect(useThemeStore.getState().theme).toBe('system');
+  });
+
+  it('只给 `dark` ⇒ 切固定档', async () => {
+    await expect(setThemeTool().execute({ dark: false })).resolves.toEqual({
+      applied: 'mode',
+      dark: false,
+    });
+    expect(useThemeStore.getState().theme).toBe('light');
+  });
+
+  it('只给 `system: false` ⇒ 明确失败（「不跟随系统」没说是哪一档），而且**没动**当前档', async () => {
+    await expect(setThemeTool().execute({ system: false })).rejects.toThrow(/"system"/);
+    expect(useThemeStore.getState().theme).toBe('dark');
+  });
+
+  it('参数都认不出来 ⇒ 明确失败，报错里三种写法都点到', async () => {
+    await expect(setThemeTool().execute({ nope: 1 })).rejects.toThrow(
+      'set_theme expects "color" (#RRGGBB), "dark" (boolean) or "system" (boolean)',
+    );
+  });
+
+  it('`color` 仍然排在最前 ⇒ 换的是主题色，不碰明暗档', async () => {
+    await expect(setThemeTool().execute({ color: '#4F46E5' })).resolves.toEqual({
+      applied: 'accent',
+      color: '#4F46E5',
+    });
+    expect(useThemeStore.getState().theme).toBe('dark');
+    expect(useThemeStore.getState().appearance.accentSeed).toBe('#4F46E5');
   });
 });

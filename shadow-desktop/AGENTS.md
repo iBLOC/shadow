@@ -48,6 +48,43 @@
 　❺ **闸纪律闸** —— `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **EXIT=1 ＝ 60 条违规（另有存量债 1 条）** ＝ 与上一条台账登记**同数** ⇒ ⇒ **本刀零新增**（违规名单里 `mirage-desktop` **零命中**；读数：**140 道闸｜已接进 CI：134｜本轮量了 140 道**）
 　❻ **本条落笔时的状态** —— 父仓 master ＝ 远端 ＝ **78221c52**（本条**未合 master、未推远端**，只落分支 `feat/turn-desktop-20261219`）｜工作树＝`C:\Projects\iBLOC\shadow\.worktrees\feat-turn-desktop-20261219`｜主检出那 44 项在飞面**一件未动**｜**出包装机那一面**（构建根 `C:\Projects\iBLOC\build-20261219`）**不在仓内**，不入任何提交
 
+**Updated**: 2026-12-19 (㱍 **「桌面端明暗档三档：「跟随系统」成为默认 —— 而这一刀真正的收获:**「**整条明暗链只许一个解析者 —— `<html>` 上的 `.dark` 由商店一处解析、一处落笔，astryx 只递**解析完**的那一档，不许它再问一遍系统**」** —— 承父仓 U+3CBA 条（两端明暗档那一刀），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「桌面端和移动端除了深色和浅色默认应该是跟随系统 两端增加这跟随系统这个选项 并且作为默认值」| 改动=**shadow-desktop**〔改 `src/stores/themeStore.ts`（`Theme` ＋`system`｜`DEFAULT_THEME`＝`system`｜`SYSTEM_DARK_QUERY`｜`resolveTheme`／`systemPrefersDark`｜派生值 `resolvedTheme`（不落盘）｜`matchMedia` change 监听（只 `system` 跟翻）｜`partialize`／`merge`）｜改 `index.html`（首帧引导按同一条规矩问系统；问不到 ⇒ 深色）｜改 `src/components/AstryxThemeProvider.tsx`（读 `resolvedTheme`）｜改 `src/pages/SettingsPage.tsx`（第三个按钮「跟随系统」）｜改 `src/lib/clientTools.ts`（`set_theme` ＋`system` 参数；`system:true` 先于 `dark`）｜改 `src/i18n/zh-CN.json` ＋ `en-US.json`（＋`settings.followSystem`）｜**新** `tests/support/system-theme.ts`（可翻面的系统偏好替身：只有问到那一串才答偏好）｜改判据 `bootTheme`／`themeStore`／`clientTools`／`settings-flow`｜**新** `src/components/__tests__/AstryxThemeProvider.test.tsx`〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰 Rust 侧（`decorations:true` 的标题栏仍随系统，见 ④）｜**未提交、未推**（只落工作树）| 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **商店一处解析**：`resolveTheme(theme)` —— 只有 `light`／`dark` 是固定档，其余一律按系统算；`systemPrefersDark()` 问不到（无 `matchMedia`）按深色（与引入这一档之前的默认一致）｜派生值 `resolvedTheme` 随状态走、**不落盘**（`partialize` 只落 `theme`＋`appearance`；`merge` 现算，坏值回默认档）。
+　❷ **首帧引导（`index.html` 内联脚本）同一条规矩**：默认 `'system'`、自己 `matchMedia` 问系统 ⇒ 跟随系统的用户第一帧就是系统那一档｜引导与商店的键／默认值／查询串逐字同源，判据钉着。
+　❸ **跟到底**：`change` 监听只在 `theme==='system'` 时 `commit` ⇒ 系统翻面界面跟着翻、偏好不变；固定档不动。
+　❹ **astryx 层不递 `'system'` 原样** —— 那会让 astryx（摘 `data-theme` 随系统）成为第二个解析者 ⇒ 改读 `resolvedTheme`。
+　❺ **设置页三按钮**（浅色／深色／跟随系统，当前档亮 `default` 变体）｜`toggleTheme` 改按**实际在画**的那一档翻。
+　❻ **`set_theme` 工具 ＋`system`** —— 否则用户说「跟随系统」会被模型翻成某一档（失败长得像成功）；报错信息三种写法都点到。
+　❼ **新替身**：`tests/support/system-theme.ts` —— jsdom 没有 `matchMedia` ⇒ 给一个**可翻面**的假系统；只有问到 `(prefers-color-scheme: dark)` 那一串才答真实偏好（抄错串的商店量到的就是「系统永远浅色」）。
+
+② **⚠ 真撞** ——
+　❶ **派生值会被外部 `setState` 弄陈旧** —— `themeStability.test.ts` 直接 `setState({ theme })` 绕过动作 ⇒ 若 `toggleTheme` 读 state 里的 `resolvedTheme` 就翻错 ⇒ 改成**用的时候现算** ⇒ 那份判据一字未改照样 14/14。
+　❷ **纯浏览器里路由不构建** —— 没有宿主发布的大脑地址 ⇒ 停在「正在启动大脑…」启动门（产品设计：大脑没就绪不建页面）⇒ 不绕产品 ⇒ 从 Vite 模块图把**真的** `SettingsPage` 挂到浮层容器，与卡在启动屏的应用**共享同一个主题商店与 astryx 主题层**；挂上后还得按 Esc ＋ 摘掉应用自己弹的遮罩、用 DOM 级点击。
+　❸ **Mimosa 拦判据的整文件重写**（理由＝原文件既有的 `runInThisContext`）⇒ 那一句不动，在原文件上逐段替换。
+　❹ **`merge` 不认坏值** —— 盘上那一档只可能来自本商店；出现别的字符串回当前档（启动时＝默认）⇒ 界面上亮起的就是「跟随系统」。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级 ✔** ⇒ `bootTheme` 9／`themeStore` 20／`themeStability` 14（未改）／`clientTools` 22／`AstryxThemeProvider` 4（新）／`settings-flow` 10 ＝ **79 条全过**｜`tsc --noEmit` 与 `tsc -b --force` 都 EXIT=0。
+　❷ **变异演练级 ✔（8 枚，逐字还原）** ⇒ ①引导脚本不问系统→红 5｜②监听条件写反→红 5｜③默认值退回深色→红 4｜④商店解析器不问系统→红 9｜⑤工具 `system` 分支失效→恰好红 2｜⑥设置页按钮接错档→恰好红 1｜⑦astryx 层拿原始偏好→红 3｜⑧派生值也落盘→恰好红 1。
+　❸ **全量级 ✔（零新增红）** ⇒ `vitest run` 全量：**279 文件 265 过／4 红／10 跳；2301 用例 2242 过／19 红／40 跳** ⇒ 4 份红全是台账在册基线红（`lanDiscoveryRemoved` 1／`settings-persistence` 14／`ConversationPageTokenStats` 1／`ConversationPageAgui` 3）。
+　❹ **真浏览器级 ✔（Edge 146 headless ＋ Vite dev，同一份 HTML/JS/CSS）** ⇒ 首帧引导 × 水合（系统深浅 × 存值 4 种＝8 组）＋ 运行时翻面（3 组）**36 格全过**（深色下 `body` 底色 `rgb(10,10,11)`／浅色 `rgb(255,255,255)`；`data-theme` 与 `color-scheme` 同步；固定档系统翻面不动）｜设置页 **22 格全过**（三按钮在、默认亮「跟随系统」、点「深色」落盘 `dark` 且不含派生值、点「跟随系统」立刻回到**当下**系统档）｜实拍 3 张留临时目录、**不进仓**。
+　❺ **闸级 ✔** ⇒ `check-i18n-key-completeness` **1356/1356**｜`check-client-tools` 阻断 0（两条 known-gap 存量）｜`check-l10n-generated-sync` 全绿｜`check-agui-a2ui-wire` EXIT=0｜`check-desktop-overlay-surface` **12/12 族、变异 33/33**｜`check-gate-discipline`（139 道／132 进 CI）本刀未新增未改动任何闸。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **真 Tauri 窗口（WebView2 原生窗口）没量** —— 真浏览器读数取自 Edge headless ＋ Vite dev，**不是装好的整包**。
+　❷ **原生标题栏随系统不随应用内档位**（`decorations: true`，存量）—— 固定档与系统不一致时标题栏仍是系统那一档；默认「跟随系统」时两者天然一致。
+　❸ **`set_theme` 新参数对真实模型的行为没测**（只钉了契约与执行）。
+　❹ **`check-failure-masking` 仍 EXIT=1**（存量债 3 处口径不变；`themeStore` R2 那条登记在册、逐字未动）。
+　❺ **未提交、未推**（主检出另有别人在飞的 `MainActivity.kt` ＋ 两个闸脚本，本刀一个字节没碰）。
+
+⑤ **⚠ 圈码** —— 本条占 **U+3C4D（㱍）** —— 官方口径（`scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`，**落笔前**那一遍才作数，2026-12-19，父仓 HEAD `f545cd99`）⇒ 桌面端水位＝**U+3C47**（上一条那一刀）⇒ 候选窗＝水位之上的 **8 枚**（官方 `--next` 清单，三个面同数）⇒ **逐枚双查（字形 ＋ 码位串）** ⇒ 其中 **4 枚已被占**（U+3C49／U+3C4E／U+3C4F／U+3C51 —— 串命中 18／9／10／18 ⇒ 在别的账本里被逐字提过 ⇒ 占用即占号）⇒ 其余 **4 枚全双零** ⇒ 取**最高**的一枚双零 ＝ **本条占的那枚**｜同一遍的负控＝父仓水位那一枚 U+3CB2 ⇒ 字形命中 **21** ／ 码位串命中 **39** ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 取号纪律：候选窗口内逐枚双查，取最高的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打。
+
+⑥ **⚠ 落笔后取号闸读数 ＋ 闸批读数** —— `--verify U+3C4D`（落笔**后**）⇒ **已被本条占用**：字形 **4**／串 **2**（＝ `shadow-desktop/AGENTS.md` 的两种路径写法各 2／1；落笔前 **0／0** ⇒ CLEAN）｜负控 U+3CB2 ⇒ 字形 **21**／串 **43** ⇒ 不是恒零假读数 ✔｜撞号闸 EXIT=0（工作树面 **1184**／索引 **1181**／提交树 **1181**）｜可读性闸 EXIT=0（三面各 6/6）｜替换字符闸 EXIT=1＝3 处存量债（本条前 44 行 U+FFFD＝**0**）｜落笔时：桌面端工作树（主检出内），本条**未提交**。
+
 **Updated**: 2026-12-19 (㱌 **「桌面端菜单浮层的宽度 —— 而这一刀真正的收获:**「**『浮层宽度 ≤ 侧栏宽度』要成为一条**可判定的规则**，不是两处碰巧相等的数字**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=desktop | source=用户逐字「桌面端菜单宽度超过侧边栏的问题还没有解决」| 改动=**shadow-desktop**〔改 `src/components/Layout.tsx`（主导航侧栏宽度 → `var(--sidebar-width)`）｜改 `src/pages/ConversationPage.tsx`（第二列同宽）｜改 `src/components/ui/select.tsx`（删 `min-w-[var(--radix-select-trigger-width)]`；下限走 `var(--menu-surface-min-width)`）｜改 `src/components/ui/dropdown-menu.tsx` ＋ `src/components/ui/context-menu.tsx`（`menuWidth` → `var(--menu-surface-preferred-width)`）｜改 `src/components/chat/ConversationCreateMenu.tsx`（`w-44` → `w-[var(--menu-surface-preferred-width)]`）｜改 `src/styles/menus.css`（listbox 公式改用 `--menu-surface-trigger-width`）｜改 `src/styles/tokens.css`（生成物：＋`--sidebar-width`／`--menu-surface-preferred-width`／`--menu-surface-trigger-width`；`--menu-surface-max-width` 改成派生）｜**新** `scripts/stub-brain-menu-census.mjs`｜改 `scripts/census-menu-width.mjs`（改为共用仓根渲染层）〕｜**父仓**〔改 `design-tokens.json` ＋ `scripts/lib/tokens.mjs`｜**新** `scripts/check-desktop-menu-width.mjs` ＋ `scripts/lib/desktop-menu-width*.mjs`｜改 `.github/workflows/ci.yml`〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（只**加**判据）｜未碰移动端｜未碰 neuron｜未重编整包 | 读数=见 ③ | status=active | supersedes=none

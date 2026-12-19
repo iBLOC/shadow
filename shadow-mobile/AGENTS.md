@@ -1,3 +1,37 @@
+**Updated**: 2026-12-19 (㮡 **「移动端明暗档落盘 ＋ 第三项不再借「跟随主题」的文案 —— 而这一刀真正的收获:**「**『三态在界面上』不等于『三态成立』 —— 下拉里有第三项、内存默认也对 ⇒ ⇒ 但选了深色重启就丢、那一行写的还是对话框底色那一档的用语**」** —— 承父仓 U+3CBA 条（两端明暗档那一刀），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「桌面端和移动端除了深色和浅色默认应该是跟随系统 两端增加这跟随系统这个选项 并且作为默认值」| 改动=**shadow-mobile**〔改 `lib/services/app_config_service.dart`（**新** `themeMode` 槽：只认 `light`/`dark`、只写非默认、坏值当没选过 ＋ `setThemeMode()`）｜改 `lib/providers/theme_provider.dart`（notifier **构造时同步读盘** ＋ `setThemeMode` 落盘 ＋ `_modeOf`）｜改 `lib/widgets/settings/appearance_section.dart`（第三项改用**自己的**键 `settingsThemeModeSystem`；`unawaited` 落盘）｜改 `lib/services/client_tools/client_tool_registry.dart`（`set_theme` ＋`system` 参数，与桌面端逐字同形；那一半**可空注入** ＋ 缺了响亮失败）｜改 `lib/providers/chat_provider.dart`（宿主接线 `setFollowSystem`）｜改 `lib/l10n/app_zh.arb` ＋ `app_en.arb`（**＋1 键**）＋ 重生成 `lib/generated/l10n/*`（EXIT=0）｜**新** `test/unit/theme_mode_persistence_test.dart`（7 条）｜改 `test/unit/client_tool_registry_test.dart` ＋ `test/widget/settings_screen_test.dart` ＋ `test/widget/test_helper.dart`（mock 的 `setThemeMode` 改 async、不落盘）〕 —— 未改任何版本号｜未改 API 契约（端点集合一字未增）｜未删任何闸｜未改任何闸｜`pubspec.lock` 未被动（`flutter` 命令全程带国内镜像环境变量）｜**未提交、未推**（只落工作树）| 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **明暗档落盘**（`AppConfigService.themeMode`）—— 原来只活在内存里 ⇒ Activity 重建 / 重启就归零 ⇒ 用户明明选了「深色」每次打开都回「跟随系统」（配了等于没配）｜同一套「只写非默认」的规矩：回「跟随系统」时文件里**不留**那一格｜`_readThemeMode` 只认 `light`/`dark`，其余（手改坏 / 旧版本写的）当作没选过。
+　❷ **构造时同步读**（不是异步恢复）—— `main()` 在 `runApp` **之前**已经 `await AppConfigService().init()` ⇒ notifier 构造读到的就是盘上那一档 ⇒ **首帧**就是用户选的档（异步恢复会先按默认画一帧再翻过去 —— 那是闪一下）。
+　❸ **第三项的文案换成自己的键** —— 原来借的是对话框底色那一档的「跟随主题」（`settingsFollowTheme`），两个概念共用一句 ⇒ 新键 `settingsThemeModeSystem`（zh「跟随系统」／en「System」）。
+　❹ **`set_theme` 工具 ＋`system`**（与桌面端逐字同形）—— 工具原来只认 `dark: true/false` ⇒ 用户对模型说「跟随系统」会被翻成某一档（钉死在一档、系统翻面不跟）⇒ `system:true` 排在 `dark` 前面；那一半是**可空注入**（十来个测试调用点不必全改，与同文件既有几条同一理由）⇒ 没接 ⇒ **响亮失败**（绝不退而求其次去切某一档）；宿主（`chat_provider`）已接线。
+　❺ **运行时跟随本来就通**（`MaterialApp.themeMode` ＋ astryx 桥读 `Theme.of(context).brightness`）⇒ 本刀补的只是「记住用户的选择」。
+
+② **⚠ 真撞** ——
+　❶ **「三态已经在」最像『已经做完了』** —— 下拉里第三项在、内存默认值也是 `system` ⇒ 光看界面看不出「选了不落盘」。
+　❷ **Edit 范围划错两次、抄错原文两次** —— 两次把相邻代码带掉（provider 声明块；`setThemeMode` 收尾＋`toggleTheme` 开头）⇒ 当场读回 diff 发现、当场补回；两次 `() {` 抄成 `() => {` 没匹配上（零写入）⇒ **改完必读 diff**。
+　❸ **一处手滑的 `var?`**（Dart 没这个写法）—— analyze 之前自己先逮住改掉。
+　❹ **mock 的 `setThemeMode` 要跟上签名** —— notifier 的方法改成 `Future<void>` ⇒ `MockThemeNotifier` 同步改 async、且**只改内存不落盘**（判据替身不许真碰配置文件）。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级 ✔** ⇒ `theme_mode_persistence_test` **7**（新：默认跟随系统／选固定档重启还在／回跟随系统不留壳／坏值当没选过／整文件坏不炸／写失败报「没存上」且回滚）＋ `client_tool_registry_test` **24**（`system` 契约 6 条：回跟随系统／`system` 压过 `dark`／只给 `dark` 不被抢／`system:false` 明确失败且没动／没接线响亮失败／报错三种写法都点到）＋ `settings_screen_test` **27**（那一行默认显示「跟随系统」且**不**显示「跟随主题」；选深色行上变「深色」）＝ **58 条全过**。
+　❷ **变异演练级 ✔（6 枚，逐字还原）** ⇒ ①notifier 不读盘→红 2（`Expected: dark / Actual: system` —— 就是用户会撞见的那一幕）｜②选了不落盘→红 4｜③默认档也写成空壳→恰好红 1｜④坏值照单全收→红 2｜⑤文案退回「跟随主题」→恰好红 1｜⑥工具 `system` 分支失效→红 3。
+　❸ **analyze 级 ✔** ⇒ 本次动过的 8 个文件 `flutter analyze` **零问题**（`client_tool_registry.dart` 里那批 info 全在 1700 行之后的存量段；新测试里的 `debugState` 弃用提示已清零）。
+　❹ **全量级 ✔** ⇒ `flutter test` 全量：**2130 过／17 跳／0 红**（`All tests passed!`，EXIT=0）。
+　❺ **闸级 ✔** ⇒ `check-i18n-key-completeness` **1356/1356**｜`check-l10n-generated-sync` 五条全绿｜`check-client-tools` 阻断 0｜`check-failure-masking` 存量债口径不变（`chat_provider` D1 那条登记在册、逐字未动）。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **真机没量** —— 没出包、没装机 ⇒ 「选深色 → 杀进程 → 重开仍是深色」「那一行显示跟随系统」两条真机行为没走过。
+　❷ **`setFollowSystem` 的宿主接线只有静态读数** —— analyze 过、工具契约判的是注入的替身 ⇒ 没有行为级判据钉「宿主真的接了」。
+　❸ **`toggleTheme` 未动** —— 无生产调用方；从「跟随系统」出发的语义仍不严谨（桌面端同族那一格已改按实际在画的档翻）。
+　❹ **未提交、未推**（主检出另有别人在飞的 `MainActivity.kt` ＋ 两个闸脚本，本刀一个字节没碰）。
+
+⑤ **⚠ 圈码** —— 本条占 **U+3BA1（㮡）** —— 官方口径（`scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`，**落笔前**那一遍才作数，2026-12-19，父仓 HEAD `f545cd99`）⇒ 移动端水位＝**U+3B98**（上一条那一刀）⇒ 候选窗＝水位之上的 **8 枚**（官方 `--next` 清单，三个面同数）⇒ **逐枚双查（字形 ＋ 码位串）** ⇒ **8 枚全双零** ⇒ 取**最高**的一枚 ＝ **本条占的那枚**｜同一遍的负控＝父仓水位那一枚 U+3CB2 ⇒ 字形命中 **21** ／ 码位串命中 **39** ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 取号纪律：候选窗口内逐枚双查，取最高的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打。
+
+⑥ **⚠ 落笔后取号闸读数 ＋ 闸批读数** —— `--verify U+3BA1`（落笔**后**）⇒ **已被本条占用**：字形 **4**／串 **2**（＝ `shadow-mobile/AGENTS.md` 的两种路径写法各 2／1；落笔前 **0／0** ⇒ CLEAN）｜负控 U+3CB2 ⇒ 字形 **21**／串 **43** ⇒ 不是恒零假读数 ✔｜撞号闸 EXIT=0（工作树面 **1184**／索引 **1181**／提交树 **1181**）｜可读性闸 EXIT=0（三面各 6/6）｜替换字符闸 EXIT=1＝3 处存量债（本条前 42 行 U+FFFD＝**0**）｜落笔时：移动端工作树（主检出内），本条**未提交**。
+
 **Updated**: 2026-12-18 (㮘 **「陪伴模式页面 —— 而这一刀真正的收获:**「**『失败本身』与『失败被藏在哪一句里』是两件事 —— 这一族最骗人的地方在于：界面明明有话，只是不说那一句**」** —— 承移动端 U+3B85 条（陪伴模式页面分析那一刀）＋ U+3B83 条（陪伴模式打开视频那一刀），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 > 信封：epoch=2026-12-18 | authority=measured | scope=project | source=本刀自主选定（事项两半已落地 ⇒ ⇒ 「继续」不去重做已得读数 ⇒ ⇒ 改做**第三轮**：陪伴模式页面的缺陷普查） | 改动=**shadow 隔离工作树**〔**改** `shadow-mobile/lib/providers/conversation_mode_provider.dart`（**改** `closeVideoConversation()`：**逐段兜住** ＋ **不甩异常** ＋ 按**实际结果**写 `videoState` ＋ 返回 `bool`；**改** `startMessageMode()`：**逐段兜住** ＋ **一定**翻回打字态 ＋ **删掉**那里无条件写的 `videoState: off`；**改** `startConversationMode()`：**收走**上一段那已经不成立的旧错）｜**改** `shadow-mobile/lib/providers/chat_provider.dart`（麦克风权限文案走 l10n ＋ **新** `reportFailure`）｜**改** `shadow-mobile/lib/widgets/chat/long_conversation_bar.dart`（**新** 失败清单 `errorLines` —— **一句一行、互不吞** ＋ 退出走那一份）｜**改** `shadow-mobile/lib/widgets/chat/companion_mode_entry.dart`（退出走那一份）｜**新** `shadow-mobile/lib/widgets/chat/companion_mode_exit.dart`（退出陪伴的**一份实现**）｜**改** `shadow-mobile/lib/l10n/app_zh.arb` ＋ `app_en.arb`（**新 3 键**）＋ **改** `shadow-mobile/lib/generated/l10n/`（`flutter gen-l10n` EXIT=0）｜**新** `shadow-mobile/test/unit/companion_mode_page_audit_test.dart`（**9 条**）｜**新** `shadow-mobile/test/widget/companion_mode_page_audit_test.dart`（**4 条**）｜**新** `shadow-mobile/docs/2026-12-18-companion-mode-page-second-audit-report.md`（交付报告）｜**改** `shadow-mobile/AGENTS.md`（本条）〕 —— 工作树 `.worktrees/companion-survey-20261218`（分支 `feat/companion-survey-20261218`，基线 master `90a87233`）⇒ ⇒ **未改任何版本号**｜**未改 API 契约**（端点集合一字未增）｜**未删任何闸**｜**未动在飞项**（主检出的在飞面一个字没碰）｜**`pubspec.lock` 本刀不提交**（开新工作树时 `flutter pub get` 顺手改的镜像 URL ＋ 9 个包版本 ⇒ ⇒ 与本刀无关 ⇒ ⇒ 不带进提交）｜读数=见 ③ | status=active | supersedes=none
 

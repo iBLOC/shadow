@@ -7,6 +7,7 @@ import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/providers/legacy_import_provider.dart';
 import 'package:shadow_mobile/providers/log_provider.dart';
+import 'package:shadow_mobile/providers/theme_provider.dart';
 import 'package:shadow_mobile/providers/ziti_config_provider.dart';
 import 'package:shadow_mobile/screens/settings_screen.dart';
 import 'package:shadow_mobile/services/log_service.dart';
@@ -405,6 +406,37 @@ void main() {
 
       expect(find.byType(SettingsRow), findsWidgets);
       expect(find.byType(SettingsGroup), findsWidgets);
+    });
+  });
+
+  group('明暗档（「主题」那一行）', () {
+    testWidgets('默认是**跟随系统** —— 行上显示的就是那一档自己的名字', (
+      WidgetTester tester,
+    ) async {
+      await pumpSettings(tester);
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.theme), findsOneWidget);
+      // ⚠️ 是「跟随系统」**自己的**键 —— 不是借对话框底色那一档的「跟随主题」
+      //    （以前这一行显示的是后者 ⇒ 明暗档与底色两个概念共用一句文案）。
+      expect(find.text(l10n.settingsThemeModeSystem), findsOneWidget);
+      expect(find.text(l10n.settingsFollowTheme), findsNothing);
+      expect(find.text(l10n.settingsThemeModeLight), findsNothing);
+      expect(find.text(l10n.settingsThemeModeDark), findsNothing);
+    });
+
+    testWidgets('选了深色 ⇒ 行上变成「深色」', (WidgetTester tester) async {
+      await pumpSettings(tester);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(SettingsScreen)),
+      );
+      container.read(themeModeProvider.notifier).setThemeMode(ThemeMode.dark);
+      await tester.pump();
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.settingsThemeModeDark), findsOneWidget);
+      expect(find.text(l10n.settingsThemeModeSystem), findsNothing);
     });
   });
 }

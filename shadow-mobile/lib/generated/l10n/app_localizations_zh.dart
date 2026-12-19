@@ -2158,6 +2158,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsThemeModeDark => '深色';
 
   @override
+  String get settingsThemeModeSystem => '跟随系统';
+
+  @override
   String get settingsDialogBackgroundDesc => '覆盖对话框与面板的底色。';
 
   @override
@@ -3375,6 +3378,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get memoryManageColdEmpty => '冷层现在没有条目。';
+
+  @override
+  String get memoryManageFromChat => '记忆从对话里长出来——说过的事、教过的关系，影都会记住。';
+
+  @override
+  String get memoryGoToChat => '去对话';
+
+  @override
+  String get memoryExperienceUnscored => '没有质量分';
+
+  @override
+  String get memoryExperienceNoScore => '无分';
 
   @override
   String get memoryManagePickHint => '点上面任意一类，这里会列出它的明细。';

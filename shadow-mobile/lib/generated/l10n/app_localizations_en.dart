@@ -2232,6 +2232,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsThemeModeDark => 'Dark';
 
   @override
+  String get settingsThemeModeSystem => 'System';
+
+  @override
   String get settingsDialogBackgroundDesc =>
       'Override the background of dialogs and panels.';
 
@@ -3513,6 +3516,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryManageColdEmpty => 'The cold layer is empty.';
+
+  @override
+  String get memoryManageFromChat =>
+      'Memories grow from conversation — things you say and relationships you teach.';
+
+  @override
+  String get memoryGoToChat => 'Open chat';
+
+  @override
+  String get memoryExperienceUnscored => 'Unscored';
+
+  @override
+  String get memoryExperienceNoScore => 'no score';
 
   @override
   String get memoryManagePickHint =>

@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { SettingsPage } from '../../src/pages/SettingsPage';
+// ⚠️ 拿到的是下面 `vi.mock` 出来的那个替身 —— 判据靠它改「用户当前选的档」。
+import { useThemeStore } from '../../src/stores/themeStore';
 
 const { mockSetTheme, mockRefreshStatus, mockRefreshLobes, changeLanguageMock } = vi.hoisted(() => ({
   mockSetTheme: vi.fn(),
@@ -76,6 +78,8 @@ describe('Settings Flow E2E', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     changeLanguageMock.mockClear();
+    // 替身是模块级的 —— 上一条判据改过的档要摆回「深色」，别串到下一条。
+    useThemeStore.getState().theme = 'dark';
   });
 
  const renderWithRouter = (component: React.ReactElement) => {
@@ -144,7 +148,7 @@ describe('Settings Flow E2E', () => {
     });
   });
 
-  it('renders theme buttons (light and dark)', async () => {
+  it('renders theme buttons (light, dark, and follow-system)', async () => {
     renderWithRouter(<SettingsPage />);
 
     const uiButton = screen.getByRole('button', { name: /settings.section.ui/i });
@@ -153,7 +157,46 @@ describe('Settings Flow E2E', () => {
     await waitFor(() => {
       expect(screen.getByText('settings.light')).toBeInTheDocument();
       expect(screen.getByText('settings.dark')).toBeInTheDocument();
+      expect(screen.getByText('settings.followSystem')).toBeInTheDocument();
     });
+  });
+
+  it('calls setTheme with system when the follow-system button is clicked', async () => {
+    renderWithRouter(<SettingsPage />);
+
+    const uiButton = screen.getByRole('button', { name: /settings.section.ui/i });
+    fireEvent.click(uiButton);
+
+    await waitFor(() => {
+      expect(screen.getByText('settings.themeLabel')).toBeInTheDocument();
+    });
+
+    const systemButton = await screen.findByRole('button', {
+      name: /settings.followSystem/i,
+    });
+    fireEvent.click(systemButton);
+
+    await waitFor(() => {
+      expect(mockSetTheme).toHaveBeenCalledWith('system');
+    });
+  });
+
+  it('highlights follow-system (and only it) as active when theme is system', async () => {
+    useThemeStore.getState().theme = 'system';
+    renderWithRouter(<SettingsPage />);
+
+    const uiButton = screen.getByRole('button', { name: /settings.section.ui/i });
+    fireEvent.click(uiButton);
+
+    await waitFor(() => {
+      expect(screen.getByText('settings.themeLabel')).toBeInTheDocument();
+    });
+
+    const buttonFor = (label: string) =>
+      screen.getByText(label).closest('button') as HTMLButtonElement;
+    expect(buttonFor('settings.followSystem').className).toContain('bg-primary');
+    expect(buttonFor('settings.light').className).not.toContain('bg-primary');
+    expect(buttonFor('settings.dark').className).not.toContain('bg-primary');
   });
 
   it('calls setTheme when light theme button clicked', async () => {

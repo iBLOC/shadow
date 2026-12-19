@@ -34,6 +34,58 @@
 
 ⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`scripts/check-ledger-codepoint-take.mjs --verify U+3CC0`，**落笔后**那一遍）⇒ ⇒ 判「已被占用」⇒ ⇒ 那是**自己占自己**（落笔前那一遍是 字形 0／串 0 ⇒ ⇒ CLEAN）｜❷ **撞号闸**（`scripts/check-ledger-codepoints.mjs`）⇒ ⇒ **EXIT=0**｜❸ **可读性闸**（`scripts/check-ledger-readability.mjs`）⇒ ⇒ **EXIT=0**｜❹ **端脑残留闸** ⇒ ⇒ **EXIT=0（6/6，2327 文件）**｜❺ **跨仓 legacy 闸** ⇒ ⇒ **EXIT=0（17 仓逐仓残留 0 处）**｜❻ **本条落笔时的状态** —— 父仓 master ＝ **78221c52**（本条**未提交、未推**，只落隔离工作树）｜工作树＝`C:\Projects\iBLOC\shadow\.worktrees\endbrain-ui-doc-recheck-20261219`（分支 `chore/endbrain-ui-doc-recheck-20261219`）｜主检出的在飞面（34 个文件，含 `AGENTS.md` 与主题那一刀）**逐字节未动**。
 
+**Updated**: 2026-12-19 (㲺 **「两端明暗档加了「跟随系统」并设为默认 —— 而这一刀真正的收获:**「**『选项在界面上』不等于『选项成立』 —— 三态要同时成立四件事：默认是它、跟到底、选了固定档记得住、模型那条路也走得通**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「桌面端和移动端除了深色和浅色默认应该是跟随系统 两端增加这跟随系统这个选项 并且作为默认值」| 改动=**桌面端**〔改 `src/stores/themeStore.ts`（`Theme` 加 `system` ＋ `DEFAULT_THEME` 改 `system` ＋ `SYSTEM_DARK_QUERY` ＋ `resolveTheme`／`systemPrefersDark` ＋ 派生值 `resolvedTheme`（不落盘）＋ `matchMedia` change 监听 ＋ `partialize`／`merge`）｜改 `index.html`（首帧引导按同一条规矩问系统）｜改 `src/components/AstryxThemeProvider.tsx`（递解析后的那一档）｜改 `src/pages/SettingsPage.tsx`（第三个按钮）｜改 `src/lib/clientTools.ts`（`set_theme` ＋`system`）｜改 `src/i18n/zh-CN.json` ＋ `en-US.json`（＋`settings.followSystem`）｜**新** `tests/support/system-theme.ts`（可翻面的系统偏好替身）｜改判据 4 份 ＋ **新** `src/components/__tests__/AstryxThemeProvider.test.tsx`〕｜**移动端**〔改 `lib/services/app_config_service.dart`（`themeMode` 落盘）｜改 `lib/providers/theme_provider.dart`（构造时同步读盘 ＋ `setThemeMode` 落盘）｜改 `lib/widgets/settings/appearance_section.dart`（「跟随系统」用自己的键）｜改 `lib/services/client_tools/client_tool_registry.dart` ＋ `lib/providers/chat_provider.dart`（`set_theme` ＋`system`，与桌面端逐字同形）｜改 `lib/l10n/app_zh.arb` ＋ `app_en.arb`（＋`settingsThemeModeSystem`）＋ 重生成 `lib/generated/l10n/*`｜**新** `test/unit/theme_mode_persistence_test.dart`｜改判据 3 份〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰 neuron｜未碰脑仓｜未提交、未推（只落工作树）| 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **桌面端从两档变三档，默认是「跟随系统」** —— `themeStore` 的 `Theme` 加 `system`，`DEFAULT_THEME` 由 `'dark'` 改 `'system'`｜解析只有一处（`resolveTheme`：只有 `light`／`dark` 是固定档，其余一律问系统）｜新增 `resolvedTheme`（实际在画的那一档，**派生值**）｜设置页「外观」一行从两个按钮变三个（浅色／深色／跟随系统）｜i18n ＋`settings.followSystem`（zh「跟随系统」／en「System」）。
+　❷ **首帧引导按同一条规矩问系统** —— `index.html` 那段同步脚本的默认值同步改 `'system'`，并且自己会 `matchMedia('(prefers-color-scheme: dark)')` ⇒ ⇒ 跟随系统的用户启动第一帧就是系统那一档（不用等 React）｜问不到系统（没有 `matchMedia`／抛错）⇒ 按深色算（与商店同一口径，也与引入这一档之前的默认一致）。
+　❸ **跟到底** —— 商店挂 `matchMedia` 的 `change` 监听：系统翻面时**只有选了 `system` 的那一档**跟着翻（固定档是用户的明确选择，不动）｜监听在商店创建时挂上。
+　❹ **astryx 主题层只递解析完的那一档** —— astryx 自己也认 `'system'`，但它的做法是摘掉 `data-theme`、让根节点随系统 ⇒ 那是**第二个解析者**｜本仓整条明暗链只认 `<html>` 上的 `.dark` ⇒ ⇒ `AstryxThemeProvider` 改读 `resolvedTheme`。
+　❺ **移动端三态本来就在代码里，补的是两处真缺陷** —— ①**选了不落盘**（`ThemeModeNotifier` 只改内存 ⇒ 重启回「跟随系统」）⇒ ⇒ `AppConfigService` 加 `themeMode`（只在明选固定档时落盘）＋ notifier **构造时同步读盘**（`main()` 在 `runApp` 之前已经 `init()` ⇒ 首帧就是用户选的档，不走异步恢复）｜②**第三项的文案借的是对话框底色那一档的「跟随主题」** ⇒ ⇒ 新键 `settingsThemeModeSystem`（zh「跟随系统」／en「System」），两个概念不再共用一句。
+　❻ **两端 `set_theme` 客户端工具 ＋`system` 参数**（两端逐字同形）—— 工具原来只认 `dark: true/false` ⇒ ⇒ 用户对模型说「跟随系统」，模型只能翻成某一档 ⇒ ⇒ 界面看着像成功了，其实被钉死在一档上（系统翻面它不跟）｜`system: true` 排在 `dark` 前面（两个都给以它为准）｜移动端那一半是可空注入 ＋ 缺了响亮失败（与同文件既有几条同一个理由：十来个测试调用点不必全改）。
+　❼ **坏值回默认（两端同一条规矩）** —— 桌面端 `merge` 里盘上那一档不是三档之一 ⇒ 回默认；移动端 `_readThemeMode` 只认 `light`／`dark` ⇒ 其余当作没选过。
+　❽ **派生值不落盘** —— `partialize` 只落 `theme` ＋ `appearance`；水合时 `resolvedTheme` 现算（上次退出时系统是深色、这次是浅色 ⇒ 存下来的那份就是错的）。
+
+② **⚠ 真撞** ——
+　❶ **「移动端已经有三态」是这一刀最像『已经做完了』的地方** —— 下拉里第三项在、内存默认值也是 `system` ⇒ ⇒ 但选了深色重启就丢、第三项写的是「跟随主题」⇒ ⇒ 光看界面看不出。
+　❷ **`toggleTheme` 若读 state 里的 `resolvedTheme` 会被外部 `setState` 弄陈旧** —— `tests/stores/themeStability.test.ts` 直接 `setState({ theme })` 绕过动作 ⇒ ⇒ 派生值没跟着变 ⇒ ⇒ 「从深色翻 10 次」那条会红 ⇒ ⇒ 改成**用的时候现算**（`resolveTheme(get().theme)`）⇒ ⇒ 那份判据一字未改照样全绿。
+　❸ **Mimosa 拦了判据的整文件重写** —— 理由是 `runInThisContext`（判据里跑 `index.html` 内联脚本的那一句，**原文件本来就有**）⇒ ⇒ 那一句不动，改成在原文件上逐段替换。
+　❹ **替换范围划错了四次** —— 两次把相邻代码带掉了（移动端 provider 的声明块、`setThemeMode` 的收尾 ＋ `toggleTheme` 的开头）⇒ ⇒ 都是当场读回 diff 发现、当场补回；另两次是抄错原文（`() {` 抄成 `() => {`）没匹配上、零写入。教训：**改完必读 diff**。
+　❺ **纯浏览器里桌面端路由不构建** —— 没有宿主发布的大脑地址（端口 0）⇒ ⇒ 停在「正在启动大脑…」启动门上，`/settings` 什么都不画（产品设计：大脑没就绪不建页面）⇒ ⇒ 不绕产品 ⇒ ⇒ 改从 Vite 模块图把**真的** `SettingsPage` 挂到浮层容器上，与卡在启动屏的那个应用**共享同一个主题商店与 astryx 主题层**。
+　❻ **`settings-persistence` 那份基线红** —— 改前改后逐条同名同数（14 条，全死在 `LanSharedCard` 的 `entries.length`，既存债、与主题无关）⇒ ⇒ 本刀的设置页新判据落在基线绿的 `settings-flow` 里。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级（桌面）✔** ⇒ `bootTheme` 9／`themeStore` 20／`themeStability` 14（一字未改）／`clientTools` 22／`AstryxThemeProvider` 4（新）／`settings-flow` 10 ＝ **79 条全过**｜`tsc --noEmit` EXIT=0｜`tsc -b --force` EXIT=0。
+　❷ **变异演练级（桌面，8 枚，每枚当场红、逐字还原）✔** ⇒ ①引导脚本不问系统 → 红 5｜②监听条件写反 → 红 5｜③默认值退回深色 → 红 4｜④商店解析器不问系统 → 红 9｜⑤工具 `system` 分支失效 → 恰好红 2｜⑥设置页按钮接错档 → 恰好红 1｜⑦astryx 层拿原始偏好 → 红 3｜⑧派生值也落盘 → 恰好红 1。
+　❸ **判据级（移动）✔** ⇒ `theme_mode_persistence_test` 7（新）／`client_tool_registry_test` 24／`settings_screen_test` 27 ＝ **58 条全过**｜`flutter analyze`（本次动过的 8 个文件）**零问题**。
+　❹ **变异演练级（移动，6 枚）✔** ⇒ ①notifier 不读盘 → 红 2（`Expected: dark / Actual: system` —— 就是用户会撞见的那一幕）｜②选了不落盘 → 红 4｜③默认档也写成空壳 → 恰好红 1｜④坏值照单全收 → 红 2｜⑤文案退回「跟随主题」 → 恰好红 1｜⑥工具 `system` 分支失效 → 红 3。
+　❺ **全量级 ✔（零新增红）** ⇒ 桌面 `vitest run`：**279 文件 265 过／4 红／10 跳；2301 用例 2242 过／19 红／40 跳** ⇒ 4 份红全是台账在册的基线红（`lanDiscoveryRemoved` 1／`settings-persistence` 14／`ConversationPageTokenStats` 1／`ConversationPageAgui` 3）｜移动 `flutter test`：**2130 过／17 跳／0 红**（EXIT=0）｜`pubspec.lock` 未被动（`flutter` 命令全程带国内镜像环境变量）。
+　❻ **真浏览器级 ✔（Edge 146 headless ＋ Vite dev，同一份 HTML／JS／CSS）** ⇒ 首帧引导 × 水合（系统深浅 × 存值 无／浅／深／跟随 ＝ 8 组）＋ 运行时翻面（3 组）＝ **36 格全过**：React 之前打的类就对、水合后不翻面、深色下 `body` 底色 `rgb(10, 10, 11)`／浅色下 `rgb(255, 255, 255)`、astryx 的 `data-theme` 与 `color-scheme` 同步｜设置页那一行 **22 格全过**（三个按钮在、默认亮起「跟随系统」、点「深色」→ 深色且落盘 `dark`、固定档系统翻面不动、点「跟随系统」→ 立刻回到**当下**的系统那一档）｜实拍 3 张（留在临时目录、不进主线）。
+　❼ **闸级 ✔** ⇒ `check-i18n-key-completeness` **1356/1356**（EXIT=0）｜`check-client-tools` 阻断 **0**／提示 2（两条 known-gap 存量）｜`check-l10n-generated-sync` 五条全绿｜`check-agui-a2ui-wire` EXIT=0｜`check-desktop-overlay-surface` **12/12 族、变异 33/33**。
+　❽ **既存红（如实记账，不是本刀引入）** ⇒ `check-failure-masking` EXIT=1（落点 68／债务清单 41／真缺陷 0）⇒ 命中本刀文件的两处（`themeStore` R2、`chat_provider` D1）都是登记在册的旧债、逐字未动｜`check-gate-discipline` EXIT=1（139 道闸／132 接进 CI）⇒ 本刀未新增、未改动任何闸。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **真 Tauri 窗口（WebView2 原生窗口）没量** —— 真浏览器读数取自 Edge headless ＋ Vite dev（同一份代码，但**不是装好的桌面端整包）。
+　❷ **移动端真机没量** —— 没出包、没装机 ⇒ ⇒ 「选深色 → 杀进程 → 重开仍是深色」「那一行显示跟随系统」两条真机行为没走过。
+　❸ **移动端 `chat_provider` 里 `setFollowSystem` 的接线**只有静态读数（analyze 过、工具契约判的是注入的替身）⇒ 没有行为级判据钉「宿主真的接了」。
+　❹ **`toggleTheme`** —— 桌面端改成按**实际在画**的那一档翻；移动端的 `toggleTheme` 没有生产调用方、未动（从「跟随系统」出发的语义仍不严谨）。
+　❺ **桌面端原生标题栏跟系统、不跟应用内档位** —— `decorations: true` ⇒ 固定档与系统不一致时标题栏仍是系统那一档（**存量**；默认「跟随系统」时两者天然一致）。
+　❻ **`set_theme` 的新参数对真实模型的行为没测** —— 模型会不会在用户说「跟随系统」时给 `system: true`（只钉了契约与执行）。
+　❼ **真 CI 未跑**｜**未提交、未推**（本条只落工作树；主检出里另有别人在飞的 `MainActivity.kt` 与两个闸脚本，本刀一个字节没碰）。
+　❽ `settings-persistence`／`check-failure-masking`／`check-gate-discipline` 三处存量红未清（不是本刀的账）。
+
+⑤ **⚠ 圈码** —— 本条占 **U+3CBA（㲺）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数，2026-12-19，父仓 HEAD `f545cd99`）⇒ 父仓水位＝**U+3CB2**（上一条那一刀）⇒ 候选窗＝水位之上的 **8 枚**（官方 `--next` 清单，三个面同数）⇒ **逐枚双查（字形 ＋ 码位串）** ⇒ **8 枚全双零** ⇒ 取**最高**的一枚 ＝ **本条占的那枚**｜同一遍的负控＝水位那一枚 U+3CB2 ⇒ 字形命中 **20** ／ 码位串命中 **33** ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 取号纪律：候选窗口内逐枚双查，取最高的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打。
+
+⑥ **⚠ 落笔后取号闸读数 ＋ 闸批读数** ——
+　❶ **取号闸** —— `--verify U+3CBA`（落笔**后**）⇒ **已被本条占用**：字形命中 **4** ／ 码位串命中 **2**（＝父仓 `AGENTS.md` 的两种路径写法各 字形 2／串 1 —— 标题 ＋ ⑤ 注解；落笔前 **0／0** ⇒ CLEAN ⇒ 占用者是本条自己，不是被抢号）｜负控＝父仓水位那一枚 U+3CB2 ⇒ 落笔前 字形 **20**／码位串 **33**、落笔后 字形 **20**／码位串 **37** ⇒ 扫描器**不是恒零的假读数** ✔
+　❷ **撞号闸** —— EXIT=0（工作树面 **1184**／索引面 **1181**／提交树面 **1181** 条条目：码位两两不同 ＋ 注解与真实码位一致；48 条既存撞号 ＋ 234 处歧义引用 ＝ 基线豁免的 R1 那笔债 ⇒ 本条**不重复红**）
+　❸ **可读性闸** —— EXIT=0（worktree／index／commit 三个面各 **6/6** 条判据）
+　❹ **替换字符闸** —— EXIT=1 ＝ **3 处存量债**（`AGENTS.md` ×2 ＋ `lan_shared/client.rs` ×1，与基线同数同处）⇒ 本刀**三份新条目零命中**（父仓条前 46 行／桌面条前 44 行／移动条前 42 行各 U+FFFD＝**0**）
+　❺ **两端子台账同刀落条** —— 桌面端占 **U+3C4D（㱍）**、移动端占 **U+3BA1（㮡）**（各自水位之上逐枚双查取最高双零；落笔后 `--verify` 各自 字形 **4**／串 **2** ＝ 各自 `AGENTS.md` 的两种路径写法；落笔前全 **0／0**）
+　❻ **本条落笔时的状态** —— 父仓 master＝远端＝`f545cd99`（本条**未提交、未推**，只落工作树）｜工作树＝`C:\Projects\iBLOC\shadow`（主检出）｜主检出里别人的在飞面（`MainActivity.kt`、`check-mobile-brain-start-thread.mjs` 两份）逐字未动。
+
 **Updated**: 2026-12-19 (㲸 **「菜单浮层宽度那一格 —— 而这一刀真正的收获:**「**『规则写对了』不等于『尺子卡得住』—— 一条没人卡过的规则，等于没有规则**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「桌面端菜单宽度超过侧边栏的问题还没有解决」| 改动=**桌面端**〔改 `src/components/Layout.tsx`（侧栏宽度吃 `var(--sidebar-width)`）｜改 `src/pages/ConversationPage.tsx`（第二列同宽）｜改 `src/components/ui/select.tsx`（删掉「面板＝触发器宽」老口径 ＋ 面宽下限走令牌）｜改 `src/components/ui/dropdown-menu.tsx` ＋ `src/components/ui/context-menu.tsx`（面宽走令牌）｜改 `src/components/chat/ConversationCreateMenu.tsx`（面宽走令牌）｜改 `src/styles/menus.css`（触发器宽上限改走派生令牌）〕｜**父仓**〔改 `design-tokens.json`（＋`layout.sidebarWidth` ＋ `menu.surfacePreferredWidth`；去 `menu.surfaceMaxWidth`）｜改 `scripts/lib/tokens.mjs`（投影 `--sidebar-width` ⇒ `--menu-surface-max-width` ⇒ `--menu-surface-trigger-width`）｜改 `shadow-desktop/src/styles/tokens.css`（生成物）｜**新** `scripts/check-desktop-menu-width.mjs` ＋ `scripts/lib/desktop-menu-width.mjs` ＋ `scripts/lib/desktop-menu-width-registry.mjs` ＋ `scripts/lib/desktop-menu-width-render.mjs`｜**新** `shadow-desktop/scripts/stub-brain-menu-census.mjs` ＋ 改 `shadow-desktop/scripts/census-menu-width.mjs`（改为共用渲染层）｜改 `.github/workflows/ci.yml`（＋浏览器安装 ＋ 闸两步接线）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（只**加**判据）｜未碰移动端｜未碰 neuron｜未重编整包 | 读数=见 ③ | status=active | supersedes=none
