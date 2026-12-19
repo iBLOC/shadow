@@ -128,8 +128,26 @@ export function parseAvatarFrame(payload: ArrayBuffer): AvatarCall<AvatarFrame> 
   };
 }
 
-/** 取帧的间隔（毫秒）—— 12 fps。 */
-export const FRAME_INTERVAL_MS = 83;
+/**
+ * 取帧的间隔（毫秒）—— **20 fps**。
+ *
+ * ⚠️ **口径（2026-12-19 改钉）** —— 早先这里是 **83 ms（＝12 fps）**，
+ *    而后端每帧推进 **100 ms** ⇒ ⇒ 每 83 ms 来一帧却每帧走 100 ms
+ *    ⇒ ⇒ **动作比真实时间快约 20%** ⇒ ⇒ 这就是「动作太生硬」的第二真因。
+ *
+ * ⚠️ **现在两个常量必须相等** —— 后端 `NATURAL_STEP_MS` 也是 **50**
+ *    ⇒ ⇒ 判据钉的是「**前后端对齐**」（后端那道判据直接读**这个文件**）
+ *    ⇒ ⇒ 单边改会被逮到。
+ *
+ * ⚠️ **为什么提到 20 fps** —— 「一跳一跳」的直接来源是**每秒姿势采样点太少**
+ *    ⇒ ⇒ 12 → 20 ⇒ ⇒ 采样密度 +67%。
+ *    ⇒ ⇒ 带宽：360×640 RGBA ＝ 921 600 字节／帧 ⇒ ⇒ 20 fps ≈ **18.4 MB/s**
+ *    ⇒ ⇒ （早先 12 fps ≈ 11 MB/s）⇒ ⇒ 帧走二进制 ArrayBuffer ⇒ ⇒ 一次 memcpy。
+ *
+ * ⚠️ **兜底** —— 后端还切了**真实时间模式**（动作按真实经过时间推进）
+ *    ⇒ ⇒ 机器跟不上时**帧率会自己降**，但**动作速度不会变**。
+ */
+export const FRAME_INTERVAL_MS = 50;
 
 /** 帧的订阅者 —— 一个**泵**取帧，**多块画布**共用。 */
 export type FrameListener = (frame: AvatarFrame | null, reason?: string) => void;
