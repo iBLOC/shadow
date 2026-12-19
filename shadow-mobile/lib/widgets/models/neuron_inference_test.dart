@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/encephalon_provider.dart';
+// ⚠️ **类型面**（neuron `GET /v1/models/categories`）—— 推理探针按族发
+//    请求 ⇒ ⇒ 那一族必须来自 neuron's 类型面。
+import '../../providers/neuron_pull_provider.dart';
+import '../../services/models/neuron_model_surface.dart';
 import '../../services/error_reporter.dart';
 import '../../services/encephalon/encephalon_client.dart';
 import '../../theme/app_colors.dart';
@@ -28,11 +32,17 @@ Future<void> runNeuronInferenceTest(
   messenger.showSnackBar(
     SnackBar(content: Text(l10n.providersTestingInference)),
   );
-  // ⚠️ **族取引擎档**（llm / tts / asr / …）——探针按族发不同的最小请求；
-  // 引擎档空 ⇒ 退到能力表第一项；都空 ⇒ 照实报错。
-  final capability = entry.engine.isNotEmpty
-      ? entry.engine
-      : (entry.capabilities.isNotEmpty ? entry.capabilities.first : '');
+  // ⚠️ **族取引擎档**（llm / tts / asr / …）——探针按族发不同的最小请求。
+  // ⚠️ **类型只来自 neuron's 的类型面**（`model_types`）⇒ ⇒ 客户端不许拿
+  //    条目自带的 `capabilities` 顶（那一格里可能写着 `engine_impl` ⇒ ⇒
+  //    那不是类型 ⇒ ⇒ 探针会按错的一族发请求）。
+  // ⚠️ **类型面读不到 ⇒ 退回 `engine`**（旧口径）—— 那一格是 neuron's 自己
+  //    报的引擎槽位，不是客户端自造的词 ⇒ ⇒ 都空 ⇒ 照实报错。
+  final typeId =
+      neuronTypeOf(ref.read(neuronPullProvider).categories, entry.id);
+  final capability = typeId.isNotEmpty
+      ? typeId
+      : (entry.engine.isNotEmpty ? entry.engine : '');
   final client = ref.read(encephalonClientProvider);
   try {
     final outcome = await client.neuronTestModel(

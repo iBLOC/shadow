@@ -16,6 +16,60 @@ import 'neuron_inference_test.dart';
 /// ＋ 进度。
 ///
 /// ⚠️ **状态不在这里**（2026-12-04「本地模型页重做」刀）—— 目录＋任务＋
+/// **「下不了的那族」里的一条** —— 名字来自 neuron's 的分类轴 ＋ 理由用
+/// neuron's 的**原话**。
+///
+/// ⚠️ **客户端不许自己编一句** —— 「为什么下不了」那一格是 neuron's 的话
+/// （旧大脑没有分类面时才退回支持面那两个原因字段）。
+Widget _unavailableRow(
+  BuildContext context,
+  AppLocalizations l10n,
+  NeuronPullState pull,
+  NeuronSupportedEntry e,
+) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                e.modelId,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            // ⚠️ **名字来自 neuron's 分类轴** —— 客户端不自己编一句。
+            Text(
+              neuronUnavailableBadge(
+                l10n,
+                pull.categories,
+                id: e.id,
+                supported: e.supported,
+              ),
+              style: const TextStyle(fontSize: 10),
+            ),
+          ],
+        ),
+        // ⚠️ **理由用 neuron's 的原话**（分类面给的优先）。
+        Text(
+          neuronUnavailableReasonFor(
+            l10n,
+            pull.categories,
+            id: e.id,
+            fallbackReason: e.unavailableReason,
+          ),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    ),
+  );
+}
+
 /// 轮询＋完成侧效整个搬进了 [neuronPullProvider]（本地模型页与抽屉
 /// **同看一份** ⇒ 单一写者：两份轮询会把元数据落两遍、ASR 注册两遍）。
 /// 这一份只管**渲染**与**对话框/SnackBar**（notifier 没有 context，
@@ -295,6 +349,27 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
     final unavailable = (pull.supported ?? const <NeuronSupportedEntry>[])
         .where((e) => !e.supported || !e.downloadable)
         .toList(growable: false);
+    // ⚠️ **那一族按分类轴分节**（施工单 D8／M6）—— `local === false` 的三族
+    //    （仅云端 API／硬件不够／架构不支持）**各自一节** ⇒ ⇒ 这三族
+    //    **不进**本地档位，但**要露出来** ＋ 带 neuron's 的原话理由。
+    //    ⚠️ **分类面没给分类的那些 ⇒ 留在旧的那一节**（不许静悄悄消失）。
+    final unavailableLocal = <NeuronSupportedEntry>[];
+    final unavailableFamilies = <String, List<NeuronSupportedEntry>>{};
+    final familyOrder = <String>[];
+    for (final e in unavailable) {
+      final catId =
+          (neuronCategoryOf(pull.categories, e.id)?.category ?? '').trim();
+      final cat =
+          catId.isEmpty ? null : neuronCategoryById(pull.categories, catId);
+      if (cat != null && !cat.local) {
+        unavailableFamilies
+            .putIfAbsent(catId, () => <NeuronSupportedEntry>[])
+            .add(e);
+        if (!familyOrder.contains(catId)) familyOrder.add(catId);
+      } else {
+        unavailableLocal.add(e);
+      }
+    }
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
@@ -305,6 +380,16 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
+        // ⚠️ **类型面读不到** —— 说真话（分组退回旧口径，但**不许静悄悄
+        //    换口径** ⇒ ⇒ 用户知道自己现在看的不是 neuron's 的类型）。
+        if ((pull.categoriesError ?? '').isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              l10n.neuronTypeFaceUnavailable,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         if (recommended.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -370,7 +455,9 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
         // ❷ 明确不支持（带 `unsupported_reason`）
         // ⇒ ⇒ 目录面（只收可下载的）**压根没有这两族** ⇒ ⇒ 不读支持面 ⇒ ⇒
         // 用户以为「这产品没有 OCR」⇒ ⇒ 界面照着 neuron's 的原话显示原因。
-        if (unavailable.isNotEmpty) ...[
+        // ⚠️ **「下不了的那族」** —— 分类面**没给分类**的那些 ＋ 本地那一族
+        //    （runtime-only 那种）⇒ ⇒ 留在旧的那一节。
+        if (unavailableLocal.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.only(top: 12, bottom: 4),
             child: Text(
@@ -380,47 +467,38 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
                   ),
             ),
           ),
-          for (final e in unavailable)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          e.modelId,
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        e.supported
-                            ? l10n.neuronUnavailableRuntimeOnly
-                            : l10n.neuronUnavailableUnsupported,
-                        style: const TextStyle(fontSize: 10),
-                      ),
-                    ],
+          for (final e in unavailableLocal)
+            _unavailableRow(context, l10n, pull, e),
+        ],
+        // ⚠️ **分类轴上 `local === false` 的族各自一节**（施工单 D8／M6）——
+        //    三族（仅云端 API／硬件不够／架构不支持）**不进**本地档位，但
+        //    **要露出来** ＋ 每条带 neuron's 的原话理由。
+        for (final familyId in familyOrder) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            child: Text(
+              // ⚠️ **族名来自 neuron's 的分类轴** —— 客户端不自己编一句。
+              neuronCategoryLabel(l10n, familyId),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: AppColors.darkTextSecondary,
                   ),
-                  Text(
-                    e.unavailableReason.isEmpty
-                        ? l10n.neuronUnavailableUnknown
-                        : e.unavailableReason,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
             ),
+          ),
+          for (final e in
+              unavailableFamilies[familyId] ?? const <NeuronSupportedEntry>[])
+            _unavailableRow(context, l10n, pull, e),
         ],
       ],
     );
   }
 
-  /// 一个档位（推荐 / 历史库）里的条目按 engine 分组渲染 ——
-  /// 保持服务端顺序，组头是 engine 名。
+  /// 一个档位（推荐 / 历史库）里的条目按**类型**分组渲染 ——
+  /// 保持服务端顺序，组头是 neuron's 的类型词（原样，不翻译）。
+  ///
+  /// ⚠️ **类型只从 neuron's 类型面来** —— 客户端**不许**再按 `engine`
+  ///    自己分组（那正是「Cloud 那一档」长出来的地方：`engine_impl` 的值
+  ///    会被当成类型）⇒ ⇒ 类型面读不到 ⇒ ⇒ 退回旧口径（按 engine 分组）
+  ///    ＋ 页面给一句提示（不许静悄悄换口径）。
   List<Widget> _tierSections(
     BuildContext context,
     AppLocalizations l10n,
@@ -428,25 +506,30 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
     List<NeuronCatalogEntry> entries, {
     bool inset = true,
   }) {
+    final face = pull.categories;
     final groups = <String, List<NeuronCatalogEntry>>{};
     for (final e in entries) {
-      groups.putIfAbsent(e.engine.isEmpty ? '-' : e.engine, () => []).add(e);
+      final typeId = neuronTypeOf(face, e.id);
+      final key = face == null
+          ? (e.engine.isEmpty ? '-' : e.engine)
+          : (typeId.isEmpty ? l10n.neuronTypeUnknownGroup : typeId);
+      groups.putIfAbsent(key, () => []).add(e);
     }
     return [
-      for (final engine in groups.keys)
+      for (final group in groups.keys)
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 12, bottom: 4),
               child: Text(
-                engine,
+                group,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: AppColors.darkTextSecondary,
                     ),
               ),
             ),
-            for (final e in groups[engine]!)
+            for (final e in groups[group]!)
               Padding(
                 // 历史库的 ExpansionTile 自带 childrenPadding ⇒ 不再垫一层。
                 padding: EdgeInsets.only(left: inset ? 0 : 8, right: inset ? 0 : 8),

@@ -4285,4 +4285,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get neuronUnavailableUnknown => 'neuron gave no reason';
+
+  @override
+  String get neuronCategoryLocalReady => 'Local (ready)';
+
+  @override
+  String get neuronCategoryLocalDownloadable => 'Local (downloadable)';
+
+  @override
+  String get neuronCategoryRuntimeOnly =>
+      'Supported, but there is no one-click download';
+
+  @override
+  String get neuronCategoryCloudOnly => 'Cloud API only (no open weights)';
+
+  @override
+  String get neuronCategoryHardwareInsufficient =>
+      'Hardware insufficient (does not fit this machine)';
+
+  @override
+  String get neuronCategoryArchitectureUnsupported =>
+      'Architecture unsupported';
+
+  @override
+  String get neuronTypeFaceUnavailable =>
+      'The model-type face could not be read — the groups below fall back to the old engine grouping for now (download and removal still work).';
+
+  @override
+  String get neuronTypeUnknownGroup => 'neuron gave no type';
 }

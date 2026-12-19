@@ -30,6 +30,11 @@
 library;
 
 import '../../generated/l10n/app_localizations.dart';
+// ⚠️ **类型声明区在 client 那一侧**（施工单 M1）—— 这一面的形状
+//    （`NeuronCategoryFace` 与它的两根轴）宣告在
+//    `services/encephalon/encephalon_client.dart`（接口层）⇒ ⇒ 本文件
+//    只留**判读**（查表、判档、判分类、判理由）⇒ ⇒ 两端同一套判读。
+import '../encephalon/encephalon_client.dart';
 
 /// neuron's 失败分型（`src/models/job.rs` 的 `FailureKind`，serde
 /// snake_case）。
@@ -90,13 +95,15 @@ String neuronRemovalOutcomeLabel(AppLocalizations l10n, String? outcome) {
 
 /// **能力档词表** —— 从 neuron's 支持面／可得面派生。
 ///
-/// ⚠️ **客户端不许自己写一份档表** —— neuron's `EngineType` 有 **11 档**
-/// （llm / tts / asr / rerank / embedding / vision / decision / ocr /
-/// imagegen / vad / music）⇒ ⇒ 写死一份 ⇒ ⇒ **另外几档被客户端藏起来了**
-/// ⇒ ⇒ 用户根本看不见那些模型存在。
+/// ⚠️ **停用（新界面不许拿它派生档位）**（施工单 M2）⇒ ⇒ 档位**只**来自
+/// neuron's 的类型面（`neuronLocalTypeIds`）⇒ ⇒ 本函数**不再是**任何
+/// 界面的档位来源 ⇒ ⇒ 留着它只有一个理由：**旧大脑兜底**（那一台还没有
+/// `/v1/models/categories`）—— 那一档也不许由它**派生**（派生＝客户端
+/// 自造词表）。
 ///
-/// ⚠️ **顺序＝neuron 给的顺序**（不重排）⇒ ⇒ 界面与 neuron's 的面同一
-/// 顺序 ⇒ ⇒ 两端看起来一样。
+/// ⚠️ **它为什么危险** —— 支持面里「明确不支持」那几行的 `capabilities`
+/// 写的是 `engine_impl`（`cloud` / `mistralrs`）⇒ ⇒ 谁拿它当档位词，谁就
+/// 会长出一档「Cloud」（点进去还是空的）。
 List<String> neuronCapabilityWords(Iterable<Map<String, dynamic>> entries) {
   final out = <String>[];
   for (final e in entries) {
@@ -108,4 +115,142 @@ List<String> neuronCapabilityWords(Iterable<Map<String, dynamic>> entries) {
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// 类型/分类面（neuron `GET /v1/models/categories`）
+// ---------------------------------------------------------------------------
+
+/// **本地模型页的档位** —— **只**取 local 的那些类型，顺序＝neuron 给的
+/// 顺序（不重排）⇒ ⇒ 两端看起来一样。
+///
+/// ⚠️ **读不到面 ⇒ 空列表**（不是「兜底一档 llm」）—— 兜底那一档等于
+/// 客户端自己又造了一份词表 ⇒ ⇒ 「读不到」要**说真话**。
+List<String> neuronLocalTypeIds(NeuronCategoryFace? face) {
+  if (face == null) return const <String>[];
+  return face.types
+      .where((t) => t.local)
+      .map((t) => t.id)
+      .toList(growable: false);
+}
+
+/// **这一枚属于哪一档** —— **只**查 neuron's 的查找表（`model_types`）。
+///
+/// ⚠️ **这里原来还有一条「按条目字面兜底」的派生**（拿 `capabilities` ／
+/// `engine` 逐字去查类型面的词表）—— 2026-12-19「按施工单对齐」那一刀
+/// **删掉了它** ⇒ ⇒ 理由：施工单 M4 明写「类型**只**来自 `model_types`
+/// 查找表」，而那条派生仍然让**客户端**去判「这个词算不算类型」⇒ ⇒
+/// `cloud`／`mistralrs` 这种 `engine_impl` 只要哪天被写进类型轴就会重新
+/// 长出一档 ⇒ ⇒ 类型词**只**由 neuron 说了算。
+///
+/// ⚠️ **面里没有它 ⇒ 空串**（不是「归到某一档」）—— 「不知道」与「属于
+/// 某一档」是两件事 ⇒ ⇒ 界面要说「neuron 没给类型」。
+String neuronTypeOf(
+  NeuronCategoryFace? face,
+  String id,
+) {
+  if (face == null) return '';
+  return (face.modelTypes[id] ?? '').trim();
+}
+
+/// **这一枚的类型词**（界面那一行用）—— 类型面给的那**一个**。
+///
+/// ⚠️ **有类型面却没给 ⇒ 空**（不许拿条目自带的 `capabilities` 顶）——
+/// 那一格里可能写着 `engine_impl`（`cloud`／`mistralrs`）⇒ ⇒ 顶上去
+/// 就是把实现名说成类型 ⇒ ⇒ 空着比说错好。
+/// ⚠️ **没有类型面 ⇒ 退回条目自带的那些词**（老大脑没这一面 ⇒ ⇒ 界面
+/// 照旧有点东西看，但**上面有提示**说类型面读不到 ⇒ ⇒ 不算「静悄悄换
+/// 口径」）—— ⚠️ **这一格只是显示兜底**：它**不许**拿去**派生档位**
+/// （分档在类型面读不到时按 `engine` 走旧口径，见下载抽屉）。
+List<String> neuronTypeWords(
+  NeuronCategoryFace? face,
+  String id, {
+  List<String> capabilities = const <String>[],
+}) {
+  final typeId = neuronTypeOf(face, id);
+  if (typeId.isNotEmpty) return <String>[typeId];
+  if (face != null) return const <String>[];
+  return capabilities;
+}
+
+/// **分类轴上那一族**（按 id 查）—— 查不到就是 null。
+///
+/// ⚠️ **`local` 是 true 还是 false 由 neuron 说** ⇒ ⇒ 客户端不许自己判
+/// 「这一族算不算本地模型」（判错了＝「仅云端 API」那一族会被塞进本地
+/// 档位栏）。
+NeuronCategory? neuronCategoryById(
+  NeuronCategoryFace? face,
+  String id,
+) {
+  if (face == null) return null;
+  for (final c in face.categories) {
+    if (c.id == id) return c;
+  }
+  return null;
+}
+
+/// **这一枚落在哪一分类** ＋ neuron's 的原话理由。
+///
+/// ⚠️ **面里没有它 ⇒ null**（不是「归到某一类」）—— 「不知道」与「属于
+/// 某一类」是两件事 ⇒ ⇒ 界面要说「neuron 没给分类」。
+NeuronModelCategoryEntry? neuronCategoryOf(
+  NeuronCategoryFace? face,
+  String id,
+) {
+  if (face == null) return null;
+  return face.modelCategories[id];
+}
+
+/// **分类 ⇒ 用户语言** —— 客户端只补**显示名**；分类的**取值域**来自
+/// neuron（这一面没有的分类 ⇒ 原词透出，不许静悄悄消失）。
+String neuronCategoryLabel(AppLocalizations l10n, String? category) {
+  switch ((category ?? '').trim()) {
+    case 'local_ready':
+      return l10n.neuronCategoryLocalReady;
+    case 'local_downloadable':
+      return l10n.neuronCategoryLocalDownloadable;
+    case 'local_runtime_only':
+      return l10n.neuronCategoryRuntimeOnly;
+    case 'cloud_only':
+      return l10n.neuronCategoryCloudOnly;
+    case 'hardware_insufficient':
+      return l10n.neuronCategoryHardwareInsufficient;
+    case 'architecture_unsupported':
+      return l10n.neuronCategoryArchitectureUnsupported;
+    default:
+      return (category ?? '').trim();
+  }
+}
+
+/// **不可用那一格的名字** —— 分类面说了算（客户端不自己编一句）。
+String neuronUnavailableBadge(
+  AppLocalizations l10n,
+  NeuronCategoryFace? face, {
+  required String id,
+  bool? supported,
+}) {
+  final c = neuronCategoryOf(face, id);
+  if (c != null && c.category.isNotEmpty) {
+    return neuronCategoryLabel(l10n, c.category);
+  }
+  // ⚠️ **没有分类面 ⇒ 退回旧的那一格**（说真话，不装模作样）。
+  return supported == false
+      ? l10n.neuronUnavailableUnsupported
+      : l10n.neuronUnavailableRuntimeOnly;
+}
+
+/// **「为什么下不了」那一句话** —— 优先用分类面给的**原话**，没有才退回
+/// 条目自己那一句（支持面给的原因），再没有才说「neuron 没给原因」。
+String neuronUnavailableReasonFor(
+  AppLocalizations l10n,
+  NeuronCategoryFace? face, {
+  required String id,
+  String? fallbackReason,
+}) {
+  final c = neuronCategoryOf(face, id);
+  final fromFace = (c?.reason ?? '').trim();
+  if (fromFace.isNotEmpty) return fromFace;
+  final fallback = (fallbackReason ?? '').trim();
+  if (fallback.isNotEmpty) return fallback;
+  return l10n.neuronUnavailableUnknown;
 }

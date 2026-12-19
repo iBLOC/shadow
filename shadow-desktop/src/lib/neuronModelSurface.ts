@@ -41,6 +41,16 @@
  * 真正发请求的那一层在 `lib/encephalonClient.ts` 的 `neuron` 命名空间里。
  */
 
+// ⚠️ **类型声明区在 client 那一侧**（施工单 D2）—— 这一面的形状（`NeuronCategoryFace`
+//    与它的两根轴）宣告在 `lib/encephalonClient.ts`（接口层）⇒ ⇒ 本文件只留
+//    **判读**（查表、判档、判分类、判理由）⇒ ⇒ 两端同一套判读、同一份形状。
+import type {
+  NeuronCategory,
+  NeuronCategoryFace,
+  NeuronModelCategoryEntry,
+  NeuronModelType,
+} from './encephalonClient';
+
 /** neuron 的失败分型（`src/models/job.rs` 的 `FailureKind`，serde snake_case）。 */
 export type NeuronFailureKind =
   | 'insufficient_disk_space'
@@ -127,10 +137,16 @@ export function neuronRemovalOutcomeLabel(
 /**
  * **一条目录/支持面条目 ⇒ 能力档词表**（`capabilities` ＋ `engine`）。
  *
- * ⚠️ **两份都收** —— 支持面的 `capabilities` 是 `[engine_str]`（一档一词），
- * 可得面同理 ⇒ ⇒ 收 `capabilities` 就够；**但**老面（`/v1/models`）的
- * 条目 `capabilities` 可能是**多词**（如 `['asr','speech']`）⇒ ⇒ 一并收
- * `engine` 兜底 ⇒ ⇒ 一枚模型永远不会因为「词表没写它」而消失。
+ * ⚠️ **停用（新页面不许调）**（施工单 D3，2026-12-19「按施工单对齐」那一刀）
+ * ⇒ ⇒ 档位（本地模型页的 tab）**只**来自 **neuron 的类型面**
+ * （`neuronLocalTypeIds`）⇒ ⇒ **本函数不再是任何页面的档位来源** ⇒ ⇒
+ * 留着它只有一个理由：**旧大脑兜底**（`/v1/models/categories` 还没有的
+ * 那一台）—— 那一档也不许由它**派生**（派生＝客户端自造词表）⇒ ⇒ 只
+ * 供「确实需要逐字看条目自带能力词」的地方读。
+ *
+ * ⚠️ **它为什么危险** —— 支持面里「明确不支持」那几行的 `capabilities`
+ * 写的是 `engine_impl`（`cloud` 三条 ＋ `mistralrs` 一条）⇒ ⇒ 谁拿它
+ * 当档位词，谁就会长出一档「Cloud」（点进去是空的）。
  */
 export function neuronCapabilityWords(
   entries: readonly { capabilities?: readonly string[]; engine?: string }[],
@@ -147,14 +163,17 @@ export function neuronCapabilityWords(
 }
 
 /**
- * **能力档 ⇒ 界面上的 tab**。
+ * **读不到类型面时退回的那一档**（施工单 D6）。
  *
- * ⚠️ **顺序＝neuron 给的顺序**（不重排）⇒ ⇒ 界面与 neuron 的面同一顺序
- * ⇒ ⇒ 两端看起来一样。
- * ⚠️ **没有词表时的兜底** —— 读不到支持面 ⇒ ⇒ 界面**空着**而不是画一份
- * 客户端自造的清单（那一份正是本刀要拆掉的东西）⇒ ⇒ 但 LLM 那一档是
- * **几乎所有部署都有的**⇒ ⇒ 给它一个保底，让页面不至于整个空掉，
- * 且**只保底这一档**（不许顺手补齐六档 —— 那又是一份客户端静态清单）。
+ * ⚠️ **这是「读不到」的兜底，不是「类型」的来源** —— 真正的类型**只**来自
+ *    neuron's 的类型面 ⇒ ⇒ 这一枚**只**在类型面**读不到**时用一次
+ *    （页面同时给一句提示，说明现在看的是旧口径）⇒ ⇒ 不许拿它去**派生**档位，
+ *    也不许拿它去**过滤**条目（那会造出一档假的）。
+ *
+ * ⚠️ **为什么不是「一档都不画」** —— 旧大脑（没有 `/v1/models/categories`
+ *    那一面）上，档位栏**整个空着**⇒ ⇒ 用户看到的是「没有档位」，像是
+ *    「这台大脑一个模型都没有」⇒ ⇒ 失败长得像「什么都没有」⇒ ⇒ 退回
+ *    一档 `llm` ＋ 一句提示（说真话）比空着好。
  */
 export const NEURON_FALLBACK_CAPABILITY = 'llm';
 
@@ -214,4 +233,194 @@ export function neuronUnavailableReason(
   const runtimeOnly = (entry.runtime_only_reason ?? '').trim();
   if (runtimeOnly) return runtimeOnly;
   return t('neuronUnavailable.unknown');
+}
+
+/**
+ * **neuron 的类型/分类面**（`GET /v1/models/categories`）—— 「模型类型」
+ * 与「为什么下不了」的**唯一来源**（2026-12-19「两端模型页改走 neuron
+ * 类型面」那一刀）。
+ * ============================================================================
+ *
+ * ## 它替代了什么
+ *
+ * 以前本地模型页的档位（tab）是**客户端自己派生**的：把支持面／可得面里的
+ * `capabilities` ＋ `engine` 两个字面收进来当档位词 ⇒ ⇒ **「明确不支持」**
+ * 那几行也在里面 —— 支持面里那几行的 `capabilities` 写的是
+ * `engine_impl`（`cloud` 三条 ＋ `mistralrs` 一条）⇒ ⇒ 页面上因此长出
+ * 一档 **「Cloud」**（外加一档「mistralrs」）⇒ ⇒ 而那**不是模型类型**
+ * ⇒ ⇒ 那一档**点进去是空的**（可得面里没有那些条目）⇒ ⇒ 用户看见一个
+ * 空档位，还以为「这产品有一档云端模型在这里」。
+ *
+ * ## ⚠️ 两根轴（各管一维）
+ *
+ * · **类型轴**（`types[]`）—— 「这是哪一类模型」（`llm` / `asr` / `ocr` …）
+ *   ⇒ ⇒ **本地模型页的 tab 那一维** ⇒ ⇒ **只装本地类型**
+ *   ⇒ ⇒ **结构上**不可能再长出一档「Cloud」。
+ * · **分类轴**（`categories[]`）—— 「它在本地这一格处于什么状态」
+ *   ⇒ ⇒ `local: false` 的三族（仅云端 API／硬件不够／架构不支持）
+ *   **不进**本地模型页的档位，但**带 neuron 的原话理由**⇒ ⇒ 客户端照着
+ *   原话显示，不许自己编一句。
+ *
+ * ## ⚠️ 词表**只**来自这一面
+ *
+ * 本文件**不许**再抄一份类型清单 ⇒ ⇒ 客户端能说出口的类型词**只有**
+ * 类型面给的那些 ⇒ ⇒ `cloud`／`mistralrs` 这种 `engine_impl`
+ * **进不来** ⇒ ⇒ 「Cloud 那一档」不是被「藏起来」，是**结构上不存在**。
+ *
+ * ## ⚠️ 面与解析**住在 client 那一侧**（施工单 D1／D2）
+ *
+ * 契约文档（neuron 侧 `docs/zh/reference/model-type-categories.md`）把
+ * **类型声明区**放在 `lib/encephalonClient.ts` ⇒ ⇒ 本文件只留**判读**
+ * （查表、判档、判分类、判理由）⇒ ⇒ 两端同一套判读、同一份形状。
+ *
+ * ⚠️ **这一段不许碰网络** —— 纯函数 ⇒ ⇒ 可单测、可变异 ⇒ ⇒ 闸的探针喂
+ * 合成夹具就行。真正发请求的那一层在 `lib/encephalonClient.ts` 的
+ * `neuron` 命名空间里。
+ */
+
+/**
+ * **本地模型页的档位** —— **只**取 `local` 的那些类型，顺序＝neuron 给的
+ * 顺序（不重排）⇒ ⇒ 两端看起来一样。
+ *
+ * ⚠️ **读不到面 ⇒ 空数组** —— 那一格由**页面**决定（见
+ * [NEURON_FALLBACK_CAPABILITY]）⇒ ⇒ 词汇层不许替页面做这个决定。
+ */
+export function neuronLocalTypeIds(
+  face: NeuronCategoryFace | null | undefined,
+): string[] {
+  if (!face) return [];
+  return face.types.filter((t) => t.local !== false).map((t) => t.id);
+}
+
+/**
+ * **类型轴上那一档**（按 id 查）—— 查不到就是 undefined。
+ *
+ * ⚠️ **取值域是 neuron's 的** ⇒ ⇒ 客户端不许自己列那 11 档。
+ */
+export function neuronModelTypeById(
+  face: NeuronCategoryFace | null | undefined,
+  id: string,
+): NeuronModelType | undefined {
+  if (!face) return undefined;
+  return face.types.find((t) => t.id === id);
+}
+
+/**
+ * **分类轴上那一族**（按 id 查）—— 查不到就是 undefined。
+ *
+ * ⚠️ **`local` 是 true 还是 false 由 neuron 说** ⇒ ⇒ 客户端不许自己判
+ * 「这一族算不算本地模型」（判错了＝「仅云端 API」那一族会被塞进本地
+ * 档位栏）。
+ */
+export function neuronCategoryById(
+  face: NeuronCategoryFace | null | undefined,
+  id: string,
+): NeuronCategory | undefined {
+  if (!face) return undefined;
+  return face.categories.find((c) => c.id === id);
+}
+
+/**
+ * **这一枚属于哪一档** —— **只**查 neuron's 的查找表（`model_types`）。
+ *
+ * ⚠️ **这里原来还有一条「按条目字面兜底」的派生**（拿 `capabilities` ／
+ * `engine` 逐字去查类型面的词表）—— 2026-12-19「按施工单对齐」那一刀
+ * **删掉了它** ⇒ ⇒ 理由：施工单 D7 明写「类型**只**来自 `model_types`
+ * 查找表」，而那条派生仍然让**客户端**去判「这个词算不算类型」
+ * ⇒ ⇒ `cloud`／`mistralrs` 这种 `engine_impl` 只要哪天被写进类型轴就会
+ * 重新长出一档 ⇒ ⇒ 类型词**只**由 neuron 说了算。
+ *
+ * ⚠️ **面里没有它 ⇒ 空串**（不是「归到某一档」）—— 「不知道」与「属于
+ * 某一档」是两件事 ⇒ ⇒ 界面要说「neuron 没给类型」。
+ */
+export function neuronTypeOf(
+  face: NeuronCategoryFace | null | undefined,
+  id: string,
+): string {
+  if (!face) return '';
+  return (face.model_types?.[id] ?? '').trim();
+}
+
+/**
+ * **这一枚落在哪一分类** ＋ neuron 的原话理由。
+ *
+ * ⚠️ **面里没有它 ⇒ null**（不是「归到某一类」）—— 「不知道」与「属于
+ * 某一类」是两件事 ⇒ ⇒ 界面要说「neuron 没给分类」。
+ */
+export function neuronCategoryOf(
+  face: NeuronCategoryFace | null | undefined,
+  id: string,
+): NeuronModelCategoryEntry | null {
+  if (!face) return null;
+  return face.model_categories?.[id] ?? null;
+}
+
+/**
+ * **分类 ⇒ 用户语言** —— 客户端只补**显示名**；分类的**取值域**来自
+ * neuron（这一面没有的分类 ⇒ 原词透出，不许静悄悄消失）。
+ *
+ * ⚠️ **翻译函数由调用方递进来**（`t`）—— 这样这些词条**真的**会被
+ * `scripts/check-i18n-key-completeness.mjs` 扫到（它认的是字面量
+ * `t('…')` 调用）。
+ */
+export function neuronCategoryLabel(
+  category: string | null | undefined,
+  t: (key: string) => string,
+): string {
+  switch ((category ?? '').trim()) {
+    case 'local_ready':
+      return t('neuronCategory.localReady');
+    case 'local_downloadable':
+      return t('neuronCategory.localDownloadable');
+    case 'local_runtime_only':
+      return t('neuronCategory.runtimeOnly');
+    case 'cloud_only':
+      return t('neuronCategory.cloudOnly');
+    case 'hardware_insufficient':
+      return t('neuronCategory.hardwareInsufficient');
+    case 'architecture_unsupported':
+      return t('neuronCategory.architectureUnsupported');
+    default:
+      // ⚠️ **未知分类 ⇒ 原词透出**（neuron 将来加一档，客户端不会把它说成
+      // 「其它」）。
+      return (category ?? '').trim();
+  }
+}
+
+/**
+ * **不可用那一格的名字** —— 分类面说了算（客户端不自己编一句）。
+ */
+export function neuronUnavailableBadge(
+  entry: { id: string; supported?: boolean; downloadable?: boolean },
+  face: NeuronCategoryFace | null | undefined,
+  t: (key: string) => string,
+): string {
+  // ⚠️ **分类面说了算** —— 「为什么下不了」这一格的名字来自 neuron's 的
+  //    分类轴（`cloud_only` / `hardware_insufficient` / …）⇒ ⇒ 客户端
+  //    **不许**自己编一句。
+  const c = neuronCategoryOf(face, entry.id);
+  if (c?.category) return neuronCategoryLabel(c.category, t);
+  // ⚠️ **没有分类面 ⇒ 退回旧的那一格**（说真话，不装模作样）。
+  return entry.supported === false
+    ? t('neuronCatalog.unsupported')
+    : t('neuronCatalog.runtimeOnly');
+}
+
+/**
+ * **「为什么下不了」那一句话** —— 优先用 neuron's 分类面给的**原话**，
+ * 没有才退回支持面那两个原因字段。
+ */
+export function neuronUnavailableReasonFor(
+  entry: {
+    id: string;
+    unsupported_reason?: string | null;
+    runtime_only_reason?: string | null;
+  },
+  face: NeuronCategoryFace | null | undefined,
+  t: (key: string) => string,
+): string {
+  const c = neuronCategoryOf(face, entry.id);
+  const fromFace = (c?.reason ?? '').trim();
+  if (fromFace) return fromFace;
+  return neuronUnavailableReason(entry, t);
 }

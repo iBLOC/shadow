@@ -2741,6 +2741,23 @@ class EncephalonClient {
         .toList();
   }
 
+  /// **类型/分类面**（neuron `GET /v1/models/categories`）—— 「模型类型」
+  /// 与「为什么下不了」的**唯一来源**。
+  ///
+  /// ⚠️ **档位只从这一面来** —— 客户端**不许**再从 `capabilities`／`engine`
+  /// 两个字面自己派生 ⇒ ⇒ 那样会把支持面里 `engine_impl = "cloud"` 的那几行
+  /// （「仅云端 API、没有开放权重」）派生成一档「Cloud」⇒ ⇒ 那一档是空的。
+  ///
+  /// ⚠️ **形状不认识 ⇒ null**（不是空面）—— 「读不到」与「没有类型」是两件
+  /// 不同的事 ⇒ ⇒ 界面要能说「读不到」。
+  ///
+  /// ⚠️ **名字是 `neuronCategories`**（不是 `neuronModelCategories`）——
+  /// 施工单 M1 定的名字 ⇒ ⇒ 两端同一名字 ⇒ ⇒ 读起来是同一件事。
+  Future<NeuronCategoryFace?> neuronCategories() async {
+    final map = await _get('/v1/models/categories');
+    return parseNeuronCategoriesFace(map);
+  }
+
   /// **可得面**（neuron `GET /v1/models/available`）—— 此刻真能下载或已经
   /// 就绪的条目（`state: downloaded | downloadable`）。
   ///
@@ -4373,3 +4390,206 @@ class FlowTraceSummary {
   bool get isUnknown => qualityScore == null;
 }
 
+
+// ---------------------------------------------------------------------------
+// 类型/分类面（neuron `GET /v1/models/categories`）
+// ---------------------------------------------------------------------------
+
+/// **类型/分类面**的契约版本（客户端按它判「这一版我认识」）。
+const String kNeuronCategoriesContract = 'neuron.models.categories/1';
+
+/// 一个**模型类型**（类型轴那一维）—— neuron's 的原样。
+class NeuronModelType {
+  /// 类型 id（neuron's 的词：llm / asr / ocr …）。
+  final String id;
+
+  /// neuron's 给的显示名（原样，不翻译 —— 翻译＝客户端自造一份词表）。
+  final String label;
+
+  /// 性质（local）。
+  final String kind;
+
+  /// **是否属于本地模型页** —— false 的那一族不许进本地档位。
+  final bool local;
+
+  /// 这一档里有几条。
+  final int? count;
+
+  const NeuronModelType({
+    required this.id,
+    required this.label,
+    required this.kind,
+    required this.local,
+    this.count,
+  });
+}
+
+/// 一个**可用性分类**（分类轴那一维）—— **闭集六族**。
+class NeuronCategory {
+  /// 分类 id（local_ready / cloud_only / …）。
+  final String id;
+
+  /// neuron's 给的显示名（原样）。
+  final String label;
+
+  /// local ｜ cloud_api ｜ unsupported。
+  final String kind;
+
+  /// **是否属于本地模型页**（那三族「不可用」的是 false）。
+  final bool local;
+
+  /// 这一族**共有**的理由（neuron's 的原话；成员不一致时为空）。
+  final String? reason;
+
+  /// 这一族共几条。
+  final int? count;
+
+  const NeuronCategory({
+    required this.id,
+    required this.label,
+    required this.kind,
+    required this.local,
+    this.reason,
+    this.count,
+  });
+}
+
+/// 一枚模型在**分类轴**上的落点（`model_categories` 的值）。
+///
+/// ⚠️ **字段名一字不改** —— neuron's `src/models/category.rs` 给什么就是
+/// 什么（category / type / state / reason）⇒ ⇒ 客户端不许自己改名。
+class NeuronModelCategoryEntry {
+  /// 分类 id（local_ready / cloud_only / …）；空 ＝ 服务端没给。
+  final String category;
+
+  /// 类型 id（那一族没有本地类型时是 null）。
+  final String? type;
+
+  /// 这一条此刻的状态（neuron's 的词）。
+  final String? state;
+
+  /// neuron's 的**原话**理由（不许改写）。
+  final String? reason;
+
+  const NeuronModelCategoryEntry({
+    required this.category,
+    this.type,
+    this.state,
+    this.reason,
+  });
+}
+
+/// **类型/分类面**（客户端看到的形状）。
+class NeuronCategoryFace {
+  /// 契约版本。
+  final String contract;
+
+  /// 类型轴（顺序＝neuron 给的顺序，客户端不重排）。
+  final List<NeuronModelType> types;
+
+  /// 分类轴（取值域＝neuron 说的那些，客户端不自己加）。
+  final List<NeuronCategory> categories;
+
+  /// id ⇒ 类型 id（一次查表就知道「它是哪一档」）。
+  final Map<String, String> modelTypes;
+
+  /// id ⇒ 分类落点 ＋ 原话理由。
+  final Map<String, NeuronModelCategoryEntry> modelCategories;
+
+  const NeuronCategoryFace({
+    required this.contract,
+    required this.types,
+    required this.categories,
+    required this.modelTypes,
+    required this.modelCategories,
+  });
+}
+
+String? _neuronStrOrNull(dynamic v) => v is String ? v : null;
+
+/// **类型/分类面 ⇒ 客户端的形状** —— 纯函数（零 I/O）。
+///
+/// ⚠️ **读不到 ⇒ null**（不是「空的」）—— 「面读不到」与「面里没有条目」
+/// 是两件不同的事 ⇒ ⇒ 界面要能说「读不到」，不许画一个空的档位栏装作
+/// 「这台大脑没有类型」。
+NeuronCategoryFace? parseNeuronCategoriesFace(Map<String, dynamic>? raw) {
+  if (raw == null) return null;
+
+  final types = <NeuronModelType>[];
+  final rawTypes = raw['types'];
+  if (rawTypes is List) {
+    for (final t in rawTypes) {
+      if (t is! Map) continue;
+      final id = (_neuronStrOrNull(t['id']) ?? '').trim();
+      if (id.isEmpty) continue;
+      final label = (_neuronStrOrNull(t['label']) ?? '').trim();
+      types.add(
+        NeuronModelType(
+          id: id,
+          label: label.isEmpty ? id : label,
+          kind: (_neuronStrOrNull(t['kind']) ?? 'local').trim(),
+          local: t['local'] != false,
+          count: t['count'] is int ? t['count'] as int : null,
+        ),
+      );
+    }
+  }
+
+  final categories = <NeuronCategory>[];
+  final rawCategories = raw['categories'];
+  if (rawCategories is List) {
+    for (final c in rawCategories) {
+      if (c is! Map) continue;
+      final id = (_neuronStrOrNull(c['id']) ?? '').trim();
+      if (id.isEmpty) continue;
+      final label = (_neuronStrOrNull(c['label']) ?? '').trim();
+      categories.add(
+        NeuronCategory(
+          id: id,
+          label: label.isEmpty ? id : label,
+          kind: (_neuronStrOrNull(c['kind']) ?? 'local').trim(),
+          local: c['local'] != false,
+          reason: _neuronStrOrNull(c['reason']),
+          count: c['count'] is int ? c['count'] as int : null,
+        ),
+      );
+    }
+  }
+
+  final modelTypes = <String, String>{};
+  final rawModelTypes = raw['model_types'];
+  if (rawModelTypes is Map) {
+    rawModelTypes.forEach((k, v) {
+      final id = (k is String ? k : '').trim();
+      final t = (_neuronStrOrNull(v) ?? '').trim();
+      if (id.isNotEmpty && t.isNotEmpty) modelTypes[id] = t;
+    });
+  }
+
+  final modelCategories = <String, NeuronModelCategoryEntry>{};
+  final rawModelCategories = raw['model_categories'];
+  if (rawModelCategories is Map) {
+    rawModelCategories.forEach((k, v) {
+      final id = (k is String ? k : '').trim();
+      if (id.isEmpty || v is! Map) return;
+      modelCategories[id] = NeuronModelCategoryEntry(
+        category: (_neuronStrOrNull(v['category']) ?? '').trim(),
+        type: _neuronStrOrNull(v['type']),
+        state: _neuronStrOrNull(v['state']),
+        reason: _neuronStrOrNull(v['reason']),
+      );
+    });
+  }
+
+  // ⚠️ **两面都空 ⇒ 当「读不到」** —— 一张空面不是「这一台没有任何类型」。
+  if (types.isEmpty && categories.isEmpty) return null;
+
+  final contract = (_neuronStrOrNull(raw['contract']) ?? '').trim();
+  return NeuronCategoryFace(
+    contract: contract.isEmpty ? kNeuronCategoriesContract : contract,
+    types: types,
+    categories: categories,
+    modelTypes: modelTypes,
+    modelCategories: modelCategories,
+  );
+}

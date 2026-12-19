@@ -27,14 +27,20 @@ import {
   encephalonClient,
   type NeuronAvailableEntry,
   type NeuronCatalogEntry,
+  type NeuronCategoryFace,
   type NeuronModelSource,
   type NeuronSupportedEntry,
 } from '../lib/encephalonClient';
 import {
   NEURON_FALLBACK_CAPABILITY,
-  neuronCapabilityWords,
+  neuronCategoryById,
+  neuronCategoryLabel,
+  neuronCategoryOf,
+  neuronLocalTypeIds,
   neuronRemovalOutcomeLabel,
-  neuronUnavailableReason,
+  neuronTypeOf,
+  neuronUnavailableBadge,
+  neuronUnavailableReasonFor,
 } from '../lib/neuronModelSurface';
 
 function formatBytes(bytes: number): string {
@@ -220,6 +226,41 @@ function AvailableRow({
 }
 
 /**
+ * **「下不了的那族」里的一条** —— 名字来自 neuron's 的分类轴 ＋ 理由用
+ * neuron's 的**原话**。
+ *
+ * ⚠️ **客户端不许自己编一句** —— 「为什么下不了」那一格是 neuron's 的
+ *    话（旧大脑没有分类面时才退回支持面那两个原因字段）。
+ */
+function UnavailableCard({
+  entry,
+  categories,
+}: {
+  entry: NeuronSupportedEntry;
+  categories: NeuronCategoryFace | null;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Card data-testid={`neuron-unavailable-${entry.id}`}>
+      <CardContent className="space-y-1 text-sm">
+        <div className="flex items-center gap-2">
+          <Cpu className="h-4 w-4" />
+          <span className="font-mono">{entry.model_id}</span>
+          {/* ⚠️ **名字来自 neuron's 分类轴** —— 客户端不自己编一句。 */}
+          <Badge variant="secondary">
+            {neuronUnavailableBadge(entry, categories, t)}
+          </Badge>
+        </div>
+        {/* ⚠️ **理由用 neuron's 的原话**（分类面给的优先）。 */}
+        <div className="text-xs text-muted-foreground break-all">
+          {neuronUnavailableReasonFor(entry, categories, t)}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
  * **本地模型页** —— **资产管理**（装了什么、能下什么、占多少盘）。
  *
  * ⚠️ **这一页不再有「客户端自带的那张表」** —— 能力档从 **支持面**派生，
@@ -238,6 +279,9 @@ export function LocalModelsPage() {
   const available = useModelDownloadStore((s) => s.available);
   const supported = useModelDownloadStore((s) => s.supported);
   const catalog = useModelDownloadStore((s) => s.catalog);
+  // ⚠️ **类型面**（neuron 的 `GET /v1/models/categories`）—— 档位的唯一来源。
+  const categories = useModelDownloadStore((s) => s.categories);
+  const categoriesError = useModelDownloadStore((s) => s.categoriesError);
   const jobs = useModelDownloadStore((s) => s.jobs);
   const loadError = useModelDownloadStore((s) => s.loadError);
   const init = useModelDownloadStore((s) => s.init);
@@ -253,18 +297,28 @@ export function LocalModelsPage() {
     void init();
   }, [init]);
 
-  // ⚠️ **能力档从 neuron 派生** —— 客户端**不许**写死一份档表（那正是
-  //    「客户端藏掉了 neuron 的五档」那个坑）。
-  const tabs = useMemo(() => {
-    const words = [
-      ...neuronCapabilityWords(supported),
-      ...neuronCapabilityWords(available),
-    ];
-    const unique = words.filter((w, i) => words.indexOf(w) === i);
-    return modelCapabilityTabs(
-      unique.length > 0 ? unique : [NEURON_FALLBACK_CAPABILITY],
-    );
-  }, [supported, available]);
+  // ⚠️ **档位＝neuron 的类型面**（`GET /v1/models/categories`）—— 客户端
+  //    **不许**再从 `capabilities`／`engine` 两个字面自己派生 ⇒ ⇒ 那样会把
+  //    支持面里 `engine_impl="cloud"` 的那几行（「仅云端 API、没有开放
+  //    权重」）派生成一档「Cloud」⇒ ⇒ 那一档点进去是空的（可得面里没有
+  //    它们）⇒ ⇒ 用户看见一个空档位，还以为「这产品有一档云端模型」。
+  //
+  // ⚠️ **类型面读不到 ⇒ 退回一档 `llm`**（施工单 D6）—— 兜底那一档是
+  //    **「读不到」的退路**，不是「类型」的来源 ⇒ ⇒ 页面同时给一句提示
+  //    （说真话），条目照常列出来 ⇒ ⇒ 不许把整页画成「没有模型」。
+  //    ⚠️ **不许再从 `capabilities`／`engine` 派生档位** —— 那会把
+  //    `engine_impl="cloud"` 的那几行派生成一档「Cloud」⇒ ⇒ 那一档
+  //    点进去是空的 ⇒ ⇒ 用户看见一个空档位，还以为「这产品有一档云端
+  //    模型在这里」。
+  const tabs = useMemo(
+    () =>
+      modelCapabilityTabs(
+        categories
+          ? neuronLocalTypeIds(categories)
+          : [NEURON_FALLBACK_CAPABILITY],
+      ),
+    [categories],
+  );
 
   useEffect(() => {
     if (capability === '' && tabs.length > 0) setCapability(tabs[0].key);
@@ -278,11 +332,62 @@ export function LocalModelsPage() {
     return map;
   }, [catalog]);
 
-  const rows = available.filter((e) => e.engine === capability);
+  // ⚠️ **按类型面归档**（施工单 D7）—— 可得面条目**不带**类型 ⇒ ⇒ 查
+  //    类型面的 `model_types` 表 ⇒ ⇒ 类型**只**由 neuron 说了算。
+  //    ⚠️ **类型面读不到 ⇒ 退回旧口径**（按 `engine` 过滤）—— 那一台大脑
+  //    还没有 `/v1/models/categories` ⇒ ⇒ 页面同时给一句提示 ⇒ ⇒ 不许
+  //    把整页画成「没有模型」。
+  const rows = useMemo(() => {
+    if (capability === '') return available;
+    if (categories) {
+      return available.filter(
+        (e) => neuronTypeOf(categories, e.id) === capability,
+      );
+    }
+    return available.filter((e) => e.engine === capability);
+  }, [available, categories, capability]);
+
+  // ⚠️ **类型面没给类型的那几条** —— 不许静悄悄消失（用户会以为「这台
+  //    大脑没有这枚模型」⇒ ⇒ 其实只是 neuron 没分类它）。
+  const untyped = useMemo(() => {
+    if (!categories) return [] as NeuronAvailableEntry[];
+    return available.filter((e) => neuronTypeOf(categories, e.id) === '');
+  }, [available, categories]);
   // ⚠️ **「下不了的那族」** —— 支持面里带原因的那些行。
-  const unavailable: NeuronSupportedEntry[] = supported.filter(
-    (e) => e.supported === false || e.downloadable === false,
+  const unavailable: NeuronSupportedEntry[] = useMemo(
+    () =>
+      supported.filter(
+        (e) => e.supported === false || e.downloadable === false,
+      ),
+    [supported],
   );
+  // ⚠️ **那一族按分类轴分节**（施工单 D8）—— `local === false` 的三族
+  //    （仅云端 API／硬件不够／架构不支持）**各自一节** ⇒ ⇒ 这三族
+  //    **不进**本地模型页的档位，但**要露出来** ＋ 带 neuron's 的原话
+  //    理由（用户有权知道「为什么这一族在这儿」）。
+  //    ⚠️ **分类面没给分类的那些 ⇒ 留在旧的那一节**（不许静悄悄消失）。
+  const unavailableGroups = useMemo(() => {
+    const localRows: NeuronSupportedEntry[] = [];
+    const families = new Map<string, NeuronSupportedEntry[]>();
+    const order: string[] = [];
+    for (const e of unavailable) {
+      const catId = (neuronCategoryOf(categories, e.id)?.category ?? '').trim();
+      const cat = catId ? neuronCategoryById(categories, catId) : undefined;
+      if (cat && cat.local === false) {
+        if (!families.has(catId)) {
+          families.set(catId, []);
+          order.push(catId);
+        }
+        families.get(catId)!.push(e);
+      } else {
+        localRows.push(e);
+      }
+    }
+    return {
+      local: localRows,
+      families: order.map((id) => ({ id, entries: families.get(id) ?? [] })),
+    };
+  }, [unavailable, categories]);
   const activeJobs = Object.values(jobs).filter(
     (j) => j.status === 'pending' || j.status === 'in_progress' || j.status === 'failed',
   );
@@ -335,6 +440,24 @@ export function LocalModelsPage() {
         </Card>
       )}
 
+      {/* ⚠️ **类型面读不到** —— 说真话（不是「这台大脑没有类型」）。
+          ⚠️ **别拖垮别的面** —— 下载／删除照常用（那一面是独立的路由）。 */}
+      {categoriesError && (
+        <Card>
+          <CardContent className="space-y-2">
+            <div className="text-sm text-destructive break-all">
+              {t('neuronCatalog.typeFaceUnavailable')}
+            </div>
+            <div className="text-xs text-muted-foreground break-all">
+              {categoriesError}
+            </div>
+            <Button variant="outline" onClick={() => void refresh()}>
+              {t('neuronCatalog.retry')}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {/* ⚠️ **在跑的任务**（进度 ＋ **失败分型**）—— 与模型卡同一实现。 */}
       {activeJobs.length > 0 && (
         <section className="space-y-2 mb-4">
@@ -371,24 +494,22 @@ export function LocalModelsPage() {
         ))}
       </div>
 
-      {/* ⚠️ **「下不了的那族」也要露出来**（neuron 给了原因就照着显示）。 */}
-      {unavailable.length > 0 && (
+      {/* ⚠️ **类型面没给类型的那几条** —— 不许静悄悄消失（用户会以为
+          「这台大脑没有这枚模型」⇒ ⇒ 其实只是 neuron 没分类它）。 */}
+      {untyped.length > 0 && (
         <section className="mt-6 space-y-2">
-          <h2 className="text-lg font-semibold">{t('neuronCatalog.unavailableTitle')}</h2>
-          {unavailable.map((e) => (
-            <Card key={`unsupported-${e.id}`}>
+          <h2 className="text-lg font-semibold">
+            {t('neuronCatalog.typeUnknownTitle')}
+          </h2>
+          {untyped.map((e) => (
+            <Card key={`untyped-${e.id}`}>
               <CardContent className="space-y-1 text-sm">
                 <div className="flex items-center gap-2">
                   <Cpu className="h-4 w-4" />
                   <span className="font-mono">{e.model_id}</span>
                   <Badge variant="secondary">
-                    {e.supported === false
-                      ? t('neuronCatalog.unsupported')
-                      : t('neuronCatalog.runtimeOnly')}
+                    {t('neuronCatalog.typeUnknown')}
                   </Badge>
-                </div>
-                <div className="text-xs text-muted-foreground break-all">
-                  {neuronUnavailableReason(e, t)}
                 </div>
               </CardContent>
             </Card>
@@ -396,6 +517,29 @@ export function LocalModelsPage() {
         </section>
       )}
 
+      {/* ⚠️ **「下不了的那族」也要露出来**（neuron 给了原因就照着显示）。 */}
+      {unavailableGroups.local.length > 0 && (
+        <section className="mt-6 space-y-2">
+          <h2 className="text-lg font-semibold">{t('neuronCatalog.unavailableTitle')}</h2>
+          {unavailableGroups.local.map((e) => (
+            <UnavailableCard key={`unsupported-${e.id}`} entry={e} categories={categories} />
+          ))}
+        </section>
+      )}
+
+      {/* ⚠️ **分类轴上 `local === false` 的族各自一节**（施工单 D8）——
+          三族（仅云端 API／硬件不够／架构不支持）**不进**本地档位，
+          但**要露出来** ＋ 每条带 neuron's 的原话理由。 */}
+      {unavailableGroups.families.map((fam) => (
+        <section key={`family-${fam.id}`} className="mt-6 space-y-2">
+          <h2 className="text-lg font-semibold">
+            {neuronCategoryLabel(fam.id, t)}
+          </h2>
+          {fam.entries.map((e) => (
+            <UnavailableCard key={`family-${e.id}`} entry={e} categories={categories} />
+          ))}
+        </section>
+      ))}
       {sourceTarget && (
         <SourcePickerDialog
           entry={sourceTarget}

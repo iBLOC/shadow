@@ -4116,4 +4116,29 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get neuronUnavailableUnknown => 'neuron 没给原因';
+
+  @override
+  String get neuronCategoryLocalReady => '本地已就绪';
+
+  @override
+  String get neuronCategoryLocalDownloadable => '本地可下载';
+
+  @override
+  String get neuronCategoryRuntimeOnly => '支持，但没有一键下载的办法';
+
+  @override
+  String get neuronCategoryCloudOnly => '仅云端 API（没有开放权重）';
+
+  @override
+  String get neuronCategoryHardwareInsufficient => '硬件不够（这台机器放不下）';
+
+  @override
+  String get neuronCategoryArchitectureUnsupported => '架构不支持';
+
+  @override
+  String get neuronTypeFaceUnavailable =>
+      '模型类型面读不到 —— 下面的分组暂时退回旧的引擎分组口径（下载与删除照常用）。';
+
+  @override
+  String get neuronTypeUnknownGroup => 'neuron 没给类型';
 }

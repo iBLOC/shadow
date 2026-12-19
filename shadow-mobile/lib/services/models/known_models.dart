@@ -11,11 +11,26 @@
 ///
 /// ### 它**不是**什么
 ///
-/// ❌ **不是模型目录** —— 目录（哪些模型存在、能不能下、装没装）**一律**
-///    来自 neuron（`/v1/models` 目录面 ＋ `/v1/models/supported` 支持面
-///    ＋ `/v1/models/available` 可得面）⇒ ⇒ 本文件**不参与**目录呈现。
+/// ❌ **不是模型目录** —— 目录（哪些模型存在、能不能下、装没装、**它是哪一
+///    档**）**一律**来自 neuron（`/v1/models` 目录面 ＋ `/v1/models/supported`
+///    支持面 ＋ `/v1/models/available` 可得面 ＋ `/v1/models/categories`
+///    类型/分类面）⇒ ⇒ 本文件**不参与**目录呈现，**也不参与类型呈现**。
 /// ❌ **不是下载决策** —— 下载只调 neuron's `POST /v1/models/pull`。
 /// ❌ **不是删除决策** —— 删除只调 neuron's `POST /v1/models/delete`。
+///
+/// ### ⚠️ **2026-12-19「两端模型页改走 neuron 类型面」那一刀拆了什么**
+///
+/// **迁移前**：这张表里每条家族都带一份 `capabilities`（`['llm','vision']`
+/// 那种）⇒ ⇒ **客户端自造的第二份类型词表** ⇒ ⇒ 它与 neuron's 的类型面
+/// 必然漂 ⇒ ⇒ 「客户端说的那一档」与「neuron 说的那一档」可以不是同一件事
+/// ⇒ ⇒ 本地模型页那个空的「Cloud」档就是这么长出来的。
+/// **迁移后**：**类型**（哪一档）**只**来自 neuron's 类型面
+/// （`GET /v1/models/categories` 的 `model_types`）⇒ ⇒ 本文件**只**留
+/// **出厂默认**（上下文窗口／最大输出／输入模态／推理档位与映射）⇒ ⇒ 它
+/// 回答的是「这个家族的**参数**默认是多少」，**不再**回答「这个模型是
+/// **哪一档**」。
+/// **对照（三件事各有一个来源）**：类型 ⇒ 类型面；参数 ⇒ 本文件；目录／
+/// 能不能下／为什么下不了 ⇒ neuron 那几张面。
 ///
 /// ### 为什么**留着**（而不是整表删掉）
 ///
@@ -84,9 +99,12 @@ class KnownModelParams {
   /// 输入类型（`kModelInputTypes` 的子集）。
   final List<String> inputTypes;
 
-  /// 模型能力（大脑目录的 capability 取值域：llm/vision/…）。
-  final List<String> capabilities;
-
+  /// ⚠️ **这里原来还有一栏「模型能力」**（llm/vision/…）—— 2026-12-19
+  /// 「两端模型页改走 neuron 类型面」那一刀**把它拆了** ⇒ ⇒ 理由：那是
+  /// **客户端自造的第二份类型词表** ⇒ ⇒ 与 neuron's 的类型面必然漂 ⇒ ⇒
+  /// 类型**只**从类型面来（`neuron_model_surface.dart` 的
+  /// `neuronTypeOf`）⇒ ⇒ 本类只管**参数**。
+  ///
   /// 推理档位数（0 = 不支持档位开关；2/3/4 = 从低到高的档数）。
   final int reasoningLevels;
 
@@ -102,7 +120,6 @@ class KnownModelParams {
     this.contextWindow,
     this.maxOutputTokens,
     this.inputTypes = const ['text'],
-    this.capabilities = const ['llm'],
     this.reasoningLevels = 0,
     this.reasoningParams,
   });
@@ -139,7 +156,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 200000,
       maxOutputTokens: 100000,
       inputTypes: ['text', 'image'],
-      capabilities: ['llm', 'vision'],
       reasoningLevels: 3,
       reasoningParams: _openAiEffortParams,
     ),
@@ -150,7 +166,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 400000,
       maxOutputTokens: 128000,
       inputTypes: ['text', 'image'],
-      capabilities: ['llm', 'vision'],
       reasoningLevels: 3,
       reasoningParams: _openAiEffortParams,
     ),
@@ -161,7 +176,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 128000,
       maxOutputTokens: 16384,
       inputTypes: ['text', 'image', 'audio'],
-      capabilities: ['llm', 'vision'],
     ),
     exact: ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4.1-nano'],
   ),
@@ -172,7 +186,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 200000,
       maxOutputTokens: 64000,
       inputTypes: ['text', 'image'],
-      capabilities: ['llm', 'vision'],
       reasoningLevels: 3,
       reasoningParams: _claudeThinkingParams,
     ),
@@ -183,7 +196,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 200000,
       maxOutputTokens: 64000,
       inputTypes: ['text', 'image'],
-      capabilities: ['llm', 'vision'],
       reasoningLevels: 3,
       reasoningParams: _claudeThinkingParams,
     ),
@@ -194,7 +206,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 200000,
       maxOutputTokens: 8192,
       inputTypes: ['text', 'image'],
-      capabilities: ['llm', 'vision'],
     ),
   ),
   // ── Google ────────────────────────────────────────────────
@@ -204,7 +215,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 1048576,
       maxOutputTokens: 65536,
       inputTypes: ['text', 'image', 'audio', 'video'],
-      capabilities: ['llm', 'vision'],
       reasoningLevels: 3,
       reasoningParams: _geminiEffortParams,
     ),
@@ -215,7 +225,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 1048576,
       maxOutputTokens: 8192,
       inputTypes: ['text', 'image', 'audio', 'video'],
-      capabilities: ['llm', 'vision'],
     ),
   ),
   // ── DeepSeek ──────────────────────────────────────────────
@@ -226,7 +235,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 128000,
       maxOutputTokens: 8192,
       inputTypes: ['text'],
-      capabilities: ['llm'],
     ),
   ),
   _KnownFamily(
@@ -235,7 +243,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 128000,
       maxOutputTokens: 8192,
       inputTypes: ['text'],
-      capabilities: ['llm'],
     ),
   ),
   // ── Qwen ──────────────────────────────────────────────────
@@ -246,7 +253,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 128000,
       maxOutputTokens: 8192,
       inputTypes: ['text'],
-      capabilities: ['llm'],
       reasoningLevels: 2,
       reasoningParams: _qwenEnableThinkingParams,
     ),
@@ -257,7 +263,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 32768,
       maxOutputTokens: 8192,
       inputTypes: ['text'],
-      capabilities: ['llm'],
     ),
     exact: ['qwen2.5-coder'],
   ),
@@ -267,7 +272,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 32768,
       maxOutputTokens: 8192,
       inputTypes: ['text', 'image'],
-      capabilities: ['llm', 'vision'],
     ),
   ),
   // ── GLM / Kimi / MiniMax ─────────────────────────────────
@@ -277,7 +281,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 128000,
       maxOutputTokens: 16384,
       inputTypes: ['text'],
-      capabilities: ['llm'],
       reasoningLevels: 2,
       reasoningParams: _glmThinkingParams,
     ),
@@ -288,7 +291,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 128000,
       maxOutputTokens: 4095,
       inputTypes: ['text'],
-      capabilities: ['llm'],
     ),
   ),
   _KnownFamily(
@@ -297,7 +299,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 256000,
       maxOutputTokens: 8192,
       inputTypes: ['text'],
-      capabilities: ['llm'],
       reasoningLevels: 2,
       reasoningParams: _kimiThinkingParams,
     ),
@@ -308,7 +309,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 128000,
       maxOutputTokens: 8192,
       inputTypes: ['text'],
-      capabilities: ['llm'],
     ),
   ),
   _KnownFamily(
@@ -317,7 +317,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 200000,
       maxOutputTokens: 8192,
       inputTypes: ['text'],
-      capabilities: ['llm'],
     ),
   ),
   // ── Llama / Mistral（ollama 自持最常见的两家）─────────────
@@ -327,7 +326,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 128000,
       maxOutputTokens: 8192,
       inputTypes: ['text', 'image'],
-      capabilities: ['llm', 'vision'],
     ),
   ),
   _KnownFamily(
@@ -336,7 +334,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 8192,
       maxOutputTokens: 4096,
       inputTypes: ['text'],
-      capabilities: ['llm'],
     ),
   ),
   _KnownFamily(
@@ -345,7 +342,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 128000,
       maxOutputTokens: 8192,
       inputTypes: ['text', 'image'],
-      capabilities: ['llm', 'vision'],
     ),
   ),
   _KnownFamily(
@@ -354,7 +350,6 @@ final List<_KnownFamily> _kRegistry = [
       contextWindow: 32768,
       maxOutputTokens: 8192,
       inputTypes: ['text'],
-      capabilities: ['llm'],
     ),
   ),
 ];
@@ -513,24 +508,24 @@ List<String> reasoningLevelNames(int levels) {
 ///
 /// ⚠️ 参数**不许用户手填** —— 下载完成后客户端拿这一份自动落
 /// `model_metadata` 表：
-/// · 注册表命中 ⇒ 上下文窗口 / 最大输出 / 输入类型 / 能力 / 推理档位
-///   与映射全套用**出厂默认**（与旧表单「智能配置」同源，不另造一份）；
-/// · 未命中 ⇒ 能力用目录条目自带的 [catalogCapabilities]（大脑的能力
-///   目录说了算），其余留空 —— 留空 ≠ 错，客户端私有元数据大脑不管。
+/// · 注册表命中 ⇒ 上下文窗口 / 最大输出 / 输入类型 / 推理档位与映射全套
+///   用**出厂默认**（与旧表单「智能配置」同源，不另造一份）；
+/// · **类型**（capabilities）**只**来自 neuron's 类型面 —— 由调用方查好
+///   递进来（[neuronTypes]）⇒ ⇒ 客户端**不再**用自己那张表猜类型；
+/// · 类型面**没给** ⇒ **空**（不是「回落 llm」）—— 「不知道」与「它是
+///   llm」是两件事 ⇒ ⇒ 空着比编一个真的。
 ///
 /// 纯函数（零 I/O）—— 自检直接喂。
 ModelMetadata catalogDownloadMetadata({
   required String modelId,
-  List<String> catalogCapabilities = const [],
+  List<String> neuronTypes = const [],
 }) {
   final match = lookupKnownModel(modelId);
   if (match == null) {
     return ModelMetadata(
       modelId: modelId,
       inputTypes: const ['text'],
-      capabilities: catalogCapabilities.isEmpty
-          ? const ['llm']
-          : List.unmodifiable(catalogCapabilities),
+      capabilities: List.unmodifiable(neuronTypes),
       reasoningLevels: 0,
       source: 'catalog_download',
     );
@@ -542,7 +537,7 @@ ModelMetadata catalogDownloadMetadata({
     contextWindow: p.contextWindow,
     maxOutputTokens: p.maxOutputTokens,
     inputTypes: p.inputTypes.toList(),
-    capabilities: p.capabilities.toList(),
+    capabilities: List.unmodifiable(neuronTypes),
     reasoningLevels: levels,
     reasoningParamMapping: levels <= 0
         ? null

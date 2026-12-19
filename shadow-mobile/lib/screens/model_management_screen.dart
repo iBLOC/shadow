@@ -6,6 +6,7 @@ import '../providers/neuron_pull_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
 import '../services/error_reporter.dart';
 import '../services/encephalon/encephalon_client.dart';
+import '../services/models/neuron_model_surface.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/brain/model_benchmark_sheet.dart';
@@ -293,6 +294,14 @@ class _LocalModelsList extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 12),
               child: _DownloadedCard(
                 entry: e,
+                // ⚠️ **类型来自 neuron's 类型面** —— 客户端**不许**用目录
+                //    条目自带的那份能力词自己判（那一格里可能写着
+                //    engine_impl ⇒ ⇒ 那不是类型）。
+                typeWords: neuronTypeWords(
+                  pull.categories,
+                  e.id,
+                  capabilities: e.capabilities,
+                ),
                 deleting: pull.deleting.contains(e.id),
                 onDelete: () => onDelete(e),
                 testing: testing.contains(e.id),
@@ -422,6 +431,10 @@ class _DownloadingCard extends StatelessWidget {
 /// 一枚已下载模型卡 —— 绿勾 ＋ 模型名 ＋ 引擎/主源/大小/吃什么 ＋ 删除。
 class _DownloadedCard extends StatelessWidget {
   final NeuronCatalogEntry entry;
+
+  /// **类型词**（来自 neuron's 类型面）—— 空 ＝ 类型面没给（界面不画）。
+  final List<String> typeWords;
+
   final bool deleting;
   final VoidCallback onDelete;
 
@@ -432,6 +445,7 @@ class _DownloadedCard extends StatelessWidget {
 
   const _DownloadedCard({
     required this.entry,
+    required this.typeWords,
     required this.deleting,
     required this.onDelete,
     required this.testing,
@@ -450,8 +464,9 @@ class _DownloadedCard extends StatelessWidget {
       // 社区下载」在 UI 上要看得见。
       if (entry.source.isNotEmpty) entry.source,
       if (entry.sizeBytes != null) neuronFmtBytes(entry.sizeBytes),
-      // 能力档（llm / asr / …）—— 用户语言；认不出的原样显示。
-      for (final c in entry.capabilities) catalogCapabilityLabel(l10n, c),
+      // 类型（llm / asr / …）—— **来自 neuron's 类型面**；用户语言；
+      // 认不出的原样显示（不吞）。
+      for (final c in typeWords) catalogCapabilityLabel(l10n, c),
     ];
     return GlassCard(
       child: Padding(

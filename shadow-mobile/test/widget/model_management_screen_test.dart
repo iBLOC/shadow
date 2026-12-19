@@ -8,6 +8,8 @@ import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/model_management_screen.dart';
 import 'package:shadow_mobile/services/database/database_helper.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
+// ⚠️ **面与解析住在 client 那一侧**（施工单 M1）⇒ ⇒ 判据也从那儿取。
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'test_helper.dart';
 
@@ -54,6 +56,37 @@ class _FakeBrainClient extends EncephalonClient {
 
   @override
   Future<List<NeuronPullJob>> neuronPullJobs() async => const [];
+
+  /// ⚠️ **类型/分类面**（2026-12-19「两端模型页改走 neuron 类型面」那一刀
+  /// 新增的那一面）—— 离线假 client **必须答它** ⇒ ⇒ 否则真 client 去
+  /// 等大脑就绪 ⇒ ⇒ 留一个 30s 的 pending timer ⇒ ⇒ 测试挂在
+  /// 「A Timer is still pending」。
+  @override
+  Future<NeuronCategoryFace?> neuronCategories() async =>
+      parseNeuronCategoriesFace(<String, dynamic>{
+        'contract': 'neuron.models.categories/1',
+        'types': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'llm',
+            'label': 'llm',
+            'kind': 'local',
+            'local': true,
+          },
+          <String, dynamic>{
+            'id': 'asr',
+            'label': 'asr',
+            'kind': 'local',
+            'local': true,
+          },
+        ],
+        'categories': <Map<String, dynamic>>[],
+        'model_types': <String, dynamic>{
+          'llm/qwen2.5-0.5b': 'llm',
+          'llm/qwen3-0.6b': 'llm',
+          'asr/sensevoice-small': 'asr',
+        },
+        'model_categories': <String, dynamic>{},
+      });
 }
 
 void main() {

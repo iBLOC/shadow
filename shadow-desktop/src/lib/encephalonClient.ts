@@ -1365,6 +1365,114 @@ export interface NeuronPullJob {
 }
 
 /**
+ * **类型/分类面**（neuron 的 `GET /v1/models/categories`，契约
+ * `neuron.models.categories/1`）—— 「模型类型」与「为什么下不了」的
+ * **唯一来源**（2026-12-19「两端模型页改走 neuron 类型面」那一刀）。
+ *
+ * ⚠️ **字段与这一面一一对应**（neuron 侧 `docs/zh/reference/
+ * model-type-categories.md` 是施工单）⇒ ⇒ 客户端**不许**自己增删字段名。
+ */
+export interface NeuronCategoryFace {
+  /** `model_categories`。 */
+  object?: string;
+  /** 契约版本（客户端按它判「这一版我认识」）。 */
+  contract?: string;
+  /** 类型轴（**只装本地类型**，顺序＝neuron 给的顺序）。 */
+  types: NeuronModelType[];
+  /** 分类轴（**闭集六族**）。 */
+  categories: NeuronCategory[];
+  /** id ⇒ 类型 id（一次查表就知道「它是哪一档」）。 */
+  model_types?: Record<string, string>;
+  /** id ⇒ 分类落点 ＋ 原话理由。 */
+  model_categories?: Record<string, NeuronModelCategoryEntry>;
+}
+
+/**
+ * 一枚模型在**分类轴**上的落点（§model_categories§ 的值）。
+ *
+ * ⚠️ **字段名一字不改** —— neuron's §src/models/category.rs§ 给什么
+ * 就是什么（§category§ / §type§ / §state§ / §reason§）⇒ ⇒ 客户端不许自己改名
+ * 也不许自己加字段。
+ */
+export interface NeuronModelCategoryEntry {
+  /** 分类 id（§local_ready§ / §cloud_only§ / …）。 */
+  category?: string;
+  /** 类型 id（那一族没有本地类型时是 null）。 */
+  type?: string | null;
+  /** 这一条此刻的状态（neuron's 的词）。 */
+  state?: string | null;
+  /** neuron's 的**原话**理由（不许改写）。 */
+  reason?: string | null;
+}
+
+/** 一个**模型类型**（类型轴那一维）—— neuron's 的原样。 */
+export interface NeuronModelType {
+  /** 类型 id（neuron's 的词：`llm` / `asr` / `ocr` …）。 */
+  id: string;
+  /** neuron's 给的显示名（原样，不翻译 —— 翻译＝客户端自造一份词表）。 */
+  label?: string;
+  /** `local`。 */
+  kind?: string;
+  /** **是否属于本地模型页** —— false 的那一族不许进本地档位。 */
+  local?: boolean;
+  /** 判定依据（neuron's 原话）。 */
+  criteria?: string;
+  /** 这一族共有的理由（neuron's 原话）。 */
+  reason?: string | null;
+  /** 这一档里有几条。 */
+  count?: number;
+}
+
+/** 一个**可用性分类**（分类轴那一维）—— **闭集六族**。 */
+export interface NeuronCategory {
+  /** 分类 id（`local_ready` / `cloud_only` / …）。 */
+  id: string;
+  /** neuron's 给的显示名（原样）。 */
+  label?: string;
+  /** `local` ｜ `cloud_api` ｜ `unsupported`。 */
+  kind?: string;
+  /** **是否属于本地模型页**（那三族「不可用」的是 false）。 */
+  local?: boolean;
+  criteria?: string;
+  /** 这一族**共有**的理由（neuron's 原话；成员不一致时为空）。 */
+  reason?: string | null;
+  count?: number;
+}
+
+/**
+ * **类型/分类面 ⇒ 客户端的形状** —— 纯函数（零 I/O）。
+ *
+ * ⚠️ **读不到 ⇒ null**（不是「空的」）—— 「面读不到」与「面里没有条目」
+ * 是两件不同的事 ⇒ ⇒ 界面要能说「读不到」，不许画一个空的档位栏装作
+ * 「这台大脑没有类型」。
+ * ⚠️ **两面都空 ⇒ 当「读不到」** —— 一张空面不是「这一台没有任何类型」。
+ */
+export function parseNeuronCategoriesFace(raw: unknown): NeuronCategoryFace | null {
+  const obj = (raw ?? {}) as Record<string, unknown>;
+  const types = Array.isArray(obj.types)
+    ? (obj.types as NeuronModelType[]).filter((t) => !!t && !!t.id)
+    : [];
+  const categories = Array.isArray(obj.categories)
+    ? (obj.categories as NeuronCategory[]).filter((c) => !!c && !!c.id)
+    : [];
+  if (types.length === 0 && categories.length === 0) return null;
+  return {
+    object: typeof obj.object === 'string' ? obj.object : undefined,
+    contract: typeof obj.contract === 'string' ? obj.contract : undefined,
+    types,
+    categories,
+    model_types:
+      obj.model_types && typeof obj.model_types === 'object'
+        ? (obj.model_types as Record<string, string>)
+        : {},
+    model_categories:
+      obj.model_categories && typeof obj.model_categories === 'object'
+        ? (obj.model_categories as NeuronCategoryFace['model_categories'])
+        : {},
+  };
+}
+
+/**
  * **支持面**的一条（`GET /v1/models/supported` 的 `data[]` 元素）——
  * neuron's 引擎当前真能跑的模型（含「支持但下载不了」与「明确不支持」
  * 那两族）。
@@ -3317,6 +3425,23 @@ export class EncephalonClient {
     available: (): Promise<NeuronAvailableEntry[]> =>
       this.request<{ data: NeuronAvailableEntry[] }>('/v1/models/available')
         .then((r) => r.data ?? []),
+
+    /**
+     * **类型/分类面**（`GET /v1/models/categories`）—— 「模型类型」与
+     * 「为什么下不了」的**唯一来源**（neuron 的面）。
+     *
+     * ⚠️ **档位（本地模型页的 tab）只从这一面来** —— 客户端**不许**再从
+     * `capabilities`／`engine` 两个字面自己派生 ⇒ ⇒ 那样会把支持面里
+     * `engine_impl = "cloud"` 的那几行（「仅云端 API、没有开放权重」）
+     * 派生成一档「Cloud」⇒ ⇒ 那一档点进去是空的（可得面里没有它们）。
+     *
+     * ⚠️ **形状不认识 ⇒ null**（不是空面）—— 「读不到」与「没有类型」是
+     * 两件不同的事 ⇒ ⇒ 界面要能说「读不到」。
+     */
+    categories: (): Promise<NeuronCategoryFace | null> =>
+      this.request<unknown>('/v1/models/categories').then((raw) =>
+        parseNeuronCategoriesFace(raw),
+      ),
 
     /**
      * **源清单面**（`GET /v1/models/sources`）—— 某一枚模型的候选源，
