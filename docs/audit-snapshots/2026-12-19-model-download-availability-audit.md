@@ -222,7 +222,7 @@
   ❷ **只跑了 `models::` 这一族**（1398 条里过了 165 条）⇒ ⇒ 事项简报给定的整库读数（`cargo test --lib` 1369 passed／0 failed）本刀**未复跑**，本报告引用而不冒充本机跑出来的。
 - **首次编译的代价**：本机原本**没有** neuron's 编译产物（`C:\Projects\iBLOC\neuron\target` 不存在）⇒ ⇒ 从零编 `Cargo.lock` 里的 **1051 个包**（含 `llama-cpp-sys` 的 CMake/MSVC 那条）。依赖**源码**已缓存（`~/.cargo/registry/cache` 6315 个文件 ⇒ 不用联网），Rust 工具链在位（`cargo 1.100.1`／`rustc 1.100.1`），MSVC 环境按 `scripts/release-desktop.mjs:241-276` 的口径注入（`C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Build\vcvars64.bat`）—— 本刀真编真跑了。
 - **真机级（装好的整包 ＋ 真下载）未取** —— 本刀是纯只读诊断，未编包、未装机、未起真下载。
-- **全量闸批（145 枚 `check-*.mjs`）未跑完** —— 部分闸（`check-gate-discipline.mjs`）在本机重负载下耗时过长 ⇒ ⇒ 改用**「落笔前／落笔后」同一组定向闸**做差分（见 ❽）。
+- **全量闸批（145 枚 `check-*.mjs`）未跑完** —— 其中 `check-gate-discipline.mjs` 要把**每一枚已接 CI 的闸**都拉起来跑一遍 `--self-test`，在本机重负载下以小时计 ⇒ ⇒ 本刀改用**「落笔前／落笔后」同一组 13 枚定向闸**做差分（见本节「闸表」）；`check-gate-discipline.mjs` 本身的扫描面＝`scripts/` ＋ `.github/workflows/` ⇒ ⇒ **本报告在 `docs/` ⇒ ⇒ 不可能被它判红**。
 
 ---
 
@@ -244,7 +244,7 @@
 | 级 | 手段 | 本报告达到的读数 |
 |---|---|---|
 | 源码级 | 按**函数名**复核本报告每一处 `文件:行号` | ✅ 已逐条实读（两端 ＋ neuron） |
-| 判据级 | 桌面 `tsc --noEmit`、`vitest`（百分比口径）、移动 `flutter test`（下载/进度）、桌面接线闸、客户端模型面闸 | ✅ 全绿（见 ❼） |
+| 判据级 | 桌面 `tsc --noEmit`、`vitest`（百分比口径）、移动 `flutter test`（下载/进度）、桌面接线闸、客户端模型面闸、**neuron `cargo test --lib models::`（165 passed / 0 failed）** | ✅ 全绿（见 ❼） |
 | 闸批级 | 替换字符闸 + 定向闸差分 | ✅ 见 ❼／❽ |
 | 真机级 | 装好的整包 ＋ 真下载（大文件、校验窗口、失败后重试） | ⛔ **未取**（本刀只诊断，未编包未装机） |
 | 真 CI 级 | 推远端后的 CI | ⛔ **未取**（本刀未推任何远端） |
