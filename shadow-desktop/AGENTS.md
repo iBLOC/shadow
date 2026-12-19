@@ -1,3 +1,48 @@
+**Updated**: 2026-12-19 (㱞 **「桌宠小窗只显示加载球」—— 而这一刀真正的收获:**「**『用户看到的那枚黑圆盘』是**没人摘的第一帧启动画片** —— 而『把后端本来就知道的事还给后端』才是治本**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-19 | authority=measured | scope=desktop | source=用户逐字「桌宠小窗只显示加载球、不渲染出人偶」＋事项简报「Mirage 实时数字人」 | 改动=**shadow-desktop**〔改 `src-tauri/src/pet_window.rs`（**新** `PET_VISIBILITY_EVENT = "pet://visibility"` ＋ `PetVisibility{visible}` ＋ `open_pet()`／`close_pet()` 各发一次可见性事件 ＋ 2 条新判据）｜**新** `src/lib/bootSplash.ts`（`BOOT_SPLASH_ID` ＋ `retireBootSplash` —— 从 `StartupScreen` 里拆出来）｜改 `src/components/StartupScreen.tsx`（只做**转出**，对外形状一字不改）｜改 `src/lib/petWindow.ts`（**新** `subscribePetVisibility()` ＋ 事件名／载荷与 Rust 侧一一对应）｜改 `src/components/pet/PetSurface.tsx`（**退掉第一帧启动画片** ＋ **可见性改由 Rust 事件驱动**（轮询只当兜底 ＋ fail-open）＋ **露出来时重问状态** ＋ **还没起来就继续问**）｜**新** `src/components/pet/__tests__/PetSurface.test.tsx`（6 条）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜未碰 mirage（`turn_around` 与放松手底姿一字未动）｜未碰主检出的在飞面（主检出跟踪面干净；**5 个未跟踪文件一件未动**）｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面端那一侧）** ——
+　❶ **「加载球」的真身＝ 第一帧启动画片，桌宠那一面没人摘** —— `#boot-splash`（80×80 蚀标）写在 `index.html:82` ⇒ ⇒ 平时由 `StartupScreen` 的 `retireBootSplash()` 摘掉 ⇒ ⇒ **桌宠那一面永远不挂 `StartupScreen`**（`src/main.tsx:21` 分流到 `PetSurface`）⇒ ⇒ 那枚**黑圆盘永远压在桌宠正中**（真机逐次读数：`bootSplash:"PRESENT"` 从第一次探针到最后一次，`bootRect [0,0,270,480]`、`svgRect [95,144,80,80]`、`svgFill rgb(0,0,0)`）⇒ ⇒ **那不是人偶，是忘了摘的启动画片**。
+　❷ **人偶其实一直画着** —— 冷启动时间线：画布 **t=16.956 s** 挂上（`px=0`，窗还藏着 ⇒ 帧泵不拉）⇒ ⇒ 露面（`is_visible=true`）于 **t=26.166 s** ⇒ ⇒ **t=26.870 s** 就出像素 **23,4xx**（**704 ms**）⇒ ⇒ **「没人偶」是用户看到那枚黑圆盘压住胸口后的读法**，不是画布没挂 —— **这一格是本条最该记的修正**。
+　❸ **与主数字人弹窗在「加载路径」上的关键差异** —— `MirageAvatarDialog` 的状态 effect 挂在 **`[isOpen]`** 上 ⇒ ⇒ **每次打开都重问** ⇒ ⇒ 永远问得到当下真话；桌宠那一面挂在 **`[]`** 上 ⇒ ⇒ **一辈子只问一次** ⇒ ⇒ 那一次若撞上「模型还在起」（真机日志：进程起 ⇒ **14 秒**后数字人才起来）⇒ ⇒ **画布连挂都不挂**（`status.ready===true` 才渲染 `<canvas>`）⇒ ⇒ 本次没撞上（那一次 invoke 被模型启动堵住、晚回来）⇒ ⇒ **潜伏竞态**，但差距是真的 ⇒ ⇒ 本刀按主弹窗的口径补齐。
+　❹ **可见性改由 Rust 主动发事件** —— 桌宠的显示／隐藏**本来就是 Rust 做的**（`open_pet()`／`close_pet()`）⇒ ⇒ 前端不该用 1 秒轮询去问一件后端已经知道的事 ⇒ ⇒ **新** `pet://visibility` 事件（载荷 `{visible}`）⇒ ⇒ 轮询降级为兜底，且**问不到不许当成「永远看不见」**（fail-open：宁可多拉几帧，也不许把人偶锁在小窗外面）。
+　❺ **状态那一格补成「问得到当下」** —— 露出来时**重问一次** ＋ **还没起来就继续问**（1.5 s 一跳）⇒ ⇒ 与主弹窗同一口径。
+
+② **⚠ 真撞（桌面端那一侧）** ——
+　❶ **「加载球」不是加载球 —— 是启动画片** —— 第一反应是去仓里找 Spinner／Loader ⇒ ⇒ 那一族全在主界面 ⇒ ⇒ **桌宠那一面一个都没有** ⇒ ⇒ 是真机 CDP 才看清：小窗正中那枚 80×80 的东西是 **`index.html` 的 `#boot-splash`**。
+　❷ **把时间线拉直，才看得出谁在骗人** —— 第一版结论写的是「人偶始终不出现＝只问一次状态」⇒ ⇒ **那条时间线打脸**（画布 t=16.9 s 就挂上、t=26.9 s 就有 23,4xx 像素）⇒ ⇒ 教训：**「用户说没看见」与「系统没画出来」是两件事**。
+　❸ **「几十秒才知道自己露出来了」是推出来的，不是量出来的** —— 本次实测「露面 → 出像素」只花 **704 ms** ⇒ ⇒ 计时器降频**那次没发生** ⇒ ⇒ 那一格只是**潜伏缺陷** ⇒ ⇒ 修它的理由是「把后端知道的事还给后端」。
+　❹ **上一刀就把这条症状写进台账却绕过去了** —— 㱕 条目 ②❹ 逐字记着「**桌宠窗（270×480）又只渲染出一个加载球** ⇒ ⇒ 正脸读数取自主窗「数字人」弹窗」⇒ ⇒ 那一刀把它归到「`canvas.toDataURL()` 对 WebGL 是空白」⇒ ⇒ **小窗那一格被绕过**。
+　❺ **模型也得指对** —— 工作树里**没有** `src-tauri/resources/models/anna.vrm`（gitignore 盲区）⇒ ⇒ 模型解析会落到第 ④ 候选＝**旧那份 7,744,412 B**（上一刀记过：那份**真的加载不了**）⇒ ⇒ 跑真机时用 `SHADOW_MIRAGE_VRM` **点名**安装位那份 **158,181,240 B**（sha `79AF10A4…F0D`）⇒ ⇒ **前后两遍读数用同一份模型**。
+　❻ **桌宠窗**这一格**没有任何闸** —— `check-mirage-desktop.mjs` 盯的是**命令注册／前端调用／动作接口** ⇒ ⇒ 「小窗里有没有人偶」不在任何判据面里 ⇒ ⇒ 这一刀靠**真机读数**落证，**没新造闸**。
+
+③ **⚠ 读数与权威等级（桌面端那一侧）** ——
+　❶ **真机级（改前 · 装好的整包 · WebView2 CDP ＋ 冷启动逐 700 ms 采样）✔** ⇒ ⇒ 桌宠 webview **t=4.903 s** 建出、**t=16.598 s** 首次探针即 `bootSplash:"PRESENT"` ⇒ ⇒ **此后 127 次探针（t=16.6 s→94.8 s）**「启动画片在不在」**一次都没变过** ⇒ ⇒ 它**一直都在**。
+　❷ **真机级（改前 · 同一支探针脚本）✔** ⇒ ⇒ `verify-pet-after.mjs` 对**改前**整包：`label=pet`／`petSurface=Y`／`canvas=pet-canvas`／`360x640` ＋ `270x480` CSS／`px≈23,4xx–23,5xx`／`ready:true`／**`bootSplash:"PRESENT"`**／`startupScreen=N`；主窗「数字人」弹窗：`mirage-canvas`／`px=23,416`／`fallback=N`／`ready=true`；两面签名逐格平均差 **1.07** ⇒ ⇒ **桌宠与主弹窗画的是同一个正脸**。
+　❸ **真机级（改后 · 本工作树新编的 release 二进制 606,932,992 B · 同一套 WebView2 CDP ＋ 同一份模型）✔** ⇒ ⇒ 冷启动逐 700 ms 采样共 **130 次桌宠探针** ⇒ ⇒ **`bootSplash:"PRESENT"` 命中 0 次**（改前同一支探针是 **127 次探针、127 次都在**）；再用同一支 `verify-pet-after.mjs` 跑一遍：`bootSplash:"GONE"`／`bootRect=null`／`svgFill=null`／`px=23,505`／`ready:true`／`360x640` ＋ `270x480` CSS；**实拍**（`evidence-pet-window-after.png`）：**正面站立全身的人偶，胸口那枚黑圆盘没有了**（改前那张 `evidence-pet-window-before.png` 里它正压在胸口 ⇒ ⇒ 那就是用户说的「加载球」）。
+　❹ **判据级 ✔** ⇒ ⇒ **新** `PetSurface.test.tsx` **6 条全过**｜既有 `StartupScreen.test.tsx` **12 条全过**（`retireBootSplash` 改从 `lib/bootSplash` 转出，对外形状一字未变）｜`tsc --noEmit` **EXIT=0**｜既有闸 `check-mirage-desktop.mjs` **85 条判据 0 条不成立**（EXIT=0，**本刀零回归**）。
+　❺ **Rust 判据级 　❺ **Rust 判据级 ✔** ⇒ ⇒ `cargo test --release --lib pet_window`（release 档真跑）⇒ ⇒ **5 条全过 ＝ 新增 2 条（载荷形状 ＋ 事件名带 `pet://` 前缀）＋ 既有 3 条**，**0 红**（250 条被过滤）｜这一族不是静态推的，是**真编真跑**出来的。**
+　❻ **主数字人弹窗未回退 ✔** ⇒ ⇒ 同一支探针：主窗「数字人」弹窗 `mirage-canvas`／`px=23,394`／`fallback=N`／`ready=true`／model 指到安装位那份 `anna.vrm` ⇒ ⇒ **两面签名（16×16 网格亮度均值）逐格平均差 0.18**（改前同一支脚本量到 **1.07**）⇒ ⇒ **桌宠与主弹窗画的是同一张正脸**；且 `MirageAvatarDialog.tsx`／`mirageAvatar.ts`／`mirage_avatar.rs`／`mirage_avatar_core.rs` **四处 diff 为空** ⇒ ⇒ **回退风险为零**。
+
+④ **⚠ 仍然欠着的（桌面端那一侧）** ——
+　❶ **装机级那一格留白** —— 真机读数取自**本工作树新编的 release 二进制**（真机 WebView2 ＋ 真窗口屏幕截取）⇒ ⇒ **不是**「装好的整包」那一格 ⇒ ⇒ **装机级未验**。
+　❷ **「画布因为一次采样撞早而永不挂」本机没撞上** —— 该竞态是代码推出来的 ⇒ ⇒ 读数只到**判据级**。
+　❸ **「问不到可见性」真机上没触发过** —— 只有**判据级**读数（fail-open 生效）⇒ ⇒ **真机级未测**。
+　❹ **隐藏页计时器降频没量** —— 本次「露面 → 出像素」只花 **704 ms** ⇒ ⇒ **那一格未测**。
+　❺ **桌宠窗这一格仍然没有闸** ⇒ ⇒ 「小窗里有没有人偶」仍然只有**真机读数**守着 ⇒ ⇒ 要不要补闸**由主对话拍板**。
+　❻ **本机没配 LLM 引擎** ⇒ ⇒ 「模型回话时也会转身」的真机读数、真实 ASR 链路**不在这一刀里**。
+　❼ **真 CI 未跑**（本刀未推远端）｜**本条分支未合 master、未推远端** ⇒ ⇒ 留在分支 `fix/pet-window-render-20261219`（基点 `88d477af`）⇒ ⇒ 合线留给用户。
+
+⑤ **⚠️ 圈码（桌面端那一侧）** —— 本条占 **U+3C5E（㱞）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数，2026-12-19 19:2x 复扫过一次）⇒ ⇒ 桌面端**提交树面**水位＝**U+3C55** ⇒ ⇒ 候选窗＝水位之上的 **8 枚**（U+3C56／U+3C57／U+3C59／U+3C5A／U+3C5B／U+3C5C／U+3C5D／U+3C5E）⇒ ⇒ **逐枚双查用官方那条命令**（字形 ＋ 码位串；扫描面＝家族根 Depth 7 的 258 本 AGENTS.md ＋ 本仓三面 × 3 本）⇒ ⇒ U+3C59 与 U+3C5D 已被占用 ⇒ ⇒ 跳过 ⇒ ⇒ **U+3C5E 字形 0／串 0** ⇒ ⇒ 取**最高**的一枚双零 ＝ **U+3C5E（㱞）**｜同一遍的负控＝父仓新水位那一枚 ⇒ ⇒ 字形命中 15／码位串命中 20 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打｜⚠️ **父仓那一枚被另一个会话抢走过**（见父仓台账 ②❿）⇒ ⇒ **桌面端这一枚在 19:22 复扫仍然双零** ⇒ ⇒ 桌面端这一侧**没有撞号**。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`scripts/check-ledger-codepoint-take.mjs --verify U+3C5E`，**落笔后**那一遍）⇒ ⇒ **已被本条占用**（**落笔前**那一遍是 字形 0／串 0 ⇒ ⇒ CLEAN ⇒ ⇒ **自己占自己**，不是撞号）：字形命中 **4**／码位串命中 **6**（命中处＝父仓那条提到它 ＋ 桌面端本条）｜同一遍的负控 U+3CC8 ⇒ ⇒ 字形 15／串 23 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔
+　❷ **撞号闸** —— `node scripts/check-ledger-codepoints.mjs` ⇒ ⇒ **EXIT=0**（索引面／提交树面各 **1185** 条条目：码位两两不同 ＋ 注解与真实码位一致；**48** 条既存撞号 ＋ **234** 处歧义引用 ＝ 基线豁免的 R1 那笔债 ⇒ ⇒ 本条**不重复红**）
+　❸ **可读性闸** —— `node scripts/check-ledger-readability.mjs` ⇒ ⇒ **EXIT=0**（worktree／index／commit 三个面各 **6/6** 条判据）
+　❹ **替换字符闸** —— `node scripts/check-replacement-chars.mjs` ⇒ ⇒ **EXIT=1 ＝ 3 处存量债** ⇒ ⇒ **本条新条目 U+FFFD 计数＝0** ⇒ ⇒ **零新增**
+　❺ **闸纪律闸** —— `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **EXIT=1 ＝ 58 条违规（另有存量债 1 条）** ⇒ ⇒ **`mirage-desktop` 零命中** ⇒ ⇒ **本刀零新增**
+　❻ **本条落笔时的状态** —— 父仓 master ＝ 远端 ＝ **`05857ff8`**（**本条未提交、未推**）｜工作树＝`C:\Projects\iBLOC\shadow\.worktrees\fix-pet-window-render-20261219`（分支 `fix/pet-window-render-20261219`，基点 **`88d477af`** —— **故意不 rebase**）｜主检出**跟踪面干净**；那 **5 个未跟踪文件逐字节未动**（开工／收尾两次聚合 sha 同为 `B6D63EBC…39C52`）｜**临时构建改动已回退**
+
 **Updated**: 2026-12-19 (㱕 **「发消息／说话 ⇒ ⇒ 形象转一圈 —— 而这一刀真正的收获:**「**『动作在能力提供方，事件在客户端』—— 两头都要有尺**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=desktop | source=用户逐字「数字形象新增内置动作『原地转身一圈』，用户发消息或说话时触发一次，不循环播放；冷却、防抖、同动作去重由 mirage 持有，客户端只上报事件」＋事项「shadow 客户端安装包」 | 改动=**shadow-desktop**〔改 `src-tauri/src/mirage_avatar_core.rs`（`Avatar::user_event(kind)` ＋ 回执 `AvatarUserEventOutcome{triggered,reason,motionId}`；不认识的事件名明确失败）｜改 `src-tauri/src/mirage_avatar.rs`（薄壳命令 `mirage_avatar_user_event`；**同文件再去掉 `AvatarUserEventOutcome` 的重复导入**）｜改 `src-tauri/src/lib.rs`（注册该命令）｜改 `src/lib/mirageAvatar.ts`（`notifyAvatarUserEvent(kind)` ＋ 回执类型 ＋ 原因码表）｜改 `src/pages/ConversationPage.tsx`（**聊天发送成功**那一处报 `message`）｜改 `src/lib/voiceTranscribe.ts`（**语音识别出文本**那一处报 `speech`；共用接缝 ⇒ ⇒ 一处盖两个界面）｜改 `scripts/check-mirage-desktop.mjs`（新符号进 grep 清单 ＋ 6 条新判据 ＋ 6 枚变异演练）〕｜**mirage**（另一仓那一刀，本条只消费它：`turn_around`「原地转身」已合 master 并推远端 `cf093fd`；既有六条内置动作的 id／权重／骨签名一字未动）—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（只**加**判据）｜未碰移动端｜未碰 neuron｜未碰主检出的在飞面（44 项一件未动）｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
