@@ -29,16 +29,44 @@
 //!    却卡在等 webview 就绪**（窗在、webview 停在 about:blank、命令线程
 //!    不返回）⇒ ⇒ 而托盘菜单事件跑在**主线程**上 ⇒ ⇒ 那样会把整个应用
 //!    冻住 ⇒ ⇒ 所以这个窗**必须**走与主窗同一条创建路径。
+//!
+//! ⚠️⚠️⚠️ **为什么这里要发事件（2026-12-19 桌宠渲染那一刀）** ——
+//!    桌宠的**画面**是前端那面**自己拉帧**画的（`PetSurface` 订阅帧泵）
+//!    ⇒ ⇒ 前端必须知道「我现在看得见吗」
+//!    ⇒ ⇒ **而这一格 Rust 侧本来就知道**（`show()`／`hide()` 都是它做的）
+//!    ⇒ ⇒ ⇒ ⇒ **前端不该靠轮询去问一件后端已经知道的事**。
+//!    轮询那一格有两个真缺陷：
+//!      ❶ **隐藏时浏览器会把计时器降频**（WebView2 的隐藏页 ⇒ 计时器被
+//!         降频 ⇒ 极端时到分钟级）⇒ ⇒ 桌宠被显示后可能**几十秒**才
+//!         知道自己露出来了 ⇒ ⇒ 人偶不出现。
+//!      ❷ **问不到就当「看不见」** ⇒ ⇒ 前端那次 `catch` 一吞 ⇒ ⇒ 桌宠
+//!         **永远**不拉帧 ⇒ ⇒ 小窗里永远没有人偶。
+//!    ⇒ ⇒ **这里把「露出来了／收起来了」直接告诉那一面**（事件）⇒ ⇒
+//!    前端不必猜、不必轮询。
 
 use std::sync::{Mutex, OnceLock};
 
-use tauri::{AppHandle, Manager, Runtime};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 /// 桌宠窗口的 label —— 前端按它认出「**我是桌宠那一面**」（不是主界面）。
 pub const PET_LABEL: &str = "pet";
 
 /// 主窗口的 label —— **应用内**那一份。
 const MAIN_LABEL: &str = "main";
+
+/// **桌宠可见性**事件名 —— Rust 侧露出来／收起来时**主动**告诉桌宠那一面。
+///
+/// ⚠️ **为什么不是前端轮询** —— 见文件头那一段（降频 ＋ 问不到当看不见）。
+pub const PET_VISIBILITY_EVENT: &str = "pet://visibility";
+
+/// 可见性载荷 —— `{ visible: true }` / `{ visible: false }`。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PetVisibility {
+    /// 桌宠现在**看得见**吗。
+    pub visible: bool,
+}
 
 /// 桌宠的**物理**宽（像素）。
 const PET_WIDTH_PX: f64 = 270.0;
@@ -90,6 +118,15 @@ fn default_position<R: Runtime>(app: &AppHandle<R>) -> (f64, f64) {
     }
 }
 
+/// **告诉桌宠那一面「你露出来了／收起来了」** —— 事件的唯一出口。
+///
+/// ⚠️ **发不出去也不许崩** —— 那一面可能还没挂上监听 ⇒ ⇒ 拿不到就当没发。
+fn tell_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
+    if let Err(e) = app.emit(PET_VISIBILITY_EVENT, PetVisibility { visible }) {
+        tracing::warn!(error = %e, visible, "桌宠可见性事件发不出去（那一面可能还没挂上监听）");
+    }
+}
+
 /// 打开（或叫醒）桌宠窗口 —— **窗是配置里声明的** ⇒ ⇒ 这里只管
 /// **显** ＋ 摆位置（不建窗）。
 pub fn open_pet<R: Runtime>(app: &AppHandle<R>) -> Result<(), PetWindowError> {
@@ -106,6 +143,9 @@ pub fn open_pet<R: Runtime>(app: &AppHandle<R>) -> Result<(), PetWindowError> {
     let _ = w.set_position(tauri::PhysicalPosition::new(pos_x, pos_y));
     let _ = w.show();
     let _ = w.set_focus();
+    // ⚠️⚠️ **露出来了 ⇒ ⇒ 立刻告诉那一面**（不等它轮询）
+    //    ⇒ ⇒ 那一面当帧就订阅帧泵 ⇒ ⇒ 人偶当帧就开始出现。
+    tell_visibility(app, true);
     Ok(())
 }
 
@@ -123,6 +163,9 @@ pub fn close_pet<R: Runtime>(app: &AppHandle<R>) -> Result<bool, PetWindowError>
                 }
             }
             w.hide()?;
+            // ⚠️ **收起来了 ⇒ ⇒ 也告诉那一面** ⇒ ⇒ 那一面停掉帧泵
+            //    （看不见还拉帧＝白烧 360×640×4 的 IPC 带宽）。
+            tell_visibility(app, false);
             Ok(true)
         }
         None => Ok(false),
@@ -210,5 +253,20 @@ mod tests {
         // 两态互斥 ⇒ ⇒ 两态**必须**是两个不同的窗口 ⇒ ⇒ 不许是同一个窗口
         // 换皮（那就不是「桌宠」了）。
         assert_ne!(PET_LABEL, MAIN_LABEL);
+    }
+
+    #[test]
+    fn the_visibility_event_carries_the_visible_flag() {
+        // ⚠️ **载荷形状是契约** —— 前端按 `visible` 读 ⇒ ⇒ 改名就是断链。
+        let json =
+            serde_json::to_string(&PetVisibility { visible: true }).expect("可见性载荷要能序列化");
+        assert!(json.contains("\"visible\":true"), "{json}");
+        assert!(!json.contains("is_visible"), "{json}");
+    }
+
+    #[test]
+    fn the_visibility_event_name_is_namespaced() {
+        // ⚠️ **事件名不许与别的域撞** ⇒ ⇒ 统一 `pet://` 前缀。
+        assert!(PET_VISIBILITY_EVENT.starts_with("pet://"));
     }
 }

@@ -4,6 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { ShadowMark } from './brand/ShadowMark';
 import { Button } from './ui/button';
 import { cn } from '../lib/utils';
+import { BOOT_SPLASH_ID, retireBootSplash } from '../lib/bootSplash';
 
 /**
  * StartupScreen —— 桌面端启动画面的**那张脸**。
@@ -37,13 +38,12 @@ export const STARTUP_EXIT_MS = 320;
 /** 蚀标的边长（px）—— 与 `index.html` 第一帧那张**必须**同尺寸。 */
 export const STARTUP_MARK_PX = 80;
 
-/** `index.html` 里那张「第一帧」的 id。 */
-export const BOOT_SPLASH_ID = 'boot-splash';
-
-/** 把第一帧那张静态蚀标摘掉（不在就什么都不做 —— 幂等）。 */
-export function retireBootSplash(): void {
-  document.getElementById(BOOT_SPLASH_ID)?.remove();
-}
+/** ⚠️ **从 `lib/bootSplash` 转出来** —— 那一格是**文档级**的
+ *    （`index.html` 里的 `#boot-splash`）⇒ ⇒ 不只启动屏要摘
+ *    （桌宠那一面也要摘）⇒ ⇒ 真相源在 `lib/bootSplash`
+ *    ⇒ ⇒ 这里只做**转出**（对外形状不变 ⇒ ⇒ 既有调用点一字不改）。
+ */
+export { BOOT_SPLASH_ID, retireBootSplash };
 
 /**
  * 系统有没有要求「减少动效」。
