@@ -1,3 +1,44 @@
+**Updated**: 2026-12-20 (㳡 **「桌面端出整包的三道真因 —— 而'出包链从来没通过过'这件事长得像一次环境问题」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户 2026-12-20 逐字「重建」＋事项简报「桌面端出整包时 sherpa-onnx-sys 构建失败 ⇒ ⇒ 往那个方向挖」 | 改动=**父仓 scripts/{release-desktop.mjs,neuron-channels.json,fetch-bundled-models.mjs}（出包链三处真因）＋ shadow-desktop/tests/api-contract/contract.test.ts（逐端点预算）＋ 父仓 AGENTS.md（本条目）** | **未合 master、未推远端** | **主检出的在飞面一件未动**（本刀起点 19 项，途中别的会话把它变成 20 项 ⇒ ⇒ 与本刀无关；主检出的 AGENTS.md 是别的会话正在写 ⇒ ⇒ 本条**只落工作树**） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **出包链三处真因（都在 `scripts/`，都在 master 上已提交 ⇒ ⇒ 这条链**从来没通过过**）** ——
+　　· `scripts/release-desktop.mjs` 的 `msvcEnv()`：**node 把参数里的引号转义成 `\"`** ⇒ ⇒ cmd 收到 `\"C:\…\vcvars64.bat\"` ⇒ ⇒ cmd 把它当**命令名** ⇒ ⇒「'…' 不是内部或外部命令」⇒ ⇒ **注入静默失败**（rc=1）⇒ ⇒ 脚本接着打「⚠️ **没找到 MSVC 环境**」**继续编** ⇒ ⇒ 出来的产物没有 C++ 工具链。
+　　· `scripts/neuron-channels.json` 的 `requires`：把「llama.cpp 静态编入……⚠️ libclang **不是前提**〔…〕」整句塞在 requires 里 ⇒ ⇒ 关键词匹配器把整句当「一袋 AND 要求」⇒ ⇒ **libclang 变成硬要求** ⇒ ⇒ 没装 libclang 的机器一律「没有一条渠道能在当前平台发行」⇒ ⇒ 而 cmake／ninja／C++ 工具链当时**都在**。
+　　· `scripts/fetch-bundled-models.mjs`：**多一个 `}`** ⇒ ⇒ `SyntaxError: Illegal return statement` ⇒ ⇒ 「拉内置权重」那一步必红 ⇒ ⇒ 出包链走不通（`git show master:` 逐字确认 —— 这不是本刀改坏的，是仓里就有的）。
+　❷ **修法（一处都不放宽判据）** —— requires 改成**原子需求词**（cmake／ninja／C++ 工具链）＋ 说明挪进 note；匹配器加守卫：requires 里出现否定句 ⇒ **明确报错**（不再假红）；vcvars 走 `%SHADOW_VCVARS64%` 环境变量传路径（参数里不带引号 ⇒ node 不转义）；注入失败且 `cl.exe` 不在 PATH ⇒ **硬停并出声**（没有工具链的产物不算产物）；fetch 脚本删掉多余的 `}`。
+　❸ **契约套件逐端点预算**（`shadow-desktop/tests/api-contract/contract.test.ts`）—— `agents/scan` 对**每个 provider 各给 2s**（`encephalon/src/api/agent_management.rs:257`，SCAN_PROVIDERS 6 个）⇒ ⇒ **6 × 2s ＝ 12s 是它的结构性上限** ⇒ ⇒ 真机实测 **12.2／12.2／13.3 s** ⇒ ⇒ 统一 5s 的尺子对它**必然误判**（不是端点坏了，是尺子太短）⇒ ⇒ 改法＝逐端点给 30s，**判据不变**（端点仍必须响应 ⇒ ⇒ 这不是把红改成绿）。
+　❹ **整包重建（desktop-cpu 档）** —— 内置权重 6 件按 sha256 全部就位（含 7,744,412 B 的 anna.vrm 测试替身）＋ 构建在 vcvars64 ＋ Ninja 环境下跑 ＋ 命令逐字取自渠道表 `desktop-cpu.release.command`。
+
+② **⚠ 真撞** ——
+　❶ **「sherpa-onnx-sys 的 build.rs 用 cmake/MSVC 编 C++」—— 逐字读完全文，这个说法在 1.13.8 上不成立** —— 那份 build.rs **没有 cmake、没有 bindgen、没有编译器调用** ⇒ ⇒ 它只做两件事：① `SHERPA_ONNX_LIB_DIR` 给了就用本地目录；② 没给就去 github 下载预编译 tar.bz2 并解包 ⇒ ⇒ 链接模式由 cargo feature 决定（本仓走 vendored 副本的 `shared` 档 ⇒ ⇒ 链动态的 `sherpa-onnx-c-api` ＋ `onnxruntime`）⇒ ⇒ 真风险是**网络**，不是编译器 ⇒ ⇒ 而仓内 `shadow-desktop/src-tauri/.cargo/config.toml` 已经把它钉到**仓内** `resources/bin`（`relative = true` ⇒ ⇒ 在哪棵工作树编就指向那棵自己的）⇒ ⇒ **离线可过**。
+　❷ **「发行入口在 Windows 上从来没注入过 MSVC 环境」** —— 见 ①❶ ⇒ ⇒ 而脚本对注入失败的处理是**打一行警告继续编** ⇒ ⇒ **失败长得像成功**（真形状：编到第一处 cc crate 才炸，或者更糟 —— 编出一个缺腿的产物）。
+　❸ **「requires 里的一句否定说明把整条发行链判死」** —— 见 ①❶ ⇒ ⇒ 通用形态：**关键词匹配器读的是句子，而表里放的是散文** ⇒ ⇒ 散文里出现「不是前提」四个字，就变成了硬要求。
+　❹ **「拉内置权重那一步是 master 上已提交的语法错」** —— ⇒ ⇒ 出包链**三处**独立地各自致命 ⇒ ⇒ 单独修任何一处都还是走不通 ⇒ ⇒ 这就是「出包链从来没通过过」的样子：**每一处都在自己的位置上看起来很合理**。
+　❺ **「契约闸对 agents/scan 是尺子太短」** —— 真机实测该端点 **12.2／12.2／13.3 s**（HTTP 200，body 正常）⇒ ⇒ 而闸给所有端点的预算是 **5 s**、vitest 单例上限 **8 s** ⇒ ⇒ 重建前 **4 次尝试全红在这一条** ⇒ ⇒ 改前：`POST /api/encephalon/agents/scan 5104ms` FAIL（通过 69／跳过 1／失败 1）⇒ ⇒ 改后：`✓ POST /api/encephalon/agents/scan 6192ms`（**通过 70／跳过 1／失败 0／合计 71**）。
+　❻ **「向量检索这条路，换成同维模型也不通」** —— embedding 默认已换成 `all-minilm-l6-v2`（384 维，**与记忆库那一列同维**；`POST /v1/embeddings` 实测 200／1.19 s 出**真 384 维向量**）⇒ ⇒ 但写记忆仍是 **`embedding: null`**、库里存的仍是 **hash-bag**（384 维里只有 **3** 个非零，值是 **±0.57735026** ＝ ±1/√3）、检索仍是 **`source: "Keyword"`**（score 0.3743／0.4299）⇒ ⇒ 维度这一格**已经不是**阻塞点 ⇒ ⇒ 真因仍是**海马体侧的 base 快照**：`hippocampus-server/src/lib.rs:544` 的 `EMBEDDING_API_BASE` 在**启动那一刻**取脑面随机口 ⇒ ⇒ 脑面一换口即失效 ⇒ ⇒ 回落 `hippocampus-core/src/hybrid_rag/engine.rs:436` 的 hash-bag ⇒ ⇒ 而库里**有一条历史记忆带真 384 维稠密向量**（非零 384）⇒ ⇒ **这条链路曾经能跑**。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **发行入口决策级** —— `node scripts/release-desktop.mjs --dry-run` ⇒ ⇒ **EXIT=0**（修前：EXIT=1「没有一条渠道能在当前平台发行」）⇒ ⇒ 决策 **desktop-gpu**（本机 `nvcc` ＝ CUDA 13.4 在 PATH、RTX 3090 在）⇒ ⇒ 「无 nvcc ⇒ 退 desktop-cpu」那条退档路径本轮未走。
+　❷ **MSVC 注入级（两写法对照）** —— A＝原写法（`call "path"`）rc=**1**（env 行数=**1**，stderr「'…' is not recognized」）；B＝环境变量传路径 rc=**0**（env 行数=**115**，`where cl.exe` ⇒ `VC\Tools\MSVC\14.52.37025\bin\Hostx64\x64\cl.exe`）⇒ ⇒ 这是这一刀最硬的一条读数。
+　❸ **契约闸级** —— 改前 5104ms FAIL（69／1／1）⇒ ⇒ 改后 6192ms 通过（**70／1／0／合计 71**）⇒ ⇒ 闸变绿是因为**尺子合身了**，不是判据被放松。
+　❹ **装机页面级（改前）** —— 真机 · **已装包**（2026-12-19 15:52 那版）冷启动 ⇒ ⇒ CDP 读到「默认模型」页原文：「**下面这几档指向的模型这台大脑还没注册 —— 设置存住了，但引擎注册前跑不起来。**」＋ 点名「**向量模型 · all-minilm-l6-v2**」⇒ ⇒ 而这一枚**在盘上、embedding 接口实测 200／1.19 s 出真向量** ⇒ ⇒ **红条说的是假话**。
+　❺ **向量检索级（真机）** —— 见 ②❻ 的四组读数（写记忆 embedding=null ／ 库里 hash-bag ±0.57735026 ／ 检索 source=Keyword ／ 历史记忆有真 384 维稠密向量）⇒ ⇒ 结论：**记忆／向量检索现在仍不能真跑**。
+　❻ **内置权重级** —— `fetch-bundled-models.mjs`（修好语法后）⇒ ⇒ 6 个权重 **sha256 全部通过**（face-yunet／face-mobilfacenet-onnx／face-mobilfacenet-data／campplus／vad-silero／avatar-vrm-anna 7,744,412 B）⇒ ⇒ 出包链的「零配置」那一半**真在包里**。
+
+④ **⚠️ 仍然欠着的** ——
+　❶ **整包还没出** —— 重建正在跑（冷编译：两个 target 目录的 release 产物都是 0 ⇒ ⇒ 无可复用缓存；且本机同时有 20+ 个别的会话在编 ⇒ ⇒ 可用内存一度只剩 **0.19 GiB**）⇒ ⇒ 装机级「改后」页面读数**待包出来再取**（见后续补节）。
+　❷ **本这一包按 desktop-cpu 档出，而官方入口在本机会选 desktop-gpu** —— 理由＝本机 nvcc 在 ⇒ ⇒ 官方入口按表选 GPU；本刀用 CPU 档是因为并发会话把内存吃到 0.19 GiB、CUDA 编译必 OOM ⇒ ⇒ **偏离已如实记**；GPU 档出包这一格**仍欠**。
+　❸ **向量检索的真修（跨仓，未做）** —— 海马体侧：`EMBEDDING_API_BASE` 要**每次用时**取当前脑面地址（或桌面端持续发布）；向量列按模型**实际维度**建；脑面要在 `preview/storage-defaults` 暴露记忆库向量维度（客户端不许自己猜）⇒ ⇒ 这三格属**海马体仓 ＋ 桌面端 Rust**，不在本工作树范围 ⇒ ⇒ 按纪律**只查死并写明归属**，未越界改。
+　❹ **记忆库按 2048 维重建**（换回 `wemm-embedding-2b` 的代价，会动已有记忆）⇒ ⇒ 仍待用户拍板。
+　❺ **闸纪律闸未取**（后台自检在重负载下 1800 s 超时）⇒ ⇒ 待构建负载解除后单独重跑。
+　❻ **移动端真机副本未取**（`com.ibloc.shadow` 非 debuggable ⇒ `run-as` 被拒）⇒ ⇒ 代码面已查清、真机面未取。
+　❼ **未合 master、未推远端** —— 分支 `fix/embedding-default-red-20261220`（含 `18ef5d1c` 出包链三处真因 ＋ 合并提交 `c585c132`）＋ 分支 `fix/release-desktop-env-20261220`（`18ef5d1c`）⇒ ⇒ 等用户拍板再合／再推。
+
+⑤ **⚠ 圈码** —— 本条占 **U+3CE1（㳡）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数）⇒ ⇒ 官方候选窗（父仓面）U+3CE1…U+3CE8 ⇒ ⇒ **逐枚双查**（字形 ＋ 码位串）：U+3CE8（串 1）／U+3CE7（字形 5 串 10）／U+3CE6（串 1）／U+3CE5（串 18）／U+3CE4（串 1）／U+3CE3（串 1）／U+3CE2（串 1）**全被占**（命中处是别的会话的工作树副本 ⇒ ⇒ 占用即占号，预留也算）⇒ ⇒ **U+3CE1 双零 CLEAN**（字形 0 ／ 码位串 0）⇒ ⇒ 取它｜负控＝水位那一枚 U+3CE0 ⇒ 字形 **20** ／ 码位串 **20** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 取号纪律：候选窗口内逐枚双查，取最高的一枚双零｜⚠️ 本条不写别的裸号当候选
+
+⑥ **⚠ 落笔后取号闸读数 ＋ 闸批读数** —— 见本条后续补节（只追加，不改写）
 **Updated**: 2026-12-20 (㳠 **「那 6 档从哪来 ＋ 记忆检索那条路到底跑没跑」—— 而这一刀真正的收获:**「**『红条是假话』是第一层；『能跑』与『真跑起来』是两件事** —— 向量模型在、注册表在、向量也出得来，**可记忆库的向量列是建库时定死的 384 维，这一枚是 2048 维 ⇒ ⇒ 每一行真向量都写不进去**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户逐字「活大脑的 registered.embedding 与 /model/defaults 两处都是空，桌面端落盘里却有 6 档 ⇒ ⇒ 分辨是客户端残留默认还是 neuron 支持面缺口，并修好检索路径」＋完成标准「确认记忆／向量检索现在能不能真实运行（不是只看清单显示）」| 改动=**本条只落台账**（产品代码的判据修复已落在上一条：桌面端 `src/lib/capabilityDefaults.ts` ＋ `src/components/business/CapabilityDefaultsCard.tsx`，移动端 `lib/providers/brain_model_source_provider.dart` ＋ `lib/widgets/brain/capability_default_section.dart`）—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰主检出的在飞面｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
