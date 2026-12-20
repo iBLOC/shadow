@@ -1,3 +1,34 @@
+**Updated**: 2026-12-20 (㲚 **「视频源卡的 Map 字段持久化往返归一 —— 而这一刀真正的收获:**「**『存要摊平、读要还原、调用点要容错』—— 三头缺一头，重启后就是崩**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=事项简报「崩溃修复合线与推远端」＋ 用户逐字「所有的修改都可以合并到master」 | 改动=**shadow-desktop**〔**新** `src/stores/persistMap.ts`（共享归一 `toMap`／`toSet`）｜改 `src/stores/videoSourceStore.ts`（persist：getItem 侧还原 ＋ 落盘侧摊成 entries）｜改 `src/components/business/VideoSourcesCard/VideoSourcesCard.tsx`（裸 `.values()` ⇒ 容错读法）｜改 i18n 两份｜**新** `tests/stores/videoSourceStore.persist.test.tsx`〕＋**父仓**〔**新** `scripts/check-desktop-persist-map-state.mjs` ＋ `scripts/lib/desktop-persist-map-state.mjs`，已接进 `.github/workflows/unwired-gates.yml`〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜**未起 Rust 重编译**（本刀前端侧为主，不抢别人的 target 锁）｜主检出的在飞面一件未碰 | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面端这一半）** —— 本条占 U+3C9A（㲚）。
+　❶ **真因** —— `VideoSourcesCard.tsx:17` **裸调** `state.available.values()`，而 `videoSourceStore.ts:157-176` 的 persist 把 **Map 写成 `{}`**（`JSON.stringify(Map)` ＝ `{}`）⇒ ⇒ **重启后读档拿到的是普通对象** ⇒ ⇒ `.values()` 不是函数 ⇒ ⇒ **TypeError** ⇒ ⇒ 已装包在设置页「视频」分区崩（真机 2026-12-20）。
+　❷ **修法（三头都改）** —— **存**：落盘把 Map 摊成 **entries**（不再写成 `{}`）｜**读**：`getItem` 侧用**共享归一** `toMap`／`toSet` 把形状还原成真 Map｜**调用点**：`VideoSourcesCard` 改走**容错读法**（形状不对也读得出来，而不是崩）｜归一函数落进**新** `src/stores/persistMap.ts`（**一处**归一，谁用都走它）。
+　❸ **判据（这一刀自带的闸）** —— **新** `scripts/check-desktop-persist-map-state.mjs` ＋ `lib/desktop-persist-map-state.mjs`，三族判据（R1 归一或排除／R2 落盘形状／R3 裸 `.values()`）＋ 三枚**变异演练**（掏空判据 ⇒ 普通跑 EXIT＝1，失败不许长得像成功）｜已接进 `.github/workflows/unwired-gates.yml`｜**新** 单测 `tests/stores/videoSourceStore.persist.test.tsx`。
+　❹ **合线** —— `--no-ff` 并入远端 master（基点 **`c441662e`**，随远端走）⇒ ⇒ 合并提交 **`a90f82ee`**（父 **`c441662e`** ＋ 母 **`e80dc46b`**）；master 上别的刀一件未回退。
+
+② **⚠ 真撞** ——
+　❶ **只改一头等于没改** —— 只把 persist 改成「不存 Map」⇒ ⇒ 调用点照样拿到 undefined 形状；只把调用点改成容错 ⇒ ⇒ 别的调用点还会炸 ⇒ ⇒ **存／读／调用点三头一起改**才有意义。
+　❷ **主检出的在飞面与本刀**重叠**在同一批文件上** —— `VideoSourcesCard.tsx`／`videoSourceStore.ts`／`src/types/index.ts` ＋ 两本台账 ⇒ ⇒ 主检出**不能合**（台账被占）⇒ ⇒ 本刀走**独立工作树**；⇒ ⇒ **那位会话提交时必须人工合**本刀这几处，否则会把本刀反向覆盖掉（这一格留给那位会话，本刀一件未碰）。
+　❸ **号会被抢，而且水位也会被抬** —— 本刀落笔前那一遍双查时，桌面端窗口里原本最高的那枚双零**已被别的会话抢走**；随后**另一把刀把桌面端水位抬了一枚**（它占了 U+3C92）⇒ ⇒ 本条那一枚**跟着水位上移**（原先取的那枚已在水位之下 ⇒ ⇒ 那是「回填历史空洞」，不许用）⇒ ⇒ **取号必须贴着落笔做，而且要贴着水位做**。
+
+③ **⚠ 取号纪律** —— 本条占 **U+3C9A（㲚）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数）⇒ ⇒ 桌面端水位＝**U+3C92（㲒）** ⇒ ⇒ 候选窗＝水位之上的 **8 枚** ⇒ ⇒ **逐枚双查（字形 ＋ 码位串，禁正则；字面 split 计数；扫描面＝家族根 `C:\Projects\iBLOC` Depth 7 的 **342** 本 AGENTS.md ＋ 本仓三面 × 3 本）** ⇒ ⇒ **水位之上的首窗**里 **4** 枚已被占用、**4** 枚双零（占用即占号，预留也算）⇒ ⇒ 取**最高**的一枚双零 ＝ **本条占的那枚** ｜ 同一遍的**负控**＝父仓水位那一枚 U+3CF9 ⇒ ⇒ 字形命中 **17** ／ 码位串命中 **20** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔ ｜ ⚠️ 本条**不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打｜⚠️ **父仓那一条同刀落条**＝ **U+3D01（㴁）**（两本各占各的号，见父仓 `AGENTS.md` 同日条目）。
+
+④ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **这一刀自带的闸** —— `node scripts/check-desktop-persist-map-state.mjs` ⇒ ⇒ **EXIT=0**（扫描面 **472** 个源文件 ／ **2** 个 persist store ／ **3** 个 Map/Set 字段；判据族 R1 归一或排除／R2 落盘形状／R3 裸 `.values()`）｜`--self-test` ⇒ ⇒ **4/4** 条判据（正控 ＋ R1/R2/R3 三枚变异）**全过**｜**EXIT=0**。
+　❷ **单测** —— `pnpm exec vitest run tests/stores/videoSourceStore.persist.test.tsx` ⇒ ⇒ **1 个文件 ／ 5 条 ／ 5 passed ／ EXIT=0**（24.42 s）。
+　❸ **类型（编译级）** —— `pnpm exec tsc --noEmit`（合并后工作树）⇒ ⇒ **EXIT=0**，**零错误输出**。
+　❹ **替换字符闸（相对基线零新增红 ✔）** —— **基线（`c441662e`）＝ EXIT=1**（37 处 ／ 89 个 ／ 登记 34 处 ／ 未登记 3 处）⇒ ⇒ **合并后（`a90f82ee`）＝ EXIT=1**（**逐项相同**）⇒ ⇒ **本刀零新增红** ✔。
+　❺ **圈码闸** —— `node scripts/check-ledger-codepoints.mjs` ⇒ ⇒ **EXIT=0**（基线三面各 **1204** 条；合并后工作树面 **1206** 条／索引面与提交树面各 **1204** 条：码位两两不同 ＋ 注解与真实码位一致）⇒ ⇒ **本条不重复红**。
+　❻ **纪律闸（基线／合并后对照）** —— 见 ⑥。
+
+⑤ **⚠ 仍然欠着的（如实记）** ——
+　❶ **装机级未验** —— 本刀只做到**编译级＋判据级＋单测级** ⇒ ⇒ **装机包**里「重启后视频源卡不再崩」这一格**还没有真机读数**（整包任务在做，本刀**未出包**、**未起 Rust 重编译**）。
+　❷ **主检出的重叠面留给那位会话** —— `VideoSourcesCard.tsx`／`videoSourceStore.ts`／两本台账上**仍有在飞改动** ⇒ ⇒ 本刀**一件未碰** ⇒ ⇒ 那位会话提交时**必须人工合**本刀这几处。
+　❸ **真 CI 未跑** —— 本条落笔时**未推远端**；推送与三处 sha 读回见**后续补节**。
+
+⑥ **⚠ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`--verify`，**落笔后**那一遍）⇒ ⇒ 判「已被本条占用」＝ 那是**自己占自己**（落笔前那一遍是字形 0 ／ 串 0 ⇒ CLEAN）｜❷ **纪律闸**（基线／合并后对照）｜❸ **推送与三处 sha 读回** —— **见本条后续补节**（只追加，不改写上面任何一字）。
 **Updated**: 2026-12-20 (㲒 **「默认模型页的两个默认值真相 —— 误选目录 id 的根因是『目录面 id ≠ 注册表 id』，wemm 的根因是客户端副本残留」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户 2026-12-20 逐字「修好『默认模型页向量档未注册』这条（当前误选目录 id 是 llm/Qwen/Qwen3-0.6B，普通聊天报 no engine registered），并确保模型页的数据全部来自 neuron 接口，桌面端不再自派生档位」＋完成标准四条 | 改动=**shadow-desktop/src/lib/{neuronModelId.ts,capabilityDefaults.ts,encephalonClient.ts,neuronAsrRegister.ts}＋src/components/business/{CapabilityDefaultsCard.tsx,LobeModelMatrixCard.tsx}＋src/pages/SettingsPage.tsx＋新判据 4 个（含 1 条 live）**｜**shadow-mobile/lib/**（同口径孪生）**｜未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰主检出的在飞面｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
