@@ -134,7 +134,7 @@ stream.chunk · message.* · plan.enter / plan.exit
 | 官方 headless 形状：**把 CLI 当子进程跑**，加 `-p` 与 `--output-format json` | 同上 |
 | **Claude Code 自身没有 ACP 入口**；ACP 形态是**适配器**：`agentclientprotocol/claude-agent-acp`（前 `zed-industries/claude-code-acp`，Apache-2.0，**v0.113.0**，2026-11-26），用官方 Claude Agent SDK 实现 ACP agent | 该适配器仓库 |
 | npm 包 `@zed-industries/claude-code-acp` **0.16.2** | [npm](https://www.npmjs.com/package/@zed-industries/claude-code-acp) |
-| Zed 官方 external-agents 页逐字：Zed 在后台跑 Claude Code 并通过 **ACP** 通信（**经一个专用适配器**） | [Zed 文档](https://zed.dev/docs/ai/external-agents) |
+| ⚠️ **该页现文已改，不作逐字引文**：现文用 **ACP Registry** 这套说法（第 17 行逐字「The ACP Registry is the primary way to install common External Agents in Zed.」）并把 Codex／Claude 列为其支持的外部 agent（第 34／33 行）⇒ ⇒ **抓取版本里没有** `codex-acp`／`claude-agent-acp`／`adapter` 字样⇒ ⇒ 「适配器」这个事实改由**适配器仓库**（`agentclientprotocol/claude-agent-acp`，Apache-2.0）＋ **npm 包**（`@zed-industries/claude-code-acp` **0.16.2**）独立支撑 | [Zed 文档](https://zed.dev/docs/ai/external-agents)（**现文**，11 442 B） |
 
 ⇒ ⇒ **Claude Code 能当编码执行端**，但走 ACP 的前提是**旁边有那个适配器进程**（第三方，不是 Claude Code 自带）。
 
@@ -146,7 +146,7 @@ stream.chunk · message.* · plan.enter / plan.exit
 | 官方三面：**非交互式用 `codex exec`**／代码驱动用 **Codex SDK**／要保持对话、流式事件与审批用 **`codex app-server`**（双向 JSON-RPC；JSON-RPC lite 变体＝无 `jsonrpc:"2.0"` 头、JSONL over stdio；官方脚注说「stdio 指容器内 stdin/stdout，托管形态下常被隧道成持久连接」） | [Unlocking the Codex harness](https://openai.com/index/unlocking-the-codex-harness/) |
 | **Codex 自身没有 ACP 入口**；ACP 形态是**适配器** `agentclientprotocol/codex-acp`（npm 包名 **`codex-agent-acp`**，**2.14.1**，2026-12-03） | 同上 ＋ [npm](https://www.npmjs.com/package/codex-agent-acp) |
 | 适配器自述逐字：**「codex-acp is a stdio ACP agent server. It starts the Codex App Server, translates ACP requests into Codex operations, and maps Codex events back into the client」** | 同上 |
-| Zed 官方页逐字：**第一次创建 Codex thread 时 Zed 会安装 `codex-acp`** | [Zed 文档](https://zed.dev/docs/ai/external-agents) |
+| ⚠️ **不可逐字复现**：Zed 页**现文已改**（现文＝「ACP Registry 是安装外部 agent 的主路径」，只列 Codex／Claude，**没有** `codex-acp` 字样）⇒ ⇒ 该事实改由 **npm 包 `codex-agent-acp` 2.14.1** ＋ **适配器仓库 `agentclientprotocol/codex-acp`** 独立支撑（上一行）｜现文只作「Zed 侧存在 Codex 接入路径」的**存在性**证据，**不作逐字引文** | 同上（**现文**） |
 | 另有第三方 `cola-io/codex-acp`（**社区，非官方**） | —— |
 
 ⇒ ⇒ **Codex 能当编码执行端**，同样靠适配器；适配器内部再起 Codex App Server。
@@ -172,7 +172,7 @@ stream.chunk · message.* · plan.enter / plan.exit
 | 逐字：**「`opencode acp` starts a private OpenCode server for its own use. It doesn't connect to the shared background service, and it doesn't open a network port for ACP.」** | 同上 |
 | agent capabilities：`loadSession`／`mcpCapabilities{http:true,sse:false}`／`promptCapabilities{embeddedContext:true,image:true}`／`sessionCapabilities{additionalDirectories,close,delete,fork,list,resume}` | 同上 |
 | 会话方法：`session/new`（**cwd 必须是绝对路径**）、`session/load`（重放历史）、`session/resume`、`session/fork`、`session/close`、`session/delete`、`session/list`（每页 ≤100、带 cwd 过滤与 cursor）、`session/prompt`（**同时只允许一个**）、`session/cancel` | 同上 |
-| 权限经 `session/request_permission`；认证方法 `opencode-login`（agent 型或 terminal 型）；`--print-logs` 把日志写 stderr | 同上 |
+| 权限面走 ACP 协议的 `session/request_permission`（**协议层事实**：该方法名是 ACP 规范里的；⚠️ **本页正文里没有这个字面串** —— 现文用散文写「OpenCode rejects pending permission requests」，第 150 行）｜认证方法 `opencode-login`（agent 型或 terminal 型）；`--print-logs` 把日志写 stderr | 同上 |
 | 默认**共享后台服务**（`opencode service start/stop/set disabled`）；`--standalone` 私有；`--server <url>` 指定；`opencode run` 供脚本／CI | [CLI 页](https://opencode.ai/docs/cli/) |
 
 ⇒ ⇒ **五个候选里，原生自带 ACP agent 入口的是两个**：MiniMax Code（`mcode acp`）与 opencode（`opencode acp`）；Claude Code／Codex 的 ACP 要靠外部适配器；ZCode 压根不是 ACP。⇒ ⇒ 在**本机已装**的两个候选里，opencode 是**唯一「自己就实现 ACP agent」的**（另一个已装的是 ZCode，而它不是 ACP）。
@@ -191,7 +191,7 @@ stream.chunk · message.* · plan.enter / plan.exit
 | **次要出路（非 ACP）** 〔M〕〔Z〕〔C〕〔X〕〔O〕〔S〕 | **Headless CLI** `mcode exec`（`--output-format stream-json` ＋ `ExecResult` JSON 形状）；**TypeScript SDK** `@minimax-ai/code-sdk` 〔M〕 | 同上：**ZCode Protocol**（`app-server --stdio`） 〔Z〕 | **Claude Agent SDK**（Python／TS）；headless `-p` ＋ `--output-format json` 〔C〕 | `codex exec`；**Codex SDK**；`codex app-server`（双向 JSON-RPC／JSONL over stdio）〔X〕 | `opencode serve`（v2 API＋web server）；`opencode run`；共享后台服务 〔O〕 | **A2A**（入站 `encephalon/src/a2a_server.rs` ＋ 出站 `encephalon/src/a2a/gateway.rs`）；**MCP**（桌面 `shadow-desktop/src-tauri/src/mcp_catalog.rs`／大脑 `encephalon/src/mcp/`）；**AG-UI** 〔S〕 |
 | **本机安装态（2026-12-20）** 〔M〕〔Z〕〔C〕〔X〕〔O〕 | ⚠️ **桌面端 3.1.27 在、CLI 未装**（`mcode` 不在 PATH；安装目录无 CLI；npm 全局空；`C:\Users\87462\.minimax\bin` 无 CLI）⇒ ⇒ **ACP 入口当前不可用**（**装机缺口，不是接口缺口**）〔M〕 | ✅ **已装 4.2.1**（`C:\Program Files\ZCode`） 〔Z〕 | ❌ **未装**（不在 PATH）〔C〕 | ❌ **未装**（不在 PATH）〔X〕 | ✅ **已装 2.4.2**（CLI 在 `C:\Users\87462\AppData\Local\Programs\@opencode-aidesktop\resources\opencode-cli.exe`，**不在 PATH**）〔O〕 | —— |
 | **接进 shadow 的协议面** 〔M〕〔Z〕〔C〕〔X〕〔O〕〔S〕〔F〕 | ✅ **ACP（stdio 子进程）** —— shadow 当 **client**，当 subprocess 起 〔M〕 | ❌ **不能直接进 ACP 面**；要进就得 shadow 自写 ZCode Protocol ↔ ACP 翻译 〔Z〕 | ✅ **ACP（stdio 子进程）** —— 但要先有适配器二进制 〔C〕 | ✅ **ACP（stdio 子进程）** —— 但要先有适配器二进制 〔X〕 | ✅ **ACP（stdio 子进程）** 〔O〕 | shadow 宿主／大脑侧现有面：**A2A／MCP／AG-UI** 〔S〕；**ACP 在宿主与大脑侧零接入**，**但家族里已有**（prefrontal 工具面 ＋ synapse 客户端库）〔F〕 |
-| **shadow 侧工作量（评估结论，非已落地事实）** 〔M〕〔Z〕〔C〕〔X〕〔O〕 | **＋1–3 人日**（复用同一条 ACP 通道；只多「spawn 参数 ＋ 认证态 ＋ 能力差异」三处配置）＋ **装机链另计**（CLI 分发／版本钉）〔M〕 | **25–45 人日**（自写协议翻译 ＋ **长期跟着 ZCode 版本走**）⇒ ⇒ 与「不自建外部协议适配层」冲突 ⇒ ⇒ **不接** 〔Z〕 | **＋2–5 人日/个**（不写翻译；只管适配器的获取、版本钉、spawn 参数、失败态）〔C〕 | **＋2–5 人日/个**（同上）〔X〕 | **11–20 人日**（**复用**家族既有实现 ＋ 桌面端接线 ＋ **补权限面**；见 §6.4）〔F〕（**含**把 `serve` ＋ HTTP 那条换掉）〔O〕 | —— |
+| **shadow 侧工作量（评估结论，非已落地事实）** 〔M〕〔Z〕〔C〕〔X〕〔O〕 | **＋1–3 人日**（复用同一条 ACP 通道；只多「spawn 参数 ＋ 认证态 ＋ 能力差异」三处配置）＋ **装机链另计**（CLI 分发／版本钉）〔M〕 | **25–45 人日**（自写协议翻译 ＋ **长期跟着 ZCode 版本走**）⇒ ⇒ 与「不自建外部协议适配层」冲突 ⇒ ⇒ **不接** 〔Z〕 | **＋2–5 人日/个**（不写翻译；只管适配器的获取、版本钉、spawn 参数、失败态）〔C〕 | **＋2–5 人日/个**（同上）〔X〕 | **14–25 人日**（**复用**家族既有实现 ＋ 桌面端接线 ＋ **补权限面**；见 §6.4）〔F〕（**含**把 `serve` ＋ HTTP 那条换掉）〔O〕 | —— |
 | **能不能当编码执行端** 〔M〕〔Z〕〔C〕〔X〕〔O〕 | ✅ **能** —— ACP 原生。**前提**：本机装上 CLI（本轮**未装**）〔M〕 | ❌ **不能**（除非自写翻译层）〔Z〕 | ✅ **能** —— 前提是适配器装上 〔C〕 | ✅ **能** —— 前提是适配器装上 〔X〕 | ✅ **能** —— **五个里最省事**（**原生自带 ACP 的两个之一**，且本机已装）〔O〕 | —— |
 | **许可／来源** 〔M〕〔Z〕〔C〕〔X〕〔O〕〔S〕 | 闭源厂商产品 〔M〕 | 闭源厂商产品 〔Z〕 | 适配器：Apache-2.0（官方 ACP 注册库下的适配器仓库） 〔C〕 | 适配器：npm `codex-agent-acp`（注册库下）；另有**社区** `cola-io/codex-acp` 〔X〕 | 开源 〔O〕 | 自有 〔S〕 |
 
@@ -220,7 +220,7 @@ stream.chunk · message.* · plan.enter / plan.exit
 | **兄弟仓已有 ACP 出站委托（prefrontal）** —— 工具描述逐字「Dispatch a task to an external ACP coding agent (OpenCode, Claude Code, Codex, …) and return its final output.」 | `C:/Projects/iBLOC/prefrontal/src/acp_outbound.rs` **466** 行（`AcpOutboundRegistry`；注释逐字「Built on `synapse::acp::AcpClient`, which owns the subprocess spawn + `initialize` handshake」）＋ `src/tools/acp_delegate.rs` **201** 行＋ `src/bin/acp_stub_agent.rs` **73** 行（测试桩）＋ `tests/acp_delegate.rs` **191** 行 ＝ **931 行**（**已提交**：`6fbfd17 feat(prefrontal): ACP 出站委托`） |
 | 既有实现的**架构口径**逐字：「ACP reaches *external CLI coding agents* spawned as local subprocesses over stdio. Both feed the same tool surface (`a2a_delegate` / `acp_delegate`).」 | `C:/Projects/iBLOC/prefrontal/src/acp_outbound.rs:9-11`（同文件 `:4-5` 点名「OpenCode, Claude Code (via `claude-agent-acp`), Codex (via `codex-acp`), Gemini, …」） |
 | **既有实现的缺口**：`session/request_permission` 在两仓**零命中** ⇒ ⇒ **权限确认面不在既有实现里** | `C:/Projects/iBLOC/synapse`（0 处）、`C:/Projects/iBLOC/prefrontal`（0 处）（本轮全仓 `.rs` 扫描） |
-| **父仓台账早有这条记录**（本轮最初漏掉的那一格） | `AGENTS.md:21871` 逐字：「**ACP outbound delegation** (2026-09-27, local) | prefrontal `acp_delegate` tool + `acp_outbound` registry dispatch tasks to ACP coding agents (OpenCode / Claude Code / Codex) via `synapse::acp::AcpClient`; `Config.acp` presets; `acp_stub_agent` test double;」 |
+| **父仓台账早有这条记录**（本轮最初漏掉的那一格） | `AGENTS.md:21930`（**合线树实测行号**；基线 `7d1a0898` 为 21872）逐字：「**ACP outbound delegation** (2026-09-27, local) | prefrontal `acp_delegate` tool + `acp_outbound` registry dispatch tasks to ACP coding agents (OpenCode / Claude Code / Codex) via `synapse::acp::AcpClient`; `Config.acp` presets; `acp_stub_agent` test double;」 |
 | **三处检索面内零 ACP 接入**（⚠️ **检索范围不含兄弟仓** ⇒ ⇒ 「全家桶零 ACP 接入」这句**标签宽于检索范围**，已按实物改写）：在 `shadow-desktop`／`encephalon/src`／`diencephalon` 三处 grep `session/new\|session/prompt\|agentclientprotocol`，命中全是 **AG-UI／MCP 的 `protocolVersion`** | `shadow-desktop/src/lib/agui/protocol.ts`、`encephalon/src/mcp/transport_clients.rs:503-511` 的 `2024-11-05`、`diencephalon/examples/mcp_http_server.rs` |
 
 ### 6.2 一条必须点破的事：shadow 现有的「ACP」**不是** ACP
@@ -254,7 +254,7 @@ stream.chunk · message.* · plan.enter / plan.exit
 | 3 | **配置／装机／失败态收口**：`Config.acp` 预设搬到桌面侧、适配器二进制版本钉、崩溃与超时归一、失败上报 | **3–5 人日** |
 | 4 | 判据与闸 ＋ 真机读数（**这一族目前没有专项闸**，见 §10） | **3–5 人日** |
 
-⇒ ⇒ **合计 ≈ 11–20 人日**（**复用**既有 815 ＋ 931 行；**不是**从零自建）｜⚠️ 若**不**复用、自建 ACP client，则 ≈ **18–32 人日**、Rust 侧约 **800–1 500 行** —— 但那是**与既有实现重复**，**不推荐**。
+⇒ ⇒ **合计 ≈ 14–25 人日**（**复用口径**：上表四档**直接相加** 5–10 ＋ 3–5 ＋ 3–5 ＋ 3–5；**各档之间有少量重叠**，实际可略低于相加值；复用**既有 815 ＋ 931 行，**不是**从零自建）｜⚠️ **另一档（自建口径）**：若**不**复用、自建 ACP client，则 ≈ **18–32 人日**、Rust 侧约 **800–1 500 行** —— 那是**与既有实现重复**的**自建**口径，**不推荐**；**14–25 与 18–32 是两个不同口径的两个数，不是同一个数的两个值**。
 
 ⚠️ **这一格的边界**：① 既有实现**能**做的：`initialize` 握手、`session/new`、`session/prompt`、`session/update` 事件翻译（`translate.rs`）＋ 子进程托管 ⇒ ⇒ **协议层不用手写**；② 既有实现**不能**做的：**权限回包**（`session/request_permission` 零命中）⇒ ⇒ 权限面必须**新做**；③ 「`session/new` 的 cwd 必须是绝对路径」这条**约束仍然成立**（§5.2 官方口径）⇒ ⇒ 复用不豁免它：**shadow 给编码端的工作目录口径**仍要定。
 
@@ -266,7 +266,7 @@ stream.chunk · message.* · plan.enter / plan.exit
 
 | 候选 | 派发形状 | shadow 侧要做的事（**评估结论**） |
 |---|---|---|
-| **opencode** | `opencode acp`（stdio 子进程） | 见 §6.4（**复用**家族既有 ACP 实现 ＋ 桌面端接线 ＋ **补权限面**，**11–20 人日**） |
+| **opencode** | `opencode acp`（stdio 子进程） | 见 §6.4（**复用**家族既有 ACP 实现 ＋ 桌面端接线 ＋ **补权限面**，**14–25 人日**） |
 | **MiniMax Code** | `mcode acp`（stdio 子进程） | **同一条派活通道**（同一个 `acp_delegate` 面，只是 spawn 命令不同）＋ **1–3 人日**（spawn 参数／认证态／能力差异三处配置）＋ **装机链另计**（CLI 分发／版本钉） |
 
 **这两条能直接兼容，是因为 ACP 本身就是「stdio 子进程」这个形状** ⇒ ⇒ shadow 不需要为它们写任何协议翻译 ⇒ ⇒ **而且连客户端都不用写**（家族已有 `synapse::acp::AcpClient` ＋ `prefrontal` 的 `acp_delegate`，§6.1）⇒ ⇒ 桌面端要做的只是**接线 ＋ 补权限面**（§6.4）。
@@ -324,7 +324,7 @@ stream.chunk · message.* · plan.enter / plan.exit
 | `stop()` 在 Windows 上**不杀进程** | 子进程句柄在 shadow 手里 ⇒ **能真停** |
 | 装机：`sh -c curl \| sh` | 装机链**另立**（官方安装器／包管理器），并且**要钉 org 名字**（现址 `sst/opencode`） |
 
-**代价**：§6.4 那张胶水清单（**18–32 人日**，评估结论）＋ **一条过渡期**（`serve` 与 `acp` 并存一段时间，老形态退役后再拆）⇒ ⇒ 粗估 **＋3–5 人日**过渡成本。
+**代价**：§6.4 那张胶水清单（**14–25 人日**，**复用**口径，评估结论；§6.4 里那档「若不复用、自建」的 **18–32 人日**是**自建**口径、**不推荐**，两者别混用）＋ **一条过渡期**（`serve` 与 `acp` 并存一段时间，老形态退役后再拆）⇒ ⇒ 粗估 **＋3–5 人日**过渡成本。
 
 ### 8.4 三个必须一起说清的边界
 
