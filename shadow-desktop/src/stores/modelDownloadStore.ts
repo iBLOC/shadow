@@ -84,6 +84,13 @@ interface ModelDownloadStoreState {
 /** 轮询表（模块级 —— 只有一份，store 重挂载不重起）。 */
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
+/**
+ * ⚠️ **轮询代数** —— 页面卸载那一拍 `stopModelDownloadPolling()` 把它 +1
+ *    ⇒ ⇒ 正在飞的 `init()` 回来时若代数已变 ⇒ ⇒ **不许再起表**
+ *    ⇒ ⇒ 否则「刚卸载就起表」⇒ ⇒ 那张表没人管（页面已经没了）。
+ */
+let pollEpoch = 0;
+
 /** 已注册过的 job_id（去重）—— 注册面是**写面** ⇒ ⇒ 不许重复写。 */
 const registeredJobs = new Set<string>();
 
@@ -92,6 +99,22 @@ function stopPolling() {
     clearInterval(pollTimer);
     pollTimer = null;
   }
+}
+
+/**
+ * **起表**（2000 ms 一跳 —— 与 neuron's 契约写的「verifying 期间 2000 ms」
+ * 同口径）⇒ ⇒ 全程只有一张表。
+ */
+function startPolling(
+  set: (fn: (s: ModelDownloadStoreState) => Partial<ModelDownloadStoreState>) => void,
+  get: () => ModelDownloadStoreState,
+) {
+  if (pollTimer) return;
+  pollTimer = setInterval(() => {
+    void refreshJobsInto(set, get).catch(() => {
+      /* 轮询失败不炸界面 —— 下一拍再试 */
+    });
+  }, 2000);
 }
 
 /**
@@ -155,8 +178,13 @@ async function refreshJobsInto(
   }
 
   // ⚠️ **有在跑的才轮询** —— 没有在跑的时候停表（不空转）。
+  // ⚠️ **「校验中」也算在跑** —— 漏掉它 ⇒ ⇒ 校验期间停表 ⇒ ⇒
+  //    「完成」那一拍永远采不到 ⇒ ⇒ ASR 自动注册也跑不到。
   const anyActive = Object.values(next).some(
-    (j) => j.status === 'pending' || j.status === 'in_progress',
+    (j) =>
+      j.status === 'pending' ||
+      j.status === 'in_progress' ||
+      j.status === 'verifying',
   );
   if (!anyActive) {
     stopPolling();
@@ -176,12 +204,36 @@ export const useModelDownloadStore = create<ModelDownloadStoreState>((set, get) 
   isInitialized: false,
 
   init: async () => {
+    // ⚠️ **代数快照** —— 页面卸载会 +1 ⇒ ⇒ 回来时对不上 ⇒ ⇒ 不许起表。
+    const epoch = pollEpoch;
     // ⚠️ **不再短路**（2026-12-18 拆三页那一刀顺手修）—— 「本地模型」是
     //    **资产管理**：装了什么／能下什么／占多少盘**每时每刻都在变**
     //    （下完、删完、别处改的）⇒ ⇒ 每次进页都要重拉那张面
     //    ⇒ ⇒ 以前那个「只初始化一次」的闩 ⇒ ⇒ 第二次进页看的是**陈旧**
     //    那一屏 ⇒ ⇒ 失败长得像成功。
+    // ⚠️ **先把面装上**（可得面）—— 任务表里「刚跑完」那条要靠它找条目
+    //    ⇒ ⇒ 面还没读就拉任务表 ⇒ ⇒ 那条会被记成「已处理」⇒ ⇒
+    //    ASR 自动注册永远跑不到（下载完了却转写不了）。
     await get().refresh();
+    // ⚠️ **先拉任务表** —— 切页／重启后正在下的那行不许整行消失。
+    // ⚠️ **拉不到不许炸这一页** —— 「读不到」说真话（loadError）⇒ ⇒
+    //    但**不许**让整个页面炸掉。
+    try {
+      await refreshJobsInto(set, get);
+    } catch (e) {
+      set({ loadError: e instanceof Error ? e.message : String(e) });
+    }
+    // ⚠️ **顺序是硬的** —— `refreshJobsInto` 在「没有在跑」时会自己
+    //    `stopPolling()` ⇒ ⇒ 必须**先拉表、后起表** ⇒ ⇒ 反过来刚起就被停。
+    // ⚠️ **代数对不上 ⇒ ⇒ 页面已经卸载了** ⇒ ⇒ 不许再起表。
+    if (pollEpoch !== epoch) return;
+    const anyActive = Object.values(get().jobs).some(
+      (j) =>
+        j.status === 'pending' ||
+        j.status === 'in_progress' ||
+        j.status === 'verifying',
+    );
+    if (anyActive) startPolling(set, get);
     set({ isInitialized: true });
   },
 
@@ -239,13 +291,7 @@ export const useModelDownloadStore = create<ModelDownloadStoreState>((set, get) 
     });
     // ⚠️ **任务表立刻刷一遍** —— 用户点完就要看见「在跑」。
     await refreshJobsInto(set, get);
-    if (!pollTimer) {
-      pollTimer = setInterval(() => {
-        void refreshJobsInto(set, get).catch(() => {
-          /* 轮询失败不炸界面 —— 下一拍再试 */
-        });
-      }, 2000);
-    }
+    startPolling(set, get);
   },
 
   removeDownload: async (entry) => {
@@ -259,7 +305,13 @@ export const useModelDownloadStore = create<ModelDownloadStoreState>((set, get) 
   },
 }));
 
-/** 页面卸载时停表（不空转）。 */
+/**
+ * **页面卸载时停表**（不空转）。
+ *
+ * ⚠️ **代数 +1** —— 正在飞的 `init()` 回来时若代数已变 ⇒ ⇒ 不许再起表
+ *    ⇒ ⇒ 「刚卸载就起表」那一格被堵死。
+ */
 export function stopModelDownloadPolling() {
+  pollEpoch += 1;
   stopPolling();
 }

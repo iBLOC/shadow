@@ -16,7 +16,7 @@ import {
 import { Badge } from '../components/ui/badge';
 // ⚠️ **输入模态**（2026-11-16）—— 「这条模型吃什么」＋ 来源。
 import { ModelInputModalities } from '../components/business/ModelInputModalities';
-import { useModelDownloadStore } from '../stores/modelDownloadStore';
+import { stopModelDownloadPolling, useModelDownloadStore } from '../stores/modelDownloadStore';
 // ⚠️ **档名来自 neuron，图标来自客户端那张开放表** —— 未知档走兜底图标
 //    ＋ 原样显示词（不许静悄悄消失）。
 import { modelCapabilityTabs } from '../components/models/modelCapabilityTabs';
@@ -295,6 +295,11 @@ export function LocalModelsPage() {
 
   useEffect(() => {
     void init();
+    // ⚠️ **页面卸载 ⇒ ⇒ 停表**（不空转）⇒ ⇒ 但 store 是**模块级单例**
+    //    ⇒ ⇒ 下次进页必须**重新起表**（`init()` 里起）⇒ ⇒ 两边配套。
+    return () => {
+      stopModelDownloadPolling();
+    };
   }, [init]);
 
   // ⚠️ **档位＝neuron 的类型面**（`GET /v1/models/categories`）—— 客户端
@@ -361,6 +366,7 @@ export function LocalModelsPage() {
       ),
     [supported],
   );
+
   // ⚠️ **那一族按分类轴分节**（施工单 D8）—— `local === false` 的三族
   //    （仅云端 API／硬件不够／架构不支持）**各自一节** ⇒ ⇒ 这三族
   //    **不进**本地模型页的档位，但**要露出来** ＋ 带 neuron's 的原话
@@ -388,8 +394,17 @@ export function LocalModelsPage() {
       families: order.map((id) => ({ id, entries: families.get(id) ?? [] })),
     };
   }, [unavailable, categories]);
+  // ⚠️ **「校验中」那一行不许整行消失** —— 漏掉 `verifying` ⇒ ⇒
+  //    摘要算完之前那一行看不见 ⇒ ⇒ 用户读成「什么都没发生」。
   const activeJobs = Object.values(jobs).filter(
-    (j) => j.status === 'pending' || j.status === 'in_progress' || j.status === 'failed',
+    (j) =>
+      j.status === 'pending' ||
+      j.status === 'in_progress' ||
+      j.status === 'verifying' ||
+      j.status === 'failed' ||
+      // ⚠️ **终态也留着那一行** —— 摘要算完 ⇒ ⇒ 用户要看得见「它走到 100%
+      //    ＋『已完成』」⇒ ⇒ 这一行不许在完成那一瞬整行消失。
+      j.status === 'completed',
   );
 
   const doDownload = async (entry: NeuronAvailableEntry, source?: string) => {
