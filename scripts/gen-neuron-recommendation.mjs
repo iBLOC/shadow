@@ -35,8 +35,23 @@
  *                                              [--md-out <md>]
  *                                              [--neuron-snapshot <json>] [--check]
  *
- * 退出码：0 = 生成/校验通过；1 = 生成出来的那份不合口径（当场判红）；
- * 2 = 判不了（统一表读不到）。
+ * ## `--check` 的三种结局（**不许假红**）
+ *
+ * - **✅ 一致**（退出码 0）—— 逐字比过了。
+ * - **❌ 对不上**（退出码 1）—— **数据面**就不同 ⇒ ⇒ 该重新生成。
+ * - **⚠️ 判不了**（退出码 2）—— 数据面一致，但**版本戳那一面**当场取不到
+ *   （缺 `--neuron`／`--snapshots` ⇒ ⇒ 跑快照与引擎版本取不到）⇒ ⇒ 逐字比不了
+ *   ⇒ ⇒ **这不是「对不上」** ⇒ ⇒ **不要**按「重新生成」处理（那会把版本戳洗成空）。
+ *
+ * ## 默认值（**能自动认出来就不用人给**）
+ *
+ * `--neuron` 默认从**上层**找兄弟仓 `neuron`（`../neuron` → `../../neuron` → …，
+ * 找到带 `Cargo.toml` 的那层为止）⇒ ⇒ `--snapshots` 默认
+ * `../neuron/docs/benchmarks/data` ⇒ ⇒ 在家族布局里**不带参数**跑 `--check` 也能
+ * 拿到**真判**（而不是因为取不到版本戳就假红）。写模式同理：取不到版本戳 ⇒ ⇒
+ * **拒绝写**（除非显式 `--allow-stamp-less`）⇒ ⇒ 免得把已记好的版本戳洗成空。
+ * 退出码：0 = 生成/校验通过；1 = 对不上（当场判红）；
+ * 2 = 判不了（统一表／运行时模型表读不到／版本戳那一面取不到）。
  */
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -70,8 +85,11 @@ function parseArgs(argv) {
     runtimeModels: join(REPO, 'benchmark', 'suites', 'neuron-android-runtime-models.json'),
     out: join(REPO, 'benchmark', 'suites', 'neuron-engine-recommendation.json'),
     neuronSnapshot: null,
-    neuron: null,
+    // ⚠️ **能自动认出来就不用人给** —— 家族布局里 neuron 是 shadow 的**兄弟仓**
+    // ⇒ ⇒ 不带参数跑 `--check` 也能取到版本戳 ⇒ ⇒ 不会因为「取不到戳」就假红。
+    neuron: findSiblingNeuron(),
     snapshots: null,
+    allowStampLess: false,
     mdOut: null,
     check: false,
   };
@@ -85,7 +103,13 @@ function parseArgs(argv) {
     else if (a === '--snapshots') out.snapshots = resolve(argv[++i]);
     else if (a === '--md-out') out.mdOut = resolve(argv[++i]);
     else if (a === '--check') out.check = true;
+    else if (a === '--allow-stamp-less') out.allowStampLess = true;
     else { console.error('unknown arg: ' + a); process.exit(2); }
+  }
+  // ⇒ ⇒ `--snapshots` 默认跟着 `--neuron` 走（**能自动认出来就不用人给**）
+  if (!out.snapshots && out.neuron) {
+    const cand = join(out.neuron, 'docs', 'benchmarks', 'data');
+    if (existsSync(cand)) out.snapshots = cand;
   }
   return out;
 }
@@ -615,10 +639,65 @@ export function selfCheck(artifact) {
   return bad;
 }
 
+/**
+ * **不含版本戳的那一面**（数据面）—— 只留**来自统一表的读数与判定**。
+ *
+ * ⇒ ⇒ 为什么要有它：**版本戳**（`version_stamp`／`neuron_commit`／`engines`）
+ * 依赖 `--neuron`／`--snapshots` 才能当场取到 ⇒ ⇒ 取不到时**逐字比一定不成立**
+ * ⇒ ⇒ 但那**不是**「统一表与 artifact 对不上」⇒ ⇒ 两件事必须分开说
+ * （**不许假红**：缺输入就说「判不了」，别喊「重新生成」）。
+ */
+export function dataPlane(entries) {
+  return (entries || []).map((e) => ({
+    id: e.id,
+    platform: e.platform,
+    channel: e.channel,
+    model: e.model,
+    capability: e.capability,
+    recommended: {
+      backend: e.recommended && e.recommended.backend,
+      accel: e.recommended && e.recommended.accel,
+      reason: e.recommended && e.recommended.reason,
+      evidence_cell: e.recommended && e.recommended.evidence_cell,
+      weight: e.recommended && e.recommended.weight,
+    },
+    candidates: (e.candidates || []).map((c) => ({
+      backend: c.backend,
+      accel: c.accel,
+      weight: c.weight,
+      cell_id: c.cell_id,
+      availability: c.availability,
+      ttft_ms_p50: c.ttft_ms_p50,
+      tok_per_s_p50: c.tok_per_s_p50,
+      peak_rss_bytes: c.peak_rss_bytes,
+      correctness: c.correctness,
+      source_run: c.source_run,
+    })),
+  }));
+}
+
+/**
+ * **兄弟仓 neuron 在哪** —— 从本仓往上找，找到带 `Cargo.toml` 的那层为止。
+ * ⇒ ⇒ 主检出与 `.worktrees/…` 里都能找到 ⇒ ⇒ 不带参数跑也不会「取不到戳」。
+ */
+export function findSiblingNeuron(repo = REPO) {
+  let dir = repo;
+  for (let i = 0; i < 5; i++) {
+    const cand = resolve(dir, '..', 'neuron');
+    if (existsSync(join(cand, 'Cargo.toml'))) return cand;
+    dir = resolve(dir, '..');
+  }
+  return null;
+}
 function main() {
   const opts = parseArgs(process.argv);
   if (!existsSync(opts.unified)) {
     console.error('判不了（退出码 2）：统一表读不到 —— ' + opts.unified);
+    process.exit(2);
+  }
+  if (!existsSync(opts.runtimeModels)) {
+    console.error('判不了（退出码 2）：运行时模型表读不到 —— ' + opts.runtimeModels);
+    console.error('   ⇒ ⇒ 量化后缀认不出来 ⇒ ⇒ **模型族会算错** ⇒ ⇒ 不能拿它去比（这**不是**「对不上」）');
     process.exit(2);
   }
   const unified = JSON.parse(readFileSync(opts.unified, 'utf8'));
@@ -640,13 +719,67 @@ function main() {
       console.error('❌ 生成物不存在：' + opts.out);
       process.exit(1);
     }
-    const have = JSON.parse(readFileSync(opts.out, 'utf8'));
-    if (JSON.stringify(have.entries) !== JSON.stringify(artifact.entries)) {
-      console.error('❌ 推荐 artifact 与统一表对不上 ⇒ ⇒ 重新生成');
-      process.exit(1);
+    const stampsComplete = !!(opts.neuron && opts.snapshots);
+    const targets = [
+      { label: 'shadow 仓内副本', path: opts.out, have: JSON.parse(readFileSync(opts.out, 'utf8')) },
+    ];
+    const neuronSnap = opts.neuron
+      ? join(opts.neuron, 'docs', 'benchmarks', 'data', 'recommendations', 'recommendations.json')
+      : null;
+    if (neuronSnap && existsSync(neuronSnap) && resolve(neuronSnap) !== resolve(opts.out)) {
+      targets.push({
+        label: 'neuron 仓快照',
+        path: neuronSnap,
+        have: JSON.parse(readFileSync(neuronSnap, 'utf8')),
+      });
     }
-    console.log('✅ 推荐 artifact 与统一表一致（' + artifact.entries.length + ' 条，自检通过）');
+    let red = false;
+    let unknown = false;
+    for (const t of targets) {
+      const fullSame = JSON.stringify(t.have.entries) === JSON.stringify(artifact.entries);
+      if (fullSame) {
+        console.log('✅ ' + t.label + '：与统一表逐字一致（' + artifact.entries.length + ' 条，自检通过）');
+        continue;
+      }
+      const dataSame =
+        JSON.stringify(dataPlane(t.have.entries)) === JSON.stringify(dataPlane(artifact.entries));
+      if (!dataSame) {
+        red = true;
+        console.error('❌ ' + t.label + '：与统一表**数据面**就不同 ⇒ ⇒ 重新生成');
+        const ids = new Set();
+        for (const e of t.have.entries || []) ids.add(e.id);
+        for (const e of artifact.entries || []) ids.add(e.id);
+        for (const id of ids) {
+          const a = (t.have.entries || []).find((e) => e.id === id);
+          const b = (artifact.entries || []).find((e) => e.id === id);
+          if (!a) console.error('   · 缺：' + id + '（仓里那份没有）');
+          else if (!b) console.error('   · 多：' + id + '（仓里那份多出来）');
+          else console.error('   · 不一致：' + id);
+        }
+        continue;
+      }
+      // 数据面一致 ⇒ ⇒ 差异只在版本戳那一面
+      if (!stampsComplete) {
+        unknown = true;
+        console.error('⚠️ 判不了（' + t.label + '）：**数据面一致**，但**版本戳那一面**当场取不到');
+        console.error('   · 缺 --neuron（' + (opts.neuron ? '有' : '无') + '）／--snapshots（' + (opts.snapshots ? '有' : '无') + '）⇒ ⇒ 逐字比不了');
+        console.error('   ⇒ ⇒ 这**不是**「对不上」⇒ ⇒ **不要**按「重新生成」处理（那会把版本戳洗成空）');
+        console.error('   · 要完整比：node scripts/gen-neuron-recommendation.mjs --neuron <neuron仓根> --snapshots <neuron仓根>/docs/benchmarks/data --check');
+      } else {
+        red = true;
+        console.error('❌ ' + t.label + '：与统一表对不上（差异只在**版本戳**那一面）⇒ ⇒ 重新生成');
+      }
+    }
+    if (red) process.exit(1);
+    if (unknown) process.exit(2);
+    console.log('✅ 推荐 artifact 与统一表一致（' + targets.length + ' 个目标全绿，' + artifact.entries.length + ' 条）');
     return;
+  }
+  if (!opts.allowStampLess && !(opts.neuron && opts.snapshots)) {
+    console.error('⚠️ 拒绝写：版本戳当场取不到（缺 --neuron／--snapshots）⇒ ⇒ 写出去的那份 version_stamp 会是空的');
+    console.error('   ⇒ ⇒ 那一面就被**洗成空**了 ⇒ ⇒ 不写（要写就显式 --allow-stamp-less）');
+    console.error('   · 正确姿势：node scripts/gen-neuron-recommendation.mjs --neuron <neuron仓根> --snapshots <neuron仓根>/docs/benchmarks/data');
+    process.exit(2);
   }
   writeFileSync(opts.out, text);
   if (opts.neuronSnapshot) {
