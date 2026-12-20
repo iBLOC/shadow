@@ -60,6 +60,16 @@
 
 ⑤ **⚠ 圈码（桌面端这一侧）** —— 本条占 **U+3C99（㲙）**（桌面端）｜父仓那一条占 **U+3D00（㴀）**（父仓）⇒ ⇒ 两枚**互不相同**，且都取自**各自 space 的水位之上**（桌面端水位 U+3C92 ⇒ 取 U+3C99；父仓水位 U+3CF9 ⇒ 取 U+3D00）⇒ ⇒ 取号纪律：**逐枚双查（字形 ＋ 码位串）取最高双零**。
 
+**补节（承 U+3C99）—— 合线与推送读数** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=本条 U+3C99 的落笔后自检（续） | 改动=**shadow-desktop/AGENTS.md**（本节）｜**未改任何产品代码** | 读数=见下 | status=active | supersedes=none
+
+　❶ **合线（`--no-ff`，在隔离工作树里做，主检出一个字没碰）** —— 合线分支 `merge/pet-window-20261220b`｜**第一遍基点 `9cafc279` 推时被拒**（non-fast-forward ⇒ ⇒ 远端又被别的会话推前了 ⇒ ⇒ 内容侧落后，不是通道故障）⇒ ⇒ **重取基点** ＝ **`2f2131d0`**（当时的当前远端 master）⇒ ⇒ 在它之上 `--no-ff` 重做｜主体提交 **`7923afc3`** ⇒ ⇒ 合并提交 **`0a80d425`**（父 **`2f2131d0`** ＋ 母 **`7923afc3`**）｜**真冲突标记 0 处** ⇒ ⇒ 桌面端台账**两条都留**（并发那枚 `U+3C9A（㲚）` 在前、本条 `U+3C99（㲙）` 在后 ⇒ ⇒ 按**码位从大到小**排）⇒ ⇒ **既有条目一条没丢**（桌面端条目数 92 → **93**，提交前钩子放行）｜**`shadow-desktop/` 逐字节未动**（零产品代码改动）｜⚠️ **主检出的 `refs/heads/master` 刻意未移动**。
+　❷ **推送与三处 sha 读回** —— 一次性直连（`-c http.https://github.com.proxy=`）⇒ ⇒ **一次成功**（`2f2131d0..0a80d425`）｜三处 sha **逐字一致** ＝ **`0a80d4259c617e556ff5482162c223ba5f7a6abd`**（本地 `HEAD` ＝ `refs/remotes/origin/master` ＝ `ls-remote`）｜祖先判定 **0** ✔
+　❸ **合线后判据读数（合并树面）** —— 源码级闸 **14/14** ＋ 自检 **16/16**｜装机判据自检 **10/10**｜既有 `check-mirage-desktop.mjs` **154 条 0 条不成立**｜撞号 **EXIT=0**（三面各 1214 条）＋ 可读性 **EXIT=0**（三面各 6/6）＋ 替换字符 **EXIT=1 ＝ 基线同 3 处**（零新增）｜`check-yaml-valid.mjs` **52 个 YAML 零违规**。
+　❹ **仍然欠着的** —— ❶ **装机级「改后」读的是「同一套装机版 ＋ 当前 master 的前端构建」**，不是「重编的整包」⇒ ⇒ 出包后要**再跑一次** `check-desktop-pet-window-installed.mjs --app="<新包>"`（＝出包那道 CELL1）｜❷ **闸纪律闸本机未取到终读数**（不拿旧读数充数；本刀未新造不合纪律的闸）｜❸ **96px 回退脸按规格 §6 保留**，但**可被机器分清**。
+
+
 **Updated**: 2026-12-20 (㲒 **「默认模型页的两个默认值真相 —— 误选目录 id 的根因是『目录面 id ≠ 注册表 id』，wemm 的根因是客户端副本残留」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户 2026-12-20 逐字「修好『默认模型页向量档未注册』这条（当前误选目录 id 是 llm/Qwen/Qwen3-0.6B，普通聊天报 no engine registered），并确保模型页的数据全部来自 neuron 接口，桌面端不再自派生档位」＋完成标准四条 | 改动=**shadow-desktop/src/lib/{neuronModelId.ts,capabilityDefaults.ts,encephalonClient.ts,neuronAsrRegister.ts}＋src/components/business/{CapabilityDefaultsCard.tsx,LobeModelMatrixCard.tsx}＋src/pages/SettingsPage.tsx＋新判据 4 个（含 1 条 live）**｜**shadow-mobile/lib/**（同口径孪生）**｜未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰主检出的在飞面｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none

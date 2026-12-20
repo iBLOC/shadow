@@ -70,6 +70,16 @@
 
 ⑤ **⚠ 圈码** —— 本条占 **U+3D00（㴀）**（父仓）｜桌面端那一条占 **U+3C99（㲙）**（另本）⇒ ⇒ 两枚**互不相同**，且都取自**各自 space 的水位之上**（父仓水位 U+3CF9 ⇒ 取 U+3D00；桌面端水位 U+3C92 ⇒ 取 U+3C99）⇒ ⇒ 取号纪律：**逐枚双查（字形 ＋ 码位串）取最高双零**。
 
+**补节（承 U+3D00）—— 合线与推送读数** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3D00 的落笔后自检（续） | 改动=**父仓 AGENTS.md**（本节）｜**未改任何产品代码** | 读数=见下 | status=active | supersedes=none
+
+　❶ **合线（`--no-ff`，在隔离工作树里做，主检出一个字没碰）** —— 工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261220-8c0a6fe5`（分支 `feat/auto-20261220-8c0a6fe5` → 合线分支 `merge/pet-window-20261220b`）｜**第一遍基点 `9cafc279` 推时被拒**（non-fast-forward ⇒ ⇒ 远端又被别的会话推前了 ⇒ ⇒ 那是**内容侧**落后，不是通道故障）⇒ ⇒ 按纪律**重取基点** ＝ **`2f2131d0`**（当时的当前远端 master）⇒ ⇒ 在它之上 `--no-ff` 重做这一遍｜主体提交 **`7923afc3`**（父 `c441662e`）⇒ ⇒ 合并提交 **`0a80d425`**（父 **`2f2131d0`** ＋ 母 **`7923afc3`**）｜**真冲突标记 0 处**（`^<<<<<<< `／`^>>>>>>> ` 各 **0** 命中）⇒ ⇒ 台账两本**两条都留**（父仓：并发那枚 `U+3D01（㴁）` 在前、本条 `U+3D00（㴀）` 在后；桌面端：并发那枚 `U+3C9A（㲚）` 在前、本条 `U+3C99（㲙）` 在后 ⇒ ⇒ 按**码位从大到小**排）⇒ ⇒ **既有条目一条没丢**（条目数：父仓 919 → **920**；桌面端 92 → **93**；提交前钩子两处都放行）｜**零产品代码改动** ⇒ ⇒ `shadow-desktop/` 在本条**逐字节未动**｜⚠️ **主检出的 `refs/heads/master` 刻意未移动**（主检出那批在飞改动一件未碰）。
+　❷ **推送与三处 sha 读回** —— 推远端用**一次性直连**（`-c http.https://github.com.proxy=`；gitconfig 那条 proxy 原样保留、一个字未改）⇒ ⇒ **一次成功**（`2f2131d0..0a80d425  merge/pet-window-20261220b -> master`）｜三处 sha **逐字一致**：本地 `HEAD` ＝ `refs/remotes/origin/master` ＝ `git ls-remote origin refs/heads/master` ＝ **`0a80d4259c617e556ff5482162c223ba5f7a6abd`**｜`git merge-base --is-ancestor 0a80d425 refs/remotes/origin/master` ⇒ ⇒ **判定 0** ✔
+　❸ **合线后判据读数（合并树面）** —— 源码级闸 **14/14**（EXIT=0）＋ 自检 **16/16**｜装机判据自检 **10/10**｜既有 `check-mirage-desktop.mjs` **154 条判据 0 条不成立**｜台账三闸：撞号 **EXIT=0**（工作树面／索引面／提交树面各 **1214** 条条目）＋ 可读性 **EXIT=0**（三面各 **6/6**）＋ 替换字符 **EXIT=1 ＝ 基线同 3 处**（零新增）｜`check-yaml-valid.mjs` **52 个 YAML 零违规**｜`check-gate-tally-coverage.mjs` **零违规**（新接的四步都走了判读通道）。
+　❹ **仍然欠着的（如实记，不许写成已通过）** —— ❶ **装机级「改后」那一格读的是「同一套装机版 ＋ 当前 master 的前端构建」**（用 CDP Fetch 拦截把新 `dist/` 喂给正在跑的装机版）⇒ ⇒ **不是**「重编的整包」那一格（本机**不许起全量重编**）⇒ ⇒ **整包出包后要再跑一次** `node scripts/check-desktop-pet-window-installed.mjs --app="<新包>"` ⇒ ⇒ 那才是装机级的最终读数。❷ **闸纪律闸本刀未取到终读数**（本机负载下跑不完 ⇒ ⇒ **不拿旧读数充数**）⇒ ⇒ 但本刀**未新造不合纪律的闸**：两道新闸都带 `--self-test`、自检印**可数读数**（16/16、10/10）、都能以**退出码 2** 表达「判不了」、都已**接进 CI**。❸ **96px 的 2D 回退脸按规格 §6 保留**（数字人起不来时「不是一块空白」）⇒ ⇒ 本条**不改它**，但**可被机器分清**（`PET_WINDOW_AVATAR_FALLBACK`）；要改成「可区分的形态」是**另开一刀**。❹ 第一遍那个**没推出去**的合线分支 `merge/pet-window-20261220` 留在本地（未删）⇒ ⇒ 远端只有这一条线。
+
+
 **Updated**: 2026-12-20 (㳹 **「默认模型页这一格的真因 —— 客户端把 neuron's 目录面 id 当模型 id 用，而引擎注册表按另一套命名持有」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户 2026-12-20 逐字「修好『默认模型页向量档未注册』这条（当前误选目录 id 是 llm/Qwen/Qwen3-0.6B，普通聊天报 no engine registered），并确保模型页的数据（模型类型、可用的模型）全部来自 neuron 接口，桌面端不再自派生档位」＋完成标准四条 | 改动=**shadow-desktop/src/lib/{neuronModelId.ts,capabilityDefaults.ts,encephalonClient.ts,neuronAsrRegister.ts}＋src/components/business/{CapabilityDefaultsCard.tsx,LobeModelMatrixCard.tsx}＋src/pages/SettingsPage.tsx＋新判据 4 个**｜**shadow-mobile/lib/**（同口径孪生）**｜父仓 AGENTS.md（本条目）** | **未合 master、未推远端** | **主检出的在飞面一件未动**（本条**只落工作树**） | 读数=见 ③ | status=active | supersedes=none
