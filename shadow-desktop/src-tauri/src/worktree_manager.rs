@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::process::Command;
 use std::sync::Arc;
 use tokio::sync::Mutex;
+
+use crate::quiet_process;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorktreeInfo {
@@ -35,7 +36,7 @@ impl WorktreeManager {
         );
         let baseline = base_branch.unwrap_or("main");
 
-        let output = Command::new("git")
+        let output = quiet_process::std_command("git")
             .args([
                 "worktree",
                 "add",
@@ -72,7 +73,7 @@ impl WorktreeManager {
         let worktrees = self.worktrees.lock().await;
         let info = worktrees.get(task_id).ok_or("Worktree not found")?;
 
-        let output = Command::new("git")
+        let output = quiet_process::std_command("git")
             .args(["worktree", "remove", &info.path])
             .output()
             .map_err(|e| format!("Failed to execute git worktree remove: {}", e))?;

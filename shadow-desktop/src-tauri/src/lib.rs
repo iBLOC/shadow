@@ -42,6 +42,7 @@ mod preview_window;
 /// **桌宠窗口** —— 透明背景的桌面宠物（独立的、无边框的、置顶的小窗）。
 mod pet_window;
 mod provider_manager;
+mod quiet_process;
 mod recording;
 mod result_manager;
 mod task_path;
