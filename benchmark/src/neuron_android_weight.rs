@@ -25,10 +25,10 @@ pub fn scan_weight_dir(dir: &Path) -> Option<WeightArtifact> {
     for n in &names {
         let p = dir.join(n);
         let bytes = std::fs::metadata(&p).ok()?.len();
-        let data = std::fs::read(&p).ok()?;
-        let mut h = Sha256::new();
-        h.update(&data);
-        let sha = h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>();
+        // ⚠️ **流式读**（8 MiB 一块）—— 权重件动辄几百 MB～几 GB（实测这一族的
+        //    safetensors 单个 988 097 824 B）⇒ ⇒ 整读进内存会把宿主内存吃穿
+        //    （实测本机当时只有 0.22 GiB 空闲）⇒ ⇒ **摘要一样，内存不爆**。
+        let sha = sha256_file(&p)?;
         files.push(WeightFile { name: n.clone(), bytes, sha256: sha });
     }
     if files.is_empty() {
@@ -59,6 +59,22 @@ pub fn scan_weight_dir(dir: &Path) -> Option<WeightArtifact> {
         source: Some(dir.display().to_string()),
         note: None,
     })
+}
+
+/// 一个文件的 sha256（**流式** ⇒ ⇒ 不整读进内存）。
+fn sha256_file(path: &Path) -> Option<String> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 8 * 1024 * 1024];
+    loop {
+        let n = f.read(&mut buf).ok()?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Some(h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>())
 }
 
 /// 读一个文件的**头若干字节**（不整读 —— GGUF 有几个 GB，整读会炸内存）。
@@ -594,3 +610,28 @@ pub fn parse_mnn_llm_config_quant(json: &str) -> MnnQuant {
         note,
     }
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 流式摘要必须与「整读进内存」那版**逐字一致** ⇒ ⇒ 换实现不改身份。
+    #[test]
+    fn the_streaming_digest_matches_the_whole_file_digest() {
+        let mut p = std::env::temp_dir();
+        p.push(format!("neuron-bench-sha-{}.bin", std::process::id()));
+        // 造一个**比缓冲块大**的文件（⇒ ⇒ 一定会跨块）＋ 非零内容。
+        let mut data = vec![0u8; 8 * 1024 * 1024 + 12345];
+        for (i, b) in data.iter_mut().enumerate() {
+            *b = (i % 251) as u8;
+        }
+        std::fs::write(&p, &data).unwrap();
+        let whole = {
+            let mut h = Sha256::new();
+            h.update(&data);
+            h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>()
+        };
+        assert_eq!(sha256_file(&p).unwrap(), whole);
+        let _ = std::fs::remove_file(&p);
+    }
+}
+
