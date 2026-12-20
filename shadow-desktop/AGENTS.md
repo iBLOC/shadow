@@ -1,3 +1,44 @@
+**Updated**: 2026-12-20 (㲔 **「出包链的三道真因 ＋ 那一格'记忆检索能不能真跑'的答案」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「重建」＋事项简报「桌面端出整包时构建失败 ⇒ ⇒ 往那个方向挖」＋完成标准「页面复测读数写全，并给出『记忆／向量检索现在能不能跑』的明确结论」｜改动=**shadow-desktop**〔改 `tests/api-contract/contract.test.ts`（逐端点预算：agents/scan 30 s）〕＋ 父仓 `scripts/{release-desktop.mjs,neuron-channels.json,fetch-bundled-models.mjs}`（出包链三处真因，落在父仓面）｜未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰主检出的在飞面｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **契约套件逐端点预算**（`tests/api-contract/contract.test.ts`）—— `agents/scan` 对**每个 provider 各给 2 s**（脑侧 `encephalon/src/api/agent_management.rs:257`，SCAN_PROVIDERS 6 个）⇒ ⇒ **6 × 2 s ＝ 12 s 是它的结构性上限** ⇒ ⇒ 真机实测 **12.2／12.2／13.3 s**（HTTP 200，body 正常）⇒ ⇒ 统一 5 s 的尺子对它**必然误判** ⇒ ⇒ 改法＝**逐端点预算**（该端点 30 s，fetch 与 vitest 单例上限同步放宽）⇒ ⇒ **判据不变**：端点仍必须响应（只是给它时间）⇒ ⇒ 这不是把红改成绿。
+　❷ **出包链三处真因（父仓面，已合进本分支 `c585c132`）** ——
+　　· `scripts/release-desktop.mjs` 的 `msvcEnv()`：**node 把参数里的引号转义成 `\"`** ⇒ ⇒ cmd 收到 `\"C:\…\vcvars64.bat\"` ⇒ ⇒ 当成命令名 ⇒ ⇒ **「不是内部或外部命令」** ⇒ ⇒ **MSVC 环境注入静默失败**（rc=1）⇒ ⇒ 脚本还打「⚠️ 没找到 MSVC 环境」**继续编** ⇒ ⇒ 产物没有 C++ 工具链。改法：路径走 `%SHADOW_VCVARS64%` 环境变量（参数里不带引号 ⇒ node 不转义）＋ 注入失败且 `cl.exe` 不在 PATH ⇒ **硬停并出声**。
+　　· `scripts/neuron-channels.json` 的 `requires`：整句散文（含「⚠️ libclang **不是前提**〔…〕」）⇒ ⇒ 关键词匹配器把 libclang 当成硬要求 ⇒ ⇒ 没装 libclang 的机器一律「没有一条渠道能在当前平台发行」⇒ ⇒ 改法：requires 只写**原子需求词**（cmake／ninja／C++ 工具链）＋ 说明挪进 note ＋ 匹配器对否定句**明确报错**。
+　　· `scripts/fetch-bundled-models.mjs`：**多一个 `}`** ⇒ ⇒ `SyntaxError: Illegal return statement` ⇒ ⇒ 「拉内置权重」那一步必红（master 上已提交的语法错，非本刀引入）⇒ ⇒ 改法：删掉多余的 `}`。
+　❸ **整包重建** —— 内置权重 6 件按 sha256 全部就位（face-yunet／face-mobilfacenet-onnx／face-mobilfacenet-data／campplus／vad-silero／avatar-vrm-anna 7,744,412 B）＋ 构建跑在 vcvars64 ＋ Ninja 环境里 ＋ 命令逐字取自渠道表 `desktop-cpu.release.command`。
+
+② **⚠ 真撞** ——
+　❶ **「sherpa-onnx-sys 的 build.rs 用 cmake/MSVC 编 C++」在 1.13.8 上不成立** —— 那份 build.rs **没有 cmake、没有 bindgen、没有编译器调用** ⇒ ⇒ 它只做：① `SHERPA_ONNX_LIB_DIR` 给了就用本地目录；② 没给就去 github 下载预编译 tar.bz2 ⇒ ⇒ 真风险是**网络** ⇒ ⇒ 而 `src-tauri/.cargo/config.toml` 已把它钉到**仓内** `resources/bin`（`relative = true`）⇒ ⇒ 离线可过。
+　❷ **「失败长得像成功」的三个变体同时出现在这一条链上** —— ① MSVC 注入失败 ⇒ 打一行警告**继续编**；② requires 里的否定句 ⇒ 变成硬要求 ⇒ 整条链判死；③ 拉权重脚本语法错 ⇒ 报一个与真因无关的错 ⇒ ⇒ 三处**各自看起来都很合理**。
+　❸ **「尺子太短」与「端点坏了」长得一样** —— `agents/scan` 报 AbortError 时，看上去像端点挂了；实测它 **12.2–13.3 s 稳定返回 200** ⇒ ⇒ 尺子（5 s）比被测物（12 s）短 ⇒ ⇒ **4 次重建尝试全红在这一条**，而真因是尺子。
+　❹ **「红条是假话」在装机级也被证实** —— 改前那一版真机页面原文：「**下面这几档指向的模型这台大脑还没注册 —— 设置存住了，但引擎注册前跑不起来。**」＋ 点名「**向量模型 · all-minilm-l6-v2**」⇒ ⇒ 而这一枚**在盘上、`/v1/embeddings` 实测 200／1.19 s 出真 384 维向量** ⇒ ⇒ 页面在撒谎。
+　❺ **「换成同维模型也不通」** —— embedding 默认已是 `all-minilm-l6-v2`（384 维＝记忆库那一列的维度）⇒ ⇒ 但写记忆仍 `embedding: null`、库里仍是 **hash-bag**（384 维里只有 **3** 个非零、值 ±0.57735026）、检索仍 `source: "Keyword"` ⇒ ⇒ **维度不是阻塞点** ⇒ ⇒ 真因是**海马体侧 `EMBEDDING_API_BASE` 的启动快照**（脑面随机口每次重启都变 ⇒ 快照必失效 ⇒ 回落 hash-bag）⇒ ⇒ 而库里**有一条历史记忆带真 384 维稠密向量** ⇒ ⇒ 这条链路**曾经能跑**。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **契约闸级（改前/改后对照）** —— 改前：`POST /api/encephalon/agents/scan 5104ms` **FAIL**（通过 69／跳过 1／失败 1／合计 71）⇒ ⇒ 改后：`✓ POST /api/encephalon/agents/scan 6192ms`（**通过 70／跳过 1／失败 0／合计 71**）。
+　❷ **发行入口决策级** —— `node scripts/release-desktop.mjs --dry-run` ⇒ ⇒ **EXIT=0**（修前 EXIT=1「没有一条渠道能在当前平台发行」）⇒ ⇒ 决策 **desktop-gpu**（本机 nvcc＝CUDA 13.4 在 PATH、RTX 3090 在）。
+　❸ **MSVC 注入级（两写法对照）** —— A＝原写法 rc=**1**（env 行数 1，stderr「'…' is not recognized」）｜B＝环境变量传路径 rc=**0**（env 行数 **115**，`where cl.exe` ⇒ `VC\Tools\MSVC\14.52.37025\bin\Hostx64\x64\cl.exe`）。
+　❹ **装机页面级（改前 · 真机 · 已装包）✔** —— 冷启动 ⇒ CDP 读「默认模型」页原文：**「下面这几档指向的模型这台大脑还没注册 —— 设置存住了，但引擎注册前跑不起来。」**＋ 点名「**向量模型 · all-minilm-l6-v2**」＋ 该页六档默认与七个叶区覆盖逐条在文（截图见交付物 `models-defaults-BEFORE.png`）。
+　❺ **向量检索级（真机）✔** —— `/v1/embeddings`（all-minilm-l6-v2）**200／1.19 s 出真 384 维向量**｜写记忆 **200／333 ms／`embedding: null`**｜检索 **200／309 ms／`source: "Keyword"`／score 0.37433958**（另一问 60 ms／0.42990184）｜库里向量 **dim=384 非零=3**（±0.57735026）｜**另有一条历史记忆 dim=384 非零=384**（真稠密向量）⇒ ⇒ **结论：记忆／向量检索现在仍不能真跑**（退化在关键词；真因＝海马体侧 base 快照，不是维度）。
+　❻ **内置权重级 ✔** —— 6 件 **sha256 全部通过**（含 7,744,412 B 的 anna.vrm 测试替身）⇒ ⇒ 「零配置」那一半真在包里。
+　❼ **台账闸级 ✔** —— 码位闸 **EXIT=0**（三面零违规）｜可读性闸 **EXIT=0**（6/6）｜替换字符闸 **EXIT=1＝3 处存量债**（父仓 AGENTS.md×2 ＋ `src-tauri/src/lan_shared/client.rs`×1；**本条新增 0 处**：改前 13 → 改后 13）。
+　❽ **⛔ 装机级「改后」页面读数未取**（整包还在冷编译：两个 target 目录的 release 产物都是 0 ⇒ ⇒ 无可复用缓存；且本机同时有 20+ 个别的会话在编 ⇒ ⇒ 可用内存一度只剩 **0.19 GiB**）。
+
+④ **⚠️ 仍然欠着的** ——
+　❶ **装机级「改后」页面读数**（红条应当消失 ＋ 出现「一键重置这些档」）—— 待整包出来再取（见后续补节）。
+　❷ **这一包按 desktop-cpu 档出，而官方入口在本机会选 desktop-gpu** —— 偏离已如实记；GPU 档出包这一格**仍欠**。
+　❸ **向量检索的真修（跨仓）** —— 海马体侧：`EMBEDDING_API_BASE` 要**每次用时**取当前脑面地址（或桌面端持续发布）；向量列按模型**实际维度**建；脑面要在 `preview/storage-defaults` **暴露记忆库向量维度**（客户端不许自己猜 384）⇒ ⇒ 属海马体仓 ＋ 桌面端 Rust ⇒ ⇒ 本刀**只查死并写明归属**，未越界改。
+　❹ **移动端真机副本未取**（`com.ibloc.shadow` 非 debuggable ⇒ `run-as` 被拒）⇒ ⇒ 代码面已查清（移动端孪生判据同源：`lib/providers/brain_model_source_provider.dart:2102` 放行 ＋ `:1677` `clearedCapabilityDefaults`；源码对 `wemm` **零命中** ⇒ ⇒ **不会自己长出那一枚**）⇒ ⇒ 真机面未取。
+　❺ **记忆库按 2048 维重建**（换回 `wemm-embedding-2b` 的代价，会动已有记忆）⇒ ⇒ 待用户拍板。
+　❻ **闸纪律闸未取**（后台自检在重负载下 1800 s 超时）｜**真 CI 未跑**｜**未合 master、未推远端**。
+　❼ **构建期 cargo 重解了一次锁**（`Cargo.lock`：`mime_guess` 出／`reqwest 0.12.28` 进）⇒ ⇒ **仓里那份锁已与当前依赖图不一致** ⇒ ⇒ 这是一格欠账（该重新提交锁文件）⇒ ⇒ 本条**未把构建副作用混进提交**。
+
+⑤ **⚠ 圈码：本条占 U+3C94（㲔）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`）⇒ ⇒ **落笔前**那一遍：桌面端窗口 U+3C8B…U+3C94 ⇒ ⇒ 逐枚双查（字形 ＋ 码位串）⇒ ⇒ **U+3C94 双零 CLEAN**（字形 0／码位串 0）⇒ ⇒ 取窗口内最高的一枚双零｜⚠️ 取号纪律：候选窗口内逐枚双查、取最高的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出，不凭手打｜⚠️ 父仓同刀落条（U+3CE1／㳡）｜⚠️ 三面各算各的 ⇒ ⇒ 跨 space 仍可能撞号（由 R1 兜底 ⇒ ⇒ 撞了会红，不是静默）。
+
+⑥ **⚠ 落笔后取号闸读数 ＋ 闸批读数** —— 见本条后续补节（只追加，不改写）
 **Updated**: 2026-12-20 (㲊 **「那 6 档从哪来 ＋ 记忆检索那条路到底跑没跑」—— 而这一刀真正的收获:**「**『红条是假话』是第一层；**『能跑』与『真跑起来』是两件事** —— 向量模型在、注册表在、向量也出得来，**可记忆库的向量列是建库时定死的 384 维，这一枚是 2048 维 ⇒ ⇒ 每一行真向量都写不进去**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「活大脑的 registered.embedding 与 /model/defaults 两处都是空，桌面端落盘里却有 6 档 ⇒ ⇒ 分辨是客户端残留默认还是 neuron 支持面缺口，并修好检索路径」｜改动=**本条只落台账**（产品代码的判据修复已落在上一条：`src/lib/capabilityDefaults.ts` ＋ `src/components/business/CapabilityDefaultsCard.tsx`）—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
