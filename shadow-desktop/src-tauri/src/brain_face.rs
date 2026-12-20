@@ -46,6 +46,14 @@ use tokio::net::TcpListener;
 
 /// 状态值 —— 与前端 `src/lib/brainFace.ts` 一一对应。
 pub const STATE_STARTING: &str = "starting";
+/// **端口已经占住，但那张面还没开始服务**（2026-12-20 真机实测那一刀）。
+///
+/// ⚠️ **为什么多这一态**：以前「bind 成功」就直接写成 `listening`
+/// ⇒ ⇒ 前端一看 `listening` 就以为脑面在线 ⇒ ⇒ 其实那一刻
+/// `axum::serve` **还没跑** ⇒ ⇒ 中间任何一次死（海马体打开 Lance 记忆库
+/// 3 秒连不上就 panic）⇒ ⇒ 口被释放 ⇒ ⇒ 前端探活拿到 "Failed to
+/// fetch" ⇒ ⇒ 界面永远停在「正在启动大脑…」。
+pub const STATE_BOUND: &str = "bound";
 pub const STATE_LISTENING: &str = "listening";
 /// 端口被别人占着（Windows 上是 os error **10048**）。
 pub const STATE_CONFLICT: &str = "conflict";
@@ -179,6 +187,21 @@ impl BrainFaceHandle {
     /// 拿它去连 ⇒ ⇒ 连的是**没人听的 0 号口** ⇒ ⇒ 界面说「连不上」而
     /// 真因是「地址没更新」⇒ ⇒ **失败长得像成功**。
     pub fn set_bound(&self, addr: SocketAddr) {
+        let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
+        // ⚠️ **「占住口」不等于「在服务」**（2026-12-20 真机实测那一刀）
+        // ⇒ ⇒ 这一格只写 `bound` ⇒ ⇒ 真正开始服务时（`mark_serving`）
+        // 才写 `listening` ⇒ ⇒ 中间死了 ⇒ ⇒ 状态说的是真话。
+        guard.state = STATE_BOUND.to_string();
+        guard.addr = addr.to_string();
+        guard.error = None;
+        guard.owned = false;
+    }
+
+    /// **真的开始服务了** —— 只有这一刻才写 `listening`。
+    ///
+    /// ⚠️ 「占住口」与「在服务」是两件事 ⇒ ⇒ 前端探活失败时
+    /// ⇒ ⇒ 说得清是「还在来」还是「已经死了」。
+    pub fn mark_serving(&self, addr: SocketAddr) {
         let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
         guard.state = STATE_LISTENING.to_string();
         guard.addr = addr.to_string();
@@ -334,8 +357,14 @@ mod tests {
         let listener = task.await.unwrap();
         assert_eq!(listener.local_addr().unwrap(), addr);
         let s = face.status();
+        // ⚠️ **占住口 ≠ 在服务** ⇒ ⇒ 这一格是 `bound`，不是 `listening`
+        assert_eq!(s.state, STATE_BOUND, "刚占住口 ⇒ 还没开始服务");
+        assert!(!s.owned, "还没服务 ⇒ 不许自称上线");
+        // ⇒ ⇒ 真的开始服务了才轮到 listening
+        face.mark_serving(addr);
+        let s = face.status();
         assert_eq!(s.state, STATE_LISTENING);
-        assert!(s.owned, "接管了 ⇒ 自己的大脑上线");
+        assert!(s.owned, "开始服务了 ⇒ 自己的大脑上线");
     }
 
     /// ⚠️⚠️ **两次启动 ⇒ ⇒ 两个不同的口**（2026-12-10 随机端口那一刀）——

@@ -39,7 +39,13 @@ export function BrainFaceBanner() {
     };
   }, []);
 
-  if (!status || status.state === 'starting' || status.state === 'listening') {
+  // ⚠️ `bound`（口已占住、还没开始服务）⇒ 还是「在来」⇒ 不说。
+  if (
+    !status ||
+    status.state === 'starting' ||
+    status.state === 'bound' ||
+    status.state === 'listening'
+  ) {
     return null;
   }
 

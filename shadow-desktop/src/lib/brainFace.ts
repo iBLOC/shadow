@@ -18,10 +18,16 @@
 import { safeInvoke } from './tauriSafe';
 import { setRuntimeBrainAddr } from './runtimeBrainAddr';
 
-export type BrainFaceState = 'starting' | 'listening' | 'conflict' | 'failed';
+/**
+ * `bound` —— 端口**已经占住**，但那张面**还没开始服务**（2026-12-20）。
+ *
+ * ⚠️ 为什么多这一态：以前「bind 成功」就直接写 `listening` ⇒ ⇒
+ * 「占住口」被当成「在线」⇒ ⇒ 中间死了状态还在撒谎。
+ */
+export type BrainFaceState = 'starting' | 'bound' | 'listening' | 'conflict' | 'failed';
 
 export interface BrainFaceStatus {
-  /** starting / listening / conflict / failed */
+  /** starting / bound / listening / conflict / failed */
   state: BrainFaceState;
   /**
    * 脑面地址 —— **本次实际绑到的那个**（端口是系统分配的 ⇒ ⇒ 每次都
@@ -47,7 +53,10 @@ export interface BrainFaceStatus {
  */
 export async function getBrainFaceStatus(): Promise<BrainFaceStatus | null> {
   const status = await safeInvoke<BrainFaceStatus>('get_brain_face_status');
-  if (status && status.state === 'listening') {
+  // ⚠️ `bound` 也要记地址（2026-12-20 真机实测那一刀）—— 端口在 bind
+  // 成功那一刻**就是真的**了 ⇒ ⇒ 前端可以早一点开始探活 ⇒ ⇒
+  // 「还在启动」那一格不再空转。
+  if (status && (status.state === 'bound' || status.state === 'listening')) {
     setRuntimeBrainAddr(status.addr);
   }
   return status;

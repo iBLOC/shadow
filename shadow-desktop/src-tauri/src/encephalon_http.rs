@@ -60,9 +60,11 @@
 //! 那份状态，桌面端就没有 `/hippocampus` 面可挂。
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::panic::AssertUnwindSafe;
 use std::time::Duration;
 
 use encephalon::Embedded;
+use futures_util::FutureExt;
 
 use crate::brain_face::{self, BrainFaceHandle};
 
@@ -249,6 +251,46 @@ pub fn brain_face_base_for(addr: SocketAddr) -> String {
 /// 大脑 + neuron（根）+ 海马体（`/hippocampus`）三张面合成一台服务，
 /// 形状与独立运行的大脑**完全一致**。
 pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face: BrainFaceHandle) {
+    // ⚠️⚠️ **panic 不许无声**（2026-12-20 真机实测那一刀）
+    // ⇒ ⇒ 海马体打开 Lance 记忆库 **3 秒连不上就 panic**
+    //     （hippocampus-server/src/lib.rs:350）⇒ ⇒ 那个 panic 会把
+    //     **这张面**一起带走 ⇒ ⇒ `axum::serve` **从来没跑过**
+    // ⇒ ⇒ 口被释放 ⇒ ⇒ 前端探活拿到 "Failed to fetch" ⇒ ⇒ 界面
+    //     永远停在「正在启动大脑…」⇒ ⇒ **没有失败出口**。
+    // ⇒ ⇒ 这里把整个启动过程兜起来 ⇒ ⇒ panic ⇒ ⇒ 状态说真话
+    //     （failed ＋ panic 原文）⇒ ⇒ 界面立刻说「起不来」。
+    let outcome = AssertUnwindSafe(serve_inner(stack, hippocampus_data_dir, face.clone()))
+        .catch_unwind()
+        .await;
+    if let Err(payload) = outcome {
+        let reason = panic_payload_text(&payload);
+        tracing::error!(
+            "encephalon http: the brain face startup panicked ({reason}) — the face is NOT serving"
+        );
+        face.set(
+            brain_face::STATE_FAILED,
+            Some(format!("brain face startup panicked: {reason}")),
+        );
+    }
+}
+
+/// panic 的载荷 ⇒ 人能读的文本（不许丢）。
+fn panic_payload_text(payload: &Box<dyn std::any::Any + Send>) -> String {
+    if let Some(s) = payload.downcast_ref::<&'static str>() {
+        (*s).to_string()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "unknown panic payload".to_string()
+    }
+}
+
+/// 这张面的真正干活处（`serve` 把它整个兜起来）。
+async fn serve_inner(
+    stack: &Embedded,
+    hippocampus_data_dir: Option<String>,
+    face: BrainFaceHandle,
+) {
     // ⚠️ **客户端模式**（2026-11-03）—— 这台机器**不拿这张面提供大脑**，
     // 而是经零信任网访问**别的**设备上的大脑 ⇒ ⇒ 那个口上坐的是
     // **零信任本地代理** ⇒ ⇒ 前端的 baseUrl 由 **Rust 侧交过来的实际地址**
@@ -381,6 +423,11 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
         }
         None => tracing::info!("零信任面未配置（没配 ZITI_HOST_IDENTITY）—— 行为与今天一致"),
     }
+
+    // ⚠️ **只有真的开始服务了才写 `listening`**（2026-12-20 真机实测那一刀）
+    // ⇒ ⇒ 以前这一步在 **bind 成功** 时就写了 ⇒ ⇒ 「占住口」被当成
+    // 「在线」⇒ ⇒ 中间死了（海马体 panic）⇒ ⇒ 状态还在撒谎。
+    face.mark_serving(face_addr);
 
     if let Err(e) = axum::serve(listener, brain_face.router).await {
         tracing::error!("encephalon http server stopped: {e}");

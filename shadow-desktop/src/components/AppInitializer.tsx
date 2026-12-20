@@ -234,7 +234,9 @@ export function AppInitializer({ children }: AppInitializerProps) {
         // ⇒ ⇒ 前端**编译期不知道**那个口 ⇒ ⇒ 它只能从 Rust 侧问出来
         // ⇒ ⇒ ⇒ 不先问 ⇒ ⇒ 探活打的是「还没绑上」的地址 ⇒ ⇒ 白问一轮。
         const face = await readBrainFaceBounded();
-        if (face && face.state === 'listening') {
+        // ⚠️ `bound` 也算（2026-12-20）：口已经占住了 ⇒ ⇒ 地址是真的
+        // ⇒ ⇒ 前端早一点拿到它 ⇒ ⇒ 早一点开始探活。
+        if (face && (face.state === 'bound' || face.state === 'listening')) {
           // ⚠️ **实际地址** ⇒ ⇒ 交给 store（它按优先级决定要不要用它：
           // ⇒ ⇒ 用户配过 ⇒ ⇒ 不动；没配过 ⇒ ⇒ 用这个）。
           const runtimeBase = brainBaseUrlFromAddr(face.addr);

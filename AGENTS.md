@@ -1,3 +1,66 @@
+
+**Updated**: 2026-12-20 (㳧 **「桌面端脑面启动链路 —— 而这一刀真正的收获:**「**『绑住了口』不等于『起来了』—— 而死掉的那张面还一直说自己在线**」**」** —— 本条记**落了什么**、**真撞**、**四段读数**、**真因**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户 2026-12-20 04:0x 报「这个包桌面端大脑好像一直没有成功启动」＋事项简报「桌面端大脑面启动诊断」 | 改动=**shadow-desktop**〔改 `src-tauri/src/brain_face.rs`（新增 `bound` 态 ＋ `mark_serving`）／`src-tauri/src/encephalon_http.rs`（panic 兜底 ＋ 只在真服务时写 `listening`）／`src/lib/brainFace.ts`（`bound` 态 ＋ 早拿地址）／`src/components/AppInitializer.tsx`（`bound` 也取地址）／`src/lib/brainStartupGate.ts`（自称在线却探不到 ⇒ `failed`）／`src/components/chat/BrainFaceBanner.tsx`（`bound` 不出声）〕＋**父仓 shadow 台账（只追加本条）** | **未改任何端点**｜**未删任何闸**｜**未改弱任何既有闸**｜**未碰路由那一环**（归另一把）｜**未碰主检出的 19 项在飞面**（9 已修改 ＋ 10 未跟踪）｜**未推任何东西** | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **桌面端脑面启动链路的完整调用链（文件路径 ＋ 行号）** ——
+　　```text
+　　lib.rs:261            Embedded::boot(...)          ← 进程内大脑 ＋ neuron（**没有外部 spawn**）
+　　lib.rs:362            BrainFaceHandle::new(BIND_ADDR.to_string())   ← 状态句柄初值＝请求地址 127.0.0.1:0
+　　lib.rs:370-372        tauri::async_runtime::spawn(serve(...))       ← **不等它** ⇒ 启动链不阻塞 UI
+　　encephalon_http.rs:251  serve()  →  :310 bind_addr()  →  :311 bind_until_owned
+　　brain_face.rs:226       TcpListener::bind(addr)      ← 真的占住口（随机口）
+　　brain_face.rs:231       face.set_bound(bound)       ← ⚠ **状态在这一刻就写成 listening**
+　　encephalon_http.rs:328  publish_neuron_url(bound_addr)  ← 把「neuron 在哪」告诉大脑（开机前）
+　　encephalon_http.rs:335  build_face(...) → encephalon::surface::build_brain_face
+　　                                  ↳ **海马体在这里打开 Lance 记忆库** ⇒ 3 秒连不上就 panic
+　　encephalon_http.rs:354  note_bound(face_addr)        ← 叶区 LLM 端点指回这张面
+　　encephalon_http.rs:356  「encephalon http listening on …」  ← **只有这行才证明真的在服务**
+　　encephalon_http.rs:385  axum::serve(listener, router).await   ← **服务从这一行才开始**
+　　前端：AppInitializer.tsx:236-243 读脑面状态 → 写运行时地址 → :248 probeBrain
+　　　　　brainProbe.ts            URL＝{base}/api/encephalon/status ＋ X-Admin-Token（readDoorHeaders）
+　　　　　brainEndpoint.ts         resolveBrainBaseUrl：用户配的 > 构建期 VITE_PREFRONTAL_URL > 运行时随机口 > 127.0.0.1:0
+　　```
+　　**超时与失败分别怎么表现**：端口被别人占 ⇒ `bind_until_owned` **无限重试**（BIND_RETRY_SECS）＋ 状态 `conflict`；`build_face` 返回 Err ⇒ `encephalon_http.rs:338` 写 error 日志 ＋ 状态 `failed`（**这一格有出口**）⇒ ⇒ **唯一没有出口的**：**panic**（任务死、端口被释放、而状态还写着 `listening`）。
+　❷ **四段读数（实测，原样）** ——
+　　· **进程/线程**：已装包 `%LOCALAPPDATA%\Shadow Desktop\shadow-desktop.exe`（607,003,648 B／2026-12-19 15:52）⇒ pid **22460**／**112 线程**（脑面**在进程内**，没有外部进程）。
+　　· **端口**：`127.0.0.1:56698`（另有 4445＝Tauri 自己的口）⇒ ⇒ **端口随机化已落地**（实测每次不同：54000／61872／58684／54402／50424／49258／62847／64964／54480／56722／58950／57558／64032／55789／63952／52578／63167／58834／60102／54383／56698）。
+　　· **就绪接口（原文）**：`GET http://127.0.0.1:56698/api/encephalon/status` ⇒ **HTTP 200** ⇒ `{"neuron_reachable":true,"actual_models_count":2,"available_models":[…28 条目录…],"info":{"models":[{"id":"chronos2/chronos-bolt-small",…},{"id":"vad/silero-vad",…}]},"hint":"模型已配置"}`；`GET /v1/info` ⇒ HTTP 200 ⇒ `{"models":[{"id":"chronos2/chronos-bolt-small","capabilities":["forecast"]},{"id":"vad/silero-vad","capabilities":["vad"]}]}`。
+　　· **前端握手（原文）**：`get_brain_face_status` ⇒ `{"state":"listening","addr":"127.0.0.1:65154","error":null,"owned":true}`；`performance.getEntriesByType('resource')` 显示前端**真的**在打 `http://127.0.0.1:65154/api/encephalon/status`（**端口对、地址对**）⇒ 而同一时刻界面是 **「正在启动大脑... 已等待 464 秒 ／ 上一次探活：Failed to fetch」**。
+　❸ **真因落到唯一一种** ⇒ ⇒ **①「脑面根本没起来」**（更精确：*占住了口，但从来没开始服务*）—— 证据三件套：① **日志里没有** `encephalon http listening on …`（唯一能证明「真的在服务」的那行）；② **netstat 上那个口根本不在**（连上去＝连接被拒）⇒ ⇒ 前端探活必然是 "Failed to fetch"；③ **Rust 侧却报 `state='listening', owned=true`** ⇒ ⇒ 界面只能说「正在启动」⇒ ⇒ **永远转圈、没有失败出口**。⇒ ⇒ **②连错端口**（地址逐字一致、构建期未注入 VITE_PREFRONTAL_URL）**排除**；**③没注册对话模型/向量档**（向量档实测 HTTP 200／7921 ms；对话档是另一条线）**不是本症状的因**；**④路由选错**归另一把。
+　❹ **改了三处真因（隔离工作树）** ——
+　　· `brain_face.rs`：**新增 `bound` 态** —— 「占住口」不再写成 `listening`；只有 `mark_serving()`（真的开始服务）才写 `listening`。
+　　· `encephalon_http.rs`：**panic 兜底** —— 整个启动过程用 `AssertUnwindSafe(…).catch_unwind()` 兜住 ⇒ panic ⇒ 状态写 `failed` ＋ **panic 原文**＋ error 日志 ⇒ ⇒ **失败有出口**；并把「写 listening」挪到 `axum::serve` 之前。
+　　· 前端：`brainStartupGate.ts` —— **Rust 说 `listening` 而那个口探不到 ⇒ 判 `failed`**（不是 `starting`）＋ 说真话；`brainFace.ts`/`AppInitializer.tsx` —— `bound` 也算 ⇒ **早一点拿到真地址、早一点探活**。
+　❺ **台账**：本条占 **U+3CE7（㳧）**，按官方口径取号（见 ⑤）。
+
+② **⚠ 真撞** ——
+　❶ **「用户说没启动」与「系统没起来」不是一件事** —— 脑面**确实**绑到了口、确实把地址交了出去 ⇒ ⇒ 但 `axum::serve` **从来没跑过** ⇒ ⇒ 对用户来说它**从来没起来过**。
+　❷ **「绑定成功」被当成了「在线」** —— 状态在 bind 那一刻就写 `listening` ⇒ ⇒ 中间任何一次死，状态都在撒谎 ⇒ ⇒ 前端只会转圈 ⇒ ⇒ **失败长得像成功**（这一族的老形状）。
+　❸ **日志里一句都没有** —— panic 原文只进 **stderr**，GUI 启动时 stderr 被丢弃 ⇒ ⇒ 桌面端**没有 panic hook** ⇒ ⇒ 真因只能靠「把 stderr 抓出来」才看得见（我抓到了，见 ③❸）。
+　❹ **第二种死法也复现了** —— 已有实例在跑时再起一个副本 ⇒ ⇒ 新副本**退出码 0**、**无 panic 文本、无 Windows 事件日志** ⇒ ⇒ 而它**退出前已经 boot 了脑面、占了一个口、发布了地址** ⇒ ⇒ 单实例插件的 `process::exit(0)` 发生在**脑面 boot 之后** ⇒ ⇒ 那条路也会留下「占住口却没服务」的残局。
+　❺ **对话档在运行时不可用（这一格归另一把/环境）** —— `POST /v1/chat/completions` **90 秒超时无响应**；而 `POST /v1/embeddings` **HTTP 200（7921 ms）**；机器**总内存 16.7 GB、可用仅 0.9~1.2 GB**（别的会话在编）⇒ ⇒ neuron 的 `[neuron] auto-registered downloaded llm model="qwen3-0.6b" … 内存只有 1134022656 字节` ⇒ ⇒ **LLM 装不进内存** ⇒ ⇒ 这是「对话跑不出正常回复」的物理原因，**不是**本刀的启动链断点。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **文件系统级（真机 · 已装包 · CDP 实测）✔** ⇒ ⇒ 坏实例：`addr=127.0.0.1:65154`、`state='listening'`、`owned=true`，**而 netstat 上没有 65154** ⇒ ⇒ 前端 `Failed to fetch` ⇒ ⇒ 界面「已等待 464 秒」；好实例：同一支探针读出**完整界面**（`Shadow 影 对话与表达 对话 任务与产出 任务 群组 能力 更多 **已连接** 设置 …`）⇒ ⇒ **同一支探针、同一天、两个实例 ⇒ 一坏一好 ⇒ 差别只在那条启动链上**。
+　❷ **真机级 · panic 原文（stderr 捕获，唯一的「为什么」）✔** ⇒ ⇒ `thread 'tokio-rt-worker' (28888) panicked at C:\Projects\iBLOC\hippocampus\hippocampus-server\src\lib.rs:350:21: lance connect timed out after 3000ms at file://C:/Users/87462/AppData/Roaming/shadow/lance` ⇒ ⇒ **海马体打开 Lance 记忆库 3 秒连不上就 panic** ⇒ ⇒ 那个 panic 顺着 `build_face` 把**整张面**带走 ⇒ ⇒ `axum::serve` 从没跑。
+　❸ **真机级 · 坏实例启动时间线（日志原文）✔** ⇒ ⇒ `01:12:32 logger 初始化` → `01:12:44.620 encephalon embedded` → `01:12:44.650 neuron url published … 65154` → **再无 `http listening`** ⇒ ⇒ 端口被发布 ⇒ ⇒ 却没服务。
+　❹ **就绪接口延迟（前端探活上界 3000 ms）✔** ⇒ ⇒ `/api/encephalon/status`：**2343 ms / 431 ms / 730 ms** ⇒ ⇒ 探活预算够用（**不是**超时导致转圈）⇒ ⇒ 排除「探活太慢」这一族。
+　❺ **日志落盘位置（此前简报里那条疑问，答案）✔** ⇒ ⇒ 发行档日志**不在** `%LOCALAPPDATA%\Shadow Desktop\logs`（那里停在 2026-12-13）⇒ ⇒ 在**数据根**：`%APPDATA%\shadow\logs\shadow.YYYY-MM-DD.log`（`logger.rs:17-25`）⇒ ⇒ 本条所有日志读数都取自那里。
+　❻ **判据级（改动自带）✔** ⇒ ⇒ 前端 vitest：`brainStartupGate.test.ts` ＋ `BrainFaceBanner.test.tsx` ＋ `brainProbe.test.ts` ⇒ **3 文件 / 26 条全过**（含新增⑩⑪两条：「自称在监听却探不到 ⇒ failed」「口已占住 ⇒ starting」）。
+　❼ **Rust 侧编译判据** ⇒ ⇒ `cargo check --release --lib`（工作树 ＋ 复用主检出 target 目录）**在本条落笔时仍在跑**，读数见本条后续补节 ⇒ ⇒ **未取到绿读数前，这一格只算「已改未验」**。
+
+④ **⚠️ 仍然欠着的** ——
+　❶ **上游那一刀不在本仓** —— `hippocampus-server/src/lib.rs:347/350` 对 Lance 连不上/超时是 `panic!` ⇒ ⇒ **脑面能不能起来，取决于海马体别 panic**。本刀只把**桌面端**那一侧兜住了（panic ⇒ 状态 failed ＋ 原文）；**「脑面真能起来」要等海马体那一刀**（Lance 连不上 ⇒ 降级，不许 panic）。
+　❷ **Rust 侧真机复验未做** —— 修好的 exe **还没编出来、没装、没跑** ⇒ ⇒ 本条的「真因」是**实测**的（坏实例原文），而「修好」目前只到**判据级**（前端绿）＋**编译级待回**。
+　❸ **桌宠转身与普通消息回复** —— 归另一把（路由）＋ 受 ❷ 的物理限制（内存装不下 LLM）⇒ ⇒ **本刀不越界**；本刀只保证「大脑面起没起来」这件事**有真话可说**。
+　❹ **主检出 19 项在飞面**（9 已修改 ＋ 10 未跟踪，含 ART_G／WIP_MSG.txt／abi_min_host.obj）**一件未动**；本刀改动**只落** `.worktrees/fix-brain-face-boot-20261220`（分支 `fix/brain-face-boot-20261220`）⇒ ⇒ **未合 master、未推远端**（主检出有另一会话的在飞改动，合并会撞）。
+　❺ **第二实例被单实例插件杀掉那一条**（退出码 0）⇒ ⇒ **插件的判定发生在脑面 boot 之后** ⇒ ⇒ 想让「第二副本」连脑面都不 boot，需要把单实例判定**前移到 setup 之前** —— 那是另一切（本刀未做，避免与另一刀的产品改动撞车）。
+
+⑤ **⚠ 圈码** —— 本条占 **U+3CE7（㳧）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数）⇒ ⇒ 官方 `--next` 给的候选窗（提交树面 U+3CD1…U+3CD8）**8 枚全被占**（既有条目说过话）⇒ ⇒ 按纪律**换号**往上再取一窗 ⇒ ⇒ **U+3CDF…U+3CE8** 里 5 枚双零（U+3CE2／U+3CE3／U+3CE4／U+3CE6／U+3CE7）⇒ ⇒ **取最高的一枚双零 ＝ U+3CE7**｜负控＝水位那一枚 U+3CD0 ⇒ 字形命中 **116** ／ 码位串命中 **173** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 取号纪律：候选窗口内逐枚双查，取最高的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`scripts/check-ledger-codepoint-take.mjs --verify U+3CE7`，**落笔后**那一遍）见本条后续补节（只追加，不改写）｜❷ **撞号闸**（`check-ledger-codepoints.mjs`）／❸ **可读性闸**（`check-ledger-readability.mjs`）／❹ **替换字符闸**（`check-replacement-chars.mjs`）／❺ **闸纪律闸**（`check-gate-discipline.mjs`）读数见本条后续补节｜⚠️ 本刀**未新造闸、未改弱任何既有闸、未删任何闸** ⇒ ⇒ **本刀零新增**
 **Updated**: 2026-12-19 (㳐 **「桌宠小窗只显示加载球」—— 而这一刀真正的收获:**「**『用户看到的那枚黑圆盘』不是加载球 —— 它是**没人摘的第一帧启动画片**；而『绿』与『对』不是一回事：把时间线拉直才看得出谁在骗人**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「桌宠小窗只显示加载球、不渲染出人偶」＋事项简报「Mirage 实时数字人」| 改动=**shadow-desktop**〔改 `src-tauri/src/pet_window.rs`（**新** `PET_VISIBILITY_EVENT` ＋ `PetVisibility{visible}` ＋ `open_pet()`／`close_pet()` 各发一次可见性事件）｜**新** `src/lib/bootSplash.ts`（`BOOT_SPLASH_ID` ＋ `retireBootSplash()` —— 从 `StartupScreen` 里拆出来）｜改 `src/components/StartupScreen.tsx`（只做**转出**，对外形状一字不改）｜改 `src/lib/petWindow.ts`（**新** `subscribePetVisibility()` ＋ 事件名／载荷与 Rust 侧一一对应）｜改 `src/components/pet/PetSurface.tsx`（**退掉第一帧启动画片** ＋ **可见性改由 Rust 事件驱动**（轮询只当兜底）＋ **露出来时重问状态** ＋ **还没起来就继续问**）｜**新** `src/components/pet/__tests__/PetSurface.test.tsx`（6 条）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜未碰 mirage（`turn_around` 与放松手底姿一字未动）｜未碰主检出的在飞面（主检出跟踪面干净；**5 个未跟踪文件一件未动**）｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
