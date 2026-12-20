@@ -6,7 +6,7 @@ import {
   HardDrive, Shield, Bell, Keyboard, ChevronRight,
   Trash2, Plus, Brain, ChevronDown,
   AlertCircle, Boxes, Search, ScanLine, Link2, Unlink, Wand2,
-  Sparkles, Settings, Play, Camera, PlugZap, Bluetooth, Pipette,
+  Sparkles, Settings, Play, Camera, PlugZap, Bluetooth, Pipette, MonitorSpeaker,
   AudioWaveform,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -53,6 +53,9 @@ import { serializeRequiredCapabilities } from '../lib/agentCapabilities';
 import { IdentityPanel } from '../components/business/IdentityPanel';
 import { UpdateChecker } from '../components/business/UpdateChecker';
 import { VideoSourcesCard } from '../components/business/VideoSourcesCard';
+// ⚠️ **「设备」那一节**（2026-12-20 设备选择刀）—— 摄像头／麦克风／扬声器
+//    三类各一行（系统默认／手动指定 ＋ 试听或测试）。
+import { DevicesCard } from '../components/settings/DevicesCard';
 import { ZitiClientCard } from '../components/settings/ZitiClientCard';
 import { LanSharedCard } from '../components/settings/LanSharedCard';
 import { BackgroundRunCard } from '../components/settings/BackgroundRunCard';
@@ -64,7 +67,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Input } from '../components/ui/input';
 import { cn } from '../lib/utils';
 
-type SettingsSection = 'service' | 'video' | 'ui' | 'shortcuts' | 'data' | 'system' | 'subsystem' | 'integrations' | 'digitalHuman';
+type SettingsSection = 'service' | 'video' | 'devices' | 'ui' | 'shortcuts' | 'data' | 'system' | 'subsystem' | 'integrations' | 'digitalHuman';
 type AgentSection = 'internal' | 'custom' | 'wasm' | 'external';
 
 const SECTIONS: { id: SettingsSection; icon: typeof Server; labelKey: string }[] = [
@@ -73,6 +76,8 @@ const SECTIONS: { id: SettingsSection; icon: typeof Server; labelKey: string }[]
   //    ⇒ ⇒ 「独立成页 ＋ 导航可达」（与「模型那三页」同一口径）。
   { id: 'digitalHuman', icon: AudioWaveform, labelKey: 'settings.section.digitalHuman' },
   { id: 'video', icon: Camera, labelKey: 'settings.section.video' },
+  // ⚠️ **设备那一节** —— 摄像头／麦克风／扬声器三类各一行。
+  { id: 'devices', icon: MonitorSpeaker, labelKey: 'settings.section.devices' },
   { id: 'shortcuts', icon: Keyboard, labelKey: 'settings.section.shortcuts' },
   { id: 'subsystem', icon: Server, labelKey: 'settings.section.subsystem' },
   { id: 'integrations', icon: PlugZap, labelKey: 'settings.section.integrations' },
@@ -108,6 +113,7 @@ export function SettingsPage({
         {activeSection === 'service' && <ServiceAndAgentsSection />}
         {activeSection === 'digitalHuman' && <DigitalHumanSection />}
         {activeSection === 'video' && <VideoSourcesCard />}
+        {activeSection === 'devices' && <DevicesCard />}
         {activeSection === 'shortcuts' && <ShortcutsSection />}
         {activeSection === 'subsystem' && <SubsystemPanel />}
         {activeSection === 'integrations' && <IntegrationsSection />}

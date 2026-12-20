@@ -342,6 +342,17 @@ windows = { version = "0.61", features = [
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",
     "Win32_System_Com",
+    # 设备枚举层（src/devices/）—— WASAPI 音频端点枚举：friendly name
+    # （PKEY_Device_FriendlyName ＋ IPropertyStore ＋ PROPVARIANT）。
+    # ⚠️ **只是加特性，不是新增依赖** —— `windows` 本来就是本仓的直接
+    #    依赖（0.61）⇒ ⇒ 许可面零变化（MIT OR Apache-2.0）⇒ ⇒ 编译面
+    #    只多这三个特性的代码量。
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_System_Com_StructuredStorage",
+    # ⚠️ IPropertyStore::GetValue 的 cfg 要求 **两个** 特性齐
+    # （StructuredStorage ＋ Variant）—— 少 Variant 那个方法压根不存在。
+    "Win32_System_Variant",
 ] }
 
 # ── Linux 那一支（lan_shared/net_native 的 nl80211 读数）──────────────────
