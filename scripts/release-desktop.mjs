@@ -59,10 +59,10 @@ try {
 const channels = (table && table.channels) || [];
 
 /** 一个可执行文件在不在 PATH 里？ */
-function probeWhere(name) {
+function probeWhere(name, env) {
   const probe = process.platform === 'win32'
-    ? spawnSync('cmd', ['/c', 'where ' + name], { encoding: 'utf8' })
-    : spawnSync('sh', ['-c', 'command -v ' + name], { encoding: 'utf8' });
+    ? spawnSync('cmd', ['/c', 'where ' + name], { encoding: 'utf8', env })
+    : spawnSync('sh', ['-c', 'command -v ' + name], { encoding: 'utf8', env });
   const out = (probe.stdout || '').trim();
   return { ok: probe.status === 0 && out.length > 0, detail: out.split(/\r?\n/)[0] || '' };
 }
@@ -111,6 +111,21 @@ function probeCxx() {
  */
 function requirementMet(req) {
   const text = String(req).toLowerCase();
+  // ⚠⚠️ **否定句不许进 requires**（2026-12-20 真机实测）——
+  //   关键词匹配器把整句当成「一袋 AND 要求」⇒ ⇒ 一句「libclang 不是前提〔…〕」
+  //   会让 libclang **变成硬要求**⇒ ⇒ 而那句自己写明它**不是**前提
+  //   ⇒ ⇒ 于是发行入口在**任何没装 libclang 的机器上**都判「没有一条渠道能发行」
+  //   ⇒ ⇒ 2026-12-20 实测：cmake ✔／ninja ✔／C++ 工具链 ✔ 三样都在
+  //   ⇒ ⇒ 只被 libclang 判死 ⇒ ⇒ **整条发行链瘫掉**。
+  //   ⇒ ⇒ 否定说明请写进 note；requires 只许写**原子需求词**。
+  if (/不是前提|不需要|无需|not required/.test(text)) {
+    return {
+      ok: false,
+      detail:
+        '这一条把否定写进了 requires（关键词匹配器会把否定句里的词当硬要求）' +
+        '⇒ ⇒ 请把否定说明挪进 note，requires 只写原子需求词',
+    };
+  }
   const probes = [];
   if (text.includes('nvcc')) probes.push(['nvcc', probeWhere('nvcc')]);
   if (text.includes('cmake')) probes.push(['cmake', probeWhere('cmake')]);
@@ -255,7 +270,17 @@ function msvcEnv() {
   if (!root) return {};
   const vcvars = join(root, 'VC', 'Auxiliary', 'Build', 'vcvars64.bat');
   if (!existsSync(vcvars)) return {};
-  const res = spawnSync('cmd', ['/c', 'call "' + vcvars + '" >nul && set'], { encoding: 'utf8' });
+  // ⚠⚠️ **路径必须放进环境变量**（2026-12-20 真机实测）——
+  //   直接把带引号的路径塞进 spawnSync 的参数 ⇒ ⇒ node 会把内层引号转义成 \"
+  //   ⇒ ⇒ cmd 收到的是 \"C:\...\vcvars64.bat\" ⇒ ⇒ cmd 把它当成命令名
+  //   ⇒ ⇒ 「'…' 不是内部或外部命令」⇒ ⇒ **注入静默失败**（res.status !== 0）
+  //   ⇒ ⇒ 脚本接着「没找到 MSVC 环境」往下编 ⇒ ⇒ 出来的产物没有 C++ 工具链。
+  //   实测两写法对照：A＝原写法 rc=1（env 行数=1）；B＝环境变量传路径 rc=0
+  //   （env 行数=115，where cl.exe ⇒ VC\Tools\MSVC\14.52.37025\bin\Hostx64\x64\cl.exe）。
+  const res = spawnSync('cmd', ['/c', 'call %SHADOW_VCVARS64% >nul && set'], {
+    encoding: 'utf8',
+    env: { ...process.env, SHADOW_VCVARS64: '"' + vcvars + '"' },
+  });
   if (res.status !== 0) return {};
   const env = {};
   for (const line of (res.stdout || '').split(/\r?\n/)) {
@@ -269,11 +294,20 @@ function msvcEnv() {
 const extraEnv = {};
 if (process.platform === 'win32') {
   const m = msvcEnv();
-  if (Object.keys(m).length) {
+  const injected = Object.keys(m).length;
+  if (injected) {
     Object.assign(extraEnv, m);
     console.log('[release-desktop] MSVC 环境已注入（cl.exe 在 PATH 里）');
-  } else {
-    console.log('[release-desktop] ⚠️ **没找到 MSVC 环境** —— nvcc 会报「Cannot find compiler cl.exe」');
+  }
+  // ⚠⚠️ **注入失败不许降级往下编**（2026-12-20）——
+  //   原来只打一行「⚠️ 没找到 MSVC 环境」就继续 ⇒ ⇒ 编译期第一处 cc crate 才炸
+  //   （或者更糟：编出一个缺腿的产物）⇒ ⇒ **没有工具链的产物不算产物**
+  //   ⇒ ⇒ 这里硬停并出声（失败要说清是哪一件缺了）。
+  if (!injected && !probeWhere('cl.exe', { ...process.env, ...extraEnv }).ok) {
+    fail(
+      'MSVC 环境注入失败（vcvars64 调不起来，或 cl.exe 不在 PATH）⇒ ⇒ **不构建** —— ' +
+      '没有 C++ 工具链的桌面端产物不算产物（llama.cpp 的 build.rs 自己编 C++）',
+    );
   }
   // ⚠️ CUDA 13.x 的两个上游 bug（candle-kernels 的 build.rs 缺 /Zc:preprocessor；
   //    mistral.rs 的 marlin 内核缺 <string>）⇒ ⇒ 不注入就是空错误信息。

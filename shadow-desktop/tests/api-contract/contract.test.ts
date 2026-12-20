@@ -96,6 +96,19 @@ async function fetchWithTimeout(
 
 let serverUp = false;
 
+/**
+ * ⚠️ **逐端点预算** —— 有些端点**天生慢**，尺子太短就是误判（不是端点坏了）。
+ * ⚠️ 这里只放宽**时间**，不放宽**判据**（端点仍必须响应）⇒ ⇒ 这不是把红改成绿。
+ *
+ * 📌 `agents/scan`：brain 对每个 provider 各给 2s
+ * （`api/agent_management.rs:257`，SCAN_PROVIDERS 6 个）⇒ ⇒ **6 × 2s ＝ 12s 是结构性上限**
+ * ⇒ ⇒ 2026-12-20 真机实测 **12.2／12.2／13.3 s**（HTTP 200，body 正常）
+ * ⇒ ⇒ 统一 5s 的尺子对它**必然误判**。
+ */
+const ENDPOINT_BUDGET_MS: Record<string, number> = {
+  '/api/encephalon/agents/scan': 30_000,
+};
+
 describe('API contract: every endpoint in encephalonClient must respond', () => {
   beforeAll(async () => {
     const r = await checkServerReachable();
@@ -127,6 +140,7 @@ describe('API contract: every endpoint in encephalonClient must respond', () => 
 
   for (const ep of manifest.endpoints) {
     const label = `${ep.method.padEnd(6)} ${ep.path}`;
+    const budget = ENDPOINT_BUDGET_MS[ep.path] ?? 5_000;
     it(label, async (ctx) => {
       if (!serverUp) {
         ctx.skip(); // server absent — report as skipped, not passed
@@ -145,7 +159,7 @@ describe('API contract: every endpoint in encephalonClient must respond', () => 
         init.headers = { ...headers, 'Content-Type': 'application/json' };
         init.body = JSON.stringify({ probe: true });
       }
-      const resp = await fetchWithTimeout(url, init, 5_000);
+      const resp = await fetchWithTimeout(url, init, budget);
       // ⚠️⚠️ **5xx 不许静默** —— 它证明「路由在」，但它依赖的东西没就绪
       // ⇒ ⇒ 契约层不判红（那不是契约问题）⇒ ⇒ 但**必须打出来**（健康面）。
       if (resp.status >= 500) {
@@ -158,7 +172,7 @@ describe('API contract: every endpoint in encephalonClient must respond', () => 
         `${ep.method} ${ep.probePath} (from ${ep.source}) returned ${resp.status}; ` +
           `契约闸只判「端点存在」⇒ ⇒ 404（且路径不带 {id} 占位符）＝ 路由缺失／路径漂移`,
       ).toBe(true);
-    }, 8_000);
+    }, Math.max(8_000, budget + 3_000));
   }
 });
 
