@@ -57,6 +57,7 @@ import {
 import { ConversationCreateMenu } from '../components/chat/ConversationCreateMenu';
 import { VoiceButton } from '../components/ui/voice-button';
 import { notifyAvatarUserEvent } from '../lib/mirageAvatar';
+import { recordAvatarAction } from '../lib/avatarAction';
 import { LongConversationBar } from '../components/chat/LongConversationBar';
 import { ConversationErrorBanner } from '../components/chat/ConversationErrorBanner';
 import { isAsrConfigGap, type AsrFailureKind } from '../lib/asrFailure';
@@ -827,7 +828,17 @@ export function ConversationPage() {
 
     // ⚠️ **用户消息真的发出去了** ⇒ ⇒ 上报一个「发消息」事件
     // ⇒ ⇒ 形象转一圈（判定、防抖、冷却全在 mirage 侧 ⇒ ⇒ 客户端只报事件）。
-    void notifyAvatarUserEvent('message');
+    //
+    // ⚠️⚠️ **回执不许再丢**（2026-12-20 这一刀）—— 过去这里是 `void` 掉的
+    // ⇒ ⇒ mirage 侧判出来的「转了没／为什么没转」**一个字都没留下**
+    // ⇒ ⇒ 事发当时「转没转」**永久读不到**（失败长得像成功那一族）。
+    // ⇒ ⇒ 现在把回执**原样**记进这个会话的账（见 lib/avatarAction.ts）。
+    void notifyAvatarUserEvent('message').then((outcome) => {
+      recordAvatarAction('message', outcome, {
+        conversationId: convLocalId,
+        triggerMessageId: message.id,
+      });
+    });
 
     try {
       const conversation = conversations.find(c => c.id === convLocalId);

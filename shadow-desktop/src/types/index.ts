@@ -164,6 +164,39 @@ export type ConversationKind = 'text' | 'audio' | 'video';
 
 export type RecordingMode = 'audio' | 'video';
 
+/**
+ * **触发源** —— 形象动作是被什么触发的。
+ *
+ * ⚠️ 只有这两种：用户**发了一条消息**，或用户的**说话被识别出来**
+ * ⇒ ⇒ （mirage 侧 `UserEvent` 的两档，逐字对齐）。
+ */
+export type AvatarActionSource = 'message' | 'speech';
+
+/**
+ * **一次形象动作的回执** —— 「转没转」的**可核读数**。
+ *
+ * ⚠️ **形状来自 mirage 侧**（客户端只照抄，不自己解释）——
+ *   · `motion_id` ＝ 真转了的那条动作（没转 ⇒ null）；
+ *   · `reason` ＝ 没转的原因码（1 防抖／2 冷却／3 同动作去重／4 动作库里没有）；
+ *   · `error` ＝ **连问都没问到**（调不动 mirage 侧）—— 与「没转」**不是一回事**。
+ */
+export interface AvatarActionRecord {
+  /** 触发源（发消息／说话）。 */
+  source: AvatarActionSource;
+  /** 触发它的那条消息 id（说话那一路没有 ⇒ null）。 */
+  trigger_message_id: string | null;
+  /** 转了没有（mirage 侧判的，客户端不判）。 */
+  triggered: boolean;
+  /** 没转的原因码（转了 ⇒ null）。 */
+  reason: number | null;
+  /** 动作 id（例如 turn_around）—— 没转 ⇒ null。 */
+  motion_id: string | null;
+  /** 什么时候上报的（ISO 8601，UTC）。 */
+  at: string;
+  /** 连问都没问到时的实话（不许静悄悄）。 */
+  error?: string;
+}
+
 export interface Conversation {
   id: string;
   agentId?: string;
@@ -190,6 +223,14 @@ export interface Conversation {
   recordingStartedAt?: string;
   recordingEndedAt?: string | null;
   recordingWallclockStartMs?: number;
+  /**
+   * **形象动作的账** —— 这一轮会话里每一次「形象动没动」的回执。
+   *
+   * ⚠️ **只留最近的**（见 `lib/avatarAction.ts` 的上限）⇒ ⇒ 历史文件不会无限长。
+   * ⚠️ **不渲染** —— 形象自己转身是自然交互 ⇒ ⇒ 那一格只做记录，
+   *   **不许**在界面上加提示／横幅／气泡。
+   */
+  avatar_actions?: AvatarActionRecord[];
 }
 
 export interface Message {

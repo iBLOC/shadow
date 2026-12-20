@@ -22,6 +22,7 @@ import { bytesToBase64, webmToWav16k } from './audio';
 import { AsrTranscribeError, classifyAsrFailure } from './asrFailure';
 import { EncephalonError, encephalonClient } from './encephalonClient';
 import { notifyAvatarUserEvent } from './mirageAvatar';
+import { recordAvatarAction } from './avatarAction';
 
 /**
  * ⚠️ 这里直说叶区名，**不**递会话 id：大脑**没有**「会话 → 叶区」那张映射
@@ -56,7 +57,11 @@ export async function transcribeBlobToText(
     // ⚠️ **这一处是共用实现** —— 「按住说话」那一枚钮与长对话条走同一条路
     // ⇒ ⇒ 一个接缝盖住两个界面（不许各写一份）。
     if (text) {
-      void notifyAvatarUserEvent('speech');
+      // ⚠️ **回执不许再丢**（2026-12-20 这一刀）—— 说话这一路同样要能核读
+      // ⇒ ⇒ 回执**原样**记进当前会话的账（见 lib/avatarAction.ts）。
+      void notifyAvatarUserEvent('speech').then((outcome) => {
+        recordAvatarAction('speech', outcome);
+      });
     }
     return text;
   } catch (e) {
