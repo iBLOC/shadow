@@ -41,6 +41,20 @@
 　❸ **替换字符闸** ⇒ ⇒ **EXIT=1 ＝ 3 处未登记**（父仓 ⟦AGENTS.md⟧ ×2 ＋ ⟦lan_shared/client.rs⟧ ×1）＝ **与基线同 3 处**，**零新增**；**本条新条目 U+FFFD 计数＝0**（前 **39** 行实测 0）。
 　❹ **取号闸（落笔后自带校验）** ⟦--verify U+3C83⟧ ⇒ ⇒ 「**已被占用**」＝ **自己占自己**（命中处只有本刀那三份文件）⇒ ⇒ **没有别人抢这一枚**；父仓那枚 ⟦U+3CDE⟧ 同样只被本刀占用 ⇒ ⇒ **两本互不相同**。
 　❺ **闸纪律闸** —— **本刀未重跑**（本机负载下 **900 s 跑不完** ⇒ ⇒ 不拿旧读数充数）；本刀**未新造闸、未改弱任何既有闸**。
+**补节（承 U+3C83）—— 合线与推送读数** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=本条 U+3C83 的落笔后自检（续） | 改动=**`shadow-desktop/AGENTS.md`（本节）**｜**未改任何产品代码** | 读数=见下 | status=active | supersedes=none
+
+　❶ **合并与推送** —— 合并提交 **`3da2980d`**（父 `ecaf1abf` ＋ `581172d0`，`--no-ff`）｜只推 master：`ecaf1abf..3da2980d  HEAD -> master`（**PUSH_EXIT=0**；一次性 `-c http.https://github.com.proxy=` 直连，**两个 gitconfig 文件一个字未改**）｜三处 sha 逐字一致 ＝ **`3da2980d36b3b6505b37f8c39ef37d59834edf96`**（本地推送源引用 `refs/heads/merge/acp-dispatch-20261220c` ＝ `refs/remotes/origin/master` ＝ `git ls-remote origin refs/heads/master`）｜`git merge-base --is-ancestor 3da2980d refs/remotes/origin/master` ⇒ ⇒ **判定 0**｜⚠️ **主检出的 `refs/heads/master` 刻意停在 `ecaf1abf`**（在飞面 23 项与快进改动集**有 7 个文件相交** ⇒ ⇒ 不动主检出）｜桌面端那 7 个被点名的文件（`avatarAction.ts`／`avatarAction.test.ts`／`ConversationPage.tsx`／`voiceTranscribe.ts`／`desktop-overlay-surface.mjs`／`PWAInstallPrompt.tsx`／`StorageMigrationDialog.tsx`）合并后**与 master 逐字节一致**（7/7 SAME）⇒ ⇒ **master 既有内容一件未回退**。
+
+　❷ **台账拼接读数** —— 本条 **U+3C83 置顶**（码位从大到小，新的在前）⇒ ⇒ master 的 **U+3C7E** 条目紧随其后、**U+3C7A** 及以下**顺序一字未动**｜**冲突标记残留 0**｜对 master 的台账差异 **＋93 行 ／ 零删除**（两本合计）⇒ ⇒ **既有条目一条未丢**（提交前两道钩子放行：89 ≥ 88）｜顶部顺序读数：**U+3C83 → U+3C7E → U+3C7A**，**严格递减**｜取号纪律复核 ⟦`--verify U+3C83`⟧ ⇒ ⇒ **已被占＝自己占自己**（命中处只有本刀那两棵工作树里的两本台账）⇒ ⇒ **没有别人抢这一枚**。
+
+　❸ **判据读数（合并树面）** —— 专项闸 **12/12 EXIT=0**；`--self-test` **22/22 EXIT=0**｜CI 形态 `run-gate-once.mjs --strict` **EXIT=0**｜台账三闸：撞号 **EXIT=0**（工作树面 1203 条零违规）＋ 可读性 **EXIT=0**（三面各 6/6）＋ 替换字符 **EXIT=1 ＝ 基线同 3 处**（**零新增**）｜前端 `tsc --noEmit` **EXIT=0**｜vitest：合并树 **同 5 个文件红**（20 红）vs **master 基线同 5 个文件 21 红** ⇒ ⇒ **零新增红**｜真机级探针 **8/8 EXIT=0（27.36 s）**（真 stdio 子进程；发任务／流式事件／最终输出／停止原因四格全过 ＋ 失败态 `NoFinalEvent`）｜`Cargo.lock` 复核见父仓那一条（**＋72／−1**：5 个新 package 块全在 acp 闭包 ＋ 锁文件陈旧补齐）。
+
+　❹ **仍然欠着的（桌面端这一侧，如实记）** —— ❶ **真 opencode 只到 `Timeout`（25 s）**，**未取到终态**｜❷ **`mcode acp` 本机没跑**（CLI 未装）｜❸ **权限面只到策略面**（协议层 fail-closed；桌面端**还拦不住**真权限请求）｜❹ **`session/new` 的 cwd 口径未定**｜❺ **Claude Code／Codex 未接**（适配器获取／版本钉／崩溃归一未做）｜❻ **前端这条面目前无页面消费者**｜❼ **闸纪律闸本刀未跑**｜❽ **serve 那套一字未动**（`opencode_manager.rs` ＋ 七个命令全部保留待下一刀退役）。
+
+　❺ **本机环境债（不是本刀引入）** —— `rustc` 栈溢出靠 `RUST_MIN_STACK=67108864` 治；`src-tauri/resources/` 被 `.gitignore` 挡 ⇒ ⇒ 本机补齐，**仓库里一个字未改**。
+
 **Updated**: 2026-12-20 (㱾 **「桌宠转身动作说不清自己有没有发生」—— 而这一刀真正的收获:**「**『动作播了』不是『动作发生过』—— 而没有账的动作，等于没有发生过**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「转个圈我看看」这条普通聊天消息被回成 face_recognition 内部诊断（2026-12-19 17:57Z 本机已装桌面端现场）＋ 事项「桌面端消息误入视觉链路」 | 改动=**shadow-desktop**〔**新** `src/lib/avatarAction.ts`（一条动作账：`buildAvatarActionRecord`／`recordAvatarAction`／`describeAvatarAction`；`AVATAR_ACTION_LEDGER_LIMIT=100`；**照抄回执**，客户端不造动作表）｜**新** `src/lib/__tests__/avatarAction.test.ts`（8 条）｜改 `src/types/index.ts`（`AvatarActionSource`／`AvatarActionRecord` ＋ `Conversation.avatar_actions?`）｜改 `src/pages/ConversationPage.tsx`（回执不再 `void` 掉 ⇒ 记进会话账）｜改 `src/lib/voiceTranscribe.ts`（speech 路同记）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜未碰脑仓（那一半在脑仓那一把）｜**未碰主检出的在飞面**（**20** 项逐条看过，没有一件属本刀）｜未 stash／未 checkout-index／未 restore｜本条落笔时未合 master、未推远端（**合线与推送读数见 ⑥**） | 读数=见 ④ | status=active | supersedes=none
