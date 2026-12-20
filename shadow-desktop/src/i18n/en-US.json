@@ -51,7 +51,8 @@
   },
   "brainFace": {
     "conflict": "The encephalon face is not up: {{addr}} is held by another process. Conversations are not running on this app's brain — it takes over as soon as the port is free.",
-    "failed": "The encephalon face is not up: binding {{addr}} failed. Conversations are not running on this app's brain."
+    "failed": "The encephalon face is not up: binding {{addr}} failed. Conversations are not running on this app's brain.",
+    "degraded": "The brain is up, but long-term memory is unavailable this run: new memories land in a temporary root, and your original memories were not touched."
   },
   "brainStartup": {
     "starting": "Starting the brain...",

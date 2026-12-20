@@ -103,6 +103,29 @@ describe('BrainFaceBanner', () => {
     });
   });
 
+  it('⑦ 大脑起来了但长期记忆不可用 ⇒ 出**黄色**横幅（不许静悄悄）', async () => {
+    faceState.status = {
+      state: 'listening',
+      addr: '127.0.0.1:62943',
+      error: null,
+      owned: true,
+      degraded:
+        'the long-term memory store is unavailable (lance connect timed out after 3000ms)',
+    };
+    render(<BrainFaceBanner />);
+    await waitFor(() => {
+      expect(screen.getByTestId('brain-face-degraded')).toBeTruthy();
+    });
+    // ⚠️ 降级**不是**失败 ⇒ ⇒ 不许出红色那条（脑面明明在服务）。
+    expect(screen.queryByTestId('brain-face-banner')).toBeNull();
+    expect(
+      screen.getByTestId('brain-face-degraded-detail').textContent,
+    ).toContain('lance connect timed out after 3000ms');
+    expect(screen.getByTestId('brain-face-degraded').textContent).toContain(
+      'brainFace.degraded',
+    );
+  });
+
   it('⑥ 绑定失败（不是端口被占）也要说 —— 但要说清是哪种', async () => {
     faceState.status = {
       state: 'failed',

@@ -39,6 +39,30 @@ export function BrainFaceBanner() {
     };
   }, []);
 
+  // ⚠️ **降级**（2026-12-20 真机实测那一刀）—— 大脑**起来了**（在线、
+  // 是自己的），只是**长期记忆这次不可用** ⇒ ⇒ 必须出声 ⇒ ⇒ 但它是
+  // **黄色**不是红色（它不是「起不来」，是「起来了但少了一块」）。
+  if (status && status.state === 'listening' && status.degraded) {
+    return (
+      <div
+        role="status"
+        data-testid="brain-face-degraded"
+        className="flex items-start gap-2 border-b border-amber-500/40 bg-amber-500/5 px-4 py-2 text-xs text-amber-700 dark:text-amber-300"
+      >
+        <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
+        <div className="min-w-0">
+          <p>{t('brainFace.degraded')}</p>
+          <p
+            className="mt-0.5 break-all opacity-80"
+            data-testid="brain-face-degraded-detail"
+          >
+            {status.degraded}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   // ⚠️ `bound`（口已占住、还没开始服务）⇒ 还是「在来」⇒ 不说。
   if (
     !status ||
