@@ -1,4 +1,13 @@
 
+**Updated**: 2026-12-20 (㳧 **补节二 —— 闸纪律闸那一格 ＋ 编译级待回** —— 本节**只追加**，不改写上面任何一字。)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CE7 的落笔后自检（续） | 读数=见下 | status=active | supersedes=none
+
+❶ **闸纪律闸** —— `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **EXIT=1 ＝ 62 条违规**（141 道闸／已接进 CI 135 道／本轮量了 141 道）⇒ ⇒ **62 条全是 `[debt-missing]` 类的存量缺口**（`asr-baseline-parity`／`baseline-families`／`commit-revert`（自检 TIMEOUT）／`device-embedding`／`device-rerank`／`family-version-align`／`language-vocabulary-cross-repo`／`legacy-mobile-migration`／`memory-reset-surface`／`mobile-logging-choke-point`／`neuron-android-report`／`qwen3asr-baseline-parity`／`state-surface` …）⇒ ⇒ **命中本刀相关闸名的行数 ＝ 0**（全文检索 `brain-face|brain_face|encephalon|brainStartupGate|brainProbe` ⇒ ⇒ 零命中）｜⚠️ 另记：闸「desktop-camera」的 `--self-test` 退出码 1 ⇒ ⇒ **该闸源码正在飞**（主检出未跟踪文件 `scripts/check-desktop-camera.mjs`）⇒ ⇒ 分不清「真坏」与「正在改」⇒ ⇒ 闸自己**不判红**（提交树面由 CI 终审）⇒ ⇒ 那是**另一把的在飞面**，不是本刀的。
+❷ **⚠️ 本刀零新增（结构性证明，不靠自述）** —— `git diff --stat master..HEAD -- scripts/` ⇒ ⇒ **空**（本刀**一个闸文件都没碰** ⇒ ⇒ 未新造、未改弱、未删任何闸）｜本刀改动的**全部**文件 ＝ 8 个（`AGENTS.md` ＋ 2 个 Rust ＋ 4 个 TS ＋ 1 个判据文件）⇒ ⇒ **纪律面结构上不可能有本刀的账**。
+❸ **Rust 侧编译级 —— 仍未取到绿读数（如实记）** —— `cargo check --release --lib`（工作树 ＋ 复用主检出 target 目录）⇒ ⇒ 落盘输出原文仍＝「**Blocking waiting for file lock on build directory**」⇒ ⇒ **被另一会话的 cargo 构建锁挡住**（同期实测 **11~12** 个 `rustc` 在编、可用物理内存 **297~421 MB**）⇒ ⇒ **不是本刀代码红** ⇒ ⇒ 本条这一格＝「**已改未验（编译级待回）**」；待锁释放后重跑取绿读数。
+❹ **本节落笔后的仓面状态** —— 主检出 master ＝ **`3786f536`**、`origin/master` ＝ **`7d1a0898`**（并发会话已推前；**本条未推任何东西**）｜主检出在飞面 ＝ **原 19 项一件未动** ＋ 台账纪律要求的 `M AGENTS.md`（本节仍是**纯追加**，旧正文逐字节相同）｜工作树分支 `fix/brain-face-boot-20261220` ＝ **`3dc26b5a`**（本节落笔后为 3 笔）｜**未合 master、未推远端、未删任何分支、未做恢复类动作**
+
 **Updated**: 2026-12-20 (㳧 **补节 —— 落笔后闸批读数 ＋ 真机复读** —— 本节**只追加**，不改写上面任何一字。)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CE7 的落笔后自检 | 读数=见下 | status=active | supersedes=none
