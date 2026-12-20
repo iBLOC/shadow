@@ -1,4 +1,18 @@
 
+**Updated**: 2026-12-20 (㳧 **补节三 —— 「工作树编译桌面端」那一条要命的门（给后来者的材料）** —— 本节**只追加**，不改写上面任何一字。)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CE7 的落笔后自检（续） | 读数=见下 | status=active | supersedes=none
+
+❶ **⚠️ 隔离工作树编译桌面端 ⇒ ⇒ 必先补 `src-tauri/resources/`** —— 本条第一次 `cargo check --release --lib`（锁放出来之后真的跑起来了）⇒ ⇒ **失败点不是本刀的代码**，而是 **tauri 的 build script 先炸**：
+　　```text
+　　error: failed to run custom build command for `shadow-desktop v0.0.1`
+　　Caused by: process didn't exit successfully: build_script_build (exit code: 1)
+　　  resource path `resources\bin\onnxruntime_providers_shared.dll` doesn't exist
+　　```
+　　⇒ ⇒ **根因**：`shadow-desktop/src-tauri/resources/` 是 **gitignore 掉的**（`.gitignore:135` ⇒ `shadow-desktop/src-tauri/resources/`）⇒ ⇒ **任何新开的工作树天生缺它**（onnxruntime／sherpa-onnx 的 dll ＋ lib ＋ models/anna.vrm ＋ face/*.onnx，共 **12 件 / 212,818,269 B**）⇒ ⇒ 而 tauri 的 build script 按 `tauri.conf.json` 的 `resources` 清单逐个找 ⇒ ⇒ 找着就**整包编译失败** ⇒ ⇒ **桌面端 crate 连「类型检查」都进不去** ⇒ ⇒ 「Rust 侧编译绿读数」这一格在**补齐资源之前根本不可能取到**（不是「代码红」，是**构建输入缺件**）。
+　　⇒ ⇒ **本条的修法（可复用）**：从主检出把 `resources/` 整目录拷进工作树（**未跟踪、被 gitignore 覆盖 ⇒ 不脏分支**）⇒ 本条已补齐 ⇒ ⇒ 重跑编译检查（读数见本节补记）。
+❷ **本节落笔时的仓面状态** —— 主检出 master ＝ **`3786f536`**、`origin/master` ＝ **`7d1a0898`**（**本条未推任何东西**）｜主检出在飞面 ＝ **原 19 项一件未动** ＋ 台账要求的 `M AGENTS.md`（本节仍是**纯追加**）｜工作树分支 `fix/brain-face-boot-20261220` ＝ 本节落笔前为 **3 笔**｜**未合 master、未推远端、未删任何分支、未做恢复类动作**
+
 **Updated**: 2026-12-20 (㳧 **补节二 —— 闸纪律闸那一格 ＋ 编译级待回** —— 本节**只追加**，不改写上面任何一字。)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CE7 的落笔后自检（续） | 读数=见下 | status=active | supersedes=none
