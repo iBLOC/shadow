@@ -73,6 +73,42 @@
 
 
 
+**Updated**: 2026-12-20 (㳸 **「桌面端脑面启动链路（承 U+3CE7）—— 合线与推送读回 —— 而这一刀真正的收获:**「**『台账会动、基点也会动 —— 能钉住的只有「远端真实 sha ＋ 按码位降序人工拼」』**」**」** —— 本条记**合线怎么合的**、**三闸读数**、**判据读数**、**推送读回**、**上游那条真 panic 的坐实**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CE7 的合线与推送（Windows 整包门禁 G2 的最后缺项）＋ 出包那把的现场取证 | 改动=**父仓 `AGENTS.md`（本条）**｜未改任何产品代码｜读数=见下 | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— **合线与推送本身** ——
+　❶ **基点换过四遍（这一格最实）** —— `565e60f4`（master 已前移）→ `2a26a97c`（**那笔并未进远端 master** ⇒ 推上去非快进）→ `3da2980d`（远端又前移到 `6af6ad82`／`9cafc279`）→ **`9cafc279`**（远端真实 master）⇒ ⇒ **「master 最新」有两个读法：本地 ref 与远端真实** ⇒ ⇒ 判据＝合线前必须 `git ls-remote origin refs/heads/master` 拿**远端真实 sha**。
+　❷ **根 AGENTS.md 冲突解法** —— **不用三方偏移量猜测**（猜错过一次，断言当场抓住）⇒ 改用 **git 自己算出的冲突区域**：ours 246 行 ／ theirs 146 行 ／ 公共尾部 22,036 行 ⇒ ⇒ **再按码位从大到小人工插入**：本刀的 U+3CE7 块插在 master 的 U+3CDE 之前 ⇒ 合并后顺序 **U+3D01 ＞ U+3CF9 ＞ U+3CE7（本刀）＞ U+3CDE ＞ U+3CD8 ＞ U+3CD5** ⇒ ⇒ **两边条目都留、一个未覆盖**；合并后条目头 **818 个、全部唯一、无重号**。
+　❸ **推送** —— 合并提交 **`0e35e714`**（双亲 `9cafc279` ＋ `483f978c`）⇒ 一次性 `-c http.https://github.com.proxy=` 直连，**第 1 次就通**（`9cafc279..0e35e714 HEAD -> master`）⇒ `refs/remotes/origin/master` ＝ `git ls-remote` ＝ **`0e35e714`** 逐字一致；`is-ancestor(merge, origin/master)` ＝ **0**。
+　❹ **⚠️ 本地 `master` 仍指 `9cafc279`** —— **前移它会给主检出的 23 项在飞面加一批「假的 staged 条目」**（HEAD 变了而索引没变）⇒ ⇒ 要让三者一致就得做 `checkout-index`／`restore` 一类**恢复类动作** ⇒ ⇒ 按硬约束**不做**，如实记。
+　❺ **G2 门禁要的八处在 master 树里逐条在位** —— `brain_face.rs`：`STATE_BOUND`／`mark_serving_degraded`／`degraded: Option<String>`；`encephalon_http.rs`：`BRAIN_FACE_BOOT_BUDGET`／`catch_unwind`；`lib/brainFace.ts`：`bound`／`degraded`；`BrainFaceBanner.tsx`：`data-testid` ＝ `brain-face-degraded`（2 处命中）⇒ ⇒ **这一刀是整包链的最后一个硬阻塞，现已解除**。
+
+② **⚠ 真撞** ——
+　❶ **「基点会动，而且动得比人快」** —— 本刀合线窗口内 master 被并发会话推了**四遍** ⇒ ⇒ **「先合线再慢慢验」这条路走不通**：每晚一小时，基点就多一个必须重解的冲突面。
+　❷ **「另一刀的合并提交未必在远端」** —— 向量档那把的 `2a26a97c`（父仓原占 U+3CF3）**当时并未进远端 master** ⇒ ⇒ 照它合线，推上去必是非快进 ⇒ ⇒ 后来它自己把号改成 **U+3CF9** 进了 master ⇒ ⇒ **「按码位人工拼」必须以远端真实树为准，不是以别刀口里的 sha 为准**。
+　❸ **台账号「条目被删」≠「号可复用」** —— `U+3C89` 的条目被权重转移那一刀**删掉了**（台账里已 0 命中）⇒ ⇒ **它仍然算被占用**，不可复用；同理本刀 **U+3CE7** 仍在被占用状态。
+
+③ **⚠ 读数与权威等级（合线树实测）** ——
+　❶ **撞号闸** `check-ledger-codepoints.mjs` ⇒ ⇒ **EXIT=0**（工作树面／索引面／提交树面 **1211/1211/1210** 条，码位两两不同 ＋ 注解与真实码位一致）⇒ **零新增红** ✔
+　❷ **可读性闸** `check-ledger-readability.mjs` ⇒ ⇒ **EXIT=0**（三面 **6/6**）✔
+　❸ **替换字符闸** `check-replacement-chars.mjs` ⇒ ⇒ **EXIT=1 ＝ 3 处**未登记（`AGENTS.md|a2878c8e9c1ffc10`、`AGENTS.md|3f0316c10ad5cd18`、`client.rs|c184b9dab78ec4b8`）⇒ **与基线逐字同一处** ⇒ 零新增 ✔
+　❹ **提交信息闸** ⇒ ⇒ **没有拦、也没有绕过**（原话：「台账没有少任何身份（条目数 918 ≥ HEAD 917）⇒ ⇒ 放行」）⇒ ⇒ 因为这次合并把 master 侧新条目一并并入 ⇒ **条目数只增不减** ⇒ ⇒ **不需要退役声明** ⇒ ⇒ U+3CE7 仍被占用。
+　❺ **前端判据（这棵合线树上跑的）** —— vitest **EXIT=0（3 文件 / 29 条全过）**｜`tsc -b --pretty false` **EXIT=0** ✔
+　❻ **Rust 编译级读数** ⇒ ⇒ **未取到**（独立 `CARGO_TARGET_DIR` ＋ `-j 1` ＋ `--offline` 的独立构建在跑，已过 **1292** 个单元、正在编 `encephalon` 路径依赖）⇒ ⇒ **不许拿编译级根因冒充判据通过**。
+
+④ **⚠ 上游那条真 panic —— 出包那把的现场取证（坐实本刀的诊断）** ——
+　❶ **根因定位到行** —— `hippocampus/hippocampus-server/src/lib.rs:350` ⇒ **`lance connect timed out after 3000ms`**（行 **341–356** 的 `tokio::time::timeout(connect_timeout, LanceStorage::connect(..))` 的 **Err 分支**）⇒ ⇒ **tokio worker panic** ⇒ ⇒ **脑面构建中断** ⇒ ⇒ 桌面端大脑永远不绑定。
+　❷ **必现条件** —— **机器满载时必现**（12-19 日志 3 次；卡死窗口在行 **15874／32644／119107**；日志 `C:\Users\87462\AppData\Roaming\shadow\logs\shadow.2026-12-19.log`）⇒ ⇒ 本刀那套「有界预算 ＋ 降级重建」正是在这个洞上的兜底。
+　❸ **「绑面成功」≠「脑面已建起」** —— 旧装件 `/api/encephalon/status` 返回 **200**（`neuron_reachable=true`、`actual_models_count=2`）**但前端请求数 0**；而 `/healthz` 走的是**独立 a2a 路由** ⇒ ⇒ **404 不代表脑面没起来**（那个洞把人引到了错误方向）⇒ ⇒ 加上 `get_brain_face_status` 在 **bind 成功那一刻**就置 `state=listening`／`owned=true` ⇒ ⇒ **状态字段说谎**。
+　❹ **⇒ ⇒ 本刀的启动门判据钉成三样齐全** —— **端口绑定 ＋ 状态面 200 ＋ 前端握手数 > 0** ⇒ ⇒ **别只看 `state` 字段**。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **Rust 判据（真 `test result:` 行）未取到** —— 最终版 `cc166994` 的 `cargo check --release --lib` EXIT=0 ＋ 新增单测（`brain_face.rs:392`、`encephalon_http.rs:871/886/913`）的 `test result:` 行，**仍在独立构建里跑**（机器被并发编译打满：cargo 12～14 ＋ rustc 7～16，空闲物理内存一度 **153～600 MiB** ⇒ ⇒ 机器级 OOM／被杀**记机器级，不记代码红**）⇒ ⇒ 取到后补记。
+　❷ **装机级（真包冷启动后脑面就绪）不属本刀** —— 归 Windows 整包任务；新包装上后要验的三格：① 界面显示「已连接」而不是「正在启动大脑…」② 普通消息返回正常回复而不是 `face_recognition` 视觉诊断 ③ 桌宠转身动作真机跑通（兄弟那把已销账）。
+　❸ **动作库页（出包那把 CELL7）** —— 要能打开（页读不到记「判不了」而不是红）、六条齐全、账里无 `weight_shift`。
+
+⑥ **⚠ 圈码** —— 本条占 **U+3CF8（㳸）** —— 落笔前**逐枚双查**（字形 ＋ 码位串，**禁正则**；由官方闸 `check-ledger-codepoint-take.mjs --verify` 做字面计数）⇒ ⇒ 水位 U+3CF1 之上：**U+3CF9 已被别人占用**（字形 16／串 24）⇒ ⇒ 逐枚往下取到 **U+3CF8 双零**（字形 0／串 0）⇒ ⇒ 本条**不另占**别的号；U+3CE7／U+3CF9／U+3CDE／U+3C83／U+3C89 全部维持原状。
 **补节四（承 U+3CE7）—— Rust 侧编译绿读数取回（补齐 resources/ 之后）** —— 本节**只追加**，不改写上面任何一字。
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CE7 的落笔后自检（续） | 读数=见下 | status=active | supersedes=none
