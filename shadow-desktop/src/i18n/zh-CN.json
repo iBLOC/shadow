@@ -1557,7 +1557,8 @@
     "permissionHint": "授权摄像头访问以发现视频设备",
     "grantAccess": "授权访问",
     "duplicateSource": "重复的源",
-    "duplicateSourceHint": "该源已存在于你的源列表中"
+    "duplicateSourceHint": "该源已存在于你的源列表中",
+    "shapeAnomaly": "本机列表形状异常（{{shape}}）—— 已忽略，不当成「没有设备」"
   },
   "encephalonStatus": {
     "title": "大脑内部状态",

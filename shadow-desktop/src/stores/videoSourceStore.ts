@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { encephalonClient, type EncephalonVideoSourcesSnapshot, type VideoSource } from '../lib/encephalonClient';
+// ⚠️ Map 字段的持久化往返 —— JSON.stringify(Map) ＝「{}」⇒ ⇒ 重启后那个字段
+//   变成普通对象 ⇒ ⇒ .values() 抛 TypeError（真机 2026-12-20 的那份崩溃）。
+import { mapToEntries, toMap } from './persistMap';
 
 export type { VideoSource } from '../lib/encephalonClient';
 
@@ -157,21 +160,50 @@ export const useVideoSourceStore = create<VideoSourceState>()(
         getItem: (key) => {
           const raw = localStorage.getItem(key);
           if (!raw) return null;
-          const parsed = JSON.parse(raw);
+          let parsed: (Record<string, unknown> & { state?: Record<string, unknown> }) | null = null;
+          try {
+            parsed = JSON.parse(raw);
+          } catch {
+            // ⚠️ 坏载荷不许把整个应用带崩 —— 读不出来就当没有（下次写回覆盖它）。
+            return null;
+          }
+          const persisted = (parsed?.state ?? {}) as Record<string, unknown>;
           return {
-            ...parsed,
+            ...(parsed ?? {}),
             state: {
-              ...parsed.state,
-              catalog: new Map(parsed.state.catalog ?? []),
+              ...persisted,
+              // ⚠️⚠️ Map 字段必须逐个归一 —— JSON.stringify(Map) ＝「{}」
+              //   ⇒ ⇒ 不归一的话，重启后 state.available 是**普通对象**
+              //   ⇒ ⇒ state.available.values() 抛
+              //   「TypeError: t.available.values is not a function」
+              //   ⇒ ⇒ 真机 2026-12-20：已装包（2026-12-19 15:52 那一版）崩在
+              //   设置页「视频」分区；localStorage 那份载荷逐字是
+              //   「{"catalog":[],"activeId":null,"available":{},…}」。
+              //   ⇒ ⇒ 旧载荷也要能读 ⇒ ⇒ toMap 容忍 {}／entries／Map。
+              catalog: toMap<VideoSource>(persisted.catalog),
+              available: toMap<RawDevice>(persisted.available),
             },
           };
         },
         setItem: (key, value) => {
+          const persisted = (value?.state ?? {}) as Partial<VideoSourceState>;
           const toStore = {
             ...value,
             state: {
-              ...value.state,
-              catalog: Array.from((value.state.catalog as Map<string, VideoSource>).entries()),
+              // ⚠️ 只落盘「跨重启还成立」的那几项 ——
+              //   ⚠️⚠️ **这里不许 ...persisted（整状态展开）** ——
+              //     那样会把 available 这个 **Map** 也塞进载荷
+              //     ⇒ ⇒ JSON.stringify(Map) ＝ {} ⇒ ⇒ 毒载荷复活。
+              //   · catalog：要落盘 ⇒ ⇒ 但必须摊成 entries（直接
+              //     JSON.stringify(Map) 会变成 {} ⇒ ⇒ 读回来是空表）；
+              //   · available：**不**落盘 —— 它是本机枚举的现场
+              //     （哪几台相机此刻插着）⇒ ⇒ 落盘就是一句谎（拔了还写着在）
+              //     ⇒ ⇒ 与 previewStore 的 inlinePreviews 同一形状。
+              catalog: mapToEntries<VideoSource>(persisted.catalog),
+              activeId: persisted.activeId ?? null,
+              sync: persisted.sync ?? 'idle',
+              lastSyncAt: persisted.lastSyncAt,
+              syncError: persisted.syncError,
             },
           };
           localStorage.setItem(key, JSON.stringify(toStore));

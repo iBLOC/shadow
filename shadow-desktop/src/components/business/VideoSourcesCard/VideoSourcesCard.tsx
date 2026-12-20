@@ -5,7 +5,11 @@ import { Button, Badge, EmptyState } from '../../ui';
 //   （第三套皮：头栏标题的字号档与设置页其余卡差一档）⇒ 现在与设置页
 //   其余卡同用共享皮（`data-settings-card` 是它的机器可判锚点）。
 import { SettingsCard } from '../../settings/SettingsCard';
-import { useVideoSourceStore } from '../../../stores/videoSourceStore';
+import { useVideoSourceStore, type VideoSource, type RawDevice } from '../../../stores/videoSourceStore';
+// ⚠️ 不许裸调 .values() —— 旧载荷（Map 被 JSON 化成 {}）会让
+//   state.available 变成普通对象 ⇒ ⇒ 裸调就是 TypeError（真机 2026-12-20）
+//   ⇒ ⇒ 走容错读法：形状不对就出声，不静默当成「没有设备」。
+import { readMap } from '../../../stores/persistMap';
 import { SourceRow } from './SourceRow';
 import { AvailableDeviceRow } from './AvailableDeviceRow';
 
@@ -13,10 +17,26 @@ export function VideoSourcesCard() {
   const { t } = useTranslation();
   const state = useVideoSourceStore();
 
-  const sources = Array.from(state.catalog.values());
-  const available = Array.from(state.available.values());
+  // ⚠️ 容错读 —— 形状不对（普通对象／缺字段）时读成数组，**不许抛**
+  //   ⇒ ⇒ 这条交互路径（设置页 → 视频）不会再被 TypeError 掀翻。
+  const catalogRead = readMap<VideoSource>(state.catalog);
+  const availableRead = readMap<RawDevice>(state.available);
+  const sources = catalogRead.values;
+  const available = availableRead.values;
   const activeId = state.activeId;
   const activeCount = sources.filter((s) => s.active).length;
+  // ⚠️ 形状不对要说真话 —— 静默显示成「没有设备」＝界面说谎。
+  const shapeWarning =
+    catalogRead.ok && availableRead.ok
+      ? undefined
+      : t('videoSources.shapeAnomaly', {
+          shape: [
+            catalogRead.ok ? null : 'catalog=' + catalogRead.shape,
+            availableRead.ok ? null : 'available=' + availableRead.shape,
+          ]
+            .filter(Boolean)
+            .join('、'),
+        });
 
   return (
     <SettingsCard
@@ -55,6 +75,17 @@ export function VideoSourcesCard() {
           {activeCount} {t('videoSources.activeBadge')}
         </span>
       </div>
+
+      {/* ⚠️ 形状异常要说真话（不许静默显示成「没有设备」）。 */}
+      {shapeWarning && (
+        <div
+          data-testid="video-sources-shape-warning"
+          className="flex items-center gap-2 text-sm text-destructive mb-4"
+        >
+          <AlertCircle className="h-4 w-4" />
+          <span>{shapeWarning}</span>
+        </div>
+      )}
 
       {/* Sources list */}
       {sources.length === 0 ? (
