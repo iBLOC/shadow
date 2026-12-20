@@ -387,6 +387,18 @@ export function derive(unified, runtimeModelsPath, opts = {}) {
     if (winner.accel_effective === false) {
       reasonBits.push('⚠️ 钉的加速档**没生效**（accel_effective=false）');
     }
+    // ⚠️ **争用下的读数要自己说出来** —— 测量期间本机 CPU 接近满载 ⇒ ⇒ 这一格
+    // 不是「空闲机上的产品读数」⇒ ⇒ 理由里必须写明（不写就是拿争用数当干净数说）。
+    const busy = winner.measurement.cpu_busy_percent;
+    if (typeof busy === 'number' && busy >= 95) {
+      const samples = (winner.measurement.tokens_per_s_samples || []).filter((s) => typeof s === 'number' && s > 0);
+      const spread = samples.length > 1 ? Math.max(...samples) / Math.min(...samples) : null;
+      reasonBits.push(
+        '⚠️ 测量期间**本机 CPU 占用 ' + busy.toFixed(1) + '%** ⇒ ⇒ 这一格是**争用下**的读数' +
+        (spread ? '（同格样本最大/最小 ≈ ' + spread.toFixed(1) + '×）' : '') +
+        ' ⇒ ⇒ 要一条**干净**的产品读数，得在空闲机上重测'
+      );
+    }
     const unmeasured = winner.measurement.unmeasured || [];
     if (unmeasured.length > 0) {
       reasonBits.push('未测到：' + unmeasured.slice(0, 2).join('；'));
