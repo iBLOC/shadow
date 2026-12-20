@@ -1,3 +1,28 @@
+**Updated**: 2026-12-20 (㱾 **「桌宠转身动作说不清自己有没有发生」—— 而这一刀真正的收获:**「**『动作播了』不是『动作发生过』—— 而没有账的动作，等于没有发生过**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「转个圈我看看」这条普通聊天消息被回成 face_recognition 内部诊断（2026-12-19 17:57Z 本机已装桌面端现场）＋ 事项「桌面端消息误入视觉链路」 | 改动=**shadow-desktop**〔**新** `src/lib/avatarAction.ts`（一条动作账：`buildAvatarActionRecord`／`recordAvatarAction`／`describeAvatarAction`；`AVATAR_ACTION_LEDGER_LIMIT=100`；**照抄回执**，客户端不造动作表）｜**新** `src/lib/__tests__/avatarAction.test.ts`（8 条）｜改 `src/types/index.ts`（`AvatarActionSource`／`AvatarActionRecord` ＋ `Conversation.avatar_actions?`）｜改 `src/pages/ConversationPage.tsx`（回执不再 `void` 掉 ⇒ 记进会话账）｜改 `src/lib/voiceTranscribe.ts`（speech 路同记）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜未碰脑仓（那一半在脑仓那一把）｜**未碰主检出的在飞面**（**20** 项逐条看过，没有一件属本刀）｜未 stash／未 checkout-index／未 restore｜本条落笔时未合 master、未推远端（**合线与推送读数见 ⑥**） | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面端这一半）** ——
+　❶ **桌宠动作的账（不是给桌宠加提示）** —— 用户发消息 ⇒ ⇒ `ConversationPage.tsx:826` 那条 `notifyAvatarUserEvent('message')` 的回执**以前被 `void` 掉** ⇒ ⇒ 动作播没播、为什么没播，**事后查不到**（桌面 Rust 只有进程内内存态 `switches: VecDeque<AvatarSwitch>`；mirage-core 无 action_log；装机 WebView2 无 `--remote-debugging-port`）⇒ ⇒ 本刀把**回执照抄成一条账**，随会话落进**同一个** `conversation-history.json` ⇒ ⇒ **以后取证一处就够**｜⚠️ **交互本身自然的那一格不加任何可见提示**（用户口径）⇒ ⇒ 只记，不出声。
+　❷ **账的形状（一个字段都不多）** —— `source`（message／speech）／`trigger_message_id`／`triggered`／`reason`（debounce／cooldown／busy／unavailable）／`motion_id`／`at`／`error` ⇒ ⇒ **客户端不造动作表**（动作库归 mirage）⇒ ⇒ 只把回执逐字搬进账里。
+　❸ **顺带把「桌宠转身与本缺陷不同源」钉住** —— 接线全在 mirage 侧（`ConversationPage.tsx:826` → `src-tauri/src/mirage_avatar.rs:194` → `mirage_avatar_core.rs:462 Avatar::user_event` → `crates/mirage-core/src/user_event.rs` 的三道闸：防抖 800 ms → 同动作去重 → 冷却 3000 ms）⇒ ⇒ 与脑面**零关系** ⇒ ⇒ 缺的不是接线，是**可核读性**。
+
+② **⚠ 真撞** ——
+　❶ **「界面在动」不等于「动作发生过」** —— 装机真进程的实读（WebDriver 直执行，2026-12-20T01:03:39.63Z）拿到 `{"triggered":true,"reason":null,"motionId":"turn_around"}`，`switches` **新增**一条 `turn_around`（`durationMs=2100`）⇒ ⇒ 动作**真播了**；但**事发当时那一格永远读不到** ⇒ ⇒ 「可核读性」本身就是缺陷。
+　❷ **⚠️ 将来会撞的一处（合线时人工合，不要默默覆盖）** —— `shadow-desktop/src/pages/ConversationPage.tsx` 与父仓 `AGENTS.md` 在**主检出**都是别的会话的在飞面 ⇒ ⇒ 本刀改动落**隔离工作树**，主检出**一件未碰**⇒ ⇒ 那两个会话提交时**必须人工合**本刀这几处（否则会把本刀反向覆盖掉）。
+　❸ **判据边界** —— 闸 `check-mirage-desktop.mjs` 钉的是 `notifyAvatarUserEvent('message'/'speech')` 的**调用点字面量** ⇒ ⇒ 本刀**保留原调用形态**（只是不 `void` 回执）⇒ ⇒ 闸 **154 条 0 条不成立 / EXIT=0** ⇒ ⇒ **零新增红**。
+
+③ **⚠ 取号纪律** —— 本条占 **U+3C7E（㱾）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数）⇒ ⇒ 桌面端候选窗 U+3C66…U+3C6E **逐枚双查全被占** ⇒ ⇒ 按纪律**往上再取一窗**（U+3C6F…U+3C76 仍全被占）⇒ ⇒ 取 **U+3C7E**（字形命中 **0** ／ 码位串命中 **0** ＝ **双零**）｜负控 U+3CD0 ⇒ 字形 **89** ／ 串 **121** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 父仓那一条另占 **U+3CD5（㳕）**（两个空间各占各的）｜⚠️ 本条不写别的裸号当候选（写出来＝占号）
+
+④ **读数（分档，不许用低档冒充高档）** ——
+　❶ **真机级 · turn_around 实读** —— 回执 `{"triggered":true,"reason":null,"motionId":"turn_around"}`｜after 态 `currentId=turn_around`／`currentNameZh=原地转身`／`playing=true`／`positionMs=0`／`durationMs=2100`／`libraryLen=7`｜`switches` 新增 `{"atMs":77644,"id":"turn_around","nameZh":"原地转身"}`｜另 `rejectedGap=12`（消息类事件来了不少次，其中 12 次被「间隔不够」那一闸挡下 ⇒ ⇒ 桌宠不是每条消息都转，这是 mirage 三道闸在管）｜时间 **2026-12-20T01:03:39.63Z**（＝ 09:03:39 CST）｜⚠️ 这是**现在**的可核读；**事发当时（2026-12-19 17:57Z）那格永久不可核读**。
+　❷ **承载级 · mirage-core 真跑**（零依赖 crate，真编真跑）—— **7 passed / 0 failed**（14.83 s）：发消息触发转身、防抖 7 连发全拒、冷却 3000 ms、同动作去重、计数 `received:2, triggered:1, rejected_debounce:1`。
+　❸ **判据级** —— `avatarAction` 新判据 **8 条全过**；相关回归 **7 文件 64 passed / EXIT=0**（首次跑 `VoiceDeepLink` 红、单跑 6/6 过 ⇒ ⇒ 负载 flake）；`pnpm exec tsc --noEmit` **EXIT=0**；闸 `check-mirage-desktop.mjs` **154 条 0 条不成立 / EXIT=0**。
+　❹ **真机级 · 改前／改后同条件端到端对照**（那一半的改动在脑仓，本刀共享同一读数）—— 同一句「转个圈我看看」、同一云模型 `mimo-v2.6-flash` ⇒ ⇒ **改前 8/12 次回成 face_recognition 诊断** ⇒ ⇒ **改后 0/12 次、12/12 次人话回复**。
+
+⑤ **仍然欠着的（如实记）** —— ❶ **装机级（第二个整包）未验**（本刀改动在隔离工作树，未出包）⇒ ⇒ 桌宠窗里「真转了没」「回不回人话」在装机包里**未验**。❷ **事发当时的动作真值永久不可核读**。❸ **真 CI 未跑**（未推远端）。❹ 「默认模型选成目录 id ⇒ 装机桌面端此刻聊天全坏」**不属本刀**（归桌面端大脑面启动诊断那把）⇒ ⇒ 本条只记读数，**不顺手改**。
+
+⑥ **改动落点 ＋ 合线读回** —— 工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-chat-routing-20261220`（分支 `feat/desktop-chat-routing-20261220`，基点 `3786f536`）｜**主检出与远端均未被本刀改动**｜⚠️ 合线基点以**远端 master `82598452`** 为准（本地 `origin/master` 已是它）⇒ ⇒ 合线读数与三处 sha 读回**待补**（本条落笔时未合、未推）
 
 **Updated**: 2026-12-20 (㱺 **「桌面端启动时弹出四五次命令窗口」—— 而这一刀真正的收获:**「**『弹窗』只是病的一张脸 —— 同一根因还让每条外部命令多等十几秒；真正的病根是『起了一个会分配控制台的子进程』，不是『窗口画在哪』**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
