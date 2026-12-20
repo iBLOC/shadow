@@ -1,4 +1,15 @@
 
+**Updated**: 2026-12-20 (㳧 **补节四 —— Rust 侧编译绿读数取回（补齐 resources/ 之后）** —— 本节**只追加**，不改写上面任何一字。)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CE7 的落笔后自检（续） | 读数=见下 | status=active | supersedes=none
+
+❶ **Rust 侧编译绿读数 —— 取到了 ✔** —— `cargo check --release --lib`（工作树 ＋ 复用主检出 target 目录 ＋ **补齐 `resources/`**）⇒ ⇒ **EXIT=0** ｜落盘输出末行原文＝**`Finished `release` profile [optimized] target(s) in 31m 29s`** ｜**error 行数 ＝ 0**（全文检索 `^error|error[`）｜`shadow-desktop (lib) generated 6 warnings` ⇒ ⇒ 那 6 条**全是存量**（`mirage_avatar.rs:26` 未用 import／`ws_client.rs:75` 多余 mut／`lan_shared/identity.rs:27` 未用常量／`mdns.rs:167` 未用函数／`result_manager.rs:227` 未用函数／`lan_shared/face.rs:132` 未用 implementer）⇒ ⇒ **我改的那两个文件（`brain_face.rs` / `encephalon_http.rs`）在告警里一条都没有**。
+❷ **这一格为什么先前取不到（两段，各有各的门）** ——
+　　❶ **构建输入缺件**（第一次真跑起来时）：tauri 的 build script 先炸 ⇒ `resource path \`resources\bin\onnxruntime_providers_shared.dll\` doesn't exist` ⇒ ⇒ 桌面端 crate **连类型检查都进不去** ⇒ ⇒ 根因＝`src-tauri/resources/` **被 gitignore 掉**（`.gitignore:135`）⇒ ⇒ **新工作树天生缺它** ⇒ ⇒ 修法＝从主检出整目录拷过去（12 件／212,818,269 B，未跟踪、不脏分支）—— **已补齐**。
+　　❷ **共享 target 目录的文件锁**：第一遍 `cargo check` 落盘输出原文＝「**Blocking waiting for file lock on build directory**」⇒ ⇒ 被**另一会话**的 cargo 构建占着（同期实测 11~27 个 `rustc` 在编、可用物理内存低至 **297 MB**）⇒ ⇒ 属**排队**不是失败 ⇒ ⇒ 等锁放出来就跑完了（31m29s）。
+❸ **单元判据（`brain_face` 模块自带的那几条）** ⇒ ⇒ `cargo test --release --lib brain_face` **已入队**，落盘输出当前仍是「Blocking waiting for file lock on build directory」⇒ ⇒ **本节落笔时未取到读数** ⇒ ⇒ 补节五取回时补记；⚠️ 本条的**编译级**读数**已经绿**（见 ❶）⇒ ⇒ 「Rust 侧已改未验」这一格**已销**。
+❹ **本节落笔时的仓面状态** —— 主检出 master ＝ **`3786f536`**、`origin/master` ＝ **`a398068a`**（并发会话又推了一笔；**本条未推任何东西**）｜主检出在飞面 ＝ **原 19 项一件未动** ＋ 台账要求的 `M AGENTS.md`（本节仍是**纯追加**）｜工作树分支 `fix/brain-face-boot-20261220` ＝ 本节落笔前为 **4 笔**｜**未合 master、未推远端、未删任何分支、未做恢复类动作**
+
 **Updated**: 2026-12-20 (㳧 **补节三 —— 「工作树编译桌面端」那一条要命的门（给后来者的材料）** —— 本节**只追加**，不改写上面任何一字。)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CE7 的落笔后自检（续） | 读数=见下 | status=active | supersedes=none
