@@ -1661,6 +1661,33 @@ Map<String, String> mergeCapabilityDefaultsForPush({
   return next;
 }
 
+/// **一键修复**：把「此刻用不了」的那几档**重置成「不指定」**。
+///
+/// ⚠️ **为什么要有这一格**（2026-12-20 真机读数驱动）：判据说真话之后，
+/// 剩下的那一批是**真的用不了**（权重没下载 / 模型被删了）⇒ ⇒ 只报一条红字
+/// ＝ 把活留给用户 ⇒ ⇒ 这一格给一个**一键出口**。
+///
+/// ⚠️ **删掉那一档**（不是「配成空串」—— 空串在大脑那边会被 400 拒掉）
+/// ⇒ ⇒ 与 [mergeCapabilityDefaultsForPush] 同一语义。
+///
+/// ⚠️ **基线仍是「本地副本 ∪ 大脑当前值」** —— 大脑那一面是**整份替换**
+/// ⇒ ⇒ 只发「要清的那几档」⇒ ⇒ 会把别的档位抹掉。
+///
+/// ⚠️ 与桌面端 `clearedCapabilityDefaults` **逐字同源**。
+Map<String, String> clearedCapabilityDefaults({
+  required Map<String, String> local,
+  required Map<String, String> remote,
+  required List<String> capabilities,
+}) {
+  final next = <String, String>{...local, ...remote};
+  for (final cap in capabilities) {
+    final key = cap.trim();
+    if (key.isEmpty) continue;
+    next.remove(key);
+  }
+  return next;
+}
+
 /// 两份逐叶区分档覆盖的**并集**（同一格以 [remote] 为准）。
 ///
 /// ⚠️ **这条规则只许有一处实现** —— 分档默认面的两个写者（本机的用户改动
@@ -2029,6 +2056,22 @@ List<({String capability, String modelId})> unusableCapabilityDefaults(
   /// ⚠️ **空/缺失 ＝ 旧版大脑没这个字段** ⇒ ⇒ 退回产品事实
   /// （[encephalonUnservedTiers]）。
   List<String>? served,
+  /// **盘上有的本地模型**（按能力档分组，裸名 id）—— 与桌面端
+  /// `localOnDiskIdsByCapability` **逐字同源**。
+  ///
+  /// ⚠️ **为什么这一格必须有**（2026-12-20 真机读数驱动）：「已注册面」是
+  /// **消费时**才填的（neuron 的懒注册：`try_register_downloaded` ⇒ 盘上有
+  /// 就地注册）⇒ ⇒ 页面加载那一刻注册表里往往还没有这枚 ⇒ ⇒ 拿它当「能不能
+  /// 跑」的判据 ⇒ ⇒ **报假红条**。
+  ///
+  /// ⚠️ **真机逐字**：「向量模型 · wemm-embedding-2b」被报成「这台大脑还
+  /// 没注册 —— 设置存住了，但引擎注册前跑不起来」⇒ ⇒ 而**盘上真的有**那份
+  /// 权重（2,227,999,488 B，两件并排）⇒ ⇒ 真机 POST `/v1/embeddings` ⇒ ⇒
+  /// **2048 维、26 s 出结果** ⇒ ⇒ **那条路本来就能跑** ⇒ ⇒ 红条是**假话**。
+  ///
+  /// ⚠️ **判据与下拉候选同源** —— 下拉里给的就是「已注册面 ∪ 盘上那批」
+  /// ⇒ ⇒ 红条必须用同一把尺 ⇒ ⇒ 否则「下拉里有、下面却说它用不了」。
+  Map<String, List<String>> localOnDisk = const {},
 }) {
   final resolved = engineResolved.toSet();
   final out = <({String capability, String modelId})>[];
@@ -2049,6 +2092,14 @@ List<({String capability, String modelId})> unusableCapabilityDefaults(
     if (!resolved.contains(cap) && !registered.containsKey(cap)) return;
     final ids = registered[cap] ?? const <String>[];
     if (ids.contains(id)) return;
+    // ⚠️⚠️ **「盘上有」⇒ 放行**（2026-12-20 真机读数驱动）—— neuron's 懒
+    // 注册让「盘上有」⇒「消费时解析得到」成立 ⇒ ⇒ **注册表此刻没有它** ≠
+    // 「跑不起来」⇒ ⇒ 真机实测：注册表为空时 POST `/v1/embeddings` 照样回
+    // 2048 维向量。
+    //
+    // ⚠️ **判据与下拉候选同源** —— 下拉里给的就是「已注册面 ∪ 盘上那批」
+    // ⇒ ⇒ 红条必须用同一把尺 ⇒ ⇒ 否则「下拉里有、下面却说它用不了」。
+    if ((localOnDisk[cap] ?? const <String>[]).contains(id)) return;
     // ⚠️ **别把「能用」报成「用不了」**：image_gen 那一档的云模型 id
     // 走的是 images 门面的云端代理，不在本地注册表里但真的能用。
     if (catalogResolvedTiers.contains(cap) &&

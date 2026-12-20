@@ -1,3 +1,70 @@
+**Updated**: 2026-12-20 (㲊 **「那 6 档从哪来 ＋ 记忆检索那条路到底跑没跑」—— 而这一刀真正的收获:**「**『红条是假话』是第一层；**『能跑』与『真跑起来』是两件事** —— 向量模型在、注册表在、向量也出得来，**可记忆库的向量列是建库时定死的 384 维，这一枚是 2048 维 ⇒ ⇒ 每一行真向量都写不进去**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「活大脑的 registered.embedding 与 /model/defaults 两处都是空，桌面端落盘里却有 6 档 ⇒ ⇒ 分辨是客户端残留默认还是 neuron 支持面缺口，并修好检索路径」｜改动=**本条只落台账**（产品代码的判据修复已落在上一条：`src/lib/capabilityDefaults.ts` ＋ `src/components/business/CapabilityDefaultsCard.tsx`）—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **那 6 档从哪来（查死）** —— 桌面端 durable 副本（WebView2 localStorage `brain_capability_defaults`）**三条历史逐次加档**：`{"llm":"mimo-v2.6-flash"}` → `+asr/tts/video_gen` → **01:38:47** `+image_gen/embedding` ⇒ ⇒ **六档＝用户逐次选择累积出来的残留默认**（写路径「先大脑、后本地」：大脑落盘 01:38:42 → 本地副本 01:38:47）⇒ ⇒ 与 `%APPDATA%\shadow\model-defaults.json` **逐字一致**｜⚠️ **桌面端产品源码里那六个 id 零命中**（只有注释与测试）⇒ ⇒ **不是「本地静态表还留着旧的六档」**｜⚠️ **neuron 侧认**（目录面 `embedding/wemm-embedding-2b`：`supported=true`／`available=true`／`unsupported_reason=null`／`dimensions=2048`／`architecture=qwen35`）⇒ ⇒ **不是 neuron 支持面缺口** ⇒ ⇒ 剩下的是**客户端判据**（上一条已修：判据必须「注册面 ∪ 目录面盘上那层」同源）。
+　❷ **冷启动那一刻（红条原样）** —— 桌面端重启（03:53:53）⇒ ⇒ 脑面换端口（55789 → **52578**）⇒ ⇒ `/model/defaults` ＝ **六档**，**同时** `registered.embedding` ＝ **[]** ⇒ ⇒ 红条那一刻的状态（**注册表是消费时才填的**）｜`served` 与 `global_default_consumed` **都含 embedding** ⇒ ⇒ 那一档有人读、**有下拉** ⇒ ⇒ 「下拉里有、下面却标它用不了」＝自相矛盾（上一条已修）。
+　❸ **检索路径的真因查死了** —— 真机：写记忆 **200 / 0.304 s / `embedding:null`**｜语义检索 **200 / 2.86 s / `source:"Keyword"` / `score:0.3137989`**（命中但**不是**向量命中）｜应用日志逐字：**`hot layer promotion failed: … embedding dim must be 384, got …`** ＋ `embedding configuration changed: store was written with model="" dim=1536` ＋ `dropped stale vector index 'embedding_idx'` ⇒ ⇒ **记忆库的向量列是建库时定死的**（海马体侧 `dataset.rs:20` 默认 1536；`hippocampus-server/src/lib.rs:266`「有大脑 ⇒ 384」），**而这一枚是 2048 维** ⇒ ⇒ **每一行真向量都写不进去** ⇒ ⇒ 写成功、检索退化成关键词 ⇒ ⇒ **失败长得像成功**。
+　❹ **桌面端自己托管的那只海马体，没人告诉它用哪枚模型** —— 桌面端把 `/hippocampus` 挂在自己身上（`src-tauri/src/encephalon_http.rs:691`）⇒ ⇒ 而「把全局向量模型递进海马体」在**脑**那边（`encephalon/src/surface.rs:232` → `src/state.rs:97`）⇒ ⇒ 脑进程里那份 `hippocampus_state` 在桌面拓扑下**没有收件人** ⇒ ⇒ 桌面端 Rust 里**零处**推这一格（`src-tauri/src` 搜 `set_embedding_model` **零命中**）⇒ ⇒ 海马体的 model slot 一直是 **None** ⇒ ⇒ 日志另一条：`embedding provider failed (Embedding error: API error: error sending request …)`。
+　❺ **这一刀修的是哪一段（归属）** —— **neuron** 提供模型目录面与维度（已提供，**零改动**）｜**海马体**那一格按**模型实际维度**建向量列（不许硬编码 384）｜**脑／桌面端**把「用哪枚模型」递进**真正服务那一份**海马体｜**客户端**不许自己派生命令名与维度 ⇒ ⇒ 客户端侧仍只做**判据同源 ＋ 一键修复**，架构搬移不在本工作树内。
+
+② **⚠ 真撞** ——
+　❶ **「注册表是空的」很容易被读成「neuron 不认」** ⇒ ⇒ 目录面逐字 `supported=true` ⇒ ⇒ **注册表是运行态快照，不是支持面**。
+　❷ **探针会改被测系统** —— 我那次 `/v1/embeddings` 探针**顺手把 embedding 注册表填上了** ⇒ ⇒ 「此刻红条不出现」不代表问题不存在 ⇒ ⇒ 复现要**冷启动**。
+　❸ **桌面端在跑的时候脑端口会变**（随机口）⇒ ⇒ 读数必须**当次记下端口**｜桌面端脑面在那几分钟反复重启 ⇒ ⇒ 装机级复测没等到稳定窗口。
+　❹ **取号那一遍不是一次性的** —— 第一阶段那三枚在写第二阶段时被别的会话占掉 ⇒ ⇒ 逐枚双查后**向上取** U+3C8A。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **真机级（冷启动 · 脑面 52578）✔** ⇒ ⇒ `/model/defaults` 六档｜`registered.embedding=[]`｜`served`／`global_default_consumed` 含 embedding｜`/models/providers` 三家、**六条默认 id 逐条在目录面里**。
+　❷ **真机级（durable 副本）✔** ⇒ ⇒ 三条历史逐次加档 ⇒ ⇒ 与大脑落盘文件**逐字一致**（mtime 01:38:42／本地 01:38:47）⇒ ⇒ **六档是累积出来的**。
+　❸ **真机级（检索路径）✔** ⇒ ⇒ 写记忆 **200 / 0.304 s / `embedding:null`**｜语义检索 **200 / 2.86 s / `source:"Keyword"` / `score:0.3137989`**｜日志逐字三条（维度不配 384／identity 1536／索引被丢）⇒ ⇒ **向量检索此刻没有真跑**。
+　❹ **真机级（neuron 目录面 ＋ 向量接口）✔** ⇒ ⇒ wemm：`dimensions=2048`／`size_bytes=2227999488`／`file_count=2`／盘上两件并排 **2,227,999,488 B**｜POST `/v1/embeddings` ⇒ **dim=2048**｜`all-minilm-l6-v2` **dim=384／3.0 s**（**与记忆库那 384 对得上**）。
+　❺ **判据级 ✔**（承上一条）⇒ ⇒ `vitest` **33/33** ＋ **16/16**｜`tsc --noEmit` **EXIT=0**。
+　❻ **⛔ 装机级（真机页面复测）未取**；**⛔ 「检索真跑起来」未取**。
+
+④ **⚠️ 仍然欠着的** ——
+　❶ **装机级页面复测未取**（需冷启动 ＋ 新包）。
+　❷ **「记忆／向量检索真跑起来」这一格未取** —— 机制已查死（维度不配）⇒ ⇒ **待验**：换一枚与记忆库同维的模型（`all-minilm-l6-v2`，盘上、dim=384）写记忆 → 语义检索 ⇒ ⇒ 预期 `source:"Vector"`；本刀没等到脑面稳定 ⇒ ⇒ **不许提前说「能跑」**。
+　❸ **脑面没把记忆库向量维度说出来** ⇒ ⇒ 客户端判不了「维度配不配」⇒ ⇒ 如实留白（客户端**不许**自己猜 384）。
+　❹ **桌面端没把「用哪枚向量模型」递进它自己托管的那只海马体** ⇒ ⇒ 要改 `src-tauri`；海马体那一格要按模型实际维度建向量列 —— **跨仓，本刀未改**。
+　❺ **移动端真机副本未取到**（run-as 被拒）｜**真 CI 未跑**｜本刀**未合 master、未推远端**。
+
+⑤ **⚠️ 圈码：本条占 U+3C8A（㲊）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`）⇒ ⇒ **落笔前**那一遍：桌面端 8 枚窗口**全被占** ⇒ ⇒ 逐枚双查（字形 ＋ 码位串）后**向上取** U+3C8A（双零）｜⚠️ 取号纪律：候选窗口内逐枚双查、取最高的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出，不凭手打｜⚠️ 父仓同刀落条（U+3CE0／㳠）｜⚠️ 三面各算各的 ⇒ ⇒ 跨 space 仍可能撞号（由 R1 兜底 ⇒ ⇒ 撞了会红，不是静默）。
+
+**Updated**: 2026-12-20 (㱱 **「默认模型页那条红条是假话」—— 而这一刀真正的收获:**「**『能跑却报跑不起来』是**判据与下拉不同源**造成的 —— 下拉给的是『已注册面 ∪ 盘上那批』，红条只查『已注册面』**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「默认模型页顶部红条：下面这几档指向的模型这台大脑还没注册 —— 设置存住了，但引擎注册前跑不起来」＋点名「向量模型 · wemm-embedding-2b」| 改动=**shadow-desktop**〔改 `src/lib/capabilityDefaults.ts`（`unusableCapabilityDefaults` 加第四参 `opts.localOnDisk` ＋「盘上有」放行 `:812`；**新** `clearedCapabilityDefaults` `:224`）｜改 `src/components/business/CapabilityDefaultsCard.tsx`（`localOnDisk` 提升为 state `:72`／`:139` ＋ 喂进判据 `:179` ＋ **新**「一键修复」`:221`／`:411`）｜改 `src/i18n/zh-CN.json` ＋ `en-US.json`（＋2 键 `:1967`／`:1968`）｜改 `src/lib/__tests__/capabilityDefaults.test.ts`（＋5 条）｜改 `src/components/business/__tests__/CapabilityDefaultsCard.test.tsx`（＋2 条）〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰 Rust 侧｜未碰主检出的在飞面｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **红条判据来源查清**：客户端拿大脑下发的**「已注册面」**做差集（`src/lib/capabilityDefaults.ts:756` `unusableCapabilityDefaults` ⇒ `:790` 注册面合成 ⇒ `:803` 查表）⇒ ⇒ **不是**大脑直接回的标志位；注册面来自 `GET /api/encephalon/lobes/capability-catalog`（`src/lib/encephalonClient.ts:2779`）⇒ ⇒ 服务端 `encephalon/src/api/lobe_manifest.rs:306`／`:336`。
+　❷ **`wemm-embedding-2b` 的来源查清**：**不是出厂默认、不是迁移残留、不是源码硬编码**（`shadow-desktop/src` 零命中）⇒ ⇒ 是**用户选中后留下的残留默认**（durable 副本 `brain_capability_defaults` 三条历史逐次累积 ⇒ 最后一条 01:38:47 加的 embedding）⇒ ⇒ 值来自 neuron 目录面 `embedding/wemm-embedding-2b`（`available=true`／`size_bytes=2227999488`／`file_count=2`）⇒ ⇒ **它是对的**（向量链靠它）⇒ ⇒ 本刀**不清这个值**，只修判据。
+　❸ **真因：判据与下拉候选不同源** —— 下拉给的是「已注册面 ∪ 盘上那批」（`capabilityDefaults.ts:656` 的 `localOnDisk` 并入，注释逐字写着「neuron 的懒注册让『盘上有 ⇒ 消费时解析得到』成立」）⇒ ⇒ 红条判据**只查「已注册面」** ⇒ ⇒ 同一枚 id 在下拉里可选、在下面却被标「跑不起来」⇒ ⇒ **红条是假话**。
+　❹ **修法（按真因，不改文案糊过去）**：判据补「盘上有」放行（`:812`，位置＝「已注册面」查表之后、`CATALOG_RESOLVED_TIERS` 放行之前）｜与移动端 `brain_model_source_provider.dart` **逐字同形**。
+　❺ **给已存下来的残留默认一个一键出口**：`CapabilityDefaultsCard.tsx:221` `repairUnusable` ＋ `:411` 按钮「一键重置这些档（改成「不指定」）」⇒ ⇒ 点击那一刻**重新问一遍**判据 ⇒ ⇒ 清掉的就是此刻真用不了那几档 ⇒ ⇒ 写路径「先大脑、后本地」⇒ ⇒ **删掉那一档**（不是配空串）⇒ ⇒ 基线＝「本地副本 ∪ 大脑当前值」。
+
+② **⚠ 真撞** ——
+　❶ **「用户说看见红条」与「系统算错了」是两件事** ⇒ ⇒ 真机 03:1x 读数里红条**此刻已不出现**（`registered.embedding` 已被懒注册填成三枚）⇒ ⇒ 差点记成「已自愈」⇒ ⇒ 真相是那条红条出现在**冷启动那一瞬**。
+　❷ **「探针改变了被测系统」** —— 我那次 `/v1/embeddings` 探针**顺手填上了** embedding 注册表 ⇒ ⇒ 前后两遍读数不是同一个系统状态 ⇒ ⇒ 改前读数只能取**真机输入 ＋ 真机代码**（HEAD 那版判据原样抽出）⇒ ⇒ 级别必须写清是判据级。
+　❸ **「盘上那批」的接线在桌面端是个局部变量** —— `load()` 里的 `localOnDisk` 只喂候选合成 ⇒ ⇒ 判据拿不到它 ⇒ ⇒ 本刀提升为 state（`:72`／`:139`）。
+　❹ **取号那一遍不是一次性的** —— `--next` 给的桌面端 8 枚窗口**全被别的工作树占掉** ⇒ ⇒ 逐枚双查后**向上取** U+3C71。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **真机级（改前 · 内嵌脑 `127.0.0.1:55789`）✔** ⇒ ⇒ 默认表含 `embedding:wemm-embedding-2b`｜`served` 含 embedding｜`global_default_consumed` 含 embedding（**有人读 ⇒ 有下拉**）｜`registered` 键含 embedding｜六条默认 id 逐条在 `/models/providers` 里（wemm 在**内置 neuron** 那家、available=true）｜neuron 目录面 `embedding/wemm-embedding-2b`：`size_bytes=2227999488`／`file_count=2`／`dimensions=2048`。
+　❷ **真机级（权重与向量链）✔** ⇒ ⇒ 盘上两件并排 1,559,772,096 B ＋ 668,227,392 B（合计 **2,227,999,488 B** ＝ 目录面逐字一致）｜真机 POST `/v1/embeddings`（model=wemm-embedding-2b）⇒ ⇒ **成功、dim=2048、26,013 ms** ⇒ ⇒ **记忆／向量检索这条路现在就能跑**。
+　❸ **判据级（改前／改后 · 真机输入 ＋ 真机代码两版并喂）✔** ⇒ ⇒ 改前报 `[{embedding, wemm-embedding-2b}]`（＝那条红条）｜改后**报 0 条**｜而**两版的下拉候选逐字相同**（embedding 档五枚）⇒ ⇒ 改前＝「下拉里有、下面却标它用不了」。
+　❹ **组件级 ✔** ⇒ ⇒ `CapabilityDefaultsCard.test.tsx` **16 条全过**（既有 14 ＋ 新 2：红条不许出现且下拉有这一枚／盘上没有时红条照旧报且一键修复点下去那一档从表里删掉）。
+　❺ **判据级 ✔** ⇒ ⇒ `vitest run src/lib/__tests__/capabilityDefaults.test.ts` ⇒ **33 条全过**｜`tsc --noEmit` ⇒ **EXIT=0**。
+　❻ **⛔ 装机级（真机页面复测）未取** —— 装好的整包是**改前**那一版，且复现要**冷启动** ⇒ ⇒ 页面读数止于组件级（见 ④❶）。
+
+④ **⚠️ 仍然欠着的** ——
+　❶ **装机级页面复测未取** —— 出新包后按「关掉桌面端 → 起新包 → 冷启动后立刻看『默认模型』页」复测。
+　❷ **移动端真机副本未取到**（run-as 被拒）⇒ ⇒ 移动端那一格＝**代码面已查清**（源码零命中 `wemm`）**＋真机面未取**（详见父仓同条）。
+　❸ **「一键修复」的真机点击读数未取**（组件级已钉住请求载荷）。
+　❹ **真 CI 未跑**（未推远端）｜本刀**未合 master、未推远端**。
+
+⑤ **⚠️ 圈码：本条占 U+3C71（㱱）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`）⇒ ⇒ **落笔前**那一遍：桌面端 8 枚窗口**全被占** ⇒ ⇒ 逐枚双查（字形 ＋ 码位串）后**向上取** U+3C71（双零）｜⚠️ 取号纪律：候选窗口内逐枚双查、取最高的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出，不凭手打｜⚠️ 父仓同刀落条（U+3CD7／㳗）｜⚠️ 三面各算各的 ⇒ ⇒ 跨 space 仍可能撞号（由 R1 兜底 ⇒ ⇒ 撞了会红，不是静默）。
+
 **Updated**: 2026-12-19 (㱤 **「动作库管理页（桌面端）—— 而这一刀真正的收获:**「**『客户端只调接口』不是一句承诺，是十枚判据 —— 真实形状、库根不许客户端挑、三族不许揉成一句、预览之前要重开一次库**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=desktop | source=用户逐字「mirage 提供动作库管理接口 shadow 提供动作库管理页面对接」＋事项「Mirage 实时数字人」＋用户逐字「实际 API 形状与先前给的契约有出入，按真实形状实现」 | 改动=**shadow-desktop**〔**新** `src-tauri/src/mirage_motion_library_core.rs`（**核心那一层，零 Tauri 依赖**：错误四族 ＋ DTO ＋ mirage 实例宿主 ＋ 六个 mirage 调用 ＋ 暂存 ＋ 4 条单测）｜**新** `src-tauri/src/mirage_motion_library.rs`（Tauri 薄壳：**五条**命令）｜改 `src-tauri/src/mirage_avatar_core.rs`（`Avatar::play_motion_id`：**播之前 `motion_library_open(None)` 重开一次库**；两个用不到的 `use` 撤回）｜改 `src-tauri/src/mirage_avatar.rs`（薄壳命令 `mirage_avatar_play_motion_id`）｜改 `src-tauri/src/lib.rs`（`mod mirage_motion_library_core;` ＋ 注册**五条**）｜**新** `src/lib/motionLibrary.ts`（前端接缝 ＋ 失败分型 ＋ 读文件字节 ＋ 内置七条常量）｜改 `src/lib/mirageAvatar.ts`（`playAvatarMotionById`）｜**新** `src/pages/MotionLibraryPage.tsx`（独立页：列出／导入／删除确认／改名／预览 ＋ 空态／加载／错误／文件不在位标记）｜改 `src/App.tsx`（路由 `/motion-library`）｜改 `src/pages/SettingsPage.tsx`（设置页「数字人」分区 ＋ 入口）｜改 `src/i18n/zh-CN.json` ＋ `en-US.json`（motionLibrary **37 键** ＋ surface.motionLibrary ＋ settings.digitalHuman）｜**新** `src/pages/__tests__/MotionLibraryPage.test.tsx`（10 条）｜**新** `src/lib/__tests__/motionLibrary.test.ts`（9 条）｜改 `src/navigation/nav.g.ts`（生成物）〕｜**父仓**〔改 `agent-surface.json`（登记 motion-library 能力 ＋ 侧栏一格）｜改 `shadow-mobile/lib/l10n/app_zh.arb` ＋ `app_en.arb`（surfaceMotionLibrary）｜生成物 `shadow-mobile/lib/navigation/nav.g.dart` ＋ 移动端 l10n 三份｜改 `scripts/check-mirage-desktop.mjs`（❿ 族**改钉真实契约**：141 → **154** 条；自检 61 → **67** 条；6 枚新变异演练；FILES 加 `motionRustCore`）｜**新** `docs/superpowers/architecture/2026-12-19-motion-library-page-delivery.md`（交付文档） —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（❿ 族**只加**判据）｜未碰 neuron｜未碰脑仓｜未碰移动端**代码**（只补两条 ARB 文案 ＋ 生成物）｜未碰主检出的在飞面｜**未合 master、未推远端** | 读数=见 ③ | status=active | supersedes=none

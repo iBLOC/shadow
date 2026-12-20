@@ -24,6 +24,7 @@ import {
   TELEENCEPHALON_UNSERVED_TIERS,
   capabilityCandidatesByCapability,
   capabilityOptionsByCapability,
+  clearedCapabilityDefaults,
   isServedCapability,
   isVisionCapableOption,
   unusableCapabilityDefaults,
@@ -184,6 +185,39 @@ describe('capabilityOptionsByCapability —— 已注册面 ∪ 目录面（三�
   });
 });
 
+/**
+ * **一键修复**（2026-12-20）—— 判据说真话之后，红条里剩下那一批是**真的**
+ * 用不了 ⇒ ⇒ 只报一条红字 ＝ 把活留给用户 ⇒ ⇒ 给一个「重置成不指定」的
+ * 一键出口。
+ */
+describe('clearedCapabilityDefaults —— 一键修复（重置成「不指定」）', () => {
+  it('只清掉点名的那几档；别的档位一个字不许动', () => {
+    const next = clearedCapabilityDefaults(
+      { llm: 'mimo-v2.6-flash', embedding: 'wemm-embedding-2b' },
+      { llm: 'mimo-v2.6-flash', asr: 'mimo-v2.5-asr', embedding: 'wemm-embedding-2b' },
+      ['embedding'],
+    );
+    expect(next.embedding).toBeUndefined();
+    expect(next.asr).toBe('mimo-v2.5-asr');
+    expect(next.llm).toBe('mimo-v2.6-flash');
+  });
+
+  it('⚠️ 基线是「本地副本 ∪ 大脑当前值」（大脑那一面是整份替换）', () => {
+    // 只拿本地那份去发 ⇒ ⇒ 大脑那边设过的档位会被抹掉。
+    const next = clearedCapabilityDefaults(
+      { llm: 'mimo-v2.6-flash' },
+      { asr: 'mimo-v2.5-asr' },
+      ['embedding'],
+    );
+    expect(next).toEqual({ llm: 'mimo-v2.6-flash', asr: 'mimo-v2.5-asr' });
+  });
+
+  it('空名单 ⇒ 原样返回（不许顺手抹别的档）', () => {
+    expect(
+      clearedCapabilityDefaults({ llm: 'mimo-v2.6-flash' }, { asr: 'x' }, []),
+    ).toEqual({ llm: 'mimo-v2.6-flash', asr: 'x' });
+  });
+});
 describe('unusableCapabilityDefaults —— 别把「能用」报成「用不了」', () => {
   const info: EngineResolvedInfo = {
     engineResolved: ['asr', 'tts', 'image_gen'],
@@ -225,6 +259,48 @@ describe('unusableCapabilityDefaults —— 别把「能用」报成「用不了
     expect(
       unusableCapabilityDefaults({ tts: 'mimo-v2.5-tts' }, info),
     ).toHaveLength(1);
+  });
+
+  it('⚠️ 「盘上有」⇒ 放行（2026-12-20 真机读数驱动 —— 报假红条就是这一格）', () => {
+    // ⚠️ 真机逐字：桌面端「默认模型」页顶部那条红条点名「向量模型 ·
+    // wemm-embedding-2b」⇒ ⇒ 而**盘上真的有**那份权重（2,227,999,488 B，
+    // 两件并排）⇒ ⇒ 真机 POST `/v1/embeddings`（model=wemm-embedding-2b）
+    // ⇒ ⇒ **2048 维、26 s 出结果** ⇒ ⇒ 那条路本来就能跑 ⇒ ⇒
+    // 「已注册面此刻为空」≠「跑不起来」（neuron 的懒注册是**消费时**才填）。
+    const embedInfo: EngineResolvedInfo = {
+      engineResolved: [],
+      registered: { embedding: [] },
+    };
+    expect(
+      unusableCapabilityDefaults(
+        { embedding: 'wemm-embedding-2b' },
+        embedInfo,
+        catalog,
+        { localOnDisk: { embedding: ['wemm-embedding-2b'] } },
+      ),
+    ).toEqual([]);
+  });
+
+  it('⚠️ 负控：盘上没有 ⇒ 照旧要报（放行不是「一律不报」）', () => {
+    const embedInfo: EngineResolvedInfo = {
+      engineResolved: [],
+      registered: { embedding: [] },
+    };
+    // 盘上是**别的**那一枚 ⇒ ⇒ 这一枚不在盘上 ⇒ ⇒ 照旧报。
+    expect(
+      unusableCapabilityDefaults(
+        { embedding: 'wemm-embedding-2b' },
+        embedInfo,
+        catalog,
+        { localOnDisk: { embedding: ['all-minilm-l6-v2'] } },
+      ).map((f) => f.modelId),
+    ).toEqual(['wemm-embedding-2b']);
+    // 这一档压根不在「盘上」那张表里 ⇒ ⇒ 照旧报。
+    expect(
+      unusableCapabilityDefaults({ embedding: 'wemm-embedding-2b' }, embedInfo, catalog).map(
+        (f) => f.modelId,
+      ),
+    ).toEqual(['wemm-embedding-2b']);
   });
 });
 

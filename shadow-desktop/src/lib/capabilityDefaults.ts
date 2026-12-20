@@ -205,6 +205,35 @@ export function mergeCapabilityDefaultsForPush(
   }
   return next;
 }
+/**
+ * **一键修复**：把「此刻用不了」的那几档**重置成「不指定」**。
+ *
+ * ⚠️ **为什么要有这一格**（2026-12-20 真机读数驱动）：判据说真话之后，
+ * 剩下的那一批是**真的用不了**（权重没下载 / 模型被删了 / 大脑整条链没
+ * 服务这一档）⇒ ⇒ 只报一条红字 ＝ 把活留给用户 ⇒ ⇒ 用户要么逐档手选、
+ * 要么一直看着那条红条 ⇒ ⇒ 这一格给一个**一键出口**。
+ *
+ * ⚠️ **删掉那一档**（不是「配成空串」—— 空串在大脑那边会被 400 拒掉）
+ * ⇒ ⇒ 与 [mergeCapabilityDefaultsForPush] 同一语义。
+ *
+ * ⚠️ **基线仍是「本地副本 ∪ 大脑当前值」** —— 大脑那一面是**整份替换**
+ * ⇒ ⇒ 只发「要清的那几档」⇒ ⇒ 会把别的档位抹掉。
+ *
+ * ⚠️ 与移动端 `clearedCapabilityDefaults` **逐字同源**。
+ */
+export function clearedCapabilityDefaults(
+  local: Record<string, string>,
+  remote: Record<string, string>,
+  capabilities: readonly string[],
+): Record<string, string> {
+  const next: Record<string, string> = { ...(local ?? {}), ...(remote ?? {}) };
+  for (const cap of capabilities ?? []) {
+    const key = (cap ?? '').trim();
+    if (!key) continue;
+    delete next[key];
+  }
+  return next;
+}
 
 /* ────────────────────────────────────────────────────────────────────────────
  * 「**此刻能不能用**」—— 目录面 ≠ 已注册面（2026-11-09 实测的根因）
@@ -728,6 +757,30 @@ export function unusableCapabilityDefaults(
   defaults: Record<string, string>,
   info: EngineResolvedInfo,
   catalog: Record<string, CapabilityModelCandidate[]> = {},
+  opts?: {
+    /**
+     * **盘上有的本地模型**（按能力档分组，裸名 id）—— 与移动端
+     * `localOnDiskIdsByCapability` **逐字同源**。
+     *
+     * ⚠️ **为什么这一格必须有**（2026-12-20 真机读数驱动）：「已注册面」是
+     * **消费时**才填的（neuron 的懒注册：`try_register_downloaded` ⇒ 盘上有
+     * 就地注册）⇒ ⇒ **页面加载那一刻**注册表里往往还没有这枚 ⇒ ⇒ 拿它当
+     * 「能不能跑」的判据 ⇒ ⇒ **报假红条**。
+     *
+     * ⚠️ **真机逐字**（2026-12-20 01:39 桌面端截图）：「向量模型 ·
+     * wemm-embedding-2b」被报成「这台大脑还没注册 —— 设置存住了，但引擎
+     * 注册前跑不起来」⇒ ⇒ 而**盘上真的有**那份权重（2,227,999,488 B，
+     * 两件并排）⇒ ⇒ 真机 POST `/v1/embeddings`（model=
+     * `wemm-embedding-2b`）⇒ ⇒ **2048 维、26 s 出结果** ⇒ ⇒
+     * **那条路本来就能跑** ⇒ ⇒ 红条是**假话**（失败长得像成功的反面：
+     * 能跑却报「跑不起来」）。
+     *
+     * ⚠️ **判据与下拉候选同源**（这一条是纪律）：下拉里给的就是「已注册面
+     * ∪ 盘上那批」⇒ ⇒ 红条必须用**同一把尺** ⇒ ⇒ 否则「下拉里有、下面
+     * 却说它用不了」＝自相矛盾。
+     */
+    localOnDisk?: Record<string, string[]>;
+  },
 ): { capability: string; modelId: string }[] {
   const engineResolved = new Set(info?.engineResolved ?? []);
   const registered = info?.registered ?? {};
@@ -748,6 +801,15 @@ export function unusableCapabilityDefaults(
     if (!registeredFace.has(cap)) continue;
     const ids = registered[cap] ?? [];
     if (ids.includes(id)) continue;
+    // ⚠️⚠️ **「盘上有」⇒ 放行**（2026-12-20 真机读数驱动）—— neuron's
+    // 懒注册（`try_register_downloaded`）让「盘上有」⇒「消费时解析得到」
+    // 成立 ⇒ ⇒ **注册表此刻没有它** ≠「跑不起来」⇒ ⇒ 真机实测：
+    // 注册表为空时 POST `/v1/embeddings` 照样回 2048 维向量。
+    //
+    // ⚠️ **判据与下拉候选同源** —— 下拉里给的就是「已注册面 ∪ 盘上那批」
+    // ⇒ ⇒ 红条必须用同一把尺 ⇒ ⇒ 否则「下拉里有、下面却说它用不了」。
+    const localOnDisk = opts?.localOnDisk ?? {};
+    if ((localOnDisk[cap] ?? []).includes(id)) continue;
     if (
       CATALOG_RESOLVED_TIERS.has(cap) &&
       (catalog[cap] ?? []).some(

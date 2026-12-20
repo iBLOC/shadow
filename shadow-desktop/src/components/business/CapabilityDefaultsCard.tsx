@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NativeSelect } from '../ui/native-select';
 import { useTranslation } from 'react-i18next';
-import { Alert, Card, CardContent, CardHeader, CardTitle, Loading } from '@/components/ui';
+import { Alert, Button, Card, CardContent, CardHeader, CardTitle, Loading } from '@/components/ui';
 import {
   CHAT_CAPABILITY,
   capabilityCandidatesByCapability,
   capabilityOptionsByCapability,
+  clearedCapabilityDefaults,
   consumedCapabilityTiers,
   isServedCapability,
   mergeCapabilityDefaultsForPush,
@@ -63,6 +64,12 @@ export function CapabilityDefaultsCard({
     engineResolved: [],
     registered: {},
   });
+  // ⚠️ **盘上有的本地模型**（2026-12-20 真机读数驱动）—— 「已注册面」是
+  // **消费时**才填的（neuron 的懒注册）⇒ ⇒ 拿它当「能不能跑」的判据 ⇒ ⇒
+  // **报假红条**（「向量模型 · wemm-embedding-2b」真机 2048 维能跑却被
+  // 标成「还没注册」）⇒ ⇒ 红条必须与下拉候选**同源**（「已注册面 ∪ 盘上
+  // 那批」）⇒ ⇒ 否则「下拉里有、下面却标它用不了」＝自相矛盾。
+  const [localOnDisk, setLocalOnDisk] = useState<Record<string, string[]>>({});
   // ⚠️ **llm 档的路由注册要用供应商明细**（id/base_url/模型归属）——
   // 分档卡的 llm 行选了云模型 ⇒ 顺手把它注册成远端引擎（见 apply）。
   const [providers, setProviders] = useState<ModelProvider[]>([]);
@@ -126,6 +133,10 @@ export function CapabilityDefaultsCard({
       } catch {
         localOnDisk = {};
       }
+      // ⚠️ **同一份数据要喂两处**（2026-12-20）—— 下拉候选（哪几枚能选）
+      // 与红条判据（哪几档此刻用不了）**必须同源** ⇒ ⇒ 两处各算一份 ⇒ ⇒
+      // 迟早漂 ⇒ ⇒ 漂了就是「下拉里有、下面却标它用不了」。
+      setLocalOnDisk(localOnDisk);
       setCandidates(
         capabilityOptionsByCapability(
           capabilityCandidatesByCapability(providers),
@@ -169,6 +180,8 @@ export function CapabilityDefaultsCard({
     defaults,
     engineInfo,
     capabilityCandidatesByCapability(providers),
+    // ⚠️ **「盘上有」那一批要放行**（2026-12-20）—— 与下拉候选同源。
+    { localOnDisk },
   );
   // ⚠️ **「用不了」有两种原因**（2026-11-16）—— 分开说，不许混成一句：
   // ① 大脑**不服务**这一档（词表里有、背后没有调用入口 ⇒ 视频那一档）；
@@ -201,6 +214,49 @@ export function CapabilityDefaultsCard({
     engineInfo.engineResolved,
   );
 
+  // ⚠️ **一键修复**（2026-12-20 真机读数驱动）—— 红条里剩下那一批是**真的**
+  // 用不了（权重没下载 / 模型被删了 / 大脑整条链没服务这一档）⇒ ⇒ 只报一条
+  // 红字 ＝ 把活留给用户 ⇒ ⇒ 给一个「重置成不指定」的一键出口（**换成可用
+  // 项**由下拉承担 —— 那一格给的就是此刻能用的候选）。
+  const repairUnusable = useCallback(async () => {
+    // ⚠️ **点击那一刻重新问一遍**（不许拿渲染时的旧名单）⇒ ⇒ 判据与下拉
+    // 同源 ⇒ ⇒ 清的就是「此刻真的用不了」那几档。
+    const flagged = unusableCapabilityDefaults(
+      defaults,
+      engineInfo,
+      capabilityCandidatesByCapability(providers),
+      { localOnDisk },
+    );
+    const targets = Array.from(new Set(flagged.map((u) => u.capability)));
+    if (targets.length === 0) return;
+    setSaving('repair');
+    setError(null);
+    setNotice(null);
+    // ⚠️ **基线＝本地副本 ∪ 大脑当前值**（大脑那一面是**整份替换** ⇒ ⇒ 只发
+    // 要清的那几档 ⇒ ⇒ 会把别的档位抹掉）。
+    const next = clearedCapabilityDefaults(
+      readCapabilityDefaultsSnapshot(),
+      defaults,
+      targets,
+    );
+    try {
+      // ⚠️ **先大脑、后本地**（同 apply 那条纪律）—— 大脑收下了才落本地。
+      await encephalonClient.setCapabilityDefaults(next);
+      const write = writeCapabilityDefaultsSnapshot(next);
+      setDefaults(next);
+      setNotice(
+        write.ok
+          ? t('capabilityDefaults.repaired', { count: targets.length })
+          : t('capabilityDefaults.appliedButNotCached') +
+              (write.error ? ' (' + write.error + ')' : ''),
+      );
+    } catch (e) {
+      // ⚠️ 说真话：把大脑的原话带出来。
+      setError(`${t('capabilityDefaults.failed')}: ${String(e)}`);
+    } finally {
+      setSaving(null);
+    }
+  }, [defaults, engineInfo, providers, localOnDisk, t]);
   const apply = useCallback(
     async (capability: string, model: string) => {
       setSaving(capability);
@@ -348,6 +404,21 @@ export function CapabilityDefaultsCard({
               ))}
             </ul>
           </Alert>
+        )}
+        {/* ⚠️ **一键修复**（2026-12-20）—— 判据说真话之后，红条里这一批
+            是**真的**用不了 ⇒ ⇒ 只报一条红字 ＝ 把活留给用户 ⇒ ⇒ 给一个
+            「重置成不指定」的一键出口（换成可用项由下拉承担）。 */}
+        {unusable.length > 0 && (
+          <div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={saving === 'repair'}
+              onClick={() => void repairUnusable()}
+            >
+              {t('capabilityDefaults.repairUnusable')}
+            </Button>
+          </div>
         )}
 
         {isLoading ? (
