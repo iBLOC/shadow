@@ -146,6 +146,63 @@ pub fn default_model_root() -> PathBuf {
     PathBuf::from(home).join(".neuron").join("models")
 }
 
+/// 这一格的**权重目录**（宿主那一份 —— 权威源，跑测前后不变）。
+///
+/// ⚠️ **槽位必须按后端挑**：同一个模型 id 可能在两个槽位下都有
+///    （本机实测：`llm/qwen2.5-0.5b-q4_k_m` 与 `llamacpp/qwen2.5-0.5b-q4_k_m`
+///    同时存在）⇒ ⇒ 挑错槽位就会记成**另一份**权重件的身份 ⇒ ⇒ 复核会拿错的
+///    字节数去比 ⇒ ⇒ **假红**。
+/// ⚠️ 以前这一族落的是 `None`（注释写「宿主侧扫不到」）⇒ ⇒ 第一刀那两格的
+///    权重身份、量化档、dtype 全是空的 ⇒ ⇒ 复核只能判「判不了」⇒ ⇒ 现在扫。
+pub fn locate_weight_dir(
+    model_root: &Path,
+    shard_dir: Option<&Path>,
+    model: &str,
+    backend: &str,
+) -> Option<PathBuf> {
+    let slots: &[&str] = match backend {
+        "llamacpp" => &["llamacpp", "llm"],
+        "litert" => &["litert", "llm"],
+        "mnn" => &["mnn", "llm"],
+        _ => &["llm", "llamacpp", "litert"],
+    };
+    for slot in slots {
+        let d = model_root.join(slot).join(model);
+        if d.is_dir() {
+            return Some(d);
+        }
+    }
+    // 分片目录（Mage-VL 那一族的权重**不在**标准布局里 ⇒ ⇒ 只能显式指）。
+    if let Some(shard) = shard_dir {
+        let d = shard.join(model);
+        if d.is_dir() {
+            return Some(d);
+        }
+        // 模型 id 与分片目录同名族（`microsoft/Mage-VL` ↔ `mage-vl`）⇒ ⇒
+        // 分片目录就是它的家 ⇒ ⇒ 只在**同名族**时才这么认（否则会把别族的
+        // 权重记成这一族的 ⇒ ⇒ 假读数）。
+        let family = model.rsplit('/').next().unwrap_or(model).to_lowercase();
+        let shard_name = shard
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        if !family.is_empty() && family == shard_name {
+            return Some(shard.to_path_buf());
+        }
+    }
+    // 兜底：模型根下扫一遍（槽位名不在上面那串里的那些族）。
+    if let Ok(entries) = std::fs::read_dir(model_root) {
+        for e in entries.flatten() {
+            let d = e.path().join(model);
+            if d.is_dir() {
+                return Some(d);
+            }
+        }
+    }
+    None
+}
+
 /// **分片目录**（默认＝~/.neuron/models/mage-vl —— 这一族权重的真实位置）。
 pub fn default_shard_dir() -> PathBuf {
     default_model_root().join("mage-vl")
@@ -897,6 +954,19 @@ pub async fn run_cell(
     };
     let mut tele = WinTelemetry::default();
 
+    // ⓪ 这一格的**权重件身份**（宿主那一份）—— 逐文件 sha256 ＋ 字节数。
+    //
+    // ⚠️ 为什么必须记：**cell id 的最后一段就是权重件身份**（量化档＋摘要前 12 位
+    //    ＋字节数）⇒ ⇒ 不记 ⇒ ⇒ 那一格没有版本戳 ⇒ ⇒ 客户端认不出「还是不是
+    //    同一份权重」⇒ ⇒ 复核只能判「判不了」。
+    result.weight = locate_weight_dir(
+        &opts.model_root,
+        opts.shard_dir.as_deref(),
+        &plan.model,
+        &plan.backend,
+    )
+    .and_then(|dir| crate::neuron_android_weight::scan_weight_dir(&dir));
+
     // ① 矩阵已经判死的组合 ⇒ 原样带过来，占一行。
     if let Some(reason) = &plan.precheck {
         result.reason = Some(reason.clone());
@@ -1489,9 +1559,9 @@ pub fn to_cell_record(
         run_id: run_id.to_string(),
         cell_id: result.cell_id.clone(),
         matrix_cell_id: matrix_cell.map(|c| c.id.clone()),
-        // ⚠️ 权重件身份：这一族的分片**不在**标准布局里 ⇒ ⇒ 宿主侧扫不到
-        //    ⇒ ⇒ 这里不编 ⇒ ⇒ 落 None（⇒ cell id 的权重段是 unknown）。
-        weight_id: None,
+        // ⚠️ 权重件身份：**宿主那一份**扫出来（逐文件 sha256 ＋ 字节数）⇒ ⇒
+        //    扫不到就落 None（⇒ cell id 的权重段是 unknown ⇒ ⇒ 不编）。
+        weight_id: result.weight.as_ref().map(|w| w.short_id()),
         platform: "windows".to_string(),
         model: result.model.clone(),
         capability: result.capability.clone(),
@@ -1516,7 +1586,7 @@ pub fn to_cell_record(
         measurement: None,
         correctness: None,
         pin_readback: None,
-        weight: None,
+        weight: result.weight.clone(),
         accel_effective: result.accel_effective,
         accel_fallback_reason: result.accel_fallback_reason.clone(),
         backend_effective: None,
@@ -1652,3 +1722,55 @@ fn build_measurement(result: &CellResult, tele: Option<&WinTelemetry>) -> Option
         unmeasured,
     })
 }
+
+// -----------------------------------------------------------------------------
+// 单测（槽位选择 —— 挑错槽位就会记成另一份权重件的身份 ⇒ ⇒ 假红）
+// -----------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp_root(tag: &str) -> PathBuf {
+        let mut p = std::env::temp_dir();
+        p.push(format!("neuron-bench-weight-dir-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&p);
+        std::fs::create_dir_all(&p).expect("temp dir");
+        p
+    }
+
+    #[test]
+    fn the_slot_follows_the_backend_not_the_model_id() {
+        let root = tmp_root("slot");
+        // 同一个模型 id 在两个槽位下都有（本机实测就是这样）⇒ ⇒ 槽位按后端挑。
+        for slot in ["llm", "llamacpp"] {
+            std::fs::create_dir_all(root.join(slot).join("qwen2.5-0.5b-q4_k_m")).unwrap();
+        }
+        let llama = locate_weight_dir(&root, None, "qwen2.5-0.5b-q4_k_m", "llamacpp").unwrap();
+        assert_eq!(llama, root.join("llamacpp").join("qwen2.5-0.5b-q4_k_m"));
+        let candle = locate_weight_dir(&root, None, "qwen2.5-0.5b-q4_k_m", "candle").unwrap();
+        assert_eq!(candle, root.join("llm").join("qwen2.5-0.5b-q4_k_m"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_shard_dir_only_takes_its_own_family() {
+        let root = tmp_root("shard");
+        let shard = root.join("mage-vl");
+        std::fs::create_dir_all(&shard).unwrap();
+        // 同名族（microsoft/Mage-VL ↔ mage-vl）⇒ ⇒ 分片目录就是它的家。
+        let hit = locate_weight_dir(&root, Some(&shard), "microsoft/Mage-VL", "candle").unwrap();
+        assert_eq!(hit, shard);
+        // 别族 ⇒ ⇒ 不许拿分片目录顶替（那是**别族**的权重 ⇒ ⇒ 假读数）。
+        assert!(locate_weight_dir(&root, Some(&shard), "qwen2.5-0.5b", "candle").is_none());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_model_that_is_not_staged_yields_nothing() {
+        let root = tmp_root("missing");
+        assert!(locate_weight_dir(&root, None, "qwen2.5-0.5b", "candle").is_none());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
