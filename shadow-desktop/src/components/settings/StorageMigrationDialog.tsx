@@ -57,7 +57,7 @@ export function StorageMigrationDialog({
       // 但也不能让用户关掉一个还没结束的迁移）。
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <div className="w-[min(480px,92vw)] rounded-lg border border-border bg-background p-5 shadow-xl">
+      <div className="w-[min(480px,92vw)] rounded-lg bg-background p-5 shadow-overlay">
         <h2 id="storage-migration-title" className="text-base font-semibold">
           {t('settings.memoryStorage.migration.title')}
         </h2>

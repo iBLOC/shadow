@@ -72,7 +72,7 @@ export function PWAInstallPrompt() {
   //    现在直接用 Tailwind 工具类 ⇒ ⇒ 定位归仓的层序、阴影归 --shadow-elevation-lg。
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 w-[min(420px,92vw)] rounded-lg border border-border bg-card p-4 shadow-lg"
+      className="fixed bottom-4 right-4 z-50 w-[min(420px,92vw)] rounded-lg bg-card p-4 shadow-overlay"
       role="dialog"
       aria-label={t('common.pwa.installTitle')}
     >

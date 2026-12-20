@@ -2021,7 +2021,7 @@ export function ConversationPage() {
         <div
           role="status"
           className={cn(
-            'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-md px-3 py-2 text-xs shadow-lg',
+            'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-md px-3 py-2 text-xs shadow-overlay',
             debugNotice.kind === 'error'
               ? 'bg-destructive text-destructive-foreground'
               : 'bg-foreground text-background',

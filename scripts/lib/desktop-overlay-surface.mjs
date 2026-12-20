@@ -60,6 +60,7 @@ import {
   INDEX_CSS,
   ASTRYX_POPOVER_CLASS,
   OVERLAY_CONTENT_ANCHORS,
+  OVERLAY_TIER_ANCHORS,
   SCROLLBAR_STANDARD_GUARD,
   MENU_CSS,
   MENU_SURFACE_CLASS,
@@ -721,6 +722,81 @@ export function ruleOverlayContentBorder({ anchors, sources }) {
   return violations;
 }
 
+/* ============================ R13 浮层表面：必须走浮层档 ============================ */
+/**
+ * **所有浮层表面必须走浮层档 `--shadow-overlay`，且不许带裸 `border` 类。**
+ *
+ * ⚠️ **这一族补的是哪一格**（2026-12-20 真机原生窗口 ＝ WebView2/Chromium 148 实测）：
+ *   菜单面一族（astyx 下拉／右键／子菜单 flyout／Radix Select）**已经**统一到浮层档
+ *   —— 实测四个面各只有**一道**阴影、逐字同源，唯一绘制者＝
+ *   `shadow-desktop/src/styles/menus.css:70` 的 `--shadow-overlay`；
+ *   astryx 包裹层 `.astryx-popover` 实测 `none`
+ *   ⇒ ⇒ **「包裹层残留」与「双层叠加」两族被实测排除**。
+ *   ⇒ ⇒ 但**同一个浮层家族里还有几个面从来没进过浮层档**：
+ *   PWA 横幅（`shadow-lg`）／维护态模态（`shadow-xl`）／对话页 toast（`shadow-lg`）
+ *   —— 它们的投影解析到 `--shadow-elevation-lg`（与浮层档**投影相同**），
+ *   却**缺浮层档自带的那道 1px 内描边**；横幅与模态另外还带着裸 `border`
+ *   ⇒ ⇒ **同一个界面里两种「边的语言」**
+ *   （菜单面＝浮层档投影＋内描边；这几个面＝elevation 档投影＋裸 border）
+ *   ⇒ ⇒ 用户看到的「还有阴影」就是这一族。
+ *
+ * ⚠️ 为什么**裸 border 也判红**：裸 `border` 只给宽度不给颜色，颜色回退
+ *   `currentcolor`（暗色下＝一道近白描边）⇒ ⇒ 边缘就不归浮层档管了
+ *   ⇒ ⇒ 与 2026-12-16 那把在 Radix Select 内容层上做过的处理同一族。
+ */
+export function ruleOverlaySurfaceTier({ anchors, sources }) {
+  const violations = [];
+  const byRel = new Map((sources || []).map((f) => [f.rel, f.text]));
+  for (const a of anchors) {
+    const text = byRel.get(a.rel);
+    if (text == null) {
+      violations.push(V(
+        'overlay-tier-anchor-unreadable', a.rel, 0,
+        '读不到 ' + a.rel,
+        '⇒ ⇒ 那个浮层表面读不到 ⇒ ⇒ 它走没走浮层档**判不了** ⇒ ⇒ 不许当干净。',
+      ));
+      continue;
+    }
+    const code = stripComments(text, {});
+    const cls = extractClassLiteral(code, a.marker);
+    if (cls == null) {
+      violations.push(V(
+        'overlay-tier-class-unreadable', a.rel, 0,
+        '认不出表面那串类名（锚点 ' + a.marker + '）',
+        '⇒ ⇒ 表面那串类名读不到 ⇒ ⇒ **判不了** ⇒ ⇒ 不许当干净。',
+      ));
+      continue;
+    }
+    const tokens = cls.split(/\s+/).filter(Boolean);
+    if (!tokens.includes('shadow-overlay')) {
+      violations.push(V(
+        'overlay-surface-not-overlay-tier', a.rel, 0,
+        cls.slice(0, 160),
+        '⇒ ⇒ 这个浮层表面**没走浮层档**（shadow-overlay）⇒ ⇒ 它的投影停在 elevation 档、'
+        + '缺浮层档那道 1px 内描边 ⇒ ⇒ 与菜单面不是同一把尺 ⇒ ⇒ 用户看到「还有阴影」就是这么来的。',
+      ));
+    }
+    for (const t of tokens) {
+      if (/^shadow-(?:sm|md|lg|xl|2xl)$/.test(t)) {
+        violations.push(V(
+          'overlay-surface-wrong-shadow-tier', a.rel, 0,
+          t,
+          '⇒ ⇒ 浮层表面用了别的投影档（' + t + '）⇒ ⇒ 投影与边缘不再同源 ⇒ ⇒ 两把尺。',
+        ));
+      }
+      if (t === 'border') {
+        violations.push(V(
+          'overlay-surface-bare-border', a.rel, 0,
+          cls.slice(0, 160),
+          '⇒ ⇒ 浮层表面带裸 `border` 类 ⇒ ⇒ 边缘不归浮层档管（裸 border 颜色回退 currentcolor）'
+          + '⇒ ⇒ 与菜单面（边缘＝浮层档内描边）不是同一把尺。',
+        ));
+      }
+    }
+  }
+  return violations;
+}
+
 /* ============================ R11 菜单面统一（同一把尺） ============================ */
 /**
  * 四个菜单面（下拉／右键／子菜单／下拉选择）必须共用**一把尺**：
@@ -1355,6 +1431,62 @@ export const POSITIVE_CONTROLS = [
       return r.some((x) => x.kind === 'menu-scroll-missing');
     },
   },
+  {
+    rule: 'R13',
+    name: '负控 R13：浮层表面用别的投影档（shadow-lg）⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlaySurfaceTier({
+        anchors: [{ rel: 'a.tsx', marker: 'TOAST' }],
+        sources: [{ rel: 'a.tsx', text: "const x = 'fixed bottom-6 TOAST shadow-lg'" }],
+      });
+      return r.some((x) => x.kind === 'overlay-surface-wrong-shadow-tier')
+        && r.some((x) => x.kind === 'overlay-surface-not-overlay-tier');
+    },
+  },
+  {
+    rule: 'R13',
+    name: '负控 R13：浮层表面带裸 border 类 ⇒ 必须判红（边缘不归浮层档管）',
+    run: () => {
+      const r = ruleOverlaySurfaceTier({
+        anchors: [{ rel: 'a.tsx', marker: 'TOAST' }],
+        sources: [{ rel: 'a.tsx', text: "const x = 'fixed bottom-6 TOAST border border-border shadow-overlay'" }],
+      });
+      return r.some((x) => x.kind === 'overlay-surface-bare-border');
+    },
+  },
+  {
+    rule: 'R13',
+    name: '负控 R13：浮层表面没走浮层档 ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlaySurfaceTier({
+        anchors: [{ rel: 'a.tsx', marker: 'TOAST' }],
+        sources: [{ rel: 'a.tsx', text: "const x = 'fixed bottom-6 TOAST shadow-xl'" }],
+      });
+      return r.some((x) => x.kind === 'overlay-surface-not-overlay-tier');
+    },
+  },
+  {
+    rule: 'R13',
+    name: '负控 R13：表面那串类名认不出来 ⇒ 必须判红（判不了不许当干净）',
+    run: () => {
+      const r = ruleOverlaySurfaceTier({
+        anchors: [{ rel: 'a.tsx', marker: 'NOT-THERE' }],
+        sources: [{ rel: 'a.tsx', text: "const x = 'fixed bottom-6 TOAST shadow-overlay'" }],
+      });
+      return r.some((x) => x.kind === 'overlay-tier-class-unreadable');
+    },
+  },
+  {
+    rule: 'R13',
+    name: '正控 R13：表面走浮层档且无裸 border ⇒ 必须不红',
+    run: () => {
+      const r = ruleOverlaySurfaceTier({
+        anchors: [{ rel: 'a.tsx', marker: 'TOAST' }],
+        sources: [{ rel: 'a.tsx', text: "const x = 'fixed bottom-6 TOAST bg-card shadow-overlay'" }],
+      });
+      return r.length === 0;
+    },
+  },
 ];
 
 /** 跑一遍所有变异用例 —— 返回没被抓住的（**空数组 = 判据都活着**） */
@@ -1430,6 +1562,10 @@ export function runGate({ root = REPO_ROOT } = {}) {
   }));
   violations.push(...ruleScrollbarEngineIsolation({ scrollbarCss }));
   violations.push(...ruleOverlayContentBorder({ anchors: OVERLAY_CONTENT_ANCHORS, sources }));
+  // ⚠️ **2026-12-20**：R13（浮层表面必须走浮层档 ＋ 不许裸 border）——
+  //   菜单面那一族早已统一（实测四/五个面逐字同源），这一族盯的是**旁支浮层**：
+  //   横幅／维护态模态／toast —— 它们从来没进过浮层档 ⇒ ⇒ 两把尺。
+  violations.push(...ruleOverlaySurfaceTier({ anchors: OVERLAY_TIER_ANCHORS, sources }));
 
   // R11/R12 **真正接线**（2026-12-18 那一刀）。
   //   此前这两族的判据函数写好了，但 runGate **没有调用它们**
