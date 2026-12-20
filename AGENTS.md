@@ -1,4 +1,26 @@
 
+**Updated**: 2026-12-20 (㳧 **补节 —— 落笔后闸批读数 ＋ 真机复读** —— 本节**只追加**，不改写上面任何一字。)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CE7 的落笔后自检 | 读数=见下 | status=active | supersedes=none
+
+❶ **取号闸**（`scripts/check-ledger-codepoint-take.mjs --verify U+3CE7`，**落笔后**那一遍）⇒ ⇒ 字形命中 **9** ／ 码位串命中 **15**，命中处**只有本条自己的副本**（主检出 `shadow\AGENTS.md` ＋ 工作树 `.worktrees/fix-brain-face-boot-20261220/AGENTS.md` ＋ 家族扫描扫到的同一份）⇒ ⇒ 属「**自己占自己**，不是撞号」（**落笔前**那一遍是 字形 **0** ／ 串 **0** ⇒ ⇒ CLEAN）⇒ ⇒ **未换号**；同一遍的负控 U+3CD0 ⇒ ⇒ 字形 **116** ／ 码位串 **176** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔
+❷ **撞号闸** —— `node scripts/check-ledger-codepoints.mjs` ⇒ ⇒ **EXIT=1** —— ⚠️ **红在 `U+3CD6`（上一把的「㳖」那一笔）**：`[dup-codepoint] 码位 U+3CD6 被 3 条占用：父仓L2, 父仓L74, 父仓L84 ⇒ ⇒ 不在基线集里 ⇒ ⇒ 这是**上一笔的**新增撞号（豁免只认基线 commit 的历史事实）⇒ ⇒ **本条 U+3CE7 没有被点名** ⇒ ⇒ **本条零新增红**；索引面／提交树面各 **1,195** 条**零违规**（码位两两不同 ＋ 注解与真实码位一致）；基线既存撞号 **48** 条 ＋ 歧义引用 **234** 处 ＝ 基线豁免的 R1 那笔债（**本条不重复红**）
+❸ **可读性闸** —— `node scripts/check-ledger-readability.mjs` ⇒ ⇒ **EXIT=1** —— ⚠️ **红在 `U+3CD6`（上一把那一条）两条 [R3]**（那条正文里没有任何独占行首的段落标记行）⇒ ⇒ **本条 U+3CE7 未被点名**（本条正文有 **27** 行独占行首的段落标记行 ⇒ ⇒ 过了 R3）⇒ ⇒ **本条零新增红**；index／commit 面各 **6/6** 条判据零违规
+❹ **替换字符闸** —— `node scripts/check-replacement-chars.mjs` ⇒ ⇒ **EXIT=1 ＝ 3 处未登记**（父仓 `AGENTS.md` ×2 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs` ×1）⇒ ⇒ **实测零新增**：`HEAD:AGENTS.md` 的 U+FFFD ＝ **13**、工作树仍 ＝ **13**、**本条条目自身 ＝ 0**（本条正文 U+FFFD 计数 0）⇒ ⇒ 三处**全是存量债**；`client.rs` 本刀 diff ＝ **空**（未碰）
+❺ **闸纪律闸** —— `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **未取到读数**（它会真执行一批闸的 `--self-test`，而本条落笔时本机被**另一会话的 cargo 构建**占着：实测 **11** 个 `rustc` 在编、可用物理内存仅 **297 MB** ⇒ ⇒ 属**重负载下跑不完**，不是「闸挂了」）｜⚠️ 本刀**未新造闸、未改弱任何既有闸、未删任何闸** ⇒ ⇒ **本刀零新增**
+❻ **本刀的判据读数（改了以后）** ——
+　　· **前端 vitest（工作树面）** ⇒ ⇒ **3 文件 / 26 条全过**（`brainStartupGate.test.ts` ＋ `BrainFaceBanner.test.tsx` ＋ `brainProbe.test.ts`）｜含**新增两条**：⑩「Rust 说『在监听』但那个口探不到 ⇒ **failed**」、⑪「Rust 说『口已占住』（bound）⇒ **starting**」｜**改前**那一面（主检出那三份）也 **26/26** 过 ⇒ ⇒ **本刀零新增红**
+　　· **TS 类型检查** ⇒ ⇒ `tsc -b --pretty false` ⇒ ⇒ **EXIT=0** ✔（工作树面）
+　　· **Rust 编译级** ⇒ ⇒ `cargo check --release --lib`（工作树 ＋ 复用主检出 target 目录）⇒ ⇒ **未取到绿读数**：落盘输出原文＝「**Blocking waiting for file lock on build directory**」⇒ ⇒ **被另一会话的构建锁挡住**（不是本刀代码红）⇒ ⇒ **这一格只算「已改未验（编译级待回）」**
+　　· **真机复读（改前的已装包实例）** ⇒ ⇒ pid **27772**／**106 线程**（已装包 `%LOCALAPPDATA%\Shadow Desktop\shadow-desktop.exe`）／脑面口 **127.0.0.1:62943**／`GET /api/encephalon/status` ⇒ **HTTP 200（2418 ms）** ⇒ `{"neuron_reachable":true,"actual_models_count":2,…}`／`GET /v1/info` ⇒ HTTP 200 ⇒ `{"models":[{"id":"chronos2/chronos-bolt-small","capabilities":["forecast"]},{"id":"vad/silero-vad","capabilities":["vad"]}]}`／前端握手 ⇒ `{"state":"listening","addr":"127.0.0.1:62943","error":null,"owned":true}` ＋ 主窗口**「已连接」**（完整界面）⇒ ⇒ **同一台机器上「好面孔／坏面孔」两副都复现过**：好面孔（Lance 连得上）＝门开、界面完整；坏面孔（Lance **3 秒连不上 ⇒ panic**）＝门**永远转圈**、「已等待 464 秒」
+❼ **本条落笔后的仓面状态** —— 主检出 master 仍 ＝ **`3786f536`**（**本条未提交、未推**）｜`origin/master` ＝ **`7d1a0898`**（并发会话已推前；**本条未推任何东西**）｜主检出 `AGENTS.md` ＝ **9,785,548 B**（＝ 原 **9,771,877 B** ＋ 本条 **13,671 B**，**旧正文逐字节相同**——纯字节前置）｜`git diff --stat -- AGENTS.md` ＝ **+123/−0**（纯追加）｜**原 19 项在飞面（9 已修改 ＋ 10 未跟踪）一件未动**（本条在主检出只多了一个 `M AGENTS.md` ＝ 台账纪律要求的那一处追加）｜工作树分支 `fix/brain-face-boot-20261220` ＝ **`6f0be8f9`**（8 文件 ＋190/−6）｜**未合 master、未推远端、未删任何分支、未删任何闸、未做恢复类动作（未 stash／未 checkout-index／未 restore）**
+❽ **⚠️ 本条仍然欠着的** ——
+　　❶ **Rust 侧编译绿读数未取到**（被共享 target 目录的文件锁挡住）⇒ ⇒ 修好的 exe **还没编出来、没装、没跑** ⇒ ⇒ 本刀的「真因」是**实测**的（坏实例的 panic 原文 ＋ 前端界面原文），而「修好」目前只到**判据级（前端绿 ＋ TS 绿）**
+　　❷ **真机端到端复验未做** —— 需要重编桌面端 exe（release 档 ≈ 600 MB），本条落笔时本机可用内存仅 **297 MB** 且被另一会话的构建占着 ⇒ ⇒ **未做**（不假装做过）
+　　❸ **上游那一刀不在本仓** —— `hippocampus-server/src/lib.rs:347/350` 对 Lance 连不上/超时是 `panic!` ⇒ ⇒ **脑面能不能起来，取决于海马体别 panic**；本刀只把**桌面端**那一侧兜住了（panic ⇒ 状态 `failed` ＋ 原文 ⇒ 界面立刻说真话）
+　　❹ **第二实例被单实例插件杀掉那一条**（退出码 0、发生在脑面 boot 之后）⇒ ⇒ 要让「第二副本」连脑面都不 boot，需要把单实例判定**前移到 setup 之前** —— 那是另一切（本刀未做，避免与另一刀的产品改动撞车）
+　　❺ **普通消息落进 face_recognition 分支、桌宠转身动作真机跑通** —— 归**另一把**（桌面端消息误入视觉链路）；且它还受本条 ❸ 的物理限制（本机可用内存 0.9~1.2 GB ⇒ 对话模型加载 90 秒超时 ⇒ `POST /v1/chat/completions` 无响应）⇒ ⇒ **本刀不越界**，只保证「脑面起没起来」这件事**有真话可说**
+
 **Updated**: 2026-12-20 (㳧 **「桌面端脑面启动链路 —— 而这一刀真正的收获:**「**『绑住了口』不等于『起来了』—— 而死掉的那张面还一直说自己在线**」**」** —— 本条记**落了什么**、**真撞**、**四段读数**、**真因**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户 2026-12-20 04:0x 报「这个包桌面端大脑好像一直没有成功启动」＋事项简报「桌面端大脑面启动诊断」 | 改动=**shadow-desktop**〔改 `src-tauri/src/brain_face.rs`（新增 `bound` 态 ＋ `mark_serving`）／`src-tauri/src/encephalon_http.rs`（panic 兜底 ＋ 只在真服务时写 `listening`）／`src/lib/brainFace.ts`（`bound` 态 ＋ 早拿地址）／`src/components/AppInitializer.tsx`（`bound` 也取地址）／`src/lib/brainStartupGate.ts`（自称在线却探不到 ⇒ `failed`）／`src/components/chat/BrainFaceBanner.tsx`（`bound` 不出声）〕＋**父仓 shadow 台账（只追加本条）** | **未改任何端点**｜**未删任何闸**｜**未改弱任何既有闸**｜**未碰路由那一环**（归另一把）｜**未碰主检出的 19 项在飞面**（9 已修改 ＋ 10 未跟踪）｜**未推任何东西** | 读数=见 ③ | status=active | supersedes=none
