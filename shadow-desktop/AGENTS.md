@@ -29,6 +29,22 @@
 　❸ **真 CI 未跑** —— 本条落笔时**未推远端**；推送与三处 sha 读回见**后续补节**。
 
 ⑥ **⚠ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`--verify`，**落笔后**那一遍）⇒ ⇒ 判「已被本条占用」＝ 那是**自己占自己**（落笔前那一遍是字形 0 ／ 串 0 ⇒ CLEAN）｜❷ **纪律闸**（基线／合并后对照）｜❸ **推送与三处 sha 读回** —— **见本条后续补节**（只追加，不改写上面任何一字）。
+**补节（承 U+3C9A）—— 合线与推送读数** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=本条 U+3C9A 的落笔后自检（续） | 读数=见下 | status=active | supersedes=none
+
+❶ **合线（`--no-ff`，在隔离工作树里做，主检出一个字没碰）** —— 合并提交 **`a90f82ee`**（父 `c441662e` ＋ 母 `e80dc46b`）｜台账提交 **`9cafc279`**｜桌面端那本承 **U+3C9A（㲚）**｜**`dd3baf13` 与 `e80dc46b` 已进远端 master**（`merge-base --is-ancestor` 判定 **0** ／ **0**）｜主检出的在飞面 **25 件逐件 SHA-256 合并前后逐字相同**。
+❷ **三处 sha 读回（逐字一致）** —— 本地 master `9cafc279` ／ `refs/remotes/origin/master` `9cafc279` ／ `git ls-remote origin master` `9cafc279` ⇒ ⇒ **三处逐字一致** ✔｜推送走**一次性** `-c http.https://github.com.proxy=` 直连（带重试；**一次失败先判通道再判内容**）｜**只推 master 一个引用**｜两个 gitconfig 一个字未改。
+❸ **闸与 tsc 的最终读数（相对基线零新增红）** —— 　❶ **纪律闸（相对基线零新增红 ✔）** —— `node scripts/check-gate-discipline.mjs`（逐道闸跑 `--self-test`）⇒ ⇒ **基线（`c441662e`）＝ EXIT=1**：**141** 道闸 ｜ 已接进 CI **135** ｜ 本轮量了 **141** ｜ **findings 65 条**（违规 **64** ＋ 存量债 **1**）｜判不了 **4** ⇒ ⇒ **合并后（`9cafc279`）＝ EXIT=1**：**142** 道闸 ｜ 已接进 CI **136** ｜ 本轮量了 **142** ｜ **findings 65 条**（违规 **64** ＋ 存量债 **1**）｜判不了 **4** ⇒ ⇒ **逐条对照：合并后新增 0 条、消失 0 条** ⇒ ⇒ **本刀零新增红** ✔｜⚠️ 两遍里 `commit-revert` 与 `family-version-align` 那一对（`self-test-broken` ＋ `debt-missing`）**两遍同样命中** ⇒ ⇒ 那是**本机负载导致的 TIMEOUT**（`check-commit-revert` 的自检要 126 s）⇒ ⇒ 尺子本身没坏、与本刀无关 ｜ ⚠️ 本刀**新增的那道闸「desktop-persist-map-state」不在合并后的 findings 里** ⇒ ⇒ 它**零新增违规**（四条纪律当场自检过：有 `--self-test`／自检 4/4 绿／印 4/4 可数读数／`process.exit(2)` 在位／已接进 workflow）。
+　❷ **替换字符闸（相对基线零新增红 ✔）** —— `node scripts/check-replacement-chars.mjs`（读**提交树面**）⇒ ⇒ **基线（`c441662e`）＝ EXIT=1**：检出 **37** 处 ／ 共 **89** 个 ／ 基线登记 **34** 处 ／ **未登记／豁免失配 3 处** ⇒ ⇒ **合并后（`9cafc279`）＝ EXIT=1**：**逐项相同**（37 ／ 89 ／ 34 ／ 3）⇒ ⇒ **零新增红** ✔｜那 3 处是**基线就有的既存欠账**，本刀**不认领**也**没有**替它洗白。
+　❸ **圈码闸** —— `node scripts/check-ledger-codepoints.mjs` ⇒ ⇒ **EXIT=0**（基线三面各 **1204** 条；合并后三面各 **1210** 条：码位两两不同 ＋ 注解与真实码位一致；基线既存撞号 **48** 条 ＋ 歧义引用 **234** 处 ＝ 基线豁免的那笔债）⇒ ⇒ **本条不重复红**。
+　❹ **这一刀自带的闸** —— `node scripts/check-desktop-persist-map-state.mjs` ⇒ ⇒ **EXIT=0**（扫描面 **476** 个源文件 ／ **2** 个 persist store ／ **3** 个 Map/Set 字段；R1 归一或排除／R2 落盘形状／R3 裸 `.values()`）｜`--self-test` ⇒ ⇒ **4/4** 条判据（正控 ＋ R1/R2/R3 三枚变异）**全过**。
+　❺ **单测** —— `pnpm exec vitest run tests/stores/videoSourceStore.persist.test.tsx`（合并后工作树）⇒ ⇒ **1 个文件 ／ 5 条 ／ 5 passed ／ EXIT=0**（11.74 s）。
+　❻ **类型（编译级）** —— `pnpm exec tsc --noEmit`（合并后工作树）⇒ ⇒ **EXIT=0**，**零错误输出**。
+　❼ **取号闸（落笔后那一遍）** —— `node scripts/check-ledger-codepoint-take.mjs --verify`（本条两枚）⇒ ⇒ 两枚都判「**已被本条占用**」＝ **自己占自己**（落笔前那一遍是字形 **0** ／ 串 **0** ⇒ CLEAN）｜负控＝父仓水位那一枚 U+3CF1（㳱）⇒ ⇒ 字形命中 **16** ／ 码位串命中 **12** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔。
+　❽ **两笔已进远端 master** —— `git merge-base --is-ancestor dd3baf13 refs/remotes/origin/master` ⇒ ⇒ **EXIT=0**；同法对 `e80dc46b` ⇒ ⇒ **EXIT=0**。
+❹ **这一刀真正的剩余缺口（如实记）** —— 装机级「重启后视频源卡不再崩」的**真机读数仍然没有**（整包任务在做，本刀未出包、未起 Rust 重编译）｜主检出的重叠面（`VideoSourcesCard.tsx`／`videoSourceStore.ts`／`types/index.ts` ＋ 两本台账）**留给那位会话人工合**（本刀一件未碰）。
+
 **Updated**: 2026-12-20 (㲙 **「桌宠小窗正中那枚大 logo —— 桌面端这一侧真正的收获:**「**用户看到的是旧包的样子** —— 而 master 那一行调用**早就在跑**；这一刀要做的不是再改一次代码，而是把『那一格』钉成**机器可判**的判据**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「为什么桌宠中间还有个大logo 能不能去掉」＋主对话 2026-12-20 逐字三条实测事实（master 的摘画片调用「无条件、挂载即摘」／第二候选＝数字人没 ready 时的 96px 回退脸／旧装件 mtime＝2026-12-19 15:52:52 未含 0752b570） | 改动=**shadow-desktop/**（**零产品代码改动** —— 那一格 master 早已修好）｜**父仓**〔**新** `scripts/check-desktop-pet-window.mjs`（**源码级 14 条判据** ＋ 对抗式变异自检 16/16）｜**新** `scripts/check-desktop-pet-window-installed.mjs`（**装机可跑的机器判据 6 条** ＋ 自检 10/10）｜改 `.github/workflows/ci.yml`（**新**接四步）〕｜未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜未碰兄弟仓｜未碰主检出的在飞面｜本条分支未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
