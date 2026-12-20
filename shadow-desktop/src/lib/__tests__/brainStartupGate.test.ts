@@ -81,4 +81,18 @@ describe('门的判定 —— 四态', () => {
   it('⑨ 就绪时**没有**原话（不许显示上一跳的错误）', () => {
     expect(brainStartupMessageOf({ probe: ok, face: null })).toBeNull();
   });
+
+  // ⚠️ 2026-12-20 真机实测那一刀：Rust 侧说「在监听」，而那个口探不到
+  // ⇒ ⇒ 那张面**已经死了**（海马体 panic ⇒ axum::serve 从没跑）
+  // ⇒ ⇒ 以前判 `starting` ⇒ ⇒ 界面永远转圈 ⇒ ⇒ 没有失败出口。
+  it('⑩ Rust 说「在监听」但那个口探不到 ⇒ **failed**（不是还在启动）', () => {
+    const inputs = { probe: conn, face: face('listening') };
+    expect(brainStartupPhaseOf(inputs)).toBe('failed');
+    expect(brainStartupMessageOf(inputs)).toContain('does not answer');
+  });
+
+  it('⑪ Rust 说「口已占住、还没开始服务」（bound）⇒ 还在来 ⇒ **starting**', () => {
+    expect(brainStartupPhaseOf({ probe: conn, face: face('bound') })).toBe('starting');
+    expect(brainStartupPhaseOf({ probe: timeout, face: face('bound') })).toBe('starting');
+  });
 });

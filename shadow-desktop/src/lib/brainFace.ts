@@ -18,10 +18,16 @@
 import { safeInvoke } from './tauriSafe';
 import { setRuntimeBrainAddr } from './runtimeBrainAddr';
 
-export type BrainFaceState = 'starting' | 'listening' | 'conflict' | 'failed';
+/**
+ * `bound` —— 端口**已经占住**，但那张面**还没开始服务**（2026-12-20）。
+ *
+ * ⚠️ 为什么多这一态：以前「bind 成功」就直接写 `listening` ⇒ ⇒
+ * 「占住口」被当成「在线」⇒ ⇒ 中间死了状态还在撒谎。
+ */
+export type BrainFaceState = 'starting' | 'bound' | 'listening' | 'conflict' | 'failed';
 
 export interface BrainFaceStatus {
-  /** starting / listening / conflict / failed */
+  /** starting / bound / listening / conflict / failed */
   state: BrainFaceState;
   /**
    * 脑面地址 —— **本次实际绑到的那个**（端口是系统分配的 ⇒ ⇒ 每次都
@@ -31,6 +37,13 @@ export interface BrainFaceStatus {
   addr: string;
   /** 出错时的真实原因（系统错误原文）—— 不许换成别的理由。 */
   error?: string | null;
+  /**
+   * **降级说明** —— 大脑**起来了**，但**长期记忆这次不可用**（2026-12-20）。
+   *
+   * ⚠️ 空 ＝ 没有降级。⚠️ 有值 ⇒ 界面**必须说**（不许静悄悄地「记忆空着」
+   *     —— 那看起来像「用户本来就没有记忆」⇒ ⇒ 失败长得像成功）。
+   */
+  degraded?: string | null;
   /** 桌面端自己的面是否在线。false ⇒ 前端连的不是这个 App 的大脑。 */
   owned: boolean;
 }
@@ -47,7 +60,10 @@ export interface BrainFaceStatus {
  */
 export async function getBrainFaceStatus(): Promise<BrainFaceStatus | null> {
   const status = await safeInvoke<BrainFaceStatus>('get_brain_face_status');
-  if (status && status.state === 'listening') {
+  // ⚠️ `bound` 也要记地址（2026-12-20 真机实测那一刀）—— 端口在 bind
+  // 成功那一刻**就是真的**了 ⇒ ⇒ 前端可以早一点开始探活 ⇒ ⇒
+  // 「还在启动」那一格不再空转。
+  if (status && (status.state === 'bound' || status.state === 'listening')) {
     setRuntimeBrainAddr(status.addr);
   }
   return status;

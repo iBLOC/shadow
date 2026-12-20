@@ -46,6 +46,14 @@ use tokio::net::TcpListener;
 
 /// 状态值 —— 与前端 `src/lib/brainFace.ts` 一一对应。
 pub const STATE_STARTING: &str = "starting";
+/// **端口已经占住，但那张面还没开始服务**（2026-12-20 真机实测那一刀）。
+///
+/// ⚠️ **为什么多这一态**：以前「bind 成功」就直接写成 `listening`
+/// ⇒ ⇒ 前端一看 `listening` 就以为脑面在线 ⇒ ⇒ 其实那一刻
+/// `axum::serve` **还没跑** ⇒ ⇒ 中间任何一次死（海马体打开 Lance 记忆库
+/// 3 秒连不上就 panic）⇒ ⇒ 口被释放 ⇒ ⇒ 前端探活拿到 "Failed to
+/// fetch" ⇒ ⇒ 界面永远停在「正在启动大脑…」。
+pub const STATE_BOUND: &str = "bound";
 pub const STATE_LISTENING: &str = "listening";
 /// 端口被别人占着（Windows 上是 os error **10048**）。
 pub const STATE_CONFLICT: &str = "conflict";
@@ -131,6 +139,14 @@ pub struct BrainFaceStatus {
     ///
     /// `false` ⇒ 前端此刻连的那个地址 **不是**这个 App 的大脑。
     pub owned: bool,
+    /// **降级说明** —— 大脑**起来了**，但**长期记忆这次不可用**（2026-12-20）。
+    ///
+    /// ⚠️ **为什么要有这一格**：海马体连不上存储根 ⇒ ⇒ 上游 3 秒预算一到
+    ///     就 panic ⇒ ⇒ 整张面起不来 ⇒ ⇒ 桌面端只能**降级重建**（换一根
+    ///     空的临时根）⇒ ⇒ 大脑能用了，但**这次的新记忆落在临时根里**
+    ///     ⇒ ⇒ 界面**必须说这件事**（否则「记忆空着」长得像「用户没有
+    ///     记忆」⇒ ⇒ 失败长得像成功）。
+    pub degraded: Option<String>,
 }
 
 /// 脑面状态的可共享句柄 —— 启动路径写，界面读。
@@ -151,6 +167,7 @@ impl BrainFaceHandle {
                 addr: addr.into(),
                 error: None,
                 owned: false,
+                degraded: None,
             })),
         }
     }
@@ -168,6 +185,9 @@ impl BrainFaceHandle {
         let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
         guard.state = state.to_string();
         guard.error = error;
+        // ⚠️ **降级说明只属于「已经起来了」那一格** ⇒ ⇒ 别的状态一律清掉
+        //     （不许留着上一轮的理由）。
+        guard.degraded = None;
         guard.owned = state == STATE_LISTENING;
     }
 
@@ -180,9 +200,43 @@ impl BrainFaceHandle {
     /// 真因是「地址没更新」⇒ ⇒ **失败长得像成功**。
     pub fn set_bound(&self, addr: SocketAddr) {
         let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
+        // ⚠️ **「占住口」不等于「在服务」**（2026-12-20 真机实测那一刀）
+        // ⇒ ⇒ 这一格只写 `bound` ⇒ ⇒ 真正开始服务时（`mark_serving`）
+        // 才写 `listening` ⇒ ⇒ 中间死了 ⇒ ⇒ 状态说的是真话。
+        guard.state = STATE_BOUND.to_string();
+        guard.addr = addr.to_string();
+        guard.error = None;
+        guard.degraded = None;
+        guard.owned = false;
+    }
+
+    /// **真的开始服务了** —— 只有这一刻才写 `listening`。
+    ///
+    /// ⚠️ 「占住口」与「在服务」是两件事 ⇒ ⇒ 前端探活失败时
+    /// ⇒ ⇒ 说得清是「还在来」还是「已经死了」。
+    pub fn mark_serving(&self, addr: SocketAddr) {
+        let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
         guard.state = STATE_LISTENING.to_string();
         guard.addr = addr.to_string();
         guard.error = None;
+        guard.degraded = None;
+        guard.owned = true;
+    }
+
+    /// **起来了，但少了一块** —— 长期记忆这次不可用（2026-12-20 真机实测那一刀）。
+    ///
+    /// ⚠️ **为什么这一格要单独一个方法**：「起来了」与「什么都能用」**不是
+    ///     一件事** ⇒ ⇒ 降级时**不许**说 `failed`（大脑确实在服务）⇒ ⇒
+    ///     也不许说「一切正常」（记忆是空的）⇒ ⇒ 于是有这一格：**在线 ＋
+    ///     带降级说明** ⇒ ⇒ 界面照原话显示 ⇒ ⇒ 说真话。
+    pub fn mark_serving_degraded(&self, addr: SocketAddr, reason: impl Into<String>) {
+        let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
+        guard.state = STATE_LISTENING.to_string();
+        guard.addr = addr.to_string();
+        // ⚠️ `error` **不写** —— 这一格不是「失败」⇒ ⇒ 不许让「失败出口」
+        //     把它当成起不来（那会把一个能用的脑面说成死的）。
+        guard.error = None;
+        guard.degraded = Some(reason.into());
         guard.owned = true;
     }
 }
@@ -334,8 +388,14 @@ mod tests {
         let listener = task.await.unwrap();
         assert_eq!(listener.local_addr().unwrap(), addr);
         let s = face.status();
+        // ⚠️ **占住口 ≠ 在服务** ⇒ ⇒ 这一格是 `bound`，不是 `listening`
+        assert_eq!(s.state, STATE_BOUND, "刚占住口 ⇒ 还没开始服务");
+        assert!(!s.owned, "还没服务 ⇒ 不许自称上线");
+        // ⇒ ⇒ 真的开始服务了才轮到 listening
+        face.mark_serving(addr);
+        let s = face.status();
         assert_eq!(s.state, STATE_LISTENING);
-        assert!(s.owned, "接管了 ⇒ 自己的大脑上线");
+        assert!(s.owned, "开始服务了 ⇒ 自己的大脑上线");
     }
 
     /// ⚠️⚠️ **两次启动 ⇒ ⇒ 两个不同的口**（2026-12-10 随机端口那一刀）——
@@ -379,6 +439,25 @@ mod tests {
         tokio::net::TcpStream::connect(addr_a)
             .await
             .expect("刚绑上的口必须连得上（那上面坐的是我们自己）");
+    }
+
+    /// ⚠️ **降级 ≠ 失败**（2026-12-20 真机实测那一刀）—— 大脑**起来了**
+    /// （在线、是自己的），只是长期记忆这次不可用 ⇒ ⇒ 状态得说清这两件
+    /// 事 ⇒ ⇒ 不许说 `failed`（那是骗人：脑面明明在服务）。
+    #[test]
+    fn a_degraded_face_is_online_and_says_why() {
+        let handle = BrainFaceHandle::new("127.0.0.1:0");
+        let addr: SocketAddr = "127.0.0.1:54321".parse().unwrap();
+        handle.mark_serving_degraded(addr, "the memory store is unavailable");
+        let status = handle.status();
+        assert_eq!(status.state, STATE_LISTENING, "降级不是失败");
+        assert!(status.owned, "降级时大脑仍然在线");
+        assert!(status.error.is_none(), "降级不是错误 ⇒ 不许占 error 那一格");
+        assert_eq!(
+            status.degraded.as_deref(),
+            Some("the memory store is unavailable"),
+            "降级原因不许丢"
+        );
     }
 
     #[test]

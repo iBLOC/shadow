@@ -50,6 +50,13 @@ export function brainStartupPhaseOf(inputs: BrainStartupInputs): BrainStartupPha
   // ⚠️ 脑面自己报的失败**优先** ⇒ ⇒ 端口被别人占着这件事，
   // 探活只会说「401」（我们在跟别人的脑说话）⇒ ⇒ 那条更不具体。
   if (faceFailure(inputs.face)) return 'failed';
+  // ⚠⚠ **「自称起来了，但那个口探不到」＝ 已经死了，不是还在启动**
+  // （2026-12-20 真机实测那一刀）—— Rust 侧说 `listening` ⇒ ⇒ 前端
+  // 探活却是 connection/timeout ⇒ ⇒ 真因是**那张面已经不在服务**
+  // （海马体打开 Lance 记忆库 3 秒连不上就 panic ⇒ ⇒ `axum::serve`
+  // 从来没跑 ⇒ ⇒ 口被释放）⇒ ⇒ 以前这里判 `starting` ⇒ ⇒ 界面
+  // 永远转圈 ⇒ ⇒ **没有失败出口**。
+  if (inputs.face?.state === 'listening') return 'failed';
   if (inputs.probe.kind === 'http') {
     const status = inputs.probe.status ?? 0;
     // ⚠️ 401/403 ⇒ **大脑活着**（是它在回）⇒ ⇒ 不是「起不来」。
@@ -74,6 +81,13 @@ export function brainStartupMessageOf(inputs: BrainStartupInputs): string | null
       (face.state === 'conflict'
         ? `encephalon face ${face.addr} is held by another process`
         : `encephalon face ${face.addr} failed to bind`)
+    );
+  }
+  // ⚠️ 自称在线却探不到 ⇒ ⇒ 说真话（带上真实原因，不许编）
+  if (inputs.face?.state === 'listening') {
+    return (
+      inputs.face.error ??
+      `brain face says it is listening on ${inputs.face.addr} but that port does not answer`
     );
   }
   return inputs.probe.message;

@@ -60,9 +60,11 @@
 //! 那份状态，桌面端就没有 `/hippocampus` 面可挂。
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::panic::AssertUnwindSafe;
 use std::time::Duration;
 
 use encephalon::Embedded;
+use futures_util::FutureExt;
 
 use crate::brain_face::{self, BrainFaceHandle};
 
@@ -177,6 +179,15 @@ pub const HIPPOCAMPUS_PREFIX: &str = "/hippocampus";
 /// 脑面被占时，多久重试一次 —— 占着那个口的进程一走，桌面端就接管。
 const BIND_RETRY_SECS: u64 = 3;
 
+/// **大脑 boot 的预算** —— 整次 boot 的上界（2026-12-20 真机实测那一刀）。
+///
+/// ⚠️ **为什么要有上界**：海马体打开 Lance 记忆库时**上游**有 3 秒预算
+///     （`hippocampus-server/src/lib.rs:341`）⇒ ⇒ 那 3 秒一过就 panic
+///     ⇒ ⇒ 但**别的**环节（控制面、密钥仓库、叶区存储）**没有**上界
+///     ⇒ ⇒ 曾经出现「已等待 464 秒」也没人告诉他 ⇒ ⇒ 这一格给整次 boot
+///     一个上界 ⇒ ⇒ 超时 ＝ 失败 ⇒ ⇒ 走降级重建 ⇒ ⇒ 界面说真话。
+const BRAIN_FACE_BOOT_BUDGET: Duration = Duration::from_secs(120);
+
 /// 桌面端递给大脑的 admin token。
 ///
 /// ⚠️ **2026-10-31：这不再是那个常量了。**
@@ -249,6 +260,46 @@ pub fn brain_face_base_for(addr: SocketAddr) -> String {
 /// 大脑 + neuron（根）+ 海马体（`/hippocampus`）三张面合成一台服务，
 /// 形状与独立运行的大脑**完全一致**。
 pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face: BrainFaceHandle) {
+    // ⚠️⚠️ **panic 不许无声**（2026-12-20 真机实测那一刀）
+    // ⇒ ⇒ 海马体打开 Lance 记忆库 **3 秒连不上就 panic**
+    //     （hippocampus-server/src/lib.rs:350）⇒ ⇒ 那个 panic 会把
+    //     **这张面**一起带走 ⇒ ⇒ `axum::serve` **从来没跑过**
+    // ⇒ ⇒ 口被释放 ⇒ ⇒ 前端探活拿到 "Failed to fetch" ⇒ ⇒ 界面
+    //     永远停在「正在启动大脑…」⇒ ⇒ **没有失败出口**。
+    // ⇒ ⇒ 这里把整个启动过程兜起来 ⇒ ⇒ panic ⇒ ⇒ 状态说真话
+    //     （failed ＋ panic 原文）⇒ ⇒ 界面立刻说「起不来」。
+    let outcome = AssertUnwindSafe(serve_inner(stack, hippocampus_data_dir, face.clone()))
+        .catch_unwind()
+        .await;
+    if let Err(payload) = outcome {
+        let reason = panic_payload_text(&payload);
+        tracing::error!(
+            "encephalon http: the brain face startup panicked ({reason}) — the face is NOT serving"
+        );
+        face.set(
+            brain_face::STATE_FAILED,
+            Some(format!("brain face startup panicked: {reason}")),
+        );
+    }
+}
+
+/// panic 的载荷 ⇒ 人能读的文本（不许丢）。
+fn panic_payload_text(payload: &(dyn std::any::Any + Send)) -> String {
+    if let Some(s) = payload.downcast_ref::<&'static str>() {
+        (*s).to_string()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "unknown panic payload".to_string()
+    }
+}
+
+/// 这张面的真正干活处（`serve` 把它整个兜起来）。
+async fn serve_inner(
+    stack: &Embedded,
+    hippocampus_data_dir: Option<String>,
+    face: BrainFaceHandle,
+) {
     // ⚠️ **客户端模式**（2026-11-03）—— 这台机器**不拿这张面提供大脑**，
     // 而是经零信任网访问**别的**设备上的大脑 ⇒ ⇒ 那个口上坐的是
     // **零信任本地代理** ⇒ ⇒ 前端的 baseUrl 由 **Rust 侧交过来的实际地址**
@@ -332,15 +383,50 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
     //    回环那侧本来就被这张 listener 服务着）⇒ ⇒ 与绑定的地址口径一致。
     let face_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), bound_addr.port());
 
-    let brain_face = match build_face(stack, hippocampus_data_dir, face_addr).await {
-        Ok(f) => f,
-        Err(e) => {
-            tracing::error!("encephalon http: building the encephalon surface failed ({e})");
-            face.set(
-                brain_face::STATE_FAILED,
-                Some(format!("build encephalon surface: {e}")),
+    // ⚠️⚠️⚠️ **两次机会**（2026-12-20 真机实测那一刀的续刀）——
+    // ⇒ ⇒ 海马体打开 Lance 记忆库 **3 秒连不上就 panic**
+    //     （hippocampus-server/src/lib.rs:350）⇒ ⇒ 那个 panic 会把
+    //     **整张面**一起带走 ⇒ ⇒ 脑面从来没服务过 ⇒ ⇒ 界面永远转圈。
+    // ⇒ ⇒ 现在：**第一次照旧用用户那份存储根**（连不上 ⇒ 说出真话）⇒ ⇒
+    //     **第二次降级重建**：换一根**空的临时根** ＋ **关掉控制面**
+    //     ⇒ ⇒ 大脑能起来 ⇒ ⇒ 但**这次的新记忆落在临时根里** ⇒ ⇒
+    //     必须**大声说**（状态里带降级说明 ⇒ 界面出横幅 ⇒ 说真话）。
+    let (brain_face, degraded) = match boot_brain_face(
+        stack,
+        FaceBoot::User {
+            hippocampus_data_dir,
+        },
+        face_addr,
+    )
+    .await
+    {
+        BootOutcome::Ready(f) => (f, None),
+        BootOutcome::Failed(reason) => {
+            tracing::error!(
+                "encephalon http: the brain face could not boot with the configured memory \
+                 store ({reason}); retrying with an empty temporary memory root"
             );
-            return;
+            let root = degraded_memory_root(&crate::data_root::resolve_all().root);
+            match boot_brain_face(
+                stack,
+                FaceBoot::Degraded { root: root.clone() },
+                face_addr,
+            )
+            .await
+            {
+                BootOutcome::Ready(f) => (f, Some(degraded_reason(&reason, &root))),
+                BootOutcome::Failed(reason2) => {
+                    tracing::error!(
+                        "encephalon http: the brain face could not boot even with a temporary \
+                         memory root ({reason2}) — the face is NOT serving"
+                    );
+                    face.set(
+                        brain_face::STATE_FAILED,
+                        Some(format!("{reason}; and the degraded boot failed too: {reason2}")),
+                    );
+                    return;
+                }
+            }
         }
     };
 
@@ -380,6 +466,24 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
             );
         }
         None => tracing::info!("零信任面未配置（没配 ZITI_HOST_IDENTITY）—— 行为与今天一致"),
+    }
+
+    // ⚠️ **只有真的开始服务了才写 `listening`**（2026-12-20 真机实测那一刀）
+    // ⇒ ⇒ 以前这一步在 **bind 成功** 时就写了 ⇒ ⇒ 「占住口」被当成
+    // 「在线」⇒ ⇒ 中间死了（海马体 panic）⇒ ⇒ 状态还在撒谎。
+    //
+    // ⚠️ **降级也要说真话**：大脑起来了，但长期记忆这次不可用 ⇒ ⇒
+    //     状态里带上**降级说明** ⇒ ⇒ 界面出黄色横幅 ⇒ ⇒ 不许静悄悄
+    //     地「记忆空着」（那看起来像「用户没有记忆」）。
+    match degraded {
+        Some(reason) => {
+            tracing::warn!(
+                "encephalon http: the brain face is serving, but the long-term memory store \
+                 is unavailable — {reason}"
+            );
+            face.mark_serving_degraded(face_addr, reason);
+        }
+        None => face.mark_serving(face_addr),
     }
 
     if let Err(e) = axum::serve(listener, brain_face.router).await {
@@ -429,9 +533,101 @@ async fn serve_client_proxy(face: &BrainFaceHandle) -> Result<(), String> {
 /// `encephalon::surface::build_brain_face` ⇒ ⇒ **同一张面、同一扇门**
 /// ⇒ ⇒ 不再各拼各的（此前桌面端自己拼 `build_full_app`、独立服务器自己
 /// merge ⇒ ⇒ 形状一样但**代码有三份** ⇒ ⇒ 迟早漂）。
+/// **这一轮 boot 用哪一份记忆存储。**
+enum FaceBoot {
+    /// **用户那份** —— 控制面说了算；宿主给的根只是兜底。
+    User {
+        hippocampus_data_dir: Option<String>,
+    },
+    /// **降级** —— 一根**空的临时根** ＋ **控制面关掉**。
+    Degraded {
+        root: std::path::PathBuf,
+    },
+}
+
+/// 一次 boot 的结果 —— 只有两种：**成了** / **没成（带真话）**。
+enum BootOutcome {
+    Ready(encephalon::surface::BrainFace),
+    Failed(String),
+}
+
+/// **带预算、带 panic 兜底**地跑一次 boot ⇒ ⇒ 只剩两种结果。
+///
+/// ⚠️ **预算**：整次 boot 的上界 ⇒ ⇒ 不许无限等（用户曾等了 464 秒）。
+/// ⚠️ **panic 兜底必须在这一层**（不是只在 `serve` 那一层）：海马体连不上
+///     存储根就 panic ⇒ ⇒ 那个 panic 会把**整个 boot** 带走 ⇒ ⇒ 若只在
+///     最外层兜 ⇒ ⇒ 就没有**第二次机会**（降级重建）⇒ ⇒ 大脑仍起不来。
+async fn guarded_boot<T>(
+    budget: Duration,
+    fut: impl std::future::Future<Output = Result<T, String>>,
+) -> Result<T, String> {
+    let guarded = async {
+        match tokio::time::timeout(budget, fut).await {
+            Ok(Ok(v)) => Ok(v),
+            Ok(Err(e)) => Err(e),
+            Err(_) => Err(format!(
+                "the brain face did not finish booting within {}s",
+                budget.as_secs()
+            )),
+        }
+    };
+    match AssertUnwindSafe(guarded).catch_unwind().await {
+        Ok(Ok(v)) => Ok(v),
+        Ok(Err(reason)) => Err(reason),
+        Err(payload) => Err(format!(
+            "the brain face startup panicked: {}",
+            panic_payload_text(payload.as_ref())
+        )),
+    }
+}
+
+/// **带预算、带 panic 兜底**地 boot 大脑 ⇒ ⇒ 成 / 不成（带真话）。
+async fn boot_brain_face(
+    stack: &Embedded,
+    boot: FaceBoot,
+    bound_addr: SocketAddr,
+) -> BootOutcome {
+    match guarded_boot(BRAIN_FACE_BOOT_BUDGET, async move {
+        build_face(stack, boot, bound_addr)
+            .await
+            .map_err(|e| format!("building the brain face failed: {e}"))
+    })
+    .await
+    {
+        Ok(face) => BootOutcome::Ready(face),
+        Err(reason) => BootOutcome::Failed(reason),
+    }
+}
+
+/// **降级用的临时记忆根** —— `<数据根>/degraded/lance`。
+///
+/// ⚠️ **为什么不是用户那份**：那份连不上（上游 3 秒预算一过就 panic）⇒ ⇒
+///     用它重试 ＝ 再 panic 一次 ⇒ ⇒ 等于没降级。
+/// ⚠️ **为什么必须连控制面一起关**：控制面里**写着**记忆存储的 URI
+///     （实测 `file://C:/Users/87462/AppData/Roaming/shadow/lance`）⇒ ⇒
+///     大脑那边**控制面说了算**（`encephalon/src/boot.rs:1241`）⇒ ⇒
+///     不关它 ⇒ ⇒ 降级还是连**同一份连不上的库** ⇒ ⇒ 等于没降。
+/// ⚠️ **为什么放在数据根底下**：用户的其它数据（identity / secrets /
+///     admin.key）都在那儿 ⇒ ⇒ 这一份「临时记忆」也放在那儿 ⇒ ⇒
+///     用户找得到、也删得掉（不用去猜它在哪）。
+fn degraded_memory_root(root: &std::path::Path) -> std::path::PathBuf {
+    root.join("degraded").join("lance")
+}
+
+/// **降级说明** —— 一句**真话**（界面会照原话显示）。
+///
+/// ⚠️ 必须说清三件事：**原因为什么**、**这次落在哪**、**原来的数据没被动**。
+fn degraded_reason(reason: &str, root: &std::path::Path) -> String {
+    format!(
+        "the long-term memory store is unavailable ({reason}); this run uses an empty \
+         temporary memory root at {} — your original memories were not touched",
+        root.display()
+    )
+}
+
 async fn build_face(
     stack: &Embedded,
-    hippocampus_data_dir: Option<String>,
+    boot: FaceBoot,
     bound_addr: SocketAddr,
 ) -> Result<encephalon::surface::BrainFace, String> {
     // 大脑自己的 AppState（配置 / lobe 存储 / flow / 会话存储 / 海马体接线）。
@@ -443,6 +639,18 @@ async fn build_face(
 
     // ⚠️ 2026-12-13：桌面端**显式接管**大脑要用的落点（不再让大脑自己回落）。
     let paths = crate::data_root::resolve_all();
+    // ⚠️ **这一轮用哪一份记忆存储** —— 用户那份，还是**降级**用的临时根。
+    let (hippocampus_data_dir, control_plane) = match boot {
+        FaceBoot::User { hippocampus_data_dir } => (
+            hippocampus_data_dir,
+            desktop_control_plane(Some(paths.root.clone())),
+        ),
+        // ⚠️⚠️ **控制面必须关掉**（2026-12-20 真机实测那一刀）——
+        // ⇒ ⇒ 控制面里**写着**记忆存储的 URI ⇒ ⇒ 大脑那边**控制面说了算**
+        //     （`encephalon/src/boot.rs:1241`）⇒ ⇒ 不关它 ⇒ ⇒ 降级还是连
+        //     **同一份连不上的库** ⇒ ⇒ 等于没降。
+        FaceBoot::Degraded { root } => (Some(root.display().to_string()), None),
+    };
     let options = encephalon::boot::BuildOptions {
         // ⚠️ **flow 目录以前是坏的** —— 大脑回落 `std::env::var("HOME")` ⇒ ⇒
         // Windows 上没有 HOME ⇒ ⇒ 退成 "." ⇒ ⇒ **相对进程工作目录** ⇒ ⇒
@@ -524,7 +732,7 @@ async fn build_face(
         // 缓存才可以**）。内存库在这条链上比「不可用」更糟：写成功、读得回、
         // **重启即失** ⇒ 用户以为存住了 ⇒ **失败长得像成功**。`None` 会让
         // 读面如实答「控制面未连接」，界面说真话。
-        control_plane: desktop_control_plane(Some(paths.root.clone())),
+        control_plane,
         // ⚠️ **密钥仓库由大脑自己推导**（2026-11-14 用户裁定：「secret_store 应该
         // 在大脑中实现 这样就可以跨平台了 使用turso存储就好了」）：宿主**零接线**，
         // 大脑见 `control_plane` 是本地文件路径 ⇒ 自己开同目录 `secrets.db`
@@ -653,6 +861,66 @@ mod tests {
         // 没有配置目录 ⇒ None（读面会如实答「控制面未连接」），
         // ⚠️ 不是 Some(":memory:") —— 那会「写成功、重启即失」。
         assert!(desktop_control_plane(None).is_none());
+    }
+
+    /// ⚠️ **panic 兜底在 boot 这一层**（2026-12-20 真机实测那一刀）——
+    /// 海马体连不上存储根就 panic ⇒ ⇒ 若兜底只在最外层 ⇒ ⇒ 没有
+    /// **第二次机会** ⇒ ⇒ 大脑仍然起不来 ⇒ ⇒ 这里量的是**内层**兜底。
+    #[tokio::test]
+    async fn a_panicking_boot_becomes_a_reason_not_a_dead_face() {
+        let out: Result<(), String> = guarded_boot(Duration::from_secs(5), async {
+            panic!("lance connect timed out after 3000ms")
+        })
+        .await;
+        let reason = out.expect_err("panic 不许逃出去");
+        assert!(reason.contains("panicked"), "要说真话：{reason}");
+        assert!(
+            reason.contains("lance connect timed out after 3000ms"),
+            "panic 原文不许丢：{reason}"
+        );
+    }
+
+    /// ⚠️ **有界预算** —— 不许无限等（用户曾等了 464 秒也没人告诉他）。
+    #[tokio::test]
+    async fn a_boot_that_never_finishes_is_cut_off_by_the_budget() {
+        let out: Result<(), String> = guarded_boot(Duration::from_millis(50), async {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            Ok(())
+        })
+        .await;
+        let reason = out.expect_err("超时必须算失败");
+        assert!(
+            reason.contains("did not finish booting"),
+            "要说真话：{reason}"
+        );
+    }
+
+    /// ⚠️ **降级根不许是用户那份** —— 用同一份重试 ＝ 再 panic 一次。
+    #[test]
+    fn the_degraded_memory_root_is_a_separate_place() {
+        let root = std::path::Path::new("C:/Users/x/AppData/Roaming/shadow");
+        let degraded = degraded_memory_root(root);
+        assert_ne!(degraded, root.join("lance"), "不许是用户那份存储根");
+        assert!(
+            degraded.starts_with(root),
+            "降级根必须在数据根底下（用户找得到、也删得掉）"
+        );
+        assert!(degraded.ends_with("lance"), "末端叫 lance ⇒ 与既有布局同形");
+    }
+
+    /// ⚠️ **降级说明必须说清三件事**：原因为什么、这次落在哪、原来的数据没被动。
+    #[test]
+    fn the_degraded_reason_says_what_happened_and_what_did_not() {
+        let root = std::path::Path::new("C:/data/shadow");
+        let reason = degraded_reason(
+            "lance connect timed out after 3000ms",
+            &degraded_memory_root(root),
+        );
+        assert!(
+            reason.contains("lance connect timed out after 3000ms"),
+            "真实原因不许丢：{reason}"
+        );
+        assert!(reason.contains("not touched"), "必须说清原数据没被动：{reason}");
     }
 
     // ⚠️ **密钥仓库的宿主侧测试已随接线拆除**（2026-11-14 用户裁定：大脑实现、
