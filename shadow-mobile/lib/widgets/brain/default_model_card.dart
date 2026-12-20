@@ -470,7 +470,13 @@ class _VisionModelRow extends ConsumerWidget {
     final view = ref.read(brainModelDefaultsProvider).valueOrNull;
     final trimmed = (id ?? '').trim();
     final next = mergeCapabilityDefaultsForPush(
-      local: local,
+      // ⚠️ **基线不是并集**（2026-12-20 真机读数驱动）—— 脑面非空 ⇒ 以
+      // 脑面为准（脑面没有的格是**残留**）；脑面全空 ⇒ 以本地副本为准
+      // （回灌源）。依据见 [capabilityDefaultsBaseline]。
+      local: capabilityDefaultsBaseline(
+        local: local,
+        remote: view?.defaults ?? const {},
+      ),
       remote: view?.defaults ?? const {},
       capability: 'vision',
       model: trimmed,

@@ -226,7 +226,12 @@ class CapabilityDefaultSection extends ConsumerWidget {
     final local = ref.read(brainModelSourceProvider).capabilityDefaults;
     final view = ref.read(brainModelDefaultsProvider).valueOrNull;
     final next = clearedCapabilityDefaults(
-      local: local,
+      // ⚠️ **基线不是并集**（2026-12-20 真机读数驱动）—— 脑面非空 ⇒ 以
+      // 脑面为准（脑面没有的格是**残留**）；脑面全空 ⇒ 以本地副本为准。
+      local: capabilityDefaultsBaseline(
+        local: local,
+        remote: view?.defaults ?? const <String, String>{},
+      ),
       remote: view?.defaults ?? const <String, String>{},
       capabilities: targets,
     );
@@ -333,7 +338,14 @@ class _CapabilityRow extends ConsumerWidget {
     final view = ref.read(brainModelDefaultsProvider).valueOrNull;
     final trimmed = (id ?? '').trim();
     final next = mergeCapabilityDefaultsForPush(
-      local: local,
+      // ⚠️ **基线不是并集**（2026-12-20 真机读数驱动）—— 脑面非空 ⇒ 以
+      // 脑面为准（脑面那份是整份替换 ⇒ ⇒ 脑面没有的格就是**残留**）；
+      // 脑面全空 ⇒ 以本地副本为准（回灌源）。并集会把残留格推进脑面 ⇒ ⇒
+      // 残留默认继续生效（依据见 [capabilityDefaultsBaseline]）。
+      local: capabilityDefaultsBaseline(
+        local: local,
+        remote: view?.defaults ?? const {},
+      ),
       remote: view?.defaults ?? const {},
       capability: capability,
       model: trimmed,
@@ -466,7 +478,13 @@ class _TtsVoiceRow extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final local = ref.read(brainModelSourceProvider).capabilityDefaults;
     final view = ref.read(brainModelDefaultsProvider).valueOrNull;
-    final merged = unionCapabilityDefaults(local, view?.defaults ?? const {});
+    // ⚠️ **基线不是并集**（2026-12-20 真机读数驱动）—— 脑面非空 ⇒ 以
+    // 脑面为准（脑面没有的格是**残留**）；脑面全空 ⇒ 以本地副本为准
+    // （回灌源）。依据见 [capabilityDefaultsBaseline]。
+    final merged = capabilityDefaultsBaseline(
+      local: local,
+      remote: view?.defaults ?? const {},
+    );
     final trimmed = (v ?? '').trim();
     try {
       await client.setBrainModelDefaults(

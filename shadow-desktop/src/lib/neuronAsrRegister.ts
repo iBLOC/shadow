@@ -20,6 +20,7 @@ import {
   shouldRegisterAsrEngine,
   type NeuronCatalogEntry,
 } from './encephalonClient';
+import { neuronBareId } from './neuronModelId';
 
 /**
  * **任务 ⇒ 目录条目** —— 引擎 ＋ reference 各自对上就算同一条。
@@ -64,9 +65,12 @@ export async function registerAsrEngineIfNeeded(
     return { registered: false };
   }
   const engine = (entry.engine_impl ?? '').trim();
-  const modelId = entry.id.includes('/')
-    ? entry.id.substring(entry.id.indexOf('/') + 1)
-    : entry.id;
+  // ⚠️ **同一份归一**（2026-12-20 真机读数驱动）—— 原来这里是**手写的
+  // 第三份**「剥第一段」⇒ ⇒ 三份判据各不相同 ⇒ ⇒ 一处修了一处忘。
+  // ⇒ ⇒ 现在统一走 [neuronBareId]：**只有第一段是引擎段才剥** ⇒ ⇒
+  // 命名空间（`Qwen/`）不许丢 ⇒ ⇒ `asr/whisper-base` 照旧剥成
+  // `whisper-base`。
+  const modelId = neuronBareId(entry.id);
   try {
     await encephalonClient.neuron.registerModel({
       capability: 'asr',

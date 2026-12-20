@@ -1,3 +1,32 @@
+**Updated**: 2026-12-20 (㳳 **「默认模型页这一格的真因 —— 客户端把 neuron's 目录面 id 当模型 id 用，而引擎注册表按另一套命名持有」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户 2026-12-20 逐字「修好『默认模型页向量档未注册』这条（当前误选目录 id 是 llm/Qwen/Qwen3-0.6B，普通聊天报 no engine registered），并确保模型页的数据（模型类型、可用的模型）全部来自 neuron 接口，桌面端不再自派生档位」＋完成标准四条 | 改动=**shadow-desktop/src/lib/{neuronModelId.ts,capabilityDefaults.ts,encephalonClient.ts,neuronAsrRegister.ts}＋src/components/business/{CapabilityDefaultsCard.tsx,LobeModelMatrixCard.tsx}＋src/pages/SettingsPage.tsx＋新判据 4 个**｜**shadow-mobile/lib/**（同口径孪生）**｜父仓 AGENTS.md（本条目）** | **未合 master、未推远端** | **主检出的在飞面一件未动**（本条**只落工作树**） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **真因（一句话）：neuron 有两套 id 命名，客户端把「目录面 id」当模型 id 用了** —— 真机三张面逐字取回：**目录面** `GET /v1/models`（58 行）id ＝ `<引擎段>/<名字>`，引擎段实测**只有 9 个**（asr／embedding／imagegen／llm／ocr／rerank／tts／vad／vision）⇒ 目录面 llm 那 23 行里**同时**有 `llm/Qwen/Qwen3-0.6B`（1,519,209,243 B）与 `llm/qwen3-0.6b`（1,519,209,873 B）⇒ **同一份权重的两套落盘形状**；**运行期注册表**（`GET /api/encephalon/neuron/preview/models`）里只有 `qwen2.5-0.5b`／`qwen3-0.6b`（**全小写、无命名空间**）⇒ ⇒ **目录 id ≠ 注册 id**。
+　❷ **完整因果（逐环有出处）** —— 客户端候选合成处**零归一**（`shadow-desktop/src/lib/capabilityDefaults.ts:131-133 modelIdOf`、:155、:606-607）⇒ ⇒ 下发 `llm/Qwen/Qwen3-0.6B` ⇒ 大脑按 id 解析 ⇒ neuron `server/dispatch.rs:489 resolve_llm_target` → `:473 llm_bare_id`（**只剥 `llm/`**）⇒ 得 `Qwen/Qwen3-0.6B` ⇒ 注册表里是 `qwen3-0.6b` ⇒ **miss** ⇒ ⇒ **404 `no engine registered for model 'llm/Qwen/Qwen3-0.6B'`**（neuron 报原样 id ⇒ 与用户逐字对上）⇒ ⇒ **剥前缀解决不了这一枚**（大小写＋命名空间两处都不同）⇒ ⇒ **候选 id 必须取注册面**。
+　❸ **改法（桌面端 ＋ 移动端同口径）** —— ① 归一收口成**一份**（按 9 个实测引擎段剥，保留命名空间 ⇒ 云 id 与 `Qwen/…` 一字不动）⇒ 三处旧实现（`pullIdFor`／`neuronModelId`／`neuronAsrRegister`）全委托它（原先 `neuronModelId` 是**无条件剥第一段** ⇒ 会把 `Qwen/Qwen3-0.6B` 剥成 `Qwen3-0.6B`、丢组织前缀）② 候选 id 取**注册面**（脑面 `preview/models` 的 `model_id`，原样不剥）＋ 本地目录 id 要过「注册面／该档无注册面＝走懒注册」这一关 ③ 下发链归一 ④ **客户端副本残留默认根除**（脑面非空 ⇒ 副本跟脑面走；脑面全空 ⇒ 副本不动＋回灌前归一）。
+
+② **⚠ 真撞** ——
+　❶ **「目录面 id 与注册表 id 是同一枚」——不是** —— 同一枚权重在盘上有两个目录（大小写两套），注册表只认其中一枚 ⇒ ⇒ 客户端照抄目录 id ⇒ 必然 404。
+　❷ **「剥前缀就能对上」——也不是** —— 剥完还差大小写与命名空间 ⇒ ⇒ 这一格只能**换源**。
+　❸ **「客户端有三份剥法，口径还不一样」** —— 而其中一份自称「两个面板共用一份」却**生产零引用** ⇒ ⇒ 「两份面板共用一份」这件事当时是**假话**。
+　❹ **「wemm-embedding-2b 是客户端残留默认」——实锤** —— WebView2 leveldb 里 durable 副本键 `brain_capability_defaults` 的末版含它，而脑面早已是 `all-minilm-l6-v2`；同一份 leveldb 里 `all-minilm-l6-v2` **零命中** ⇒ ⇒ 副本一直留着 wemm ⇒ ⇒ 而副本只在脑面全空时回灌 ⇒ ⇒ **潜伏复发路径**（wemm 2048 维 ⇒ 384 维的记忆库再次对不上）。
+　❺ **「红条是假话」在装机级被证实** —— 改前那一版真机页面原文点名「**向量模型 · all-minilm-l6-v2**」，而这一枚在盘上、`POST /v1/embeddings` 实测 **200／1.19 s 出真 384 维向量** ⇒ ⇒ 页面在撒谎。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **承载级（改后 · 真脑面数据 × 出货代码）✔** —— 逐字取真脑面三张面喂出货判据函数：**llm 候选** ＝ 16 条（云 13 条 ＋ 本地 `qwen2.5-0.5b`／`qwen3-0.6b`）⇒ ⇒ **`Qwen/Qwen3-0.6B` 不再出现**；**embedding 候选** ＝ `["all-minilm-l6-v2"]`；**红条判到的档** ＝ `[{"capability":"video_gen","modelId":"MiniMax-H3"}]` ⇒ ⇒ **向量档不再报红**。
+　❷ **真机 API 级（改前）** —— 脑面 `GET /model/defaults` ＝ `{asr:mimo-v2.5-asr, embedding:all-minilm-l6-v2, image_gen:MiniMax-H3-Image, llm:mimo-v2.6-flash, tts:mimo-v2.5-tts, video_gen:MiniMax-H3}`（**没有**那个带前缀 id）｜`GET /api/encephalon/lobes/routing` 的 `lobe_models` ＝ `{}`、`default_model` ＝ null ⇒ ⇒ 误选 id **不是脑面存的** ⇒ ⇒ 是**客户端当场写进去的**。
+　❸ **判据级（改后）** —— 桌面端相关 5 文件 **35/35 过** ＋ 新增 2 条红条判据后 **37/37 过** ＋ live 判据 **1/1 过**；全量 vitest **272 文件过／5 文件红**（那 5 个**改前就红**，已用回退重跑对证）｜`tsc -b` EXIT=0｜移动端 `flutter test --no-pub` **158/158 过**、`flutter analyze` **0 error**。
+　❹ **检索级（真机）** —— 写记忆 `embedding: null`｜检索 `source: "Keyword"`｜库内向量 dim=384 **非零=3**（hash-bag）⇒ ⇒ **结论：记忆／向量检索现在仍不能真跑**（真因＝海马体侧 base 快照，不是维度）。
+　❺ **⛔ 装机级「改后」页面读数未取** —— 整包构建被**机器级内存耗尽**打死（`rustc-LLVM ERROR: out of memory`；同刻 cargo 12＋rustc 9；空闲物理内存低至 **102 MiB**）⇒ ⇒ 按纪律停掉本刀那棵编译树 ⇒ ⇒ 页面复测只到承载级；浏览器形态因 **web 部署无 proxy** 打不到脑面。
+
+④ **⚠️ 仍然欠着的** ——
+　❶ **装机级「改后」页面读数**（截图）—— 待机器空出后出整包再取（本条不拿承载级冒充装机级）。
+　❷ **向量检索的真修（跨仓：海马体＋桌面端 Rust）** —— 上一条已写明归属，本条不越界改。
+　❸ **注册面收窄对 asr/tts 的连带影响待真机确认**。
+　❹ **未合 master、未推远端**。
+
 **Updated**: 2026-12-20 (㳡 **「桌面端出整包的三道真因 —— 而'出包链从来没通过过'这件事长得像一次环境问题」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户 2026-12-20 逐字「重建」＋事项简报「桌面端出整包时 sherpa-onnx-sys 构建失败 ⇒ ⇒ 往那个方向挖」 | 改动=**父仓 scripts/{release-desktop.mjs,neuron-channels.json,fetch-bundled-models.mjs}（出包链三处真因）＋ shadow-desktop/tests/api-contract/contract.test.ts（逐端点预算）＋ 父仓 AGENTS.md（本条目）** | **未合 master、未推远端** | **主检出的在飞面一件未动**（本刀起点 19 项，途中别的会话把它变成 20 项 ⇒ ⇒ 与本刀无关；主检出的 AGENTS.md 是别的会话正在写 ⇒ ⇒ 本条**只落工作树**） | 读数=见 ③ | status=active | supersedes=none

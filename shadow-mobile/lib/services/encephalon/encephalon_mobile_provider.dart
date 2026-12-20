@@ -717,14 +717,19 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     }
 
     // 2) 合并（两张表都要 —— PUT 是整份替换）。
-    //    ⚠️ 并集只用 [unionCapabilityDefaults] / [unionLobeDefaults] 这一处
-    //    实现 —— 与用户改动那条路共用同一条规则，两边不许各写一份。
-    final nextDefaults = unionCapabilityDefaults(
-      routing.capabilityDefaults,
-      view.defaults,
+    //    ⚠️ **基线只走 [capabilityDefaultsBaseline] / [lobeDefaultsBaseline]
+    //    这一处实现** —— 与用户改动那条路共用同一条规则，两边不许各写一份。
+    //    ⚠️ **不是并集**（2026-12-20 真机读数驱动）—— 并集会把**本地副
+    //    本里脑面没有的残留格**推进脑面 ⇒ ⇒ 残留默认继续生效。
+    final nextDefaults = capabilityDefaultsBaseline(
+      local: routing.capabilityDefaults,
+      remote: view.defaults,
     );
     final nextLobe = mergeLobeDefaultsForPush(
-      local: routing.lobeCapabilityOverrides,
+      local: lobeDefaultsBaseline(
+        local: routing.lobeCapabilityOverrides,
+        remote: view.lobeDefaults,
+      ),
       remote: view.lobeDefaults,
       lobe: lobe,
       capability: capability,
@@ -883,8 +888,18 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
       final view = BrainModelDefaultsView.fromJson(
         await client.getBrainModelDefaults(),
       );
-      defaults = unionCapabilityDefaults(defaults, view.defaults);
-      lobeDefaults = unionLobeDefaults(lobeDefaults, view.lobeDefaults);
+      // ⚠ **脑面非空 ⇒ 副本跟着脑面走；脑面全空 ⇒ 副本不动**（2026-12-20
+      // 真机读数驱动）—— **不是并集**：并集会把**副本里脑面没有的残留格**
+      // （例如 `embedding: wemm-embedding-2b`）一起推进脑面 ⇒ ⇒ 残留默认
+      // 继续生效 ⇒ ⇒ 根除点（依据见 [capabilityDefaultsBaseline]）。
+      defaults = capabilityDefaultsBaseline(
+        local: defaults,
+        remote: view.defaults,
+      );
+      lobeDefaults = lobeDefaultsBaseline(
+        local: lobeDefaults,
+        remote: view.lobeDefaults,
+      );
       // 合并结果回写本地副本（失败只影响「下次重放的完整度」，不影响本次
       // 下发 ⇒ ⇒ 不改变返回值，但要记一行）。
       if (!sameCapabilityDefaults(defaults, routing.capabilityDefaults) ||

@@ -1706,12 +1706,40 @@ Map<String, Map<String, String>> unionLobeDefaults(
   return next;
 }
 
-/// 两份分档默认的并集（同一格以 [remote] 为准）—— 同一条规则的全局档版。
-Map<String, String> unionCapabilityDefaults(
-  Map<String, String> local,
-  Map<String, String> remote,
-) {
-  return {...local, ...remote};
+/// **分档默认的基线**（脑面非空 ⇒ 以脑面为准；脑面全空 ⇒ 以本地副本为准）。
+///
+/// ⚠ **为什么不是并集**（2026-12-20 真机读数驱动）—— 并集会把**本地副本
+/// 里脑面没有的残留格**（例如 `embedding: wemm-embedding-2b`，而脑面早已
+/// 是 `all-minilm-l6-v2`）一起推进脑面 ⇒ ⇒ 残留默认继续生效 ⇒ ⇒ 而且副
+/// 本也跟着残留 ⇒ ⇒ **根除点**。
+///
+/// ⚠ **脑面非空 ⇒ 副本跟着脑面走**（脑面是唯一真源）—— 脑面那份是**整份
+/// 替换** ⇒ ⇒ 脑面没有的格 ⇒ ⇒ 那就是残留（不是用户设置）⇒ ⇒ 副本换
+/// 成脑面那份。
+///
+/// ⚠ **脑面全空 ⇒ 副本不动**（大脑刚重启、那张表是空的）—— 这时副本才
+/// 是唯一的真相（开机回灌的源），不许拿空表把它清掉。
+///
+/// ⚠ 与桌面端 `CapabilityDefaultsCard.tsx:151-162` **同一把尺**（那边
+/// 是「脑面全空才把副本灌回去」；脑面非空 ⇒ 副本跟着脑面走）。
+Map<String, String> capabilityDefaultsBaseline({
+  required Map<String, String> local,
+  required Map<String, String> remote,
+}) {
+  return remote.isEmpty
+      ? Map<String, String>.from(local)
+      : Map<String, String>.from(remote);
+}
+
+/// **逐叶区分档覆盖的基线** —— 与 [capabilityDefaultsBaseline] 同一条规则。
+Map<String, Map<String, String>> lobeDefaultsBaseline({
+  required Map<String, Map<String, String>> local,
+  required Map<String, Map<String, String>> remote,
+}) {
+  final source = remote.isEmpty ? local : remote;
+  return {
+    for (final e in source.entries) e.key: Map<String, String>.from(e.value),
+  };
 }
 
 /// 构造「要下发给大脑的那一份」**逐叶区分档覆盖**（`lobe_defaults`）。

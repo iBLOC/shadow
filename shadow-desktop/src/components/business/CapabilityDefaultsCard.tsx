@@ -10,6 +10,7 @@ import {
   consumedCapabilityTiers,
   isServedCapability,
   mergeCapabilityDefaultsForPush,
+  neuronRegisteredByCapability,
   readCapabilityDefaultsSnapshot,
   unconsumedCapabilityTiers,
   unusableCapabilityDefaults,
@@ -17,6 +18,7 @@ import {
   type CapabilityCandidateOption,
   type EngineResolvedInfo,
 } from '@/lib/capabilityDefaults';
+import { neuronBareId } from '@/lib/neuronModelId';
 import {
   localOnDiskIdsByCapability,
   encephalonClient,
@@ -70,6 +72,13 @@ export function CapabilityDefaultsCard({
   // 标成「还没注册」）⇒ ⇒ 红条必须与下拉候选**同源**（「已注册面 ∪ 盘上
   // 那批」）⇒ ⇒ 否则「下拉里有、下面却标它用不了」＝自相矛盾。
   const [localOnDisk, setLocalOnDisk] = useState<Record<string, string[]>>({});
+  // ⚠️ **neuron 运行期注册表**（2026-12-20 真机读数驱动）—— 候选 id 必须取
+  // **它**（大脑解析引擎时查的那张表）⇒ ⇒ 目录面 id 与注册表 id 不是一回事
+  // （目录面 `Qwen/Qwen3-0.6B` vs 注册表 `qwen3-0.6b`）⇒ ⇒ 不取注册面
+  // ⇒ ⇒ 选出来的 id 大脑**解析不到**（404 no engine registered）。
+  const [neuronRegistered, setNeuronRegistered] = useState<
+    Record<string, string[]>
+  >({});
   // ⚠️ **llm 档的路由注册要用供应商明细**（id/base_url/模型归属）——
   // 分档卡的 llm 行选了云模型 ⇒ 顺手把它注册成远端引擎（见 apply）。
   const [providers, setProviders] = useState<ModelProvider[]>([]);
@@ -100,6 +109,18 @@ export function CapabilityDefaultsCard({
       setCapabilities(view.capabilities ?? []);
       setDefaults(remote);
       setProviders(providers);
+      // ⚠️⚠️ **脑面非空 ⇒ 把脑面值写回本地副本**（2026-12-20 真机读数驱动，
+      // **残留默认的根除点**）——
+      // 存量副本里有一枚**残留默认**（`embedding:wemm-embedding-2b`，2048 维）
+      // 而脑面早已是 `all-minilm-l6-v2`（384 维）⇒ ⇒ 副本**只在脑面全空时**
+      // 才被重下发 ⇒ ⇒ 脑面一旦被清空，wemm 就会被灌回去 ⇒ ⇒ 记忆库维度
+      // 再次对不上（潜伏复发路径）。
+      // ⇒ ⇒ **脑面是权威** ⇒ ⇒ 脑面非空就把副本**对齐** ⇒ ⇒ 残留默认自动消失。
+      // ⚠️ **脑面全空 ⇒ 不动副本** —— 那是「大脑重启后靠副本恢复」的救援路径
+      // ⇒ ⇒ 这一格必须留着。
+      if (Object.keys(remote).length > 0) {
+        writeCapabilityDefaultsSnapshot(remote);
+      }
       // ⚠️ **音色两半**（2026-11-21）—— 目录在脑面、当前值在大脑面。
       setVoices(view.voices ?? {});
       setTtsVoice(defaultsView.tts_voice ?? null);
@@ -133,6 +154,20 @@ export function CapabilityDefaultsCard({
       } catch {
         localOnDisk = {};
       }
+      // ⚠️ **注册面**（neuron 运行期注册表）—— 候选 id 必须取它（2026-12-20）
+      // ⇒ ⇒ 目录面 id 与注册表 id **不是一回事**（`Qwen/Qwen3-0.6B` vs
+      // `qwen3-0.6b`）⇒ ⇒ 剥前缀也解决不了 ⇒ ⇒ 只能换源。
+      // ⚠️ **读不到 ⇒ 只少候选，不许把整张卡拖死**（与 `localOnDisk` 同一处理：
+      // 读不到 ≠ 没有）。
+      let neuronRegistered: Record<string, string[]> = {};
+      try {
+        neuronRegistered = neuronRegisteredByCapability(
+          await encephalonClient.neuron.models(),
+        );
+      } catch {
+        neuronRegistered = {};
+      }
+      setNeuronRegistered(neuronRegistered);
       // ⚠️ **同一份数据要喂两处**（2026-12-20）—— 下拉候选（哪几枚能选）
       // 与红条判据（哪几档此刻用不了）**必须同源** ⇒ ⇒ 两处各算一份 ⇒ ⇒
       // 迟早漂 ⇒ ⇒ 漂了就是「下拉里有、下面却标它用不了」。
@@ -141,7 +176,7 @@ export function CapabilityDefaultsCard({
         capabilityOptionsByCapability(
           capabilityCandidatesByCapability(providers),
           info,
-          { localOnDisk },
+          { localOnDisk, neuronRegistered },
         ),
       );
 
@@ -151,8 +186,15 @@ export function CapabilityDefaultsCard({
       const snapshot = readCapabilityDefaultsSnapshot();
       if (Object.keys(remote).length === 0 && Object.keys(snapshot).length > 0) {
         try {
-          await encephalonClient.setCapabilityDefaults(snapshot);
-          setDefaults(snapshot);
+          // ⚠️ **先归一再下发**（2026-12-20 真机读数驱动）—— 别把坏形状灌回
+          // 大脑 ⇒ ⇒ 只有第一段是引擎段才剥 ⇒ ⇒ 云 id（`mimo-v2.6-flash`）
+          // 与组织前缀 id（`Qwen/Qwen3-0.6B`）**一个字都不动**。
+          const normalized: Record<string, string> = {};
+          for (const [k, v] of Object.entries(snapshot)) {
+            normalized[k] = neuronBareId(v);
+          }
+          await encephalonClient.setCapabilityDefaults(normalized);
+          setDefaults(normalized);
         } catch (e) {
           // ⚠️ 重下发失败**要说真话**（不是静默吞掉）⇒ ⇒ 但不挡住界面。
           setError(String(e));
@@ -181,7 +223,9 @@ export function CapabilityDefaultsCard({
     engineInfo,
     capabilityCandidatesByCapability(providers),
     // ⚠️ **「盘上有」那一批要放行**（2026-12-20）—— 与下拉候选同源。
-    { localOnDisk },
+    // ⚠️ **注册面也一起给**（2026-12-20）—— 判据与候选**同一把尺**
+    // ⇒ ⇒ 候选口径改了它跟着走 ⇒ ⇒ 两处不会漂。
+    { localOnDisk, neuronRegistered },
   );
   // ⚠️ **「用不了」有两种原因**（2026-11-16）—— 分开说，不许混成一句：
   // ① 大脑**不服务**这一档（词表里有、背后没有调用入口 ⇒ 视频那一档）；
@@ -225,7 +269,9 @@ export function CapabilityDefaultsCard({
       defaults,
       engineInfo,
       capabilityCandidatesByCapability(providers),
-      { localOnDisk },
+      // ⚠️ **与下拉候选同一把尺**（含注册面）—— 一键修复清的就是「此刻真的
+      // 用不了」那几档 ⇒ ⇒ 判据不许与下拉分叉。
+      { localOnDisk, neuronRegistered },
     );
     const targets = Array.from(new Set(flagged.map((u) => u.capability)));
     if (targets.length === 0) return;
@@ -256,7 +302,7 @@ export function CapabilityDefaultsCard({
     } finally {
       setSaving(null);
     }
-  }, [defaults, engineInfo, providers, localOnDisk, t]);
+  }, [defaults, engineInfo, providers, localOnDisk, neuronRegistered, t]);
   const apply = useCallback(
     async (capability: string, model: string) => {
       setSaving(capability);

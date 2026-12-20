@@ -3,6 +3,7 @@ import { resolveBrainBaseUrl } from './brainEndpoint';
 import { adminHeaders } from './adminToken';
 import { readDoorHeaders } from './readDoorHeaders';
 import { ASR_CAPABILITY } from './asrReadiness';
+import { neuronBareId } from './neuronModelId';
 import type { FailureKind } from './failureKind';
 
 // ⚠️ 默认地址**只有一处** —— lib/platform.ts 里那个常量
@@ -1250,16 +1251,21 @@ export function neuronCatalogOnDisk(entry: {
 }
 
 /**
- * **目录条目的裸名 id** —— 去掉 engine 前缀（`asr/x` → `x`；`llm/a/b` →
- * `a/b`，按**第一个**斜杠拆）。
+ * **目录条目的裸名 id** —— **委托给唯一那一份归一**（[neuronBareId]）。
  *
- * ⚠️ 与移动端 `NeuronCatalogEntry.modelId` **逐字同源** ⇒ ⇒ 两端下发链
- * 点名的 id 是同一个 ⇒ ⇒ 「界面显示的」与「大脑解析的」不会分叉。
+ * ⚠️ **原来这里是「无条件剥第一段」**（2026-12-20 真机读数逮到）：
+ * ⇒ ⇒ `Qwen/Qwen3-0.6B` 会被剥成 `Qwen3-0.6B`（**丢了组织前缀**）
+ * ⇒ ⇒ 落盘 id 对不上目录面那一行 ⇒ ⇒ 「下成功却以额外行浮现、原行永远
+ * 显示未下载」⇒ ⇒ 那是**失败长得像成功**。
+ *
+ * ⚠️ **现在的判据**：**只有第一段是引擎段才剥**（引擎段词表见
+ * `neuronModelId.ts` 的 `NEURON_ENGINE_SEGMENTS`）⇒ ⇒ `asr/whisper-base`
+ * → `whisper-base`（剥）｜`Qwen/Qwen3-0.6B` → **原样**（不剥）。
+ *
+ * ⚠️ **导出名不许改** —— 既有引用（`localOnDiskIdsByCapability` 等）不许断。
  */
 export function neuronModelId(id: string): string {
-  const s = (id ?? '').trim();
-  const i = s.indexOf('/');
-  return i >= 0 ? s.slice(i + 1) : s;
+  return neuronBareId(id);
 }
 
 /**
