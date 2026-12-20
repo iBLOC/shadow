@@ -531,21 +531,16 @@ export function ConversationPage() {
 
   // ⚠️ **拍照**（长对话那一面的附件入口之一）⇒ ⇒ 抓一帧 ⇒ ⇒ 变成图片附件
   // ⇒ ⇒ 与「相册」**同一份**暂存结构 ⇒ ⇒ 大脑收到的是**真的画面**。
+  // ⚠️ **2026-12-20 换 Rust 面**：webview 的 getUserMedia 在 wry 0.55.1 下恒被拒
+  //    （权限请求无人应答）⇒ 拍照走 `camera_capture`（原生）。
   const capturePhoto = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      const video = document.createElement('video');
-      video.srcObject = stream;
-      video.muted = true;
-      await video.play();
-      const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth || 640;
-      canvas.height = video.videoHeight || 480;
-      canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
-      stream.getTracks().forEach((track) => track.stop());
-      const dataUrl = canvas.toDataURL('image/png');
+      const f = await invoke<{ jpegB64: string; width: number; height: number; label: string }>(
+        'camera_capture',
+      );
+      const dataUrl = `data:image/jpeg;base64,${f.jpegB64}`;
       const blob = await (await fetch(dataUrl)).blob();
-      const file = new File([blob], 'camera.png', { type: 'image/png' });
+      const file = new File([blob], 'camera.jpg', { type: 'image/jpeg' });
       setStagedImages(prev => [...prev, { id: crypto.randomUUID(), dataUrl, file }]);
     } catch (e) {
       // ⚠️ **失败要说真话**（不许静悄悄变成「点了没反应」）。
@@ -570,7 +565,8 @@ export function ConversationPage() {
         void (async () => {
           try {
             const blob = await (await fetch(dataUrl)).blob();
-            const file = new File([blob], 'video-frame.png', { type: 'image/png' });
+            // ⚠️ 帧现在是 JPEG（Rust 原生采帧的编码档），MIME 跟着说真话。
+            const file = new File([blob], 'video-frame.jpg', { type: 'image/jpeg' });
             // ⚠️ **只留最近几张** ⇒ ⇒ 不然附件会塞爆。
             setStagedImages((prev) => [
               ...prev.slice(-3),

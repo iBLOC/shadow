@@ -48,6 +48,11 @@ mod recording;
 mod result_manager;
 mod task_path;
 mod encephalon_http;
+/// **相机原生取像层** —— 多平台形状（Windows＝Media Foundation；其余平台诚实报
+/// 不支持）。为什么存在：webview 的 `getUserMedia` 在 wry 0.55.1（tauri 2.11.2
+/// 锁定）下恒被拒（PermissionRequested 只有剪贴板有人答）⇒ 相机这一格整体
+/// 搬到 Rust 原生。`pub` 只为例子探针（examples/camera_probe.rs）能直达。
+pub mod camera;
 mod video_source;
 mod worktree_manager;
 mod ws_client;
@@ -657,6 +662,7 @@ pub fn run() {
 
             video_source::push_thalamus,
             video_source::sync_health,
+            video_source::camera_capture,
             result_init,
             result_commit,
             result_history,

@@ -1,3 +1,34 @@
+**Updated**: 2026-12-20 (㲶 **「桌面端 USB 摄像头识别与采帧搬进 Rust 原生层 —— 而这一刀真正的收获:**「**MJPEG 帧本身就是一张完整 JPEG —— 类型协商三档被拒之后，『按原生类型直通』才是那个不猜的答案**」**」** —— 本条与父仓同日 **U+3D08（㴈）** 为同一刀，桌面端那一侧的落点与读数记这里；评估／多平台形状的完整叙述见父仓同日条.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=同父仓 U+3D08（用户逐字「桌面端识别不了usb摄像头评估一下摄像头多平台兼容和识别」＋「这个能在rust层实现吗」＋「开始吧要多平台兼容」） | 改动=**shadow-desktop**〔**新** `src-tauri/src/camera/` 三件套＋`examples/camera_probe.rs`｜改 `src-tauri/src/video_source.rs`（`enumerate_uvc` 翻真＋**新** `camera_capture`＋`RawDeviceInfo` camelCase＋`platformPath`）｜改 `src-tauri/src/lib.rs`（注册）｜改 `src-tauri/Cargo.toml`（windows ＋3 特性＋image/base64 直依赖）｜改 `src/lib/videoFrameSampler.ts`（采帧换 Rust 面）／`src/stores/videoSourceStore.ts`（＋`enumerateLocal`／`localError`）／`VideoSourcesCard.tsx`（重扫两条跑＋错误行）／`src/pages/ConversationPage.tsx`（拍照换 Rust 面）｜**新** `src/lib/__tests__/videoFrameSampler.test.ts`＋`tests/stores/videoSourceStore.enumerateLocal.test.ts`〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜只加闸（父仓 `scripts/check-desktop-camera.mjs` 已接进 ci.yml）｜未碰移动端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面侧要点）** ——
+　❶ **camera/ 三件套**：`mod.rs`（平台无关类型＋trait＋cfg 分派＋FNV 短 id＋rgb32/nv12 纯逻辑＋5 条单测）／`msmf.rs`（MF 枚举＋IMFSourceReader 采帧）／`unsupported.rs`（非 Windows 诚实报错）。
+　❷ **命令层**：`enumerate_uvc` 从恒返 `[]` 翻真（Media Foundation 枚举，camelCase＋platformPath）；**新** `camera_capture(device_id?)`（spawn_blocking，独立 MF 会话）。
+　❸ **前端**：采帧器与拍照换 `camera_capture`（MIME 跟真换 jpeg）；store `enumerateLocal`＋`localError`（失败说真话）；卡片「重新扫描」＝本机枚举＋大脑回读两条跑。
+　❹ **Cargo.toml**：windows ＋MediaFoundation／Variant／Com_StructuredStorage 三特性；`image`（jpeg 档）＋`base64` 0.22 提直依赖（都已在依赖树里，零新增编译面）。
+
+② **⚠ 真撞（桌面侧）** ——
+　❶ **wry 0.55.1 权限恒拒**（PermissionRequested 只答剪贴板）＋**零枚举**＝两格病根（对照实验见父仓条 ①❶）。
+　❷ **windows-0.61 签名四轮**：MFEnumDeviceSources 收属性存储／ActivateObject 零参泛型／SetCurrentMediaType 三参／Lock 参数序互换／无 SetBOOL·GetINT32。
+　❸ **类型协商三档真机全被拒**（0xC00D36B4×2／视频处理器 SetItem 0xC00D36BD）⇒ **按原生类型直通**判决：本机相机原生＝**NV12** ⇒ 自带 BT.601 转换；MJPEG 源直通交付。
+　❹ **五级 path 层级陷阱**（主检出塌 C:\encephalon）⇒ 临时三层修正，收尾逐字回退（提交的 Cargo.toml 净差 15 行全真）。
+　❺ **stash-pop 缝合态**（并行会话推进 master 期间 pop 抹掉 mod quiet_process／if-addrs／WiFi）⇒ 逐文件 HEAD 版＋重放增量对齐到 9cafc279。
+
+③ **⚠ 读数与权威等级（桌面侧）** ——
+　❶ **Rust 判据级 ✔**：单测 **5/5**（最小 crate＋主检出直跑双一致；含 NV12 解码与翻面两面正控）。
+　❷ **真机级 ✔**：枚举＝`uvc_b1c5beea24bd74e9` "camera" usb；采帧＝**160×120 JPEG 1,544 B 落盘并看图**（NV12→RGB 连贯实况）。
+　❸ **闸级 ✔**：新闸（父仓 scripts/check-desktop-camera.mjs）普通跑绿＋自检 5/5＋接进 ci.yml；persist 闸绿；mirage 154 条 0 不成立。
+　❹ **判据级 ✔**：tsc EXIT=0；前端判据 8/8；SettingsCard.skin 6/6；全量 vitest 对齐后＝精确基线零新增。
+
+④ **⚠ 仍然欠着的（桌面侧）** —— 麦克风（tauri 2.12 升级刀）／非 Windows 真实现／分辨率档枚举（现取原生默认 160×120）／装机级 UI 面（随下次出包）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3CB6（㲶）** —— 桌面端水位 **U+3CA5**，首窗 U+3CA6..AE 全占 ⇒ 滑窗 U+3CAF..B6（U+3CB2/3/4 占，**U+3CAF/U+3CB0/U+3CB1/U+3CB5/U+3CB6 五枚双零**）⇒ 取最高双零＝**U+3CB6**（**落笔前**那一遍 verify＝字形 0／串 0 ⇒ CLEAN）；字形由码位算（工具输出原文直拷）。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`--verify U+3D08 U+3CB6`，落笔后）⇒ 两枚均**已被占用＝自己占自己**（落笔前均 0/0 ⇒ CLEAN）：U+3CB6 字形 **6**／串 **10** ✔｜❷ 撞号闸 EXIT=0／可读性闸 EXIT=0（三面各 6/6）／替换字符闸 EXIT=1＝基线同 3 处 ⇒ 零新增｜❸ 相机闸／persist 闸／mirage／tsc／全量 vitest（精确基线）见 ③。
+
+⑦ **⚠️ 本条落笔时的状态** —— 同父仓条 ⑦（master＝a6184761；主检出＝master＋本刀增量；精确路径装配）。
+
 **Updated**: 2026-12-20 (㲚 **「视频源卡的 Map 字段持久化往返归一 —— 而这一刀真正的收获:**「**『存要摊平、读要还原、调用点要容错』—— 三头缺一头，重启后就是崩**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=事项简报「崩溃修复合线与推远端」＋ 用户逐字「所有的修改都可以合并到master」 | 改动=**shadow-desktop**〔**新** `src/stores/persistMap.ts`（共享归一 `toMap`／`toSet`）｜改 `src/stores/videoSourceStore.ts`（persist：getItem 侧还原 ＋ 落盘侧摊成 entries）｜改 `src/components/business/VideoSourcesCard/VideoSourcesCard.tsx`（裸 `.values()` ⇒ 容错读法）｜改 i18n 两份｜**新** `tests/stores/videoSourceStore.persist.test.tsx`〕＋**父仓**〔**新** `scripts/check-desktop-persist-map-state.mjs` ＋ `scripts/lib/desktop-persist-map-state.mjs`，已接进 `.github/workflows/unwired-gates.yml`〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜**未起 Rust 重编译**（本刀前端侧为主，不抢别人的 target 锁）｜主检出的在飞面一件未碰 | 读数=见 ④ | status=active | supersedes=none

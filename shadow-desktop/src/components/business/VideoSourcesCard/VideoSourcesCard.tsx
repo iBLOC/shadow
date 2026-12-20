@@ -54,7 +54,12 @@ export function VideoSourcesCard() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => state.refreshFromEncephalon()}
+            onClick={() => {
+              // ⚠️ **重新扫描＝两条都要**：本机真枚举（Rust 原生）＋大脑寄存器
+              // 回读 —— 只读寄存器的话，寄存器永远空（桌面端没人写真设备进去）。
+              void state.enumerateLocal();
+              void state.refreshFromEncephalon();
+            }}
             disabled={state.sync === 'pushing'}
           >
             <RefreshCw className="h-4 w-4 mr-1" />
@@ -84,6 +89,14 @@ export function VideoSourcesCard() {
         >
           <AlertCircle className="h-4 w-4" />
           <span>{shapeWarning}</span>
+        </div>
+      )}
+
+      {/* ⚠️ 本机枚举失败要说真话（「识别不了」的原文，不许吞成「没有设备」）。 */}
+      {state.localError && (
+        <div className="flex items-center gap-2 text-sm text-destructive mb-4">
+          <AlertCircle className="h-4 w-4" />
+          <span data-testid="video-sources-local-error">{state.localError}</span>
         </div>
       )}
 
