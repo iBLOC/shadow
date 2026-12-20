@@ -1,0 +1,414 @@
+#!/usr/bin/env node
+/**
+ * 桌宠小窗**装机验收**判据 —— 「**桌宠窗里那一枚启动画片真的没了**」这句话的**机器可判**形态。
+ * ============================================================================
+ *
+ * ## 它是什么
+ *
+ * **源码面**的那道闸（`scripts/check-desktop-pet-window.mjs`）钉的是「代码里
+ * 有没有那一行调用」⇒ ⇒ 而**装机级**那一格要问的是「**装好的那个包**里，
+ * 桌宠小窗打开后 `#boot-splash` 到底在不在 DOM 里」。
+ *
+ * ⇒ ⇒ **这一道就是出包那道 CELL1 的可执行版本**：旧件跑它 ⇒ **红**；
+ * 新件跑它 ⇒ **绿**。输出是 `KEY=VALUE` 的机器可读行 ＋ 退出码。
+ *
+ * ## 它怎么跑（真机 · 真 WebView2 · 真那个包）
+ *
+ *   node scripts/check-desktop-pet-window-installed.mjs --app="C:\...\shadow-desktop.exe"
+ *
+ * · 端口上已经有那个包在跑 ⇒ ⇒ **直接接上**（不重开一个）；
+ * · 没有 ⇒ ⇒ **用 `--app` 那个可执行文件起一个**（带
+ *   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>`）
+ *   ⇒ ⇒ 跑完**关掉它**（除非 `--keep`）。
+ * · CDP 里按**窗口 label** 认出桌宠那一面（`pet`）⇒ ⇒ 读它的 DOM
+ *   ⇒ ⇒ 顺手**真调一次** `pet_window_open`（走的是 Rust 那条真命令）
+ *   ⇒ ⇒ 等帧到 ⇒ ⇒ 再读一遍。
+ *
+ * ## 判据（五条）
+ *
+ * | 键 | 含义 |
+ * |---|---|
+ * | `PET_WINDOW_BOOT_SPLASH` | **CELL1**：`GONE` ／ `PRESENT`（旧包就是 PRESENT ⇒ 红） |
+ * | `PET_WINDOW_SURFACE` | 那一面挂载了 `PetSurface`（`Y` ／ `N`） |
+ * | `PET_WINDOW_CANVAS_PX` | 画布上**非零 alpha 的像素数**（人偶真的画上去了） |
+ * | `PET_WINDOW_AVATAR_READY` | 数字人状态 ready（`true` ／ `false`） |
+ * | `PET_WINDOW_LABEL` | 那一面的窗口 label（必须是 `pet`） |
+ * | `PET_WINDOW_AVATAR_FALLBACK` | **第二枚居中物**：96px 的 2D 回退脸在不在场（必须是 `N`） |
+ *
+ * 退出码：**0 绿 / 1 红 / 2 判不了**（包起不来／CDP 连不上／没有那个窗
+ * ⇒ ⇒ 那是「这一格没验成」，**不是**「没问题」）。
+ *
+ * ## 用法
+ *
+ *   node scripts/check-desktop-pet-window-installed.mjs --app="<exe>" [--port=9333] [--keep] [--json]
+ *   node scripts/check-desktop-pet-window-installed.mjs --self-test
+ */
+
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { homedir } from 'node:os';
+
+const NL = String.fromCharCode(10);
+
+/** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
+export const RULE_COUNT = 6;
+
+/** 默认的装机路径（NSIS 的 currentUser 安装位）。 */
+export const DEFAULT_APP_PATH = join(
+  homedir(),
+  'AppData',
+  'Local',
+  'Shadow Desktop',
+  'shadow-desktop.exe',
+);
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** CDP 的一趟往返。 */
+function cdpEval(target, expr) {
+  return new Promise((resolve) => {
+    let ws;
+    try {
+      ws = new WebSocket(target.webSocketDebuggerUrl);
+    } catch (e) {
+      resolve(null);
+      return;
+    }
+    let id = 0;
+    const pending = new Map();
+    const send = (method, params) =>
+      new Promise((res) => {
+        const i = ++id;
+        pending.set(i, res);
+        try {
+          ws.send(JSON.stringify({ id: i, method, params }));
+        } catch (e) {
+          pending.delete(i);
+          res(null);
+        }
+      });
+    ws.addEventListener('message', (ev) => {
+      let m;
+      try {
+        m = JSON.parse(ev.data);
+      } catch (e) {
+        return;
+      }
+      if (m.id && pending.has(m.id)) {
+        pending.get(m.id)(m);
+        pending.delete(m.id);
+      }
+    });
+    ws.addEventListener('open', () => {
+      send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })
+        .then((x) => {
+          try { ws.close(); } catch (e) { /* ignore */ }
+          const v = x && x.result && x.result.result ? x.result.result.value : undefined;
+          resolve(v === undefined ? null : v);
+        })
+        .catch(() => {
+          try { ws.close(); } catch (e) { /* ignore */ }
+          resolve(null);
+        });
+    });
+    ws.addEventListener('error', () => {
+      try { ws.close(); } catch (e) { /* ignore */ }
+      resolve(null);
+    });
+  });
+}
+
+async function listTargets(port) {
+  try {
+    const res = await fetch('http://127.0.0.1:' + port + '/json/list');
+    const body = await res.json();
+    return Array.isArray(body) ? body : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+/** 按**窗口 label** 认出那一面（前端按它分流：`isPetWindow()`）。 */
+export async function findTargetByLabel(port, label) {
+  const targets = await listTargets(port);
+  for (const t of targets) {
+    if (!t.webSocketDebuggerUrl) continue;
+    const got = await cdpEval(
+      t,
+      "window.__TAURI_INTERNALS__ ? (window.__TAURI_INTERNALS__.metadata.currentWindow||{}).label : ''",
+    );
+    if (String(got) === label) return t;
+  }
+  return null;
+}
+
+/** 桌宠那一面的读数（DOM ＋ 数字人状态）。 */
+export const PET_PROBE_EXPR = `(async () => {
+  const I = window.__TAURI_INTERNALS__;
+  const bs = document.getElementById('boot-splash');
+  const c = document.querySelector('canvas');
+  let px = -1;
+  if (c) {
+    try {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+      px = n;
+    } catch (e) { px = -1; }
+  }
+  let ready = false;
+  let model = null;
+  try {
+    const s = await I.invoke('mirage_avatar_status');
+    ready = Boolean(s && s.ready);
+    model = (s && s.model) || null;
+  } catch (e) { /* 问不到 ⇒ ready=false */ }
+  return JSON.stringify({
+    label: I.metadata.currentWindow.label,
+    bootSplash: bs ? 'PRESENT' : 'GONE',
+    surface: document.querySelector('[data-testid=pet-surface]') ? 'Y' : 'N',
+    fallback: document.querySelector('[data-testid=avatar-face]') ? 'Y' : 'N',
+    canvas: c ? (c.getAttribute('data-testid') || (c.width + 'x' + c.height)) : 'none',
+    px,
+    ready,
+    model,
+  });
+})()`;
+
+export async function probePetWindow(target) {
+  const raw = await cdpEval(target, PET_PROBE_EXPR);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * 判据（纯函数 ⇒ ⇒ 自检能拿它做夹具）。
+ *
+ * @param {object} r 读数（probePetWindow 的返回）
+ * @returns {{ok: boolean, lines: string[], failed: string[]}}
+ */
+export function judge(r) {
+  const lines = [];
+  const failed = [];
+  const push = (key, value) => lines.push(key + '=' + value);
+
+  if (!r) {
+    return { ok: false, lines: ['VERDICT=CANNOT_JUDGE'], failed: ['读数没拿到'] };
+  }
+
+  push('PET_WINDOW_LABEL', r.label ?? '?');
+  push('PET_WINDOW_BOOT_SPLASH', r.bootSplash ?? '?');
+  push('PET_WINDOW_SURFACE', r.surface ?? '?');
+  push('PET_WINDOW_AVATAR_FALLBACK', r.fallback ?? '?');
+  push('PET_WINDOW_CANVAS', r.canvas ?? 'none');
+  push('PET_WINDOW_CANVAS_PX', String(typeof r.px === 'number' ? r.px : -1));
+  push('PET_WINDOW_AVATAR_READY', r.ready ? 'true' : 'false');
+  if (r.model) push('PET_WINDOW_AVATAR_MODEL', r.model);
+
+  // C1 —— CELL1：那一枚启动画片不在 DOM 里
+  if (r.bootSplash !== 'GONE') {
+    failed.push('C1 桌宠窗里 #boot-splash 还在（' + (r.bootSplash ?? '?') + '）⇒ ⇒ 小窗正中那枚蚀标还在');
+  }
+  // C2 —— 那一面挂载了 PetSurface
+  if (r.surface !== 'Y') {
+    failed.push('C2 桌宠那一面没有挂载 PetSurface ⇒ ⇒ 那一格走错了地方');
+  }
+  // C3 —— 人偶真的画上去了（非零 alpha 像素）
+  if (!(typeof r.px === 'number' && r.px > 0)) {
+    failed.push('C3 桌宠画布上没有像素（px=' + r.px + '）⇒ ⇒ 小窗里没有人偶');
+  }
+  // C4 —— 数字人 ready
+  if (!r.ready) {
+    failed.push('C4 数字人没 ready ⇒ ⇒ 那一格退回了 2D 脸');
+  }
+  // C5 —— 那一面的 label 必须是 pet
+  if (r.label !== 'pet') {
+    failed.push('C5 那一面的窗口 label 不是 pet（' + (r.label ?? '?') + '）⇒ ⇒ 认错窗了');
+  }
+  // C6 —— **第二枚居中物**：96px 的 2D 回退脸不许在场
+  //
+  // ⚠️ **为什么单立这一格** —— 小窗正中可能压着**两样**东西：
+  //   ❶ 80×80 的**蚀标**（`#boot-splash`）；
+  //   ❷ 96px 的**2D 静态脸**（`AvatarFace` ⇒ `/shadow-avatar.png`，
+  //      数字人没 ready 时回退上去的，规格 §6「不是一块空白」）。
+  //   ⇒ ⇒ 两样都在**正中** ⇒ ⇒ 只钉住 ❶ 不够 ⇒ ⇒ 这一格说：
+  //   「此刻正中那一张**是数字人**，不是回退脸，也不是蚀标」。
+  if (r.fallback !== 'N') {
+    failed.push('C6 桌宠窗正中压着那张 96px 的 2D 回退脸（数字人没 ready）⇒ ⇒ 正中那一枚仍不是人偶');
+  }
+
+  lines.push('CELL1_BOOT_SPLASH=' + (r.bootSplash === 'GONE' ? 'PASS' : 'FAIL'));
+  lines.push('VERDICT=' + (failed.length === 0 ? 'PASS' : 'FAIL'));
+  return { ok: failed.length === 0, lines, failed };
+}
+
+function parseArgs(argv) {
+  const opts = {
+    app: process.env.SHADOW_DESKTOP_EXE || DEFAULT_APP_PATH,
+    port: 9333,
+    timeoutSec: 120,
+    keep: false,
+    json: false,
+    selfTest: false,
+  };
+  for (const arg of argv) {
+    if (arg === '--self-test') opts.selfTest = true;
+    else if (arg === '--json') opts.json = true;
+    else if (arg === '--keep') opts.keep = true;
+    else if (arg.startsWith('--app=')) opts.app = arg.slice('--app='.length);
+    else if (arg.startsWith('--port=')) opts.port = Number(arg.slice('--port='.length));
+    else if (arg.startsWith('--timeout=')) opts.timeoutSec = Number(arg.slice('--timeout='.length));
+    else {
+      console.error('未知参数：' + arg);
+      process.exit(2);
+    }
+  }
+  return opts;
+}
+
+/** 端口上有没有那个包在跑。 */
+async function isPortLive(port) {
+  const targets = await listTargets(port);
+  return targets.length > 0;
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.selfTest) return selfTest();
+
+  let child = null;
+  let launched = false;
+
+  if (!(await isPortLive(opts.port))) {
+    if (!existsSync(opts.app)) {
+      console.error('❌ 判不了：找不到那个包（' + opts.app + '）⇒ ⇒ 这一格**没验成**（≠ 没问题）');
+      console.error('   · 用 --app=<exe> 指到要验的那个可执行文件');
+      process.exit(2);
+    }
+    child = spawn(opts.app, [], {
+      env: {
+        ...process.env,
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + opts.port,
+      },
+      stdio: 'ignore',
+    });
+    launched = true;
+    const deadline = Date.now() + opts.timeoutSec * 1000;
+    while (Date.now() < deadline) {
+      if (await isPortLive(opts.port)) break;
+      await sleep(1000);
+    }
+    if (!(await isPortLive(opts.port))) {
+      if (child) child.kill();
+      console.error('❌ 判不了：那个包起了，但 CDP 端口 ' + opts.port + ' 没起来 ⇒ ⇒ 这一格**没验成**');
+      process.exit(2);
+    }
+  }
+
+  const cleanup = async () => {
+    if (launched && child && !opts.keep) {
+      try { child.kill(); } catch (e) { /* ignore */ }
+    }
+  };
+
+  try {
+    let pet = await findTargetByLabel(opts.port, 'pet');
+    if (!pet) {
+      const deadline = Date.now() + opts.timeoutSec * 1000;
+      while (Date.now() < deadline && !pet) {
+        await sleep(1000);
+        pet = await findTargetByLabel(opts.port, 'pet');
+      }
+    }
+    if (!pet) {
+      console.error('❌ 判不了：CDP 里找不到 label=pet 的那个窗 ⇒ ⇒ 这一格**没验成**（≠ 没问题）');
+      process.exit(2);
+    }
+
+    // ❶ 先读一次（窗还藏着时的状态也算）
+    const before = await probePetWindow(pet);
+    // ❷ 走**真的 Rust 命令**让桌宠露面（与托盘那一项同一条路）
+    const main = await findTargetByLabel(opts.port, 'main');
+    const invoker = main || pet;
+    await cdpEval(invoker, "window.__TAURI_INTERNALS__.invoke('pet_window_open').then(()=>'OK').catch(()=>'ERR')");
+    // ❸ 等帧到（人偶画上去）
+    let after = before;
+    for (let i = 0; i < 40; i += 1) {
+      await sleep(1000);
+      after = await probePetWindow(pet);
+      if (after && typeof after.px === 'number' && after.px > 0) break;
+    }
+    const verdict = judge(after || before);
+    if (opts.json) {
+      console.log(JSON.stringify({ readings: after || before, verdict: verdict.lines, ok: verdict.ok }, null, 2));
+    } else {
+      for (const line of verdict.lines) console.log(line);
+      for (const f of verdict.failed) console.error('   · ' + f);
+    }
+    await cleanup();
+    process.exit(verdict.ok ? 0 : 1);
+  } catch (error) {
+    await cleanup();
+    console.error('❌ 判不了：' + error.message + ' ⇒ ⇒ 这一格**没验成**（≠ 没问题）');
+    process.exit(2);
+  }
+}
+
+/** 自检：判据本身 ⇒ ⇒ 一份合规读数 ＋ 每条判据各一道坏法（掏空 ⇒ 必红）。 */
+function selfTest() {
+  const good = {
+    label: 'pet',
+    bootSplash: 'GONE',
+    surface: 'Y',
+    fallback: 'N',
+    canvas: 'pet-canvas',
+    px: 23488,
+    ready: true,
+    model: 'anna.vrm',
+  };
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const mutate = (base, fn) => { const c = clone(base); fn(c); return c; };
+
+  const broken = [
+    ['C1', '旧包那一枚还在（boot-splash=PRESENT）', mutate(good, (c) => { c.bootSplash = 'PRESENT'; })],
+    ['C2', '那一面没挂 PetSurface', mutate(good, (c) => { c.surface = 'N'; })],
+    ['C3', '画布上没有像素', mutate(good, (c) => { c.px = 0; })],
+    ['C4', '数字人没 ready', mutate(good, (c) => { c.ready = false; })],
+    ['C5', '认错窗了', mutate(good, (c) => { c.label = 'main'; })],
+    ['C6', '正中压着 96px 回退脸', mutate(good, (c) => { c.fallback = 'Y'; })],
+  ];
+
+  let total = 0;
+  let failed = 0;
+  const check = (name, cond) => {
+    total += 1;
+    if (!cond) failed += 1;
+    console.log((cond ? '  [PASS] ' : '  [FAIL] ') + name);
+  };
+
+  const ok = judge(good);
+  check('合规读数 ⇒ 绿', ok.ok === true);
+  check('合规读数 ⇒ CELL1=PASS', ok.lines.includes('CELL1_BOOT_SPLASH=PASS'));
+  check('合规读数 ⇒ 输出机器可读行', ok.lines.includes('PET_WINDOW_BOOT_SPLASH=GONE'));
+
+  for (const [rule, name, bad] of broken) {
+    const v = judge(bad);
+    const hit = v.failed.some((f) => f.startsWith(rule + ' '));
+    check('坏法「' + name + '」⇒ [' + rule + '] 必红', hit && v.ok === false);
+  }
+  check('读数没拿到 ⇒ 判不了（不是绿）', judge(null).ok === false);
+
+  console.log('自检：' + (total - failed) + '/' + total + ' 条通过');
+  if (failed > 0) {
+    console.error('❌ 判据自检没过 ⇒ ⇒ 这道闸自己坏了');
+    process.exit(1);
+  }
+  process.exit(0);
+}
+
+main();

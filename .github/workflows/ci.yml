@@ -572,6 +572,34 @@ jobs:
       - name: Mirage desktop wiring check (self-test)
         run: node scripts/check-mirage-desktop.mjs --self-test
 
+      # 桌宠小窗**正中那枚标志**闸 —— 「**桌宠那一面自己把启动画片摘掉**」这句话的守门人。
+      # ⚠️ 2026-12-20 那一刀：用户逐字「为什么桌宠中间还有个大logo 能不能去掉」⇒ ⇒
+      # 真因＝**`index.html` 里那张第一帧启动画片**（`#boot-splash` ＝ 80×80 蚀标）
+      # —— 它是**文档级**的 ⇒ ⇒ 平时摘它的是 `StartupScreen`（主界面那一面）
+      # ⇒ ⇒ **桌宠那一面永远没有 StartupScreen** ⇒ ⇒ 没人摘 ⇒ ⇒ 它压在小窗正中。
+      # ⚠️ 判据**单仓可判**（只读桌面端自己）⇒ ⇒ **能进 CI**。
+      # ⚠️ 十四条里五条是**负控**（不许删主窗那张／不许 CSS 藏它／不许复制第二份／
+      #   不许自己再写一份 remove／不许把主界面那一套塞进小窗）⇒ ⇒
+      #   「糊弄过去」的几条路都不许悄悄长回来。
+      # ⚠️ **不许把 `#boot-splash` 从 index.html 里删掉** —— 那是主窗第一帧
+      #   （删了主窗第一帧就是白的）⇒ ⇒ **正解是桌宠窗自己摘**（R1／R2 钉着）。
+      - name: Desktop pet window check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-desktop-pet-window.mjs
+
+      - name: Desktop pet window check (self-test)
+        run: node scripts/check-desktop-pet-window.mjs --self-test
+
+      # 桌宠小窗**装机验收**判据 —— 出包那道 CELL1（桌宠窗里 `#boot-splash` 必须 GONE）
+      # 的**可执行版本**：真机 · 真 WebView2 · 真那个包 ⇒ ⇒ 输出 `KEY=VALUE` ＋ 退出码
+      # ⇒ ⇒ **旧件红、新件绿**（旧装包实测：BOOT_SPLASH=PRESENT ⇒ VERDICT=FAIL ⇒ 退出码 1）。
+      # ⚠️ **CI 上没有装好的桌面端** ⇒ ⇒ 退出码 2（判不了）⇒ ⇒ 走**默认档**
+      #   （退出码 2 ＝ 显眼但不阻断）⇒ ⇒ 环境问题不会伪装成「产品有问题」。
+      - name: Desktop pet window installed check
+        run: node scripts/run-gate-once.mjs scripts/check-desktop-pet-window-installed.mjs
+
+      - name: Desktop pet window installed check (self-test)
+        run: node scripts/check-desktop-pet-window-installed.mjs --self-test
+
       # 「一轮对话的控制面」闸 —— **等待回复期间**两端能做什么，钉在同一份口径上。
       # ⚠️ 2026-11-26 那一刀：用户逐字提的「撤销没用／没有终止按钮／发不了下一条／
       #   下一条要能排队或打断／队列里的也能推入打断」⇒ ⇒ 两端**曾经一件都不成立**
