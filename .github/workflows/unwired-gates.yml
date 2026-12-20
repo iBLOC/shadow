@@ -364,6 +364,14 @@ jobs:
         run: node scripts/run-gate-once.mjs scripts/check-brain-home-fallback.mjs
       - name: brain-home-fallback (self-test)
         run: node scripts/check-brain-home-fallback.mjs --self-test
+      # ⚠️ **桌面端持久化 Map 字段闸**（2026-12-20 接线）—— 纯文本闸
+      #    ⇒ ⇒ 判据源全在仓内（shadow-desktop/src/stores）⇒ ⇒ 不检出兄弟仓也能判。
+      #    ⇒ ⇒ 它守的是「Map 字段经 JSON 往返变成普通对象 ⇒ ⇒ 重启后 .values() 抛」
+      #    那一族 —— 真机 2026-12-20：已装包崩在设置页「视频」分区。
+      - name: desktop-persist-map-state
+        run: node scripts/run-gate-once.mjs scripts/check-desktop-persist-map-state.mjs
+      - name: desktop-persist-map-state (self-test)
+        run: node scripts/check-desktop-persist-map-state.mjs --self-test
       # ⚠️⚠️ **收尾：把这一轮「绿得有多真」写出来** —— 2026-11-11 真 CI 实测
       #    （run 42717285106）：「Unwired Gates」＝ **success**，而那 15 道闸里
       #    **8 道是「判不了」**（跨仓闸：兄弟仓没检出 ⇒ ⇒ 读不到判据源）
