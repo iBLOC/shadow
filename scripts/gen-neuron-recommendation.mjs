@@ -276,12 +276,21 @@ export function weightIdentity(row) {
     bytes = files.length > 0 ? sum : 0;
   }
   let sha = w.total_sha256 || (files[0] && files[0].sha256) || null;
+  // ⚠️ **文件清单**：只比「目录总字节」是**假红**（目录里还有 config／tokenizer／README
+  // ⇒ ⇒ 几乎每一格都会被判成 weight_changed）⇒ ⇒ 记下**权重件自己的那些文件**，
+  // 让复核能逐文件比。
+  const weightFiles = (Array.isArray(w.files) ? w.files : []).map((f) => ({
+    name: f.name,
+    bytes: typeof f.bytes === 'number' ? f.bytes : 0,
+    sha256_prefix: f.sha256 ? String(f.sha256).slice(0, 16) : null,
+  }));
   return {
     artifact_id: row.weight_id || row.model,
     sha256_prefix: sha ? String(sha).slice(0, 16) : null,
     bytes: bytes,
     quantization: row.quantization ?? w.quantization ?? null,
     dtype: row.dtype ?? w.dtype ?? null,
+    files: weightFiles,
   };
 }
 
