@@ -127,14 +127,13 @@ const MOTION_LIBRARY_I18N_KEYS = [
 ];
 
 /**
- * **内置那七条的 id 与顺序**（判据钉住的那一份）。
+ * **内置那六条的 id 与顺序**（判据钉住的那一份）。
  *
  * ⚠️ **顺序也有意义** —— 它与 mirage 侧内置动作库的顺序**逐条一致**
  *    ⇒ ⇒ 界面按 index 取也对得上 ⇒ ⇒ 这一条不许改。
  */
 const BUILTIN_MOTION_IDS = [
   'gaze_sway',
-  'weight_shift',
   'nod',
   'talk_emphasis',
   'greet_wave',
@@ -745,10 +744,10 @@ export function judgeWiring(sources) {
   );
   const builtinPositions = BUILTIN_MOTION_IDS.map((id) => motionTs.indexOf("'" + id + "'"));
   check(
-    '❿ 内置那七条的 id 与顺序**不许改**',
+    '❿ 内置那六条的 id 与顺序**不许改**',
     builtinPositions.every((p) => p >= 0) &&
       builtinPositions.every((p, i) => i === 0 || p > builtinPositions[i - 1]),
-    '内置七条的 id 或顺序变了 ⇒ ⇒ 与 mirage 侧内置动作库对不上',
+    '内置六条的 id 或顺序变了 ⇒ ⇒ 与 mirage 侧内置动作库对不上',
   );
   check(
     '❿ 动作库管理页**有独立路由**（独立成页）',
@@ -1220,9 +1219,9 @@ function selfTest() {
     const v = with_({ libRs: good.libRs + '\nmirage_motion_library::motion_library_open,\n' });
     return v.errors.some((e) => e.includes('换一个库'));
   });
-  add('内置七条的顺序变了 ⇒ ⇒ 红', () => {
-    const v = with_({ motionTs: good.motionTs.replace("'weight_shift',", "'weight_shift_x',") });
-    return v.errors.some((e) => e.includes('内置那七条'));
+  add('内置六条的顺序变了 ⇒ ⇒ 红', () => {
+    const v = with_({ motionTs: good.motionTs.replace("'nod',", "'nod_x',") });
+    return v.errors.some((e) => e.includes('内置那六条'));
   });
   add('页面自己管库（不调那几扇门）⇒ ⇒ 红', () => {
     const v = with_({ motionPageTs: good.motionPageTs.replace('registerMotion(', 'doIt(') });

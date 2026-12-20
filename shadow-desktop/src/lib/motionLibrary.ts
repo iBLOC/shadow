@@ -160,7 +160,7 @@ export function registerMotion(
   });
 }
 
-/** 删除一条（内置那七条由 mirage 拒）。 */
+/** 删除一条（内置那六条由 mirage 拒）。 */
 export function deleteMotion(id: string): Promise<MotionLibraryCall<boolean>> {
   return callLibrary<boolean>('motion_library_delete', { id });
 }
@@ -196,14 +196,13 @@ export function readFileBytes(file: File): Promise<Uint8Array> {
 }
 
 /**
- * 内置动作那七条 —— **id 与顺序不许改**（这一份是判据钉住的那一份）。
+ * 内置动作那六条 —— **id 与顺序不许改**（这一份是判据钉住的那一份）。
  *
  * ⚠️ **顺序也有意义** —— 它与 mirage 侧内置动作库的顺序**逐条一致**
  *    ⇒ ⇒ 界面按 index 取也对得上。
  */
 export const BUILTIN_MOTION_IDS = [
   'gaze_sway',
-  'weight_shift',
   'nod',
   'talk_emphasis',
   'greet_wave',
