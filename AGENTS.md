@@ -172,6 +172,15 @@
 　❸ **动作库页（出包那把 CELL7）** —— 要能打开（页读不到记「判不了」而不是红）、六条齐全、账里无 `weight_shift`。
 
 ⑥ **⚠ 圈码** —— 本条占 **U+3CF8（㳸）** —— 落笔前**逐枚双查**（字形 ＋ 码位串，**禁正则**；由官方闸 `check-ledger-codepoint-take.mjs --verify` 做字面计数）⇒ ⇒ 水位 U+3CF1 之上：**U+3CF9 已被别人占用**（字形 16／串 24）⇒ ⇒ 逐枚往下取到 **U+3CF8 双零**（字形 0／串 0）⇒ ⇒ 本条**不另占**别的号；U+3CE7／U+3CF9／U+3CDE／U+3C83／U+3C89 全部维持原状。
+**补节（承 U+3CF8）—— Rust 编译级绿读数取回（独立 target ＋ -j 1 ＋ --offline）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CF8 的落笔后自检（续）｜最终版 cc166994 的编译级读数 | 读数=见下 | status=active | supersedes=none
+
+　❶ **✅ 编译级绿读数 —— 取到了** —— `cargo check --release --lib`（**独立** `CARGO_TARGET_DIR=.local/cargo-target-brainface` ＋ **`-j 1`** ＋ **`--offline`**）⇒ ⇒ **EXIT=0**｜**error 行数 ＝ 0**｜落盘输出末行原文＝**`Finished `release` profile [optimized] target(s) in 136m 17s`**｜全程共过 **1302** 个编译单元。
+　❷ **那 6 条 warning 全是存量** —— `result_manager.rs:227`（`match_dir` never used）／`lan_shared/face.rs:132`（unused implementer）／其余 4 条同样**不在本刀改的两个文件里** ⇒ ⇒ **本刀改的 `brain_face.rs`／`encephalon_http.rs` 零告警**。
+　❸ **⚠️ 单元判据（真 `test result:` 行）仍在跑** —— `cargo test --release --lib -- brain_face` 已于 **19:08:05** 入队（这一段要出 rlib ＋ 链接测试二进制，比 check 段重）⇒ ⇒ **未取到前不许写成已通过**。
+　❹ **机器级读数** —— 并发 cargo 12～14 ＋ rustc 7～16，空闲物理内存 **153～835 MiB** ⇒ ⇒ 本刀全程 **`-j 1`**、独立 target、**不排队等别人的锁** ⇒ ⇒ **机器级 OOM／被杀一律记机器级，不记代码红**。
+　❺ **本节落笔时的仓面状态** —— 远端 `origin/master` ＝ `git ls-remote` ＝ **`2f2131d0`**（合并提交 `0e35e714` ＋ 本台账条目）｜本地 `master` 仍指 `9cafc279`（理由见本条 ❹）｜**本刀的改动已在远端 master**。
 **补节四（承 U+3CE7）—— Rust 侧编译绿读数取回（补齐 resources/ 之后）** —— 本节**只追加**，不改写上面任何一字。
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CE7 的落笔后自检（续） | 读数=见下 | status=active | supersedes=none
