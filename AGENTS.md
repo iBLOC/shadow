@@ -104,6 +104,15 @@
 　❸ **并发会话这几轮没把这格退回去（master 树只读复核，sha `1af66efd`）** —— 把 master 树抽成副本再跑**真闸**：桌宠源码级闸 **14/14 全过（EXIT=0）**＋`--self-test` **16/16**｜既有 `check-mirage-desktop.mjs` **154 条判据 0 条不成立（EXIT=0）**＋其自检 **67/67**｜`PetSurface.test.tsx` **6/6 过**（12.09 s）｜⚠️ 宠物相关源码（`components/pet`／`lib/petWindow.ts`／`lib/bootSplash.ts`／`main.tsx`／`index.html`／`src-tauri/src/pet_window.rs`／`StartupScreen.tsx`／`brand/`）在本条提交 `996ddcb6` 与当前 master 之间 **`git diff` 逐字节为空** ⇒ ⇒ 上面那三条读数**对当前 master 同样成立**（不是拿旧树充数）。
 　❹ **仍然欠着的（如实记，不许写成已通过）** —— ❶ **装机级读的是「整包里那个 exe」，不是「安装位上换过的那一份」**（安装与安装后复测属出包那把的验收）｜❷ **「发消息触发一次转身」的真机级仍未取**（本机没配 LLM 引擎）⇒ ⇒ 该格只到判据级（`check-mirage-desktop.mjs` ❺′：命令注册＋核心层判定＋前端两处调用）｜❸ **闸纪律闸本机未取到终读数**（负载下跑不完 ⇒ ⇒ **不拿旧读数充数**）｜❹ **96px 的 2D 回退脸按规格 §6 保留**（数字人起不来时「不是一块空白」）⇒ ⇒ 本条**不改它**，但它**可被机器分清**（`PET_WINDOW_AVATAR_FALLBACK`）。
 
+**补节（承 U+3D00）—— 装机级那个「绿」的边界订正（那个包不是最新包装机）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3D00 的装机级验收**边界订正**（并发会话 20:3x 指出「盘上那个 NSIS 包基点停在 efa00ff5」） | 改动=**父仓 AGENTS.md**（本节）｜**未改任何产品代码**｜**未改弱任何既有闸** | 读数=见下 | status=active | supersedes=none
+
+　❶ **订正一句话** —— 上一补节那个「装机级绿」读的是 **`efa00ff5` 基点那个包里的 exe** ⇒ ⇒ **它不能当最新包装机** ⇒ ⇒ 那一格只证明「**桌宠那一格是绿的**」（那一行确实在包里），**不**证明「那个包装机」（它是**参照件／负对照**，不是出货件）。
+　❷ **边界是源码实读出来的（不是转述）** —— `efa00ff5` 那棵树的源码实读：`shadow-desktop/src/stores/videoSourceStore.ts` **无** `toMap`／**无** `mapToEntries`（旧的 persist 形状）｜`shadow-desktop/src/components/business/VideoSourcesCard/VideoSourcesCard.tsx:17` **仍裸调** `state.available.values()`｜`shadow-desktop/src-tauri/src/brain_face.rs` **无** `mark_serving` ⇒ ⇒ 「设置页视频源卡重启后崩」与「脑面起不来」两个老毛病**都在那个包里** ⇒ ⇒ 那个包**只配当负对照／参照件**。对照：**master 基点 `996ddcb6`** 同一处实读＝`toMap` **有**、`mapToEntries` **有**、`mark_serving` **有**，且 `a90f82ee`（崩溃修复合线）与 `0e35e714`（脑面启动修复）**都是 `996ddcb6` 的祖先**（`merge-base --is-ancestor` 判定 0）⇒ ⇒ **要装机，等 master 基点那个包**。
+　❸ **那一格该在哪取（已挂守候）** —— master 基点那个包的 app exe 此刻**还没编出来**（`.worktrees/build-nsis-20261220b` 的 `target/release` 下**无** `shadow-desktop.exe`）⇒ ⇒ 已在隔离工作树挂了一个**守候**：等「**exe 出现 ＋ rustc 归零 ＋ 空闲物理内存 ≥ 2048 MB**」三个条件**同时**成立，才跑 `node scripts/check-desktop-pet-window-installed.mjs --app="<master 基点那个 exe>" --port=9482` ⇒ ⇒ **不许在冷编期间抢内存**（本机 2026-12-20 20:3x 实读：8 cargo ＋ 6 rustc 在跑，空闲物理内存 **459 MB**／16 GB）⇒ ⇒ 取到后再追加一节（承本条那枚码位，**不另起号**）。
+　❹ **仍然欠着的（如实记）** —— ❶ **装机级仍差「shippable 那一格」**（上一节读的是参照件，不是出货件）｜❷ **「安装位上那一份」（装好之后）那一格仍未取**｜❸ **「发消息触发一次转身」的真机级仍未取**（本机没配 LLM 引擎）｜❹ **闸纪律闸本机未取到终读数**（不拿旧读数充数）。
+
 
 **Updated**: 2026-12-20 (㳹 **「默认模型页这一格的真因 —— 客户端把 neuron's 目录面 id 当模型 id 用，而引擎注册表按另一套命名持有」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
 
