@@ -472,6 +472,36 @@ export interface OpenCodeInstance {
   error?: string;
 }
 
+// ── ACP 派活面（编码任务派给外部编码 agent，stdio 子进程形态）────────────
+// ⚠️ **没有 port / endpoint** —— ACP 子进程不开网络端口。
+export interface AcpAgentEntry {
+  id: string;
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  timeout_secs: number;
+}
+
+export type AcpPermissionDecision = 'allow' | 'allow_always' | 'deny';
+
+export type AcpEvent =
+  | { kind: 'token_delta'; agent: string; text: string }
+  | { kind: 'tool_start'; agent: string; tool: string }
+  | { kind: 'tool_end'; agent: string; tool: string }
+  | { kind: 'permission'; agent: string; tool: string; decision: AcpPermissionDecision }
+  | { kind: 'final'; agent: string; text: string; stop_reason: string | null }
+  | { kind: 'error'; agent: string; message: string };
+
+export interface AcpDispatchOutcome {
+  agent: string;
+  text: string;
+  tool_calls: string[];
+  stop_reason: string | null;
+  duration_ms: number;
+  events: AcpEvent[];
+  permission_denied: string[];
+}
+
 export interface ScheduledTask extends Task {
   type: 'scheduled';
   scheduledAt: Date;

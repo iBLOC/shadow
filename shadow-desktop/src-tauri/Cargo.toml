@@ -252,7 +252,7 @@ async-trait = "0.1"
 # ⚠️ **路径必须与大脑仓那一侧同源** —— 大脑仓用的是 `../synapse`（即
 # `C:/Projects/iBLOC/synapse`）⇒ ⇒ 若这里走 `.worktrees/synapse` 那个 Junction
 # ⇒ ⇒ cargo 认成**两个不同的包** ⇒ ⇒ 锁文件写不下去（package collision）。
-synapse = { path = "../../../../../synapse" }
+synapse = { path = "../../../../../synapse", features = ["acp"] }
 
 # ── 数字人（mirage）—— 2026-12-16 接线 ────────────────────────────────
 # 规格：mirage 仓 docs/2026-12-16-host-wiring-spec.md §3.1

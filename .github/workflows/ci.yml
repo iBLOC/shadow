@@ -501,6 +501,21 @@ jobs:
       - name: Desktop single A2UI carrier check (self-test)
         run: node scripts/check-desktop-single-a2ui-carrier.mjs --self-test
 
+      # 桌面端编码任务派发闸 —— 「**派活只走 ACP client 形态**」这句话的守门人。
+      # ⚠️ 2026-12-20 那一刀：桌面端派活从「**自己起 opencode serve ＋ HTTP**」换成
+      # 「**当 ACP client，起 stdio 子进程**（opencode acp / mcode acp）」⇒ ⇒ 协议层
+      # 走家族既有的 synapse::acp（**不自写 JSON-RPC**）⇒ ⇒ opencode **能力保留**，
+      # serve 形态**落位后退役**（退役是另一刀，不许混进来）。
+      # ⚠️ 判据**单仓可判**（只读桌面端自己）⇒ ⇒ **能进 CI**。
+      # ⚠️ 十二条里六条是**负控**（不自写协议层／无端口／serve 那套没被删／
+      # 权限不放行／默认表只放原生 ACP 那两个／跨平台）⇒ ⇒ 摘掉的东西
+      # **不许悄悄长回来**，也不许把权限硬编码成放行。
+      - name: Desktop ACP dispatch check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-desktop-acp-dispatch.mjs
+
+      - name: Desktop ACP dispatch check (self-test)
+        run: node scripts/check-desktop-acp-dispatch.mjs --self-test
+
       # 桌面端浮层与滚动条闸 —— 「**菜单的阴影 ＋ 滚动条**」那一族的守门人。
       # ⚠️ 2026-12-15 那一刀：桌面端的菜单类浮层阴影**散写**（`shadow-xl`／裸 `shadow`
       #    落回 Tailwind v4 内建的 rgba ⇒ ⇒ 不是令牌）⇒ ⇒ 滚动条**没有标准属性**

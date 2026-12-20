@@ -1,3 +1,53 @@
+**Updated**: 2026-12-20 (㳞 **「桌面端编码任务派发改 ACP client 形态 —— 而这一刀真正的收获:**「**『换接入形态』不等于『换掉能力』—— 被换掉的是端口与那套自起的服务；协议层一行都没重写**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户逐字「桌面端编码任务派发改 ACP client 形态：起 stdio 子进程走 ACP（mcode acp／opencode acp）＋ 调家族既有 acp_delegate 面；协议层用 Rust crate agent-client-protocol 与家族既有实现，不自写 JSON-RPC 握手或适配层；opencode_manager.rs 那套 serve 安装／停止逻辑不许删或改退役；实现不依赖 Windows 专供命令；权限面留位但不许硬编码成放行」 | 改动=**父仓**〔**新** `scripts/check-desktop-acp-dispatch.mjs`（**12 条判据** ＋ **对抗式变异自检** 22/22）｜改 `.github/workflows/ci.yml`（**新**接两道：判 ＋ 自检）｜改 `AGENTS.md`（本条台账）〕＋**shadow-desktop**〔**新** `src-tauri/src/acp_dispatch.rs`（派活面：**无端口** ＋ 权限插槽 ＋ 失败态六分类）｜**新** `src/stores/acpStore.ts`｜**新** `acp-probe/`（承载级探针 crate，**独立 workspace**，`#[path]` 直接 include 桌面端**真正用的那份**文件）｜改 `src/types/index.ts`（ACP 四型，**无 port 格**）｜改 `src-tauri/src/lib.rs`（`mod acp_dispatch;` ＋ AppState 一格 ＋ **新**两个 Tauri 命令 `acp_list_agents`／`acp_dispatch_task` ＋ `workflow_execute_step` **切 ACP**）｜改 `src-tauri/Cargo.toml`（synapse **开 acp feature** —— **不新增任何 crate**）〕—— 未改任何版本号｜未删任何端点（**只加**两个）｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜未碰兄弟仓（`synapse`／`prefrontal` **只读**）｜未碰主检出的在飞面（主检出那 **21** 项在飞改动**一件未动**）｜本刀未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **桌面端派活路径从「自起 opencode serve ＋ HTTP」换成「ACP client 起 stdio 子进程」** —— **新** `shadow-desktop/src-tauri/src/acp_dispatch.rs`：`AcpDispatcher{agents, broker}` ＋ `dispatch`／`dispatch_streaming`（真起子进程 ＋ 真收流式事件 ＋ 真回最终输出 ＋ 真分类失败态）｜`lib.rs` 的 `workflow_execute_step` **那一格改走它**（原来三跳：`opencode_manager.launch(None)` → `create_session` → `send_message`）⇒ ⇒ **派活路径不再经过自起的服务**。
+　❷ **协议层一行都没重写** —— 桌面端只 import 家族既有的 `synapse::acp::{AcpAgentSpec, AcpClient, AcpError}`（**815 行**，已提交）＋ 事件类型 `synapse::adk::stream::AgentStreamEvent` ⇒ ⇒ **零 JSON-RPC 帧、零方法名、零握手代码**（闸 **A3** 把「代码里出现 `session/new`／`session/prompt` 那几个方法名」判红）⇒ ⇒ 桌面端自己写的只有**接线**：agent 表 ＋ 事件再包装 ＋ 权限插槽 ＋ 错误分类 ＋ 超时 ⇒ ⇒ 与报告 §6.4「**不新建 ACP client**」逐条对齐。
+　❸ **「无端口」是结构事实，不是口号** —— agent 表那格**没有** host／port（`AcpAgentEntry{id,command,args,env,timeout_secs}`）⇒ ⇒ 旧形态那三处代价（`portpicker::pick_unused_port()` 随机挑端口／`stop()` 的 kill 被 `#[cfg(unix)]` 包着／`install()` 用 `sh -c "curl … | sh"`）**在 serve 形态里原样留着**（退役另开一刀），但**派活路径不再经过它们**。
+　❹ **权限面留位，且一律不放行** —— `AcpPermissionBroker`（trait）＋ `DenyAllPermissions`（默认，**一律 Deny**）＋ `AcpPermissionRequest{agent,tool,raw}`／`AcpPermissionDecision{Allow,AllowAlways,Deny}`；**默认实现里没有 Allow**（闸 **A8** 把「默认 broker 里有 Allow」判红）⇒ ⇒ 第二档「问用户确认卡」**只换 broker 实现，派活路径一行不改**；⚠️ **今天桌面端还拦不住协议层的权限请求** —— 家族 client 对 agent 的 `session/request_permission` 回的是**错误**，不是放行 ⇒ ⇒ **fail-closed 在协议层成立**，桌面端这一格是**策略面**，**不冒充强制点**。
+　❺ **失败态逐类可分** —— `AcpDispatchError` 六类：`AgentNotFound`（带已知 agent 列表）／`Connect`（起不来）／`NoFinalEvent`（没终态）／`AgentError`（agent 侧报错）／`Timeout`／`Cancelled` ⇒ ⇒ 前端能给出不同的失败出口，而不是一句「失败了」。
+　❻ **默认 agent 表只放原生 ACP 那两个** —— `opencode` ⇒ `opencode acp`；`mcode` ⇒ `mcode acp` ⇒ ⇒ **Claude Code／Codex 不在表里**（自身没有 ACP 入口，要经第三方适配器 ⇒ **第三档**）；**ZCode 不接**（出口是自有协议 ⇒ 与「不自建适配层」正面冲突）⇒ ⇒ 与报告 §7.1 逐条对齐。
+　❼ **前端面同时接上** —— **新** `src/stores/acpStore.ts`（`acp_list_agents`／`acp_dispatch_task`）＋ `src/types/index.ts` 的 ACP 四型（**没有 port 格**）⇒ ⇒ 桌面端那条 store 的**派活语义**换了形态；**管理面**（install／launch／stop）**留着**（退役另开一刀）。
+　❽ **依赖面零新增** —— 桌面端**已有** `synapse` 的 path 依赖 ⇒ 本刀**只给它开 `features = ["acp"]`** ⇒ ⇒ `agent-client-protocol 2.2` 经 synapse 的 optional 依赖进来（**本来就在家族图里**：synapse／prefrontal 都在用同一版本）⇒ ⇒ **不新增任何 crate、不新增任何 crates.io 依赖**。
+
+② **⚠ 真撞** ——
+　❶ **桌面端整包 `cargo check` 在本机撞的是「缺本地二进制资源」，不是代码** —— 工作树里 `src-tauri/resources/` 是 **gitignore** 的（`.gitignore:135`）⇒ ⇒ 两处 build 脚本找不到东西：`sherpa-onnx-sys` 要 `resources/bin`（`SHERPA_ONNX_LIB_DIR`）＋ tauri-build 要 `resources/models/face/yunet.onnx` ⇒ ⇒ 本刀把这两个路径**指向主检出的同一份**（**只在本机做，仓库里一个字没改**）⇒ ⇒ 教训：**工作树里编译桌面端，先补 gitignore 的那两格资源**，别误判成「代码编不过」。
+　❷ **rustc 在这台机器上会以 `0xc0000409` 崩** —— 首轮基线编译里 `rustls`／`bevy_state`／`bevy_post_process`／`wasmtime` 四个第三方 crate 的 rustc 进程 **STATUS_STACK_BUFFER_OVERRUN** ⇒ ⇒ 加上 `RUST_MIN_STACK=67108864` 之后**同一个命令**一路编过 ⇒ ⇒ 教训：这是**栈大小**问题，不是内存不足（内存不足会 OOM-kill，不会是这个码）。
+　❸ **「下一枚可用码位」那张表不是「可用」表** —— `check-ledger-codepoint-take.mjs --next` 给的候选是**逐 space** 的 ⇒ ⇒ 父仓候选里 **U+3CDF**（另一会话工作树用过：串 1）、**U+3CE0**（**字形 5 ／ 串 6**，三本账本都写过）**当场被占** ⇒ ⇒ 逐枚 `--verify` 双查之后落到 **U+3CDE**（字形 0 ／ 串 0）⇒ ⇒ 教训：**候选表只说明「这一 space 没占过」，跨 space 仍会撞** ⇒ ⇒ 取号必须**逐枚双查**。
+　❹ **闸的第一版把「测试模块自己写的禁用词」判成了违规** —— 判「无端口」时把 `#[cfg(test)]` 里那行 `for banned in ["host", "port", "url", "base_url"]` 也算进产品代码 ⇒ ⇒ 尺子自己判红 ⇒ ⇒ 改成**先剥测试模块再判**（`stripTestModule`）⇒ ⇒ 教训：**尺子要认得「自己写的判据」不算违规**。
+　❺ **闸的第一版把 Rust 生命周期当成了字符字面量** —— 剥注释时把 `'` 当作字符字面量的开关 ⇒ ⇒ `State<'_, AppState>` 后面那一路注释**全没被剥掉** ⇒ ⇒ 于是「文档里合法提到 `--port`」被误判成「代码里长了端口」⇒ ⇒ 改成**不处理 `'`**（生命周期照常穿过）⇒ ⇒ 教训：**剥注释的扫描器要先过一遍「本文语言里的撇号长什么样」**。
+　❻ **`String.replace` 只换第一处** —— 自检里那条「默认表漏掉原生那两个」的坏法**只换掉了 `id` 那一处**，`command` 那一处还在 ⇒ ⇒ 尺子**没红（假绿）** ⇒ ⇒ 改成 `replaceAll` ⇒ ⇒ 教训：**变异坏法要「整处换掉」，否则测的是尺子的耐心**。
+　❼ **探针第一版把 `BTreeMap` 的**字典序**当成了插入序** —— 派活器内部是 `BTreeMap` ⇒ ⇒ `agent_ids()` 返回的是**字典序**（`mcode, opencode`），而我那条判据写的是插入序（`opencode, mcode`）⇒ ⇒ 尺子红了 ⇒ ⇒ **改判据，不改实现**（有序正是要的那个性质）⇒ ⇒ 教训：**尺子红的时候先分清「实现错」还是「尺子写错」**。
+　❽ **`prefrontal` 那一层（`AcpOutboundRegistry`）给不了这一刀要的三格** —— 它 `dispatch()` 只回最终文本，**不吐流式事件**、**没有权限回包插槽** ⇒ ⇒ 桌面端这一刀直接用**它底下那一层**（`synapse::acp::AcpClient`）⇒ ⇒ **复用**的是协议层与客户端库，**不是**工具面那一层 ⇒ ⇒ 协议层仍然是家族既有实现。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **真机级（ACP 往返 · 本机 · 真子进程）✔** —— 探针 crate `shadow-desktop/acp-probe/`（**独立 workspace**；`#[path]` 直接 include 桌面端**真正用的那份** `acp_dispatch.rs` ⇒ ⇒ **不是复制品**）用官方 SDK 写的 agent 侧替身 `acp_stub_agent` 起**真的 stdio 子进程**：**发任务** ⇒ 回 `ACP-STUB-ECHO: hello-acp-probe`；**流式事件** ⇒ `token:ACP-STUB-ECHO: hello-acp-probe` ＋ `final:[ACP prompt finished: EndTurn]`；**最终输出** ⇒ `text = "ACP-STUB-ECHO: hello-acp-probe"`；**停止原因** ⇒ `stop_reason = Some("EndTurn")`；**耗时** ⇒ **1 973 ms**（第二轮）／**2 157 ms**（第一轮）⇒ ⇒ `initialize` 握手、`session/new`、`session/prompt`、`session/update` 流**全跑通** ⇒ ⇒ 探针 **8/8 条判据全过** ＋ 模块自带 **7 条单测全过**（`cargo test --offline` **EXIT=0**，**27.06 s**）。
+　❷ **真机级（失败态）✔** —— 派给**不存在的二进制**（`shadow-acp-no-such-binary-20261220`）⇒ ⇒ 落到 `NoFinalEvent`（**不是 Ok**，也不是「空成功」）⇒ ⇒ 另：未知 agent ⇒ `unknown ACP agent nope (known: mcode, opencode)`；默认 broker ⇒ `Deny`。
+　❸ **真机级（真 opencode）⚠ 那一格** —— 用**绝对路径**起真的 `opencode-cli.exe acp`（本机 2.4.2 在，**不在 PATH**）⇒ ⇒ 落到 **`Timeout`（25 s 超时）** ⇒ ⇒ **没取到终态读数**：它**不是**「起不来」（那会是 `Connect`）也不是「没终态」（那会是 `NoFinalEvent`）⇒ ⇒ **子进程起来了、握手多半也过了**，但**没在 25 秒内给出终态**（本机**没有模型／认证态**）⇒ ⇒ **怎么验**：本机 `opencode auth login`（或配好 provider）之后**重跑同一条探针**（`cargo test --offline -- --nocapture`，看 `[OBSERVE] C6-real-opencode` 那行）⇒ ⇒ `mcode acp` 那一格**本机跑不了**（CLI 未装 ⇒ 装机缺口，不是接口缺口）。
+　❹ **编译级 ✔** —— 桌面端 crate `cargo check --offline --lib` **EXIT=0**（**RUST_MIN_STACK=67108864** ＋ 两个 gitignore 资源指向主检出 ⇒ 详见 ②❶）⇒ ⇒ `lib.rs` 的新接线（mod ＋ AppState ＋ 两个 Tauri 命令 ＋ `workflow_execute_step` 切 ACP）与 `acp_dispatch.rs` **真编过**；前端 `npx tsc --noEmit -p tsconfig.json` **EXIT=0**（`acpStore.ts` ＋ ACP 四型**类型干净**）。
+　❺ **判据级 ✔** —— `node scripts/check-desktop-acp-dispatch.mjs` **EXIT=0（12/12 条判据全过）**；`--self-test` **EXIT=0（22/22）**，其中 **17 条坏法**逐条被当场逮住（掏空 ⇒ **EXIT=1**）⇒ ⇒ 另**接进** `.github/workflows/ci.yml`（**两道**：判 ＋ 自检）⇒ ⇒ 相对基线**零新增红**。
+　❻ **台账闸基线 ✔** —— `check-ledger-codepoints.mjs` **EXIT=0**（改动前：工作树面／索引面／提交树面各 **1198** 条，零违规；既存撞号 48 条 ＋ 234 处歧义引用 ＝ 基线豁免那笔 R1 债）⇒ ⇒ 本条**不重复红**。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **权限面今天只到「策略面」** —— 协议层的 `session/request_permission` 仍由家族 client 回**错误**（fail-closed）⇒ ⇒ 桌面端**还拦不住**真权限请求 ⇒ ⇒ 第二档（**3–5 人日**）才接「问用户确认卡」。
+　❷ **工作目录口径还没定** —— `session/new` 的 cwd 必须是绝对路径（官方口径）⇒ ⇒ 家族 client 现在用**进程 cwd** ⇒ ⇒ 桌面端「按任务项目目录派活」这一格**欠**。
+　❸ **Claude Code／Codex 那条（第三档）没接** —— 适配器的获取／版本钉／崩溃归一未做 ⇒ ⇒ 默认 agent 表里**故意**没有它们。
+　❹ **`mcode acp` 那一格本机没跑** —— 本机 **CLI 未装**（`mcode` 不在 PATH）⇒ ⇒ 那条是**接口面**结论，不是**跑通**结论。
+　❺ **真 opencode 那一格未取到终态** —— 见 ③❸（**原因** ＋ **怎么验** 都写在那儿）⇒ ⇒ **不许**把「超时」说成「跑通」。
+　❻ **前端这条面目前无页面消费者** —— 与旧 store 一样（grep 全仓只有 store 自身命中）⇒ ⇒ 本刀只换**形态**，**不新建 UI 页面**。
+　❼ **桌面端本体编译依赖两格 gitignore 资源** —— 见 ②❶ ⇒ ⇒ **干净环境**里要先补资源才编得过 ⇒ ⇒ 这一格是**环境债**，不是本刀引入的。
+　❽ **本刀未合 master、未推远端** —— 等核对后下令。
+
+⑤ **⚠ 圈码** —— 本条占 **U+3CDE（㳞）**（父仓）｜桌面端那一条占 **U+3C83（㲃）**（另本）⇒ ⇒ 两枚**互不相同**，且都取自**家族水位之上**（父仓水位 U+3CD8／桌面端水位 U+3C7A）⇒ ⇒ 取号纪律：**逐枚双查（字形 ＋ 码位串）取最高双零**（父仓 U+3CDF／U+3CE0 **当场被占** ⇒ 换号；桌面端 U+3C7B／U+3C7C／U+3C7E **当场被占** ⇒ 换号）。
+
+⑥ **⚠ 落笔后闸读数** ——
+　❶ **撞号闸** ⟦node scripts/check-ledger-codepoints.mjs⟧ ⇒ ⇒ **EXIT=0**（**工作树面 1200 条**（1198 ＋ 本刀两条）零违规；索引面／提交树面各 **1198** 条零违规；既存撞号 48 条 ＋ 234 处歧义引用 ＝ 基线豁免那笔 R1 债 ⇒ ⇒ 本条**不重复红**）。
+　❷ **可读性闸** ⟦node scripts/check-ledger-readability.mjs⟧ ⇒ ⇒ **EXIT=0**（工作树面／索引面／提交树面各 **6/6** 条判据）。
+　❸ **替换字符闸** ⟦node scripts/check-replacement-chars.mjs⟧ ⇒ ⇒ **EXIT=1 ＝ 3 处未登记**（父仓 ⟦AGENTS.md⟧ ×2 ＋ ⟦shadow-desktop/src-tauri/src/lan_shared/client.rs⟧ ×1）⇒ ⇒ **与基线同 3 处**（落在第 775／871／14016／14821／19051 行，**全在本条之外**）⇒ ⇒ **零新增**；**本条新条目 U+FFFD 计数＝0**（父仓前 **46** 行 0／桌面端前 **39** 行 0）。
+　❹ **取号闸（落笔后自带校验）** ⟦node scripts/check-ledger-codepoint-take.mjs --verify U+3CDE⟧ ⇒ ⇒ 「**已被占用**」，命中＝**自己占自己**：工作树面父仓 **字形 2 ／ 串 2** ＋ 桌面端 **字形 1 ／ 串 1** ＋ 本工作树同名副本（**同一份文件被扫两遍**）⇒ ⇒ **没有别人抢这一枚**；⟦--verify U+3C83⟧ ⇒ ⇒ 同上（字形 6 ／ 串 4，命中处**只有本刀那三份文件**）⇒ ⇒ **两枚互不相同**。
+　❺ **闸纪律闸** —— **本刀未重跑**（该闸在本机负载下 **900 s 跑不完**；上一次完整读数已落账：140 道闸／134 接进 CI／64 条违规 ＋ 存量债 1 条，本刀零命中）⇒ ⇒ **不拿旧读数充数**；本刀**未新造闸、未改弱任何既有闸**（只**新加**一道 ⟦check-desktop-acp-dispatch.mjs⟧ ＋ 接进 CI 两步）。
 **Updated**: 2026-12-20 (㳘 **「外部编码工具接入 —— 而这一刀真正的收获:**「**『有没有 ACP 入口』是一条事实，不是一条印象 —— 五个候选里只有两个是原生 ACP，而 shadow 现有的那个『ACP』根本不是 ACP**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户逐字「外部编码工具接入取证：五个候选各自的 ACP 入口 ＋ shadow 自己起 opencode server 该不该保留」 | 改动=**父仓**〔**新** `docs/superpowers/architecture/2026-12-20-agent-landscape-acp-comparison.md`（9 维对照表 ＋ 三档结论 ＋ opencode serve 单独结论 ＋ 局限声明）｜改 `docs/superpowers/architecture/INDEX.md`（目录计数 ＋ 索引行 ＋ 状态判定时刻）｜改 `AGENTS.md`（本条台账）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜**未碰任何产品代码**｜未装任何工具｜未起任何长驻服务｜未碰移动端｜未碰兄弟仓（`encephalon`／`prefrontal`／`synapse` 只**读**）｜未碰主检出的在飞面（**本刀只在隔离工作树动**；主检出那 **10** 个已跟踪改动（**含 `AGENTS.md` 本身，已被并发会话改过**）＋ 10 个未跟踪文件（**收尾时读数；并发会话仍在推进，数字在动**）**全是并发会话的在飞面**，本刀一件未动；开工时那 5 个未跟踪文件仍在那 5 个）｜本条落笔时未合 master、未推远端（**合线与推送读数见 ⑦**） | 读数=见 ③ | status=active | supersedes=none

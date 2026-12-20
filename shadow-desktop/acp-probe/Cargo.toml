@@ -1,0 +1,32 @@
+# ⚠️ **独立 workspace** —— 这个探针夹在 shadow-desktop 目录里
+#    ⇒ ⇒ 不许被桌面端 src-tauri 那个 workspace 吸进去
+#    ⇒ ⇒ 空表就是「我自己的根」。
+[workspace]
+
+[package]
+name = "acp-probe"
+version = "0.0.1"
+edition = "2021"
+description = "桌面端 ACP 派活面的承载级探针：真起 stdio 子进程跑通一趟"
+
+[[bin]]
+name = "acp_stub_agent"
+path = "src/bin/acp_stub_agent.rs"
+
+[dependencies]
+# ⚠️ **绝对路径**（与家族既有写法同款：prefrontal/Cargo.toml 的 synapse 一行、
+#    synapse 自己的 crates/privacy 一行都是绝对路径）—— 原因有二：
+#    ① **工作树比主检出深一层** ⇒ 相对路径（桌面端那条 ../../../../../synapse
+#       在主检出里是 ../../../synapse）**两边对不上** ⇒ ⇒ 一条相对路径
+#       不可能同时在两处解析到同一个包；
+#    ② 相对路径可能落进 .worktrees/synapse 那个 **Junction** ⇒ ⇒ cargo
+#       认成两个不同的包 ⇒ ⇒ 锁文件写不下去（package collision）。
+#    ⇒ ⇒ 绝对路径在两处都指向同一个 canonical 包（family 的既有做法）。
+synapse = { path = "C:/Projects/iBLOC/synapse", features = ["acp"] }
+# 官方 ACP SDK —— **探针自己的 stub agent**（agent 侧测试替身）用它，
+#    桌面端那一侧不直接依赖它（走 synapse::acp）。
+agent-client-protocol = "2.2"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
