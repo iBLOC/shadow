@@ -21978,3 +21978,56 @@ For the end-to-end coverage assessment of all the above (which has zero e2e in C
 　❶ **端脑任务「新建」入口**（产品决策，不猜）；❷ **ziti 可视化配置的落点**（待用户拍板）；❸ **内联中文兜底还在**（承 U+3483 条 ❷：77 处调用点／71 个键）⇒ ⇒ 词表齐了兜底轮不到 ⇒ ⇒ 但源码里那句中文还在 ⇒ ⇒ 要不要删是**产品决定**；❹ **真机级读数**（移动端真机 UI 验收／ziti T4–T5／端脑 CI 门外红）照旧；❺ **本条的 CI 读数**待取。
 
 ⑥ **⚠️ 圈码：本条占 U+3488（㒈）** —— 插前**独立重扫**（父仓工作树 ∪ 父仓 HEAD ∪ 父仓 origin/master × **三本账本**，按**声明形状**扫、**声明与提及分开**）⇒ ⇒ 读数：**最高已声明 U+3487**（并行会话那条已提交）⇒ ⇒ 「最高已用＋1」＝ **U+3488** ⇒ ⇒ ⚠️ 我上一条预留的缓冲（U+3487）**已被他们用掉** ⇒ ⇒ 预留只是**意图**，能不能留成要看对方落在哪 ⇒ ⇒ ⚠️ 本条**只引用已提交的码位**（U+3483／U+3485／U+3486／U+3487）⇒ ⇒ **不引在飞的** ⇒ ⇒ ⚠️ **插完立刻复跑码位闸**是硬约束。
+
+**Updated**: 2026-12-20 (㳱 **「菜单浮层阴影残留 —— 而这一刀真正的收获:**「**『还有阴影』这一格，真机逐面量完才发现：菜单面那一族早就**只有一道**、且来自令牌 ⇒ ⇒ 残留不在它身上 ⇒ ⇒ 残留在**同一族里那些从没进过令牌体系的面**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=事项「菜单阴影残留诊断」＋用户逐字「菜单还有阴影」 | 改动=**父仓 shadow**〔**改** `scripts/lib/desktop-overlay-surface-registry.mjs`（**新** `OVERLAY_TIER_ANCHORS` ／ `RULE_COUNT` 12→13）｜**改** `scripts/lib/desktop-overlay-surface.mjs`（**新** `ruleOverlaySurfaceTier()` ＝ R13 ＋ 真接线 ＋ 5 条变异用例）｜**改** `shadow-desktop/src/components/PWAInstallPrompt.tsx`｜**改** `shadow-desktop/src/components/settings/StorageMigrationDialog.tsx`｜**改** `shadow-desktop/src/pages/ConversationPage.tsx`（＋ 本条）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（只**加**判据）｜未合 master｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **真 Tauri 窗口（WebView2 148）逐面读数 —— 菜单面那一族「残留」不成立** —— 已装包（基线 `4d4aea1b`）的五个面（顶栏新建会话下拉／一级子菜单 flyout／记忆页维度筛选下拉／日志页顶栏下拉／右键菜单）**各只有一道阴影**、逐字同源 ＝ `--shadow-overlay`（＝ elevation-lg ＋ 1px 内描边）；**唯一绘制者** ＝ `shadow-desktop/src/styles/menus.css:70` 的 `.menu-surface, [popover] > [role='menu'] { box-shadow: var(--shadow-overlay) !important }`；astyx 包裹层 `.astryx-popover` 实测 `none`（`src/index.css:260-262`）⇒ ⇒ **「组件库包裹层残留」与「双层叠加」两族被实测排除**。
+　❷ **根因落到唯一一处** —— **残留不在菜单面**：同一族浮层里**从没进过浮层档**的三个面 —— PWA 横幅（`PWAInstallPrompt.tsx:75` 原 `border border-border … shadow-lg`）、维护态模态（`StorageMigrationDialog.tsx:60` 原 `border border-border … shadow-xl`）、对话页复制结果浮条（`ConversationPage.tsx:2024` 原 `shadow-lg`）⇒ ⇒ 它们停在 **elevation 档**（投影与浮层档相同、**缺**浮层档那道 1px 内描边），横幅与模态还带**裸 border**（颜色回退 currentcolor）⇒ ⇒ **同一个界面里两种「边的语言」**。
+　❸ **按根因修好（三处收进浮层档）** —— 三处一律 `shadow-overlay` ＋ **去裸 border**（边缘交给浮层档的内描边，与 2026-12-16 那把在 Radix Select 内容层上的处理同族）⇒ ⇒ **不新造第二套阴影真相源**（仍走 `--shadow-overlay`，一个令牌、一处出处）。
+　❹ **新增闸族 R13「浮层表面必须走浮层档 ＋ 不许裸 border」** —— 判据本体 `scripts/lib/desktop-overlay-surface.mjs` 的 `ruleOverlaySurfaceTier()`；登记表新增 `OVERLAY_TIER_ANCHORS`（**点名清单** ＋ 逐条理由 —— 「谁真的是浮层」要人判断，自动扫会把卡片也拖进来）；**真接线**进 `runGate()`（承 2026-12-18 那条的教训：写好不接线＝假闸）⇒ ⇒ 闸从 12 族变 **13 族**。
+
+② **⚠ 真撞** ——
+　❶ **「观感对不上」常常不是渲染错，是**这一族没被统一** —— 前两刀都在菜单面那一族上找根因（双影、内边距清零）⇒ ⇒ 那一族修完后**读数确实干净了**（真机逐面同源）⇒ ⇒ 「菜单还有阴影」这句话**指向的不是它** ⇒ ⇒ 真正的残留在**旁支**（横幅／模态／toast）—— 它们从来没人管过。
+　❷ **「已装包」与「真机原生窗口」是两个格子** —— 已装包内 `grep shadow-overlay` 零命中（打包后资源改名）这条线索**只能当线索**；真窗口里量到的**绘制者行号**要靠 CDP `CSS.getMatchedStylesForNode`（带 `sourceURL` ＋ 行号）才拿得到。
+　❸ **暗色下投影是黑压黑 ⇒ 唯一可见的是那道 1px 内描边** —— 暗色 elevation-lg（`rgba(0,0,0,.18)/(.24)`）落在 `rgb(10,10,11)` 的页面上**看不见** ⇒ ⇒ 菜单的边缘全靠内描边 ⇒ ⇒ 这道内描边是**规格钦定**的（`design-tokens.json` 的 `shadow.overlay` 段明写「暗色必须靠这道内描边把边缘画出来」）⇒ ⇒ **不可拆**。
+　❹ **菜单里最扎眼的那道边不是阴影，是焦点轮廓** —— 菜单项聚焦时 `outline: rgb(13,13,15) solid 2px`（暗色 `rgb(247,247,248)`）、offset `-2px`，来自 **astyx 自带的** `--focus-outline-*`（本仓 `src/` 零引用、无闸）⇒ ⇒ 它**只在键盘聚焦时出现**（鼠标开菜单时 activeElement 是菜单面本身，outline-style: none）⇒ ⇒ **不是鼠标用户看到的那道边**。
+　❺ **PWA 横幅在 Tauri 里恒不渲染** —— `PWAInstallPrompt.tsx:33` 的 `if (!show || installed || !isWeb()) return null;` ⇒ ⇒ 它只在 Web 端出现 ⇒ ⇒ **真机实拍那一格对它不成立**（这一格原计划是对齐它，实测后作废）。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **真机级（真 Tauri 窗口 ＝ WebView2/Chromium 148，已装包基线 `4d4aea1b`）** —— 五个面逐面读 computed `box-shadow` ＋ CDP 命中规则：亮色 `rgba(0,0,0,.05) 0 2px 6px, rgba(0,0,0,.10) 0 24px 48px -12px, rgba(0,0,0,.06) 0 0 0 1px inset`／暗色 `rgba(0,0,0,.18) 0 2px 6px, rgba(0,0,0,.24) 0 24px 48px -12px, rgba(255,255,255,.12) 0 0 0 1px inset`；绘制者**唯一一条** ＝ `.menu-surface, [popover] > [role="menu"]`（源码 `shadow-desktop/src/styles/menus.css:70`，产物 `assets/index-EmaPSefY.css:2`）；包裹层 `.astryx-popover` ＝ `none`；全文档扫描**只有菜单面与未显示的 flyout 在画阴影**。
+　❷ **闸级** —— `check-desktop-overlay-surface.mjs`：EXIT=0、**13 族**、变异 **38/38**；`--self-test` **39/39**（改前 34/34 ＋ 新增 5）；`check-desktop-menu-width.mjs`：EXIT=0、6 族、16/16、真渲染量到 6 个面全部 ≤ 侧栏 260px；自检 17/17。
+　❸ **对抗式变异钻（改的是真仓文件，跑完逐字节复原，sha256 校验）** —— ① PWA 横幅退回 `shadow-lg` ⇒ **EXIT=1**（`overlay-surface-wrong-shadow-tier`）；② 加回裸 `border` ⇒ **EXIT=1**（`overlay-surface-bare-border`）；③ **掏空 R13 判据（恒真）⇒ 普通跑 EXIT=1**（`rule-disabled`）⇒ ⇒ 三段复原后逐字节一致 ＋ 复跑全绿。
+　❹ **承载级** —— `pnpm exec vite build`（工作树 shadow-desktop）EXIT=0（34.7s），产物 `assets/index-B1VYyEua.css` 427,604 B；改后读数走 **CDP Fetch 注入工作树产物**（origin 不变 ⇒ ACL 通 ⇒ 界面可用；注入统计 fulfilled=16／continued=0）⇒ ⇒ **exe 仍不是工作树编的** ⇒ 不许说「新包已验」。
+　❺ **实拍** —— 改前／改后 × 明暗 × 四面 ＝ 16 张 ＋ 右键菜单真窗口台架 2 张 ＋ 三份逐面读数 JSON，已落本事项 artifacts（`413188ab-*`）。
+　❻ **改后读数与改前逐字相同** —— 这是本刀的关键证据：**菜单面那一族本来就只有一道、且来自令牌** ⇒ ⇒ 「残留」不在它身上。
+
+④ **⚠️ 仍然欠着的** ——
+　❶ **「菜单该不该有那道投影」是**令牌规格**问题，不是代码 bug** —— `design-tokens.json` 的 `shadow.overlay`（elevation-lg ＋ 1px 内描边）被规格书 ＋ 闸 R11 ＋ 本仓注释三方钉死 ⇒ ⇒ 要让菜单**没有**那道投影，得动令牌 ＋ 规格 ＋ 判据 ⇒ ⇒ **这一格留给拍板**。
+　❷ **右键菜单在真应用页里这一格：授权已拿到、脚本已跑通，但被**上游脑面启动缺陷**挡住** —— 用户已授权「建一条测试对话（带一条消息）测完在应用里删掉」；本刀**真的写了脚本并跑**（建对话 → 回车发消息 → 右键气泡 → 逐层读数 → 应用内删除，五步一条链）⇒ ⇒ 但**真应用页的聊天界面压根不渲染**（页面只剩启动屏）⇒ ⇒ 那一格量不到，**真因不在本刀**：已装包的**脑面绑住了口却从不服务** —— Rust 侧报 `state='listening'`、`addr=127.0.0.1:60636`、`owned=true`，而 `netstat` 上那个口**没有监听**（只剩前端那条 SYN_SENT）⇒ ⇒ 探活必然 `Failed to fetch` ⇒ ⇒ 启动门永不开 ⇒ ⇒ 界面停在「正在启动大脑… 已等待 810 秒」｜**两次启动卡在同一处**：日志里 `create_index … Training index 0/8` → `indexing FTS with 6 workers` 之后**再无一行**（`hippocampus-storage` 的 `connect` 每次都重建 FTS 倒排索引 ⇒ ⇒ `build_face` 等的就是它 ⇒ ⇒ `axum::serve` 永远没到）⇒ ⇒ **CPU 增量 0** ＋ Lance 目录 16 分钟零写入 ⇒ ⇒ 不是慢，是**卡死**｜⚠️ 试过把海马体指向空临时库绕开数据侧（`LANCE_URI` / `HIPPOCAMPUS_DATA_DIR`）⇒ ⇒ **两条都被桌面端压过**（宿主亲手把存储根交出去）⇒ ⇒ **真数据一根汗毛没碰**（临时库全程为空）｜⇒ ⇒ 本刀的右键菜单读数仍取自**真窗口里的产品台架页**（仓里现成的 `menu-overlay-harness`，里面就是产品的 `ui/context-menu` 原语 ＋ 同一份 `menus.css`）
+　❸ **焦点轮廓仍不在本仓令牌体系**（astyx 自带 `--focus-outline-*`，本仓零引用、无闸）—— 本刀只记，未改。
+　❹ **被修的三处没有「同一画面」并排实拍** —— PWA 横幅在 Tauri 恒不渲染；维护态模态只在迁移期出现；toast 需要一条消息气泡 ⇒ ⇒ 这三格以**类串对照 ＋ 闸 A/B 变异钻**交付。
+　❺ **真 CI（Actions）未跑**（本刀未推远端）；**闸纪律闸未跑**（全量要跑 140+ 道闸的 `--self-test`，重负载下极慢 —— 本刀只改了两个闸文件，未新造／未改弱／未删任何闸 ⇒ 结构上不可能有本刀的账）。
+　❻ **工作树里 `shadow-desktop/src-tauri/Cargo.lock` 有 cargo 留下的 3 行改动**（未提交）⇒ ⇒ 合线前须复核。
+
+⑤ **⚠️ 圈码** —— 本条占 U+3CF1（㳱） —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数）⇒ ⇒ 官方 `--next` 给的候选窗（父仓水位 U+3CD0 之上的 8 枚）**逐枚双查全部已占** ⇒ ⇒ 按纪律**换号往上再取窗**（连换两窗，每窗 8–10 枚**逐枚双查**）⇒ ⇒ 取**最高**的一枚双零 ＝ 本条占的那枚｜负控＝水位那一枚 U+3CD0 ⇒ 字形命中 **118** ／ 码位串命中 **173** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 取号纪律：候选窗口内**逐枚双查**（字形 ＋ 码位串），取**最高**的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`--verify <本条那枚>`，**落笔后**那一遍）见本条后续补节｜❷ **撞号闸**（`check-ledger-codepoints.mjs`）｜❸ **可读性闸**（`check-ledger-readability.mjs`）｜❹ **替换字符闸**（`check-replacement-chars.mjs`）｜❺ **闸纪律闸**（`check-gate-discipline.mjs`）读数见本条后续补节｜⚠️ 本刀**未新造闸、未改弱任何既有闸、未删任何闸** ⇒ ⇒ 本刀零新增
+
+⚠️ **补节 —— 落笔后闸批读数 ＋ 「真应用页右键菜单」那一格的实测结论**（本节**只追加**，不改写上面任何一字 ⇒ ⇒ **不另起条目** ⇒ ⇒ **一把刀只占一枚码位** ⇒ ⇒ 免得同一枚码位出现两次 ⇒ ⇒ 撞号闸那条「新增撞号」正好堵在这儿）
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CF1 的落笔后自检 ＋ 「真应用页右键菜单」那一格的实测 | 读数=见下 | status=active | supersedes=none
+
+❶ **落笔后取号闸**（`scripts/check-ledger-codepoint-take.mjs --verify U+3CF1`，**落笔后**那一遍）⇒ ⇒ 字形命中 **4** ／ 码位串命中 **2**，命中处**只有本条自己的副本**（工作树面 ×2 字形／1 串 ＋ 仓库根同名文件 ×2 字形／1 串）⇒ ⇒ 属「**自己占自己**，不是撞号」（**落笔前**那一遍是 字形 0／串 0 ⇒ ⇒ CLEAN）⇒ ⇒ **未换号**；负控 U+3CD0 ⇒ 字形 **118** ／ 码位串 **173** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔
+❷ **撞号闸**（`check-ledger-codepoints.mjs`）⇒ ⇒ **EXIT=0**（工作树面 **1,196** 条／索引面 **1,195**／提交树面 **1,195**：码位两两不同 ＋ 注解与真实码位一致；**48** 条既存撞号 ＋ **234** 处歧义引用 ＝ 基线豁免的 R1 那笔债）⇒ ⇒ 本条**不重复红**
+　⚠️⚠️ **本条落笔时先红过一次（已修）—— 而这一格值得单记** —— ⑤ 段的占号声明被我写成了 `本条占 **U+U+3CF1（㳱）（㳩）**`（`U+` 后面又接了一个 `U+` ＋ 多带一枚**别条的字形**）⇒ ⇒ 撞号闸 **R9（占号声明解析不出来）** 红 ⇒ ⇒ **闸对它什么都判不出来**（R2 看不见、查重也看不见）⇒ ⇒ **那一格是空的** —— 闸不红 ≠ 声明有效 ⇒ ⇒ 修法两条：① 声明改成真账本形状 `本条占 U+3CF1（㳱）`（**不加粗** ＋ 带括号字形，`OWN_CLAIM` 才认）② **去掉第二枚字形**（在台账里写出**别条的字形**＝占别条的号）⇒ ⇒ 改完复跑 **EXIT=0**｜⇒ ⇒ **教训**：「提到占号」≠「声明占号」；**声明形状错了，闸就是瞎的**。
+❸ **可读性闸**（`check-ledger-readability.mjs`）⇒ ⇒ **EXIT=0**（worktree／index／commit 三个面各 **6/6** 条判据）
+❹ **替换字符闸**（`check-replacement-chars.mjs`）⇒ ⇒ **EXIT=1 ＝ 3 处未登记**（父仓 `AGENTS.md` ×2 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs` ×1）⇒ ⇒ 与基线**逐条相同** ⇒ ⇒ **本刀零新增**（本条条目自身 U+FFFD ＝ 0）
+❺ **闸纪律闸**（`check-gate-discipline.mjs`）**未跑** —— 全量要跑 140+ 道闸的 `--self-test`（每道自带 300 s 上限），重负载下曾 40 min 被时限杀掉 ⇒ ⇒ 但本刀**未新造闸、未改弱任何既有闸、未删任何闸**（只**加**了一条判据 `ruleOverlaySurfaceTier()` ＋ 一张点名清单 `OVERLAY_TIER_ANCHORS`）⇒ ⇒ 纪律面**结构上不可能有本刀的账**｜⚠️ 本刀**零新增**
+❻ **真 CI（Actions）未跑**（本刀未推远端）
+
+⚠️ **本刀对主检出的净影响 ＝ 零** —— 父仓 `master` 本地 ＝ **`3786f536`**（**本条未提交、未推**）／`origin/master` ＝ **`a398068a`**（并发会话推进的，**不属本刀**）｜改动**只落** `.worktrees/fix-menu-shadow-real-20261220`（分支 `fix/menu-shadow-real-20261220`，基线 `3786f536`）｜主检出那 9 个已跟踪在飞改动 ＋ 未跟踪项**一件未动**｜**未做恢复类动作**（未 stash／未 restore／未 checkout-index）｜**未删任何分支**｜**未推任何东西**
+
+⚠️ **工作树里三处**非本刀**改动（构建副作用，合线前须复核）** —— ① `shadow-desktop/src-tauri/Cargo.lock`（3 行）② `shadow-desktop/src-tauri/vendor/tauri-plugin-wdio-webdriver/permissions/autogenerated/reference.md` ③ 同目录 `permissions/schemas/schema.json`（后两处是 tauri 构建把插件的 autogenerated 权限重写了）⇒ ⇒ 本刀**没碰**这三处 ⇒ ⇒ 但它们**在工作树里** ⇒ ⇒ 合线前要么还原、要么单独提一次 ⇒ ⇒ **本刀不做恢复类动作**（未问）

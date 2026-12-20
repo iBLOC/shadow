@@ -7,7 +7,7 @@
  */
 
 /** 判据族数（自检要印 N/N） */
-export const RULE_COUNT = 12;
+export const RULE_COUNT = 13;
 
 /**
  * Tailwind v4 **内建**的阴影刻度 —— 覆盖表必须把它**整个**盖住。
@@ -203,6 +203,36 @@ export const OVERLAY_CONTENT_ANCHORS = [
   {
     rel: 'shadow-desktop/src/components/ui/context-menu.tsx',
     marker: 'menu-surface',
+  },
+];
+
+/**
+ * **浮层表面必须走浮层档**（2026-12-20 这一刀新增 · R13）。
+ *
+ * ⚠️ **为什么是「点名清单」而不是「扫出所有 fixed 就是浮层」** ——
+ *   「谁真的是浮层」是需要人判断的（卡片也是 fixed，聊天列也是浮层容器…）
+ *   ⇒ ⇒ 自动扫会把一堆不是浮层的东西拖进来 ⇒ ⇒ 判据会失真。
+ *   ⇒ ⇒ 这里把**人判断过**的面钉成清单：改档就红；将来新增浮层，
+ *      由这一族的新增条目补上（漏了要补条目，不是闸自己会猜）。
+ *
+ * ⚠️ 每一项给一个「能认出表面那串类名」的标记（与 R10 同一手法）
+ *   ⇒ ⇒ 标记认不出 ⇒ 判红（「判不了」不许当干净）。
+ */
+export const OVERLAY_TIER_ANCHORS = [
+  {
+    rel: 'shadow-desktop/src/components/PWAInstallPrompt.tsx',
+    marker: 'bottom-4 right-4 z-50',
+    why: 'PWA 安装横幅 —— 固定定位的浮层面（2026-12-15 那一刀前是文档流里的裸 div，零阴影）。',
+  },
+  {
+    rel: 'shadow-desktop/src/components/settings/StorageMigrationDialog.tsx',
+    marker: 'w-[min(480px,92vw)]',
+    why: '维护态模态 —— Esc／点遮罩都不许关 ⇒ ⇒ 只能自制（不做 Dialog 原语），但**表面仍归浮层档**。',
+  },
+  {
+    rel: 'shadow-desktop/src/pages/ConversationPage.tsx',
+    marker: 'fixed bottom-6 left-1/2 z-[60]',
+    why: '对话页的复制结果浮条（toast）—— 固定定位的浮层面。',
   },
 ];
 
