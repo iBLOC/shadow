@@ -169,10 +169,9 @@ describe('动作库那一层 —— 命令名与失败分型', () => {
     expect(toMotionLibraryFailure('就是一句话').reason).toBe('就是一句话');
   });
 
-  it('❾ 内置那七条的 id 与顺序**不许改**（判据钉住的那一份）', () => {
+  it('❾ 内置那六条的 id 与顺序**不许改**（判据钉住的那一份）', () => {
     expect([...BUILTIN_MOTION_IDS]).toEqual([
       'gaze_sway',
-      'weight_shift',
       'nod',
       'talk_emphasis',
       'greet_wave',

@@ -24,7 +24,7 @@
 | `motion_library_root() -> &Path` | `core::root()` → `MotionLibraryRootDto{root}` | `fetchMotionLibraryRoot()` | 客户端**不许**自己拼路径 |
 | `motion_library_list() -> Vec<MotionEntry>` | `core::list()` → `MotionLibraryListDto{entries, builtinError, loadError, root}` | `fetchMotionLibrary()` | 内置在前、用户在后；**两处「静默缺失」一并报出来** |
 | `motion_library_register(&Path) -> Result<MotionEntry, MotionStoreError>` | `core::register(&staged)`；`staged` 来自 `stage_import(file_name, bytes)` | `registerMotion(fileName, bytes)` | **拷进库根、源文件不动**；客户端只把字节**原样**暂存成临时文件 |
-| `motion_library_delete(&str) -> Result<(), MotionStoreError>` | `core::delete(id)` | `deleteMotion(id)` | 只对**用户条目**开放；内置那七条由 mirage 拒 |
+| `motion_library_delete(&str) -> Result<(), MotionStoreError>` | `core::delete(id)` | `deleteMotion(id)` | 只对**用户条目**开放；内置那六条由 mirage 拒 |
 | `motion_library_rename(&str, &str) -> Result<(), MotionStoreError>` | `core::rename(id, display_name)` | `renameMotion(id, displayName)` | 改的是**显示名**，id 是身份不许改 |
 | `play_motion_id(&str)`（**既有**，不另开通道） | `Avatar::play_motion_id` → 薄壳命令 `mirage_avatar_play_motion_id` | `playAvatarMotionById(id)` | 预览复用既有通道；**播之前要重开一次库**（见 §三❺） |
 | `MotionEntry`：`id／display_name／origin／file_name／path／size_bytes／duration_ms／fps／bone_count／key_count／tags／installed` | `MotionLibraryEntryDto`（**逐字段对齐**） | `MotionEntry` | 界面拿的是**后端那一格**，不自己猜 |
@@ -70,13 +70,16 @@
 　⇒ ⇒ mirage 只把原因存着、不报 ⇒ ⇒ 不报出来 ⇒ ⇒ 界面看着像「库里只有用户那几条」
 　⇒ ⇒ **静默缺失长得像成功** ⇒ ⇒ 这一格必须报。
 
-❾ **内置那七条的 id 与顺序钉住**——`gaze_sway／weight_shift／nod／talk_emphasis／greet_wave／
+❾ **内置那六条的 id 与顺序钉住**——`gaze_sway／nod／talk_emphasis／greet_wave／
 　look_around／turn_around`（与 mirage 侧内置动作库**逐条一致**）⇒ ⇒ 判据钉住，不许改。
+　⚠️ **2026-12-20 就地订正**：原列 **七条**（多一条 `weight_shift`／「重心转移」）⇒ ⇒
+　用户逐字「**重心转移这个动作太奇怪了去掉**」⇒ ⇒ 桌面端动作库那一格已把它摘掉 ⇒ ⇒
+　**其余六条的 id 与顺序逐字未动**。
 
 ❿ **判据跟着接线长**——`scripts/check-mirage-desktop.mjs` 从 **141 条到 154 条**，
 　自检从 **61 条到 67 条**（6 枚新变异演练）⇒ ⇒ 新增的判据把「真实形状／不许自己建库／
 　库根不许客户端挑／三族不许揉成一句／核心层零 Tauri／DTO 字段对齐／界面按分型处置／
-　预览前要重开库／没有「换一个库」／内置七条顺序」**都钉住**。
+　预览前要重开库／没有「换一个库」／内置六条顺序」**都钉住**。
 
 ## 四、触及文件与区段
 
@@ -142,12 +145,12 @@
 ### 运行时契约探针（在真 mirage 上真跑，11 项全绿）
 
 1. 库根**由 mirage 决定**（探针用 `MIRAGE_MOTION_DIR` 指到临时目录 ⇒ **不碰用户真目录**）；
-2. 内置七条的 id 与顺序**逐条对齐**（`gaze_sway…turn_around`），且来源＝builtin、没有文件名与路径、在位；
+2. 内置六条的 id 与顺序**逐条对齐**（`gaze_sway…turn_around`），且来源＝builtin、没有文件名与路径、在位；
 3. **导入**成功（真文件）⇒ ⇒ 来源＝user、文件名 `<id>.mirage-motion`、**源文件仍在原处**（mirage 拷进库根，不动源文件）；
 4. 清单变七＋一，用户条目**在后**；
 5. **改名**只动显示名（id 不变）；
-6. **删除**后回到七条；
-7. 内置动作不许删 ⇒ ⇒ `failed` ＋「greet_wave 是内置动作 —— 内置那 7 条不许删／改名」；
+6. **删除**后回到六条；
+7. 内置动作不许删 ⇒ ⇒ `failed` ＋「greet_wave 是内置动作 —— 内置那 6 条不许删／改名」；
 8. 没装的那一条 ⇒ ⇒ `not_installed` ＋「动作库里没有 u_never_installed」；
 9. 坏文件 ⇒ ⇒ `failed` ＋ 原话「不是能导入的动作：魔数不对（读到 "not "，要的是 "MGMO"）」；
 10. DTO 序列化字段与界面那一格对齐（`displayName／origin／fileName／sizeBytes／durationMs／fps／boneCount／keyCount／tags／installed`）；
