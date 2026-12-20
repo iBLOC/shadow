@@ -6,6 +6,7 @@
 // encephalon）里同一个坑的既有修法同款。
 #![recursion_limit = "256"]
 
+mod acp_dispatch;
 mod admin_token;
 mod brain_face;
 mod computer_use;
@@ -52,6 +53,7 @@ mod worktree_manager;
 mod ws_client;
 mod ziti_client_config;
 
+use acp_dispatch::AcpDispatcher;
 use brain_face::{BrainFaceHandle, BrainFaceStatus};
 use computer_use::ComputerUse;
 use config_manager::{AppConfig, DatabaseConfig, ProviderConfig, SecureAuth};
@@ -79,6 +81,12 @@ struct AppState {
     model_storage: Arc<EncryptedStorage>,
     secure_auth: Arc<SecureAuth>,
     opencode_manager: Arc<OpenCodeManager>,
+    /// **编码任务派活** —— ACP client 形态（起 stdio 子进程，不开端口）。
+    ///
+    /// ⚠️ 与 opencode_manager **并存**：后者那套 serve 安装／停止逻辑
+    ///    本刀**一行不动**（能力保留、形态落位后退役，退役另开一刀）；
+    ///    这一格是**派活路径**的新形态。
+    acp_dispatcher: AcpDispatcher,
     worktree_manager: Arc<WorktreeManager>,
     result_manager: Arc<ResultMgr>,
     computer_use: Arc<ComputerUse>,
@@ -385,6 +393,7 @@ pub fn run() {
         model_storage: Arc::new(EncryptedStorage::new()),
         secure_auth: secure_auth.clone(),
         opencode_manager: Arc::new(OpenCodeManager::new()),
+        acp_dispatcher: AcpDispatcher::with_defaults(),
         worktree_manager: Arc::new(WorktreeManager::new()),
         result_manager: Arc::new(
             ResultMgr::with_default_base_dir()
@@ -633,6 +642,8 @@ pub fn run() {
             opencode_list_instances,
             opencode_create_session,
             opencode_send_message,
+            acp_list_agents,
+            acp_dispatch_task,
             worktree_create,
             worktree_delete,
             worktree_get,
@@ -1842,26 +1853,47 @@ async fn reject_task(
     Ok(())
 }
 
+/// 列出桌面端可派活的 **ACP agent**（stdio 子进程形态 ⇒ **无端口**）。
+#[tauri::command]
+fn acp_list_agents(state: State<'_, AppState>) -> Vec<acp_dispatch::AcpAgentEntry> {
+    state.acp_dispatcher.agents()
+}
+
+/// 派一个编码任务给外部 ACP agent（真子进程、stdio 管道）。
+#[tauri::command]
+async fn acp_dispatch_task(
+    state: State<'_, AppState>,
+    agent_id: String,
+    task: String,
+) -> Result<acp_dispatch::AcpDispatchOutcome, String> {
+    state
+        .acp_dispatcher
+        .dispatch(&agent_id, &task)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn workflow_execute_step(
     state: State<'_, AppState>,
     _task_id: String,
     step: PlanStep,
 ) -> Result<String, String> {
-    if step.agent_type == "opencode" {
-        let instance = state.opencode_manager.launch(None).await?;
-        let session_id = state
-            .opencode_manager
-            .create_session(&instance.id, "")
-            .await?;
-        let response = state
-            .opencode_manager
-            .send_message(&instance.id, &session_id, &step.description)
-            .await?;
-        Ok(response)
-    } else {
-        Err(format!("Unsupported agent type: {}", step.agent_type))
-    }
+    // —— 派活路径：**ACP client 形态** ——
+    // 旧形态（自己起 opencode serve + HTTP POST）**不再走这一格**；
+    // opencode_manager.rs 本身保留不动（退役另开一刀）。
+    let agent_id = acp_dispatch::acp_agent_id_for(&step.agent_type).ok_or_else(|| {
+        format!(
+            "agent type '{}' has no ACP channel yet (native ACP: opencode, mcode; claude/codex need their adapters, which land in a later slice)",
+            step.agent_type
+        )
+    })?;
+    let outcome = state
+        .acp_dispatcher
+        .dispatch(agent_id, &step.description)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(outcome.text)
 }
 
 // -- WS-01..WS-04 result-management Tauri surface -------------------------

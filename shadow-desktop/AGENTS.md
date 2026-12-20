@@ -1,3 +1,46 @@
+**Updated**: 2026-12-20 (㲃 **「桌面端编码任务派发改 ACP client 形态」—— 而这一刀真正的收获:**「**『协议层一行都没重写』才是这一刀的真结果—— 被换掉的是**端口与那套自起的服务**，能力（opencode）**原样留着**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「桌面端编码任务派发改 ACP client 形态：起 stdio 子进程走 ACP（mcode acp／opencode acp）＋ 调家族既有 acp_delegate 面；不自写协议层；opencode_manager.rs 那套 serve 安装／停止逻辑不许删；跨平台；权限面留位但不许硬编码成放行」 | 改动=**shadow-desktop**〔**新** `src-tauri/src/acp_dispatch.rs`（派活面：**无端口** ＋ 权限插槽 ＋ 失败态六分类）｜**新** `src/stores/acpStore.ts`｜**新** `acp-probe/`（承载级探针 crate，**独立 workspace**）｜改 `src/types/index.ts`（ACP 四型，**无 port 格**）｜改 `src-tauri/src/lib.rs`（`mod acp_dispatch;` ＋ AppState 一格 ＋ **新**两个 Tauri 命令 ＋ `workflow_execute_step` **切 ACP**）｜改 `src-tauri/Cargo.toml`（synapse **开 acp feature** —— **不新增任何 crate**）〕—— 未改任何版本号｜未删任何端点（**只加**两个）｜未删任何闸｜未改弱任何既有闸｜**未碰** `opencode_manager.rs`（**一行未动**）｜未碰移动端｜未碰兄弟仓｜未碰主检出的在飞面 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面端那一半）** ——
+　❶ **新派活面 `src-tauri/src/acp_dispatch.rs`** —— `AcpDispatcher{agents, broker}`；`dispatch`／`dispatch_streaming`：真起 stdio 子进程 ⇒ 真发任务 ⇒ 真收流式事件 ⇒ 真回最终输出 ⇒ 真分类失败态；**零端口**（agent 表那格**没有** host／port）⇒ ⇒ 协议层是家族既有的 `synapse::acp::AcpClient`（**815 行**）⇒ ⇒ **不自写 JSON-RPC**。
+　❷ **派活路径真的切了** —— `lib.rs` 的 `workflow_execute_step`：原来三跳（`opencode_manager.launch(None)` → `create_session` → `send_message`）**全部换成** `acp_dispatcher.dispatch(agent_id, …)` ⇒ ⇒ **自起 serve ＋ HTTP** 不再是派活的必经之路。
+　❸ **serve 那套**一行未动** —— `opencode_manager.rs`（212 行）**逐字未改**；`opencode_launch`／`opencode_install`／`opencode_stop`／`opencode_check_installed`／`opencode_list_instances`／`opencode_create_session`／`opencode_send_message` **七个命令全部保留并仍注册** ⇒ ⇒ 能力保留、形态落位后退役（**退役是另一刀**）⇒ ⇒ 闸 **A7** 把「提前退役」判红。
+　❹ **权限面：留位 ＋ 一律不放行** —— `AcpPermissionBroker`（trait）＋ `DenyAllPermissions`（**默认一律 Deny**）＋ `AcpPermissionRequest`／`AcpPermissionDecision{Allow,AllowAlways,Deny}` ⇒ ⇒ 第二档「问用户确认卡」**只换 broker 实现**；⚠️ **今天桌面端拦不住协议层的权限请求**（家族 client 回**错误**⇒ fail-closed）⇒ ⇒ 桌面端这一格是**策略面**，**不冒充强制点**。
+　❺ **失败态六分类** —— `AgentNotFound`（带已知列表）／`Connect`／`NoFinalEvent`／`AgentError`／`Timeout`／`Cancelled` ⇒ ⇒ 前端能给出**不同的失败出口**。
+　❻ **默认 agent 表只放原生 ACP 那两个** —— `opencode acp`／`mcode acp` ⇒ ⇒ Claude Code／Codex（**第三档**）与 ZCode（**不接**）**故意不在表里** ⇒ ⇒ 与报告 §7.1／§7.3 对齐。
+　❼ **前端面** —— **新** `src/stores/acpStore.ts`（`acp_list_agents`／`acp_dispatch_task` ＋ `safeInvoke`）＋ `src/types/index.ts` 的 ACP 四型（`AcpAgentEntry`／`AcpEvent`／`AcpDispatchOutcome`／`AcpPermissionDecision`，**无 port 格**）⇒ ⇒ 旧 `opencodeStore.ts`（**管理面**）**留着**。
+　❽ **依赖面零新增** —— `synapse` 本来就是桌面端的 path 依赖 ⇒ 本刀**只给它开 `features = ["acp"]`** ⇒ ⇒ **不新增任何 crate**。
+
+② **⚠ 真撞（桌面端这一侧）** ——
+　❶ **工作树里编桌面端，撞的是 gitignore 的两格资源** —— `src-tauri/resources/` 在 `.gitignore:135` ⇒ ⇒ `sherpa-onnx-sys` 要 `resources/bin`、tauri-build 要 `resources/models/face/yunet.onnx` ⇒ ⇒ 本机把两处**指向主检出的同一份**（**仓库里一个字没改**）⇒ ⇒ 别把它误判成「代码编不过」。
+　❷ **rustc 在这台机器上会以 `0xc0000409` 崩**（`rustls`／`bevy_state`／`bevy_post_process`／`wasmtime` 四个第三方 crate）⇒ ⇒ `RUST_MIN_STACK=67108864` 之后一路编过 ⇒ ⇒ 是**栈大小**，不是内存不足。
+　❸ **桌面端这条 ACP 线**在家族里**本来就有**（`synapse::acp` **815 行** ＋ `prefrontal` **931 行**）⇒ ⇒ 本刀**只做接线**；⚠️ `prefrontal` 那一层（`AcpOutboundRegistry`）**只回最终文本**，给不了「流式事件」与「权限插槽」⇒ ⇒ 桌面端直接用**它底下那一层**（`AcpClient`）⇒ ⇒ **协议层仍是家族既有实现**。
+
+③ **⚠ 读数与权威等级（桌面端这一侧）** ——
+　❶ **真机级 ✔** —— 探针 crate `shadow-desktop/acp-probe/`（**独立 workspace**；`#[path]` include 桌面端**真正用的那份** `acp_dispatch.rs`）起**真的 stdio 子进程** ⇒ ⇒ **发任务／流式事件／最终输出／停止原因** 四格全过（`ACP-STUB-ECHO: hello-acp-probe`／`token`＋`final` 两条事件／`text`／`EndTurn`，**1 973 ms**）⇒ ⇒ **8/8** ＋ **7 条单测** 全过（**EXIT=0**）。
+　❷ **真机级（失败态）✔** —— 不存在的二进制 ⇒ `NoFinalEvent`（**不是 Ok**）。
+　❸ **真机级（真 opencode）⚠** —— `opencode-cli.exe acp`（绝对路径）⇒ **`Timeout`（25 s）** ⇒ ⇒ **未取到终态**（本机无模型／认证态；**不是**「起不来」）⇒ ⇒ **怎么验**：配好认证后**重跑同一条探针**。
+　❹ **编译级 ✔** —— 桌面端 crate `cargo check --offline --lib` **EXIT=0**；前端 `tsc --noEmit` **EXIT=0**。
+　❺ **判据级 ✔** —— `check-desktop-acp-dispatch.mjs` **12/12 EXIT=0**；`--self-test` **22/22 EXIT=0**（**17 条坏法**逐条被逮住）⇒ ⇒ 已**接进** `.github/workflows/ci.yml`。
+
+④ **⚠ 仍然欠着的（桌面端这一侧）** ——
+　❶ **权限面只到策略面**（协议层回**错误**，fail-closed）⇒ ⇒ 真权限回包是**第二档**。
+　❷ **工作目录口径未定**（`session/new` 的 cwd 要绝对路径；家族 client 现用**进程 cwd**）。
+　❸ **Claude Code／Codex 未接**（**第三档**：适配器获取／版本钉／崩溃归一）。
+　❹ **`mcode acp` 本机跑不了**（CLI 未装 ⇒ 装机缺口）。
+　❺ **真 opencode 那一格未取到终态**（见 ③❸）。
+　❻ **前端无页面消费者**（本刀只换形态，不新建 UI）。
+　❼ **本刀未合 master、未推远端**。
+
+⑤ **⚠ 圈码** —— 本条占 **U+3C83（㲃）**（桌面端）｜父仓那一条占 **U+3CDE（㳞）**（另本）⇒ ⇒ 两枚**互不相同**，都取自**家族水位之上**（桌面端水位 U+3C7A）⇒ ⇒ **逐枚双查（字形 ＋ 码位串）取最高双零**（U+3C7B／U+3C7C／U+3C7E **当场被占** ⇒ 换号）。
+
+⑥ **⚠ 落笔后闸读数** ——
+　❶ **撞号闸** ⇒ ⇒ **EXIT=0**（工作树面 **1200** 条零违规；索引面／提交树面各 **1198** 条零违规；既存撞号 48 条 ＋ 234 处歧义引用 ＝ 基线豁免那笔 R1 债 ⇒ ⇒ 本条**不重复红**）。
+　❷ **可读性闸** ⇒ ⇒ **EXIT=0**（三面各 **6/6**）。
+　❸ **替换字符闸** ⇒ ⇒ **EXIT=1 ＝ 3 处未登记**（父仓 ⟦AGENTS.md⟧ ×2 ＋ ⟦lan_shared/client.rs⟧ ×1）＝ **与基线同 3 处**，**零新增**；**本条新条目 U+FFFD 计数＝0**（前 **39** 行实测 0）。
+　❹ **取号闸（落笔后自带校验）** ⟦--verify U+3C83⟧ ⇒ ⇒ 「**已被占用**」＝ **自己占自己**（命中处只有本刀那三份文件）⇒ ⇒ **没有别人抢这一枚**；父仓那枚 ⟦U+3CDE⟧ 同样只被本刀占用 ⇒ ⇒ **两本互不相同**。
+　❺ **闸纪律闸** —— **本刀未重跑**（本机负载下 **900 s 跑不完** ⇒ ⇒ 不拿旧读数充数）；本刀**未新造闸、未改弱任何既有闸**。
 **Updated**: 2026-12-20 (㱾 **「桌宠转身动作说不清自己有没有发生」—— 而这一刀真正的收获:**「**『动作播了』不是『动作发生过』—— 而没有账的动作，等于没有发生过**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「转个圈我看看」这条普通聊天消息被回成 face_recognition 内部诊断（2026-12-19 17:57Z 本机已装桌面端现场）＋ 事项「桌面端消息误入视觉链路」 | 改动=**shadow-desktop**〔**新** `src/lib/avatarAction.ts`（一条动作账：`buildAvatarActionRecord`／`recordAvatarAction`／`describeAvatarAction`；`AVATAR_ACTION_LEDGER_LIMIT=100`；**照抄回执**，客户端不造动作表）｜**新** `src/lib/__tests__/avatarAction.test.ts`（8 条）｜改 `src/types/index.ts`（`AvatarActionSource`／`AvatarActionRecord` ＋ `Conversation.avatar_actions?`）｜改 `src/pages/ConversationPage.tsx`（回执不再 `void` 掉 ⇒ 记进会话账）｜改 `src/lib/voiceTranscribe.ts`（speech 路同记）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜未碰脑仓（那一半在脑仓那一把）｜**未碰主检出的在飞面**（**20** 项逐条看过，没有一件属本刀）｜未 stash／未 checkout-index／未 restore｜本条落笔时未合 master、未推远端（**合线与推送读数见 ⑥**） | 读数=见 ④ | status=active | supersedes=none
