@@ -1621,6 +1621,15 @@
   "@zitiSaveFailed": {},
   "capabilityDefaultsUnusableNow": "下面这几档指向的模型这台大脑还没注册 —— 设置存住了，但引擎注册前跑不起来。",
   "capabilityDefaultsUnservedNow": "下面这几档这台大脑还没服务（背后没有对应的调用入口）—— 设置存住了，但大脑现在调不了。",
+  "capabilityDefaultsRepairUnusable": "一键重置这些档（改成「不指定」）",
+  "capabilityDefaultsRepaired": "已重置 {count} 档的默认值（改成「不指定」）",
+  "@capabilityDefaultsRepaired": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "providersDownloadModels": "下载本地模型",
   "providersDownloadedOnly": "已下载",
   "providersDownloadAction": "下载",

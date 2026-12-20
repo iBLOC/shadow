@@ -385,6 +385,93 @@ void main() {
       );
       expect(out, isEmpty);
     });
+
+    test('⚠️「盘上有」⇒ 放行（2026-12-20 真机读数驱动 —— 报假红条就是这一格）',
+        () {
+      // ⚠️ 真机逐字：「向量模型 · wemm-embedding-2b」被报成「这台大脑还没
+      // 注册 —— 设置存住了，但引擎注册前跑不起来」⇒ ⇒ 而**盘上真的有**那份
+      // 权重（2,227,999,488 B，两件并排）⇒ ⇒ 真机 POST `/v1/embeddings`
+      // ⇒ ⇒ **2048 维、26 s 出结果** ⇒ ⇒ **那条路本来就能跑** ⇒ ⇒
+      // 红条是**假话**。
+      final out = unusableCapabilityDefaults(
+        const {'embedding': 'wemm-embedding-2b'},
+        const [],
+        const {
+          'embedding': <String>[],
+        },
+        localOnDisk: const {
+          'embedding': <String>['wemm-embedding-2b'],
+        },
+      );
+      expect(out, isEmpty);
+    });
+
+    test('⚠️ 负控：盘上没有 ⇒ 照旧要报（放行不是「一律不报」）', () {
+      // 盘上是**别的**那一枚 ⇒ ⇒ 这一枚不在盘上 ⇒ ⇒ 照旧报。
+      final out = unusableCapabilityDefaults(
+        const {'embedding': 'wemm-embedding-2b'},
+        const [],
+        const {
+          'embedding': <String>[],
+        },
+        localOnDisk: const {
+          'embedding': <String>['all-minilm-l6-v2'],
+        },
+      );
+      expect(out.length, 1);
+      expect(out.single.modelId, 'wemm-embedding-2b');
+      // 这一档压根不在「盘上」那张表里 ⇒ ⇒ 照旧报。
+      final out2 = unusableCapabilityDefaults(
+        const {'embedding': 'wemm-embedding-2b'},
+        const [],
+        const {
+          'embedding': <String>[],
+        },
+      );
+      expect(out2.length, 1);
+      expect(out2.single.modelId, 'wemm-embedding-2b');
+    });
+  });
+  // ⚠️ **一键修复**（2026-12-20）—— 判据说真话之后，红条里剩下那一批是
+  // **真的**用不了 ⇒ ⇒ 只报一条红字 ＝ 把活留给用户 ⇒ ⇒ 给一个「重置成
+  // 「不指定」」的一键出口。
+  group('clearedCapabilityDefaults —— 一键修复（重置成「不指定」）', () {
+    test('只清掉点名的那几档；别的档位一个字不许动', () {
+      final next = clearedCapabilityDefaults(
+        local: const {
+          'llm': 'mimo-v2.6-flash',
+          'embedding': 'wemm-embedding-2b',
+        },
+        remote: const {
+          'llm': 'mimo-v2.6-flash',
+          'asr': 'mimo-v2.5-asr',
+          'embedding': 'wemm-embedding-2b',
+        },
+        capabilities: const ['embedding'],
+      );
+      expect(next.containsKey('embedding'), isFalse);
+      expect(next['asr'], 'mimo-v2.5-asr');
+      expect(next['llm'], 'mimo-v2.6-flash');
+    });
+
+    test('⚠️ 基线是「本地副本 ∪ 大脑当前值」（大脑那一面是整份替换）', () {
+      // 只拿本地那份去发 ⇒ ⇒ 大脑那边设过的档位会被抹掉。
+      final next = clearedCapabilityDefaults(
+        local: const {'llm': 'mimo-v2.6-flash'},
+        remote: const {'asr': 'mimo-v2.5-asr'},
+        capabilities: const ['embedding'],
+      );
+      expect(next, {'llm': 'mimo-v2.6-flash', 'asr': 'mimo-v2.5-asr'});
+    });
+
+    test('空名单 ⇒ 原样返回（不许顺手抹别的档）', () {
+      final next = clearedCapabilityDefaults(
+        local: const {'llm': 'mimo-v2.6-flash'},
+        remote: const {'asr': 'x'},
+        capabilities: const [],
+      );
+      expect(next, {'llm': 'mimo-v2.6-flash', 'asr': 'x'});
+    });
   });
   // ⚠️ **两件事分居两面**（2026-11-20）—— 大脑面说「大脑有哪些档」（能力
   // 目录），大脑面说「用哪个」（默认模型）⇒ ⇒ 下面这两个 view 各读各的那

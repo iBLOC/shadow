@@ -2903,6 +2903,14 @@ class AppLocalizationsZh extends AppLocalizations {
       '下面这几档这台大脑还没服务（背后没有对应的调用入口）—— 设置存住了，但大脑现在调不了。';
 
   @override
+  String get capabilityDefaultsRepairUnusable => '一键重置这些档（改成「不指定」）';
+
+  @override
+  String capabilityDefaultsRepaired(int count) {
+    return '已重置 $count 档的默认值（改成「不指定」）';
+  }
+
+  @override
   String get providersDownloadModels => '下载本地模型';
 
   @override

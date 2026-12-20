@@ -1,3 +1,43 @@
+**Updated**: 2026-12-20 (㲒 **「默认模型页的两个默认值真相 —— 误选目录 id 的根因是『目录面 id ≠ 注册表 id』，wemm 的根因是客户端副本残留」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户 2026-12-20 逐字「修好『默认模型页向量档未注册』这条（当前误选目录 id 是 llm/Qwen/Qwen3-0.6B，普通聊天报 no engine registered），并确保模型页的数据全部来自 neuron 接口，桌面端不再自派生档位」＋完成标准四条 | 改动=**shadow-desktop/src/lib/{neuronModelId.ts,capabilityDefaults.ts,encephalonClient.ts,neuronAsrRegister.ts}＋src/components/business/{CapabilityDefaultsCard.tsx,LobeModelMatrixCard.tsx}＋src/pages/SettingsPage.tsx＋新判据 4 个（含 1 条 live）**｜**shadow-mobile/lib/**（同口径孪生）**｜未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰主检出的在飞面｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（真因与改法）** ——
+　❶ **真因一：neuron 有两套命名，客户端把「目录面 id」当模型 id 用了** —— 真机三张面逐字取回：**目录面** `GET /v1/models` 的 id 是 `<引擎段>/<名字>`（引擎段实测只有 9 个：asr／embedding／imagegen／llm／ocr／rerank／tts／vad／vision）⇒ 目录面 llm 那 23 行里同时有 `llm/Qwen/Qwen3-0.6B`（1,519,209,243 B，available=true）**与** `llm/qwen3-0.6b`（1,519,209,873 B）⇒ **同一份权重的两套落盘形状**；**运行期注册表**（脑面转手面 `GET /api/encephalon/neuron/preview/models`）里只有 `qwen2.5-0.5b`／`qwen3-0.6b`（**全小写、无命名空间**）⇒ ⇒ **目录 id ≠ 注册 id** ⇒ ⇒ 客户端候选合成处**零归一**（`src/lib/capabilityDefaults.ts:131-133 modelIdOf`、:155、:606-607）⇒ ⇒ 下发 `llm/Qwen/Qwen3-0.6B` ⇒ 大脑转发 ⇒ neuron `server/dispatch.rs:489 resolve_llm_target` → `:473 llm_bare_id`（只剥 `llm/`）得 `Qwen/Qwen3-0.6B` ⇒ 注册表里是 `qwen3-0.6b` ⇒ **miss** ⇒ ⇒ **404 `no engine registered for model 'llm/Qwen/Qwen3-0.6B'`**（neuron 报的是**原样 id** ⇒ 与用户逐字对上）。**剥前缀解决不了这一枚**（大小写＋命名空间差异仍在）⇒ ⇒ **候选 id 必须取注册面**。
+　❷ **改法一：候选 id 取注册面** —— `src/lib/neuronModelId.ts` 新增 `NEURON_ENGINE_SEGMENTS`（9 段实测）＋ `neuronBareId`（**只有第一段命中引擎段才剥**，其余原样 ⇒ `Qwen/Qwen3-0.6B`／`microsoft/Mage-VL`／`mimo-v2.6-flash` **一个字都不动**）⇒ ⇒ **三份剥法收口成一份**（`pullIdFor`／`encephalonClient.neuronModelId`／`neuronAsrRegister` 全委托它；原先那份是**无条件剥第一段** ⇒ 会把 `Qwen/Qwen3-0.6B` 剥成 `Qwen3-0.6B`、**丢组织前缀**）⇒ ⇒ `capabilityDefaults.ts` 新增 `neuronRegisteredByCapability`（注册面按档分组、**原样不剥**）＋ `neuronLocalIdAllowed`（规则①在注册面 ②该档无注册面＝走 neuron's 懒注册）⇒ ⇒ **llm 档不再出现目录 id**，改出注册面那一枚；云 id 原样。
+　❸ **真因二：`wemm-embedding-2b` 是客户端副本里的残留默认** —— 真机挖 WebView2 leveldb（`%LOCALAPPDATA%\\com.ibloc.shadow-desktop/EBWebView/Default/Local Storage/leveldb/000003.log`）⇒ durable 副本键 `brain_capability_defaults`（键名出处 `src/lib/capabilityDefaults.ts:831`）的历史值逐条：`{"llm":"mimo-v2.6-flash"}` → … → 末版含 **`"embedding":"wemm-embedding-2b"`** ⇒ ⇒ 而**脑面早已是 `all-minilm-l6-v2`**（`GET /model/defaults` 200/40 ms）⇒ ⇒ 同一份 leveldb 里 `all-minilm-l6-v2` **零命中** ⇒ ⇒ 副本**一直**留着 wemm ⇒ ⇒ 而副本只在**脑面全空**时被回灌（`CapabilityDefaultsCard.tsx:150-162`）⇒ ⇒ 脑面一旦被清空，**wemm（2048 维）被灌回去** ⇒ ⇒ 384 维的记忆库再次对不上 ⇒ ⇒ **潜伏复发路径成立**。
+　❹ **改法二：副本是缓存不是真相** —— 脑面**非空 ⇒ 把脑面值写回本地副本**（`CapabilityDefaultsCard.tsx:112`）⇒ ⇒ 存量 wemm 自动被改成 all-minilm-l6-v2；脑面**全空 ⇒ 副本不动**（保留「大脑重启后靠副本恢复」的救援）＋ **重下发前先归一** ⇒ ⇒ 不把坏形状灌回脑面。移动端同一口径：durable 副本键 `brain_model_routing` → `capability_defaults`（`lib/providers/brain_model_source_provider.dart:158`／:391／:434），回灌路径原为**并集**（`lib/services/encephalon/encephalon_mobile_provider.dart:884-915`）⇒ ⇒ 改成**基线规则**（脑面非空⇒副本跟脑面走）。
+
+② **⚠ 真撞** ——
+　❶ **「剥前缀就能对上」是错的** —— 剥掉 `llm/` 之后是 `Qwen/Qwen3-0.6B`，注册表里是 `qwen3-0.6b` ⇒ ⇒ **大小写与命名空间两处都不同** ⇒ ⇒ 这一格只能**换源**（目录面 → 注册面）。
+　❷ **客户端有三份剥法，口径还不一样** —— `pullIdFor`（按 `row.engine` 剥，而那字段是**实现名** candle/sherpa，与 id 首段对不上）／`neuronModelId`（**无条件剥第一段**）／`neuronAsrRegister`（手写第三份）⇒ ⇒ 「两个面板共用一份」那句话**当时是假的** ⇒ ⇒ 一处修了一处忘。
+　❸ **「盘上有 ⇒ 消费时解析得到」只对一部分档成立** —— embedding/rerank/asr/tts 有 neuron's 懒注册（`neuron/src/embedding/registry.rs:172-180 runtime_for`）⇒ ⇒ 上一刀 bdef280b 的「盘上有放行」是对的；但 **llm 那条腿的懒注册只覆盖 candle/safetensors**（`neuron/src/llm/registry.rs:110-124` 要 `model.safetensors`）⇒ ⇒ 盘上那枚 GGUF **不保证**解析得到 ⇒ ⇒ **红条对对话档改按注册面判**（其它档照旧 ⇒ 不误报红）。
+　❹ **界面上看不出形状不一致** —— `CapabilityDefaultsCard.tsx:441/:463`：当前值不在候选里时**不静默变空、不跳第一项**，而是**当末尾追加的一条 option** 列出来 ⇒ ⇒ 带前缀的 `llm/Qwen/Qwen3-0.6B` 与裸名 `Qwen/Qwen3-0.6B` **长得一模一样** ⇒ ⇒ 用户无从看出自己下发的是哪种形状。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **真脑面 × 出货代码（承载级 · 改后）✔** —— 逐字取真脑面三张面喂**出货的判据函数**（新 live 判据 `src/lib/__tests__/capabilityDefaultsLiveFace.live.test.ts`）：**llm 候选** ＝ `["DeepSeek-Flash","MiniMax-M4","MiniMax-M3.1-Flash","MiniMax-M3","MiniMax-M2.7","MiniMax-M2.7-highspeed","MiniMax-M2.5","MiniMax-M2.5-highspeed","MiniMax-M2.1","MiniMax-M2.1-highspeed","MiniMax-M2","mimo-v2.6-flash","mimo-v2.6-pro","mimo-v2.6-pro-ultraspeed","qwen2.5-0.5b","qwen3-0.6b"]` ⇒ ⇒ **`Qwen/Qwen3-0.6B` 不再出现**、**`qwen3-0.6b` 在**、云模型 `mimo-v2.6-flash` 仍在；**embedding 候选** ＝ `["all-minilm-l6-v2"]`（保留）；**红条判到的档** ＝ `[{"capability":"video_gen","modelId":"MiniMax-H3"}]` ⇒ ⇒ **向量档不再报红**（只剩视频那一档——大脑整条链没有视频生成端点，**那是实话**）。
+　❷ **改前读数（真机 API 级）** —— 脑面 `GET /model/defaults` ＝ `{"asr":"mimo-v2.5-asr","embedding":"all-minilm-l6-v2","image_gen":"MiniMax-H3-Image","llm":"mimo-v2.6-flash","tts":"mimo-v2.5-tts","video_gen":"MiniMax-H3"}`（**没有**那个带前缀的 id）｜脑面 `GET /api/encephalon/lobes/routing` 的 `lobe_models` ＝ `{}`、`default_model` ＝ null ⇒ ⇒ 那个误选 id **不是脑面存的** ⇒ ⇒ 它是**客户端当场把目录面 id 写进去的**。
+　❸ **装机页面级（改前 · 真机 · 已装包）✔** —— 冷启动读到「默认模型」页原文：「**下面这几档指向的模型这台大脑还没注册 —— 设置存住了，但引擎注册前跑不起来。**」＋点名「**向量模型 · all-minilm-l6-v2**」（截图 `models-defaults-BEFORE.png`）⇒ ⇒ **红条说的是假话**（那一枚在盘上、`POST /v1/embeddings` 实测 200／1.19 s 出真 384 维）。
+　❹ **检索级（真机）✔** —— 写记忆 200／333 ms 但 `embedding: null`｜检索 200／309 ms `source: "Keyword"`｜库内向量 dim=384 **非零=3**（±0.57735026 ＝ ±1/√3，hash-bag）｜另有一条历史记忆 dim=384 非零=384（真稠密）⇒ ⇒ **结论：记忆／向量检索现在仍不能真跑**（退化在关键词；真因＝海马体侧 `EMBEDDING_API_BASE` 启动快照，**不是维度**）⇒ ⇒ 归海马体仓＋桌面端 Rust，**本刀只查死并写明归属**。
+　❺ **判据级（改后）** —— 桌面端相关 5 个测试文件 **35/35 过**；加两条红条判据后 **37/37 过**；live 判据 **1/1 过**；全量 vitest：**272 文件过／5 文件红、24 条红**（红的那 5 个**改前就红** —— 已把 SettingsPage 三处改动临时回退重跑，错误完全相同）｜`tsc -b` **EXIT=0**｜eslint 我改的 10 个文件 **0 error**。移动端：`flutter test --no-pub` **158/158 过**（新增 11 条）｜`flutter analyze` **101 issues／0 error**（全为存量，无一条落在改动文件）。
+　❻ **⛔ 装机级「改后」页面读数未取** —— 整包构建**被机器级内存耗尽打死**（日志逐字：`rustc-LLVM ERROR: out of memory`、`could not compile 'cranelift-codegen'`、`aws-sdk-sts`，exit 0xc0000409；同刻 cargo 12＋rustc 9，空闲物理内存低至 **102 MiB**）⇒ ⇒ 按纪律**停掉本刀那棵编译树**（不与别的会话抢构建目录）⇒ ⇒ 而浏览器形态的 web 部署**没有 proxy**（`vite.config.ts` 里无 proxy）⇒ ⇒ 浏览器打不到脑面 ⇒ ⇒ 页面复测只能到**承载级**（真脑面数据 × 出货代码，见 ❶），**装机级那一格仍欠**。
+
+④ **⚠️ 仍然欠着的** ——
+　❶ **装机级「改后」页面读数**（截图）—— 待机器空出来出整包再取；本条**不拿承载级冒充装机级**。
+　❷ **向量检索的真修（跨仓）** —— 海马体侧 `EMBEDDING_API_BASE` 每次用时取当前脑面地址＋向量列按模型实际维度建＋脑面 `preview/storage-defaults` 暴露记忆库向量维度（客户端不许自己猜）＋桌面端 Rust 把「用哪枚向量模型」递进它托管的那只海马体（`src-tauri` 搜 `set_embedding_model` 零命中）。
+　❸ **注册面收窄对 asr/tts 的连带影响待真机确认** —— 真实注册表里 asr 只有 `cohere-transcribe-2.0`、tts 只有 5 枚 ⇒ 「盘上有但不在注册面」的 asr/tts 本地模型会从下拉里消失 ⇒ ⇒ 这一格按「asr/tts 无懒注册腿」判定，**但与上一刀在 asr/tts 上的成果有张力** ⇒ ⇒ 待真机复核。
+　❹ **移动端真机副本未取**（`com.ibloc.shadow` 非 debuggable ⇒ `run-as` 被拒）⇒ ⇒ 代码面已查清（移动端源码对 `wemm` **零命中**，不会自己长出那一枚；真因同源：durable 副本键 `brain_model_routing` → `capability_defaults`）。
+　❺ **未合 master、未推远端**（用户拍板后再合）。
+
+⑤ **⚠️ 落笔后补节 —— 编号改号 ＋ 本刀自己写出来的两处红（移动端）** ——
+　❶ **⚠️ 圈码：本条原占 U+3C95（㲕）⇒ ⇒ 改占 U+3C92（㲒）（桌面端）** —— ACP 那把占了桌面端 **U+3C83（㲃）**／父仓 **U+3CDE（㳞）** ⇒ ⇒ 原来那一枚**不在「窗口内最高双零」那一枚上** ⇒ ⇒ 按纪律重取最高双零（U+3C92 字形 0／串 0；负控 U+3CF1 字形 85／串 106）⇒ ⇒ **条目本体（标题＋正文）一字未改，只换码位**。
+　❷ **本刀自己引入的两处红（移动端），被仓里早就存在的老测试当场逮到并修掉** ——
+　　❶ **叶区表被我整表换成脑面那份 ⇒ 会抹掉本机叶区格子** ⇒ ⇒ 「重放是「本地 ∪ 大脑」」那条在 master 侧全绿、在本刀这侧红 ⇒ ⇒ 叶区表**回到并集**（能力档那张表仍是脑面优先）。
+　　❷ **widget build 期多 watch 了一个取目录面的 provider** ⇒ ⇒ 撞 Riverpod「Providers are not allowed to modify other providers during their initialization」＋ widget 测试的 pending-timer 断言 ⇒ ⇒ **最终改法：红条判据的「盘上那批」从下拉候选里取**（合成时标 `onDisk`）⇒ ⇒ build 期不再取目录面 ⇒ ⇒ 与下拉同一份数据。
+　　❸ **这一格最值钱的一句** —— 那两处红**不是「测试太严」** ⇒ ⇒ 是**我这一刀自己写出来的缺陷** ⇒ ⇒ 被**早就存在**的老测试当场逮到 ⇒ ⇒ 老测试比新代码更可信。
+　❸ **判据级读数（落笔时已取）** —— 移动端：`flutter analyze` **101 issues／0 error**（与基线逐字同，无一条落在改动文件）｜隔离两条 **+49 全绿**；其余读数（移动端全量／桌面端三闸／台账三闸／推远端与三处 sha 读回）**见落笔后的回执**（本节不写没验过的数）。
+
+
 **Updated**: 2026-12-20 (㲉 **「去掉「重心转移」—— 而这一刀真正的收获:**「**动作被摘掉的时候，连**钉着它的那枚变异演练**也会跟着变成空操作**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source:用户逐字「**重心转移这个动作太奇怪了去掉**」＋事项「Mirage 实时数字人」 | 改动=**shadow-desktop**〔**改** `src/lib/motionLibrary.ts`（`BUILTIN_MOTION_IDS` **7 → 6**：摘掉 `'weight_shift'` ＋ 两处注释口径「七条」→「六条」）｜**改** `src/lib/__tests__/motionLibrary.test.ts`（❾ 那条断言的清单与标题同步改）〕｜**父仓**〔**改** `scripts/check-mirage-desktop.mjs`（闸里那份 `BUILTIN_MOTION_IDS` ＋ ❿ 那条判据的**名**与**理由** ＋ **变异演练改戳 `nod`**）｜**改** `docs/superpowers/architecture/2026-12-19-motion-library-page-delivery.md`（❾／❿／③ 六处「七条」**就地订正**）｜**改** `shadow-desktop/AGENTS.md`（❾／❿／③❷／③❸ **就地订正** ＋ 本条）〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（❿ 族**只改**清单与名字，**判据条数不变**）｜未碰 neuron｜未碰脑仓｜未碰移动端｜未碰主检出的在飞面 | 读数=见 ③ | status=active | supersedes=none

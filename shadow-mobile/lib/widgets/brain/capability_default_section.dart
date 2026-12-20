@@ -46,6 +46,16 @@ class CapabilityDefaultSection extends ConsumerWidget {
     // ⇒ ⇒ 界面读到空表（失败长得像成功）⇒ ⇒ 这里各读各的那一半。
     final defaultsAsync = ref.watch(brainModelDefaultsProvider);
     final candidatesAsync = ref.watch(capabilityOptionsProvider);
+    // ⚠️ **盘上有的本地模型**（2026-12-20 真机读数驱动）—— 与桌面端**逐字
+    // 同源** ⇒ ⇒ 红条判据必须与下拉候选用同一把尺（「已注册面 ∪ 盘上那批」）
+    // ⇒ ⇒ 否则「下拉里有、下面却标它用不了」＝自相矛盾。
+    // ⚠️⚠️ **从下拉候选里取，不另取一次目录面**（2026-12-20 订正）——
+    // 候选本身就是「已注册面 ∪ 盘上那批」合成出来的（盘上那批在合成时
+    // 标了 `onDisk`）⇒ ⇒ 同一份数据 ⇒ ⇒ 不用在 **widget build 期**再取
+    // 一次目录面 ⇒ ⇒ 那一次会起一个 30 秒的等脑面定时器 ⇒ ⇒ 撞 Riverpod
+    // 「Providers are not allowed to modify other providers during their
+    // initialization」（debug 模式必炸）＋ widget 测试的 pending-timer 断言
+    // ⇒ ⇒ 这两条断言当场各逮到过一次（agents_screen_test）。
 
     return viewAsync.when(
       loading: () => const Padding(
@@ -105,6 +115,12 @@ class CapabilityDefaultSection extends ConsumerWidget {
               entry.key: [for (final o in entry.value) o.id],
           },
           served: view.served,
+          // ⚠️ **「盘上有」那一批要放行**（2026-12-20）—— 与下拉候选同源。
+          localOnDisk: {
+            for (final entry in candidates.entries)
+              if (entry.value.any((o) => o.onDisk))
+                entry.key: [for (final o in entry.value) if (o.onDisk) o.id],
+          },
         );
         // ⚠️ **「用不了」有两种原因**（2026-11-16）—— 分开说，不许混成一句：
         // ① 大脑**不服务**这一档（词表里有、背后没有调用入口 ⇒ 视频那一档）；
@@ -152,6 +168,21 @@ class CapabilityDefaultSection extends ConsumerWidget {
                 ),
               const SizedBox(height: 8),
             ],
+            // ⚠️ **一键修复**（2026-12-20）—— 判据说真话之后，红条里这一批
+            // 是**真的**用不了 ⇒ ⇒ 只报一条红字 ＝ 把活留给用户 ⇒ ⇒ 给一个
+            // 「重置成不指定」的一键出口（换成可用项由下拉承担）。
+            if (unusable.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => _repairUnusable(
+                    context,
+                    ref,
+                    unusable.map((u) => u.capability).toList(),
+                  ),
+                  child: Text(l10n.capabilityDefaultsRepairUnusable),
+                ),
+              ),
             for (final cap in tiers)
               _CapabilityRow(
                 capability: cap,
@@ -185,6 +216,59 @@ class CapabilityDefaultSection extends ConsumerWidget {
         );
       },
     );
+  }
+
+  /// **一键修复**（2026-12-20 真机读数驱动）—— 红条里剩下那一批是**真的**
+  /// 用不了（权重没下载 / 模型被删了 / 大脑整条链没服务这一档）⇒ ⇒ 只报一条
+  /// 红字 ＝ 把活留给用户 ⇒ ⇒ 给一个「重置成不指定」的一键出口（**换成可用
+  /// 项**由下拉承担 —— 那一格给的就是此刻能用的候选）。
+  Future<void> _repairUnusable(
+    BuildContext context,
+    WidgetRef ref,
+    List<String> targets,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final client = ref.read(encephalonClientProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    // ⚠️ **基线＝本地副本 ∪ 大脑当前值**（大脑那一面是**整份替换** ⇒ ⇒ 只发
+    // 要清的那几档 ⇒ ⇒ 会把别的档位抹掉）。
+    final local = ref.read(brainModelSourceProvider).capabilityDefaults;
+    final view = ref.read(brainModelDefaultsProvider).valueOrNull;
+    final next = clearedCapabilityDefaults(
+      // ⚠️ **基线不是并集**（2026-12-20 真机读数驱动）—— 脑面非空 ⇒ 以
+      // 脑面为准（脑面没有的格是**残留**）；脑面全空 ⇒ 以本地副本为准。
+      local: capabilityDefaultsBaseline(
+        local: local,
+        remote: view?.defaults ?? const <String, String>{},
+      ),
+      remote: view?.defaults ?? const <String, String>{},
+      capabilities: targets,
+    );
+    try {
+      // ⚠️ **先大脑、后本地**（同 _apply 那条纪律）—— 大脑收下了才落本地。
+      await client.setCapabilityDefaults(next);
+      for (final cap in targets) {
+        await ref
+            .read(brainModelSourceProvider.notifier)
+            .setCapabilityDefault(cap, null);
+      }
+      ref.invalidate(capabilityDefaultsProvider);
+      // ⚠️ **大脑面那份也要重读** —— 它才是「当前值」的真源。
+      ref.invalidate(brainModelDefaultsProvider);
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.capabilityDefaultsRepaired(targets.length))),
+      );
+    } catch (e) {
+      // ⚠️ **说真话**：把大脑的原话带出来。
+      if (!context.mounted) return;
+      ErrorReporter.notifyMessenger(
+        messenger,
+        tag: 'capability_default_section',
+        message: '${l10n.encephalonModelSourceFailed}: $e',
+        error: e,
+      );
+    }
   }
 }
 
@@ -263,7 +347,14 @@ class _CapabilityRow extends ConsumerWidget {
     final view = ref.read(brainModelDefaultsProvider).valueOrNull;
     final trimmed = (id ?? '').trim();
     final next = mergeCapabilityDefaultsForPush(
-      local: local,
+      // ⚠️ **基线不是并集**（2026-12-20 真机读数驱动）—— 脑面非空 ⇒ 以
+      // 脑面为准（脑面那份是整份替换 ⇒ ⇒ 脑面没有的格就是**残留**）；
+      // 脑面全空 ⇒ 以本地副本为准（回灌源）。并集会把残留格推进脑面 ⇒ ⇒
+      // 残留默认继续生效（依据见 [capabilityDefaultsBaseline]）。
+      local: capabilityDefaultsBaseline(
+        local: local,
+        remote: view?.defaults ?? const {},
+      ),
       remote: view?.defaults ?? const {},
       capability: capability,
       model: trimmed,
@@ -396,7 +487,13 @@ class _TtsVoiceRow extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final local = ref.read(brainModelSourceProvider).capabilityDefaults;
     final view = ref.read(brainModelDefaultsProvider).valueOrNull;
-    final merged = unionCapabilityDefaults(local, view?.defaults ?? const {});
+    // ⚠️ **基线不是并集**（2026-12-20 真机读数驱动）—— 脑面非空 ⇒ 以
+    // 脑面为准（脑面没有的格是**残留**）；脑面全空 ⇒ 以本地副本为准
+    // （回灌源）。依据见 [capabilityDefaultsBaseline]。
+    final merged = capabilityDefaultsBaseline(
+      local: local,
+      remote: view?.defaults ?? const {},
+    );
     final trimmed = (v ?? '').trim();
     try {
       await client.setBrainModelDefaults(

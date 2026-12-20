@@ -7,6 +7,7 @@ import '../client_tools/client_tool_registry.dart';
 import '../asr/asr_readiness.dart';
 import '../capabilities/capability_declaration.dart';
 import '../error_reporter.dart';
+import '../models/neuron_model_id.dart';
 import 'brain_transport.dart';
 import '../../utils/conversation_title.dart';
 import '../../utils/failure_kind.dart';
@@ -3690,10 +3691,34 @@ class NeuronCatalogEntry {
   /// （null）⇒ ⇒ 保留旧口径 ⇒ ⇒ 不许在别的设备上把真的说成没有。
   bool get isOnDisk => available && !(sizeBytes == 0 && fileCount == 0);
 
-  /// pull 端点要的 id —— **去掉 engine 前缀**（`asr/x` → `x`；
-  /// `llm/a/b` → `a/b`，按**第一个**斜杠拆）。
+  /// **裸名 id** —— **无条件**去掉第一段（`asr/x` → `x`；`llm/a/b` →
+  /// `a/b`）。
+  ///
+  /// ⚠ 与桌面端 `neuronModelId`
+  /// （`shadow-desktop/src/lib/encephalonClient.ts:1259`）**逐字同源** ⇒ ⇒
+  /// 两端的「盘上本地 id」候选是同一串字。
+  ///
+  /// ⚠ **它不是 pull 端点要的 id** —— pull 要的是 [pullId]（命名空间必须
+  /// 留着，见那一条）。
   String get modelId =>
       id.contains('/') ? id.substring(id.indexOf('/') + 1) : id;
+
+  /// **pull 端点要提交的 id** —— **只剥引擎段、保留命名空间**。
+  ///
+  /// ⚠ **为什么不能拿 [modelId]**（2026-12-20 真机读数驱动）——
+  /// neuron 落盘 id ＝ `engine/` ＋ **提交的 id** ⇒ ⇒ 目录面那一行是
+  /// `llm/Qwen/Qwen3-0.6B` ⇒ ⇒ 提交 `Qwen3-0.6B`（[modelId] 那条无条件
+  /// 剥第一段的结果）⇒ ⇒ 落盘成 `llm/Qwen3-0.6B` ⇒ ⇒ **原行永远显示未
+  /// 下载**，还多出一行重复条目（桌面端
+  /// `shadow-desktop/src/lib/neuronModelId.ts:12-19` 记的原话）。
+  ///
+  /// ⚠ **服务端的原话**（neuron `src/server/dispatch.rs:473` 的
+  /// `llm_bare_id` ＝ 只剥 `llm/` 前缀、`src/embedding/registry.rs:172`
+  /// 的 `embedding_bare_id` ＝ 只剥 `embedding/` 前缀）—— 服务端**只剥
+  /// 族前缀** ⇒ ⇒ 客户端也只许剥**引擎段**（词表命中才剥）⇒ ⇒ 与桌面
+  /// 端 `pullIdFor` 同一把尺（依据见
+  /// `lib/services/models/neuron_model_id.dart`）。
+  String get pullId => neuronModelIdWithoutEngineSegment(id);
 }
 
 /// **该注册吗** —— 下载完的条目要不要自动注册成 ASR 引擎。

@@ -717,11 +717,23 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     }
 
     // 2) 合并（两张表都要 —— PUT 是整份替换）。
-    //    ⚠️ 并集只用 [unionCapabilityDefaults] / [unionLobeDefaults] 这一处
-    //    实现 —— 与用户改动那条路共用同一条规则，两边不许各写一份。
-    final nextDefaults = unionCapabilityDefaults(
-      routing.capabilityDefaults,
-      view.defaults,
+    //    ⚠️ **两张表的基线口径不一样**（2026-12-20 订正，见下）——
+    //    · **能力档那张表**：脑面优先（[capabilityDefaultsBaseline]）——
+    //      脑面非空 ⇒ 以脑面为准 ⇒ **副本里的残留格不推进脑面**；
+    //      脑面全空 ⇒ 以副本为准 ⇒ 回灌源不丢配置。
+    //    · **叶区那张表**：**仍是并集** —— 叶区表是**多写者按格写**的
+    //      （桌面矩阵卡 ＋ 本机分档卡）⇒ ⇒ 那一面是**整份替换** ⇒ ⇒ 只发
+    //      一份 ⇒ ⇒ **另一端设的格子会被抹掉** ⇒ ⇒ 必须并集
+    //      （[mergeLobeDefaultsForPush] 内部已并）⇒ ⇒ **不许**在这里把
+    //      本机的叶区格子整表换成脑面那份。
+    //    ⚠️ **这条订正是被老测试当场逮到的**（2026-12-20）：
+    //    encephalon_mobile_provider_test.dart 的「重放是「本地 ∪ 大脑」」
+    //    那一条在 master 侧全绿、在本刀这侧红 ⇒ ⇒ 整表替换会**抹掉本机叶区
+    //    格子**（桌面矩阵卡设的格子不许被本机一次重放抹掉 ⇒ 那条测试钉的
+    //    就是这件事）⇒ ⇒ 叶区表回到并集。
+    final nextDefaults = capabilityDefaultsBaseline(
+      local: routing.capabilityDefaults,
+      remote: view.defaults,
     );
     final nextLobe = mergeLobeDefaultsForPush(
       local: routing.lobeCapabilityOverrides,
@@ -883,7 +895,17 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
       final view = BrainModelDefaultsView.fromJson(
         await client.getBrainModelDefaults(),
       );
-      defaults = unionCapabilityDefaults(defaults, view.defaults);
+      // ⚠ **脑面非空 ⇒ 副本跟着脑面走；脑面全空 ⇒ 副本不动**（2026-12-20
+      // 真机读数驱动）—— **不是并集**：并集会把**副本里脑面没有的残留格**
+      // （例如 `embedding: wemm-embedding-2b`）一起推进脑面 ⇒ ⇒ 残留默认
+      // 继续生效 ⇒ ⇒ 根除点（依据见 [capabilityDefaultsBaseline]）。
+      defaults = capabilityDefaultsBaseline(
+        local: defaults,
+        remote: view.defaults,
+      );
+      // ⚠️ **叶区那张表仍是并集**（2026-12-20 订正）—— 与
+      // [applyLobeCapability] 同一理由：叶区表是多写者按格写的 ⇒ ⇒ 整份
+      // 替换 ⇒ ⇒ 本机叶区格子不许被脑面那份整表挤掉。
       lobeDefaults = unionLobeDefaults(lobeDefaults, view.lobeDefaults);
       // 合并结果回写本地副本（失败只影响「下次重放的完整度」，不影响本次
       // 下发 ⇒ ⇒ 不改变返回值，但要记一行）。

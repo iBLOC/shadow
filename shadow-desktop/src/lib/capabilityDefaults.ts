@@ -16,7 +16,16 @@
  *   客户端不自己造词。
  * - **候选模型** ⇒ ⇒ 大脑供应商目录里每条模型的 `capability` 标注 ⇒ ⇒
  *   与「这条模型是什么类型」是同一份数据 ⇒ ⇒ 界面不会自相矛盾。
+ *
+ * ## id 归一（2026-12-20 真机读数驱动）
+ *
+ * ⚠️ **neuron 的 id 只有一份归一实现**（[neuronBareId]）⇒ ⇒ 本文件里凡是要
+ * 「把 id 变成大脑/neuron 认的那个形状」的地方，都走它 ⇒ ⇒ 不许各写一份。
  */
+
+// ⚠️ **唯一那一份归一**（2026-12-20）—— 引擎段词表 + 「只有第一段是引擎段
+// 才剥」的规则都住在那儿 ⇒ ⇒ 本文件只委托、不重写。
+import { neuronBareId } from './neuronModelId';
 
 /** 某一档能力下的一条候选模型。 */
 export interface CapabilityModelCandidate {
@@ -152,8 +161,14 @@ export function capabilityCandidatesByCapability(
     for (const m of p.models ?? []) {
       const cap = firstCapabilityOf(m);
       if (!cap) continue;
-      const id = modelIdOf(m);
-      if (!id) continue;
+      const rawId = modelIdOf(m);
+      if (!rawId) continue;
+      // ⚠️ **只有内置 neuron 目录那半过归一**（2026-12-20 真机读数驱动）——
+      // 云供应商的 id 是**上游自己的**（`mimo-v2.6-flash`）⇒ ⇒ **原样**
+      // ⇒ ⇒ 剥了就是把它指向另一枚模型（失败长得像成功）。
+      // ⇒ ⇒ 内置目录那半的 id 形如 `llm/Qwen/Qwen3-0.6B` ⇒ ⇒ 按引擎段词表
+      // 剥（脑面现在给的是**裸 id** ⇒ ⇒ 幂等；将来给带前缀也能对上）。
+      const id = cloud ? rawId : neuronBareId(rawId);
       const list = out[cap] ?? (out[cap] = []);
       if (list.some((c) => c.id === id)) continue;
       const modelName = (m.name ?? m.display_name ?? '').trim() || id;
@@ -197,11 +212,44 @@ export function mergeCapabilityDefaultsForPush(
   model: string | null | undefined,
 ): Record<string, string> {
   const next: Record<string, string> = { ...(local ?? {}), ...(remote ?? {}) };
-  const id = (model ?? '').trim();
+  // ⚠️ **下发前归一**（2026-12-20 真机读数驱动）—— 写进大脑的那个值
+  // **必须先过唯一那一份归一** ⇒ ⇒ 只有第一段是引擎段才剥 ⇒ ⇒
+  // 云 id（`mimo-v2.6-flash`）与带组织前缀的本地 id（`Qwen/Qwen3-0.6B`）
+  // **一个字都不动** ⇒ ⇒ 不把坏形状灌回大脑。
+  const id = neuronBareId((model ?? '').trim());
   if (!id) {
     delete next[capability];
   } else {
     next[capability] = id;
+  }
+  return next;
+}
+/**
+ * **一键修复**：把「此刻用不了」的那几档**重置成「不指定」**。
+ *
+ * ⚠️ **为什么要有这一格**（2026-12-20 真机读数驱动）：判据说真话之后，
+ * 剩下的那一批是**真的用不了**（权重没下载 / 模型被删了 / 大脑整条链没
+ * 服务这一档）⇒ ⇒ 只报一条红字 ＝ 把活留给用户 ⇒ ⇒ 用户要么逐档手选、
+ * 要么一直看着那条红条 ⇒ ⇒ 这一格给一个**一键出口**。
+ *
+ * ⚠️ **删掉那一档**（不是「配成空串」—— 空串在大脑那边会被 400 拒掉）
+ * ⇒ ⇒ 与 [mergeCapabilityDefaultsForPush] 同一语义。
+ *
+ * ⚠️ **基线仍是「本地副本 ∪ 大脑当前值」** —— 大脑那一面是**整份替换**
+ * ⇒ ⇒ 只发「要清的那几档」⇒ ⇒ 会把别的档位抹掉。
+ *
+ * ⚠️ 与移动端 `clearedCapabilityDefaults` **逐字同源**。
+ */
+export function clearedCapabilityDefaults(
+  local: Record<string, string>,
+  remote: Record<string, string>,
+  capabilities: readonly string[],
+): Record<string, string> {
+  const next: Record<string, string> = { ...(local ?? {}), ...(remote ?? {}) };
+  for (const cap of capabilities ?? []) {
+    const key = (cap ?? '').trim();
+    if (!key) continue;
+    delete next[key];
   }
   return next;
 }
@@ -506,6 +554,73 @@ export const CLOUD_ONLY_UNION_TIERS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * **neuron 运行期注册表里的一条**（大脑 `GET /api/encephalon/neuron/preview/models`
+ * 的 `models[]` 元素）—— 只取客户端要的那两个字段。
+ *
+ * ⚠️ **形状是 neuron's 原样**（`capability` / `model_id`）⇒ ⇒ 不许客户端
+ * 自己改名（改名 ⇒ 两端解析不到同一份数据）。
+ */
+export interface NeuronRegisteredSummary {
+  capability: string;
+  model_id: string;
+}
+
+/**
+ * **注册面按能力档分组**（`model_id` **原样**）——
+ * neuron's 运行期注册表 ⇒ ⇒ **大脑解析引擎时查的那张表**。
+ *
+ * ⚠️ **原样不剥** —— 它**就是**注册表的形状（真机逐字：`qwen3-0.6b`）
+ * ⇒ ⇒ 剥了前缀就点不亮那一行（`llm/qwen3-0.6b` 不在表里）。
+ *
+ * ⚠️ **同一档里同一个 id 只留一条** —— 注册表可能重复登记。
+ */
+export function neuronRegisteredByCapability(
+  models: readonly NeuronRegisteredSummary[],
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const m of models ?? []) {
+    const cap = (m?.capability ?? '').trim().toLowerCase();
+    const id = (m?.model_id ?? '').trim();
+    if (!cap || !id) continue;
+    const list = out[cap] ?? (out[cap] = []);
+    if (!list.includes(id)) list.push(id);
+  }
+  return out;
+}
+
+/**
+ * **本地目录 id 能不能当候选** —— 「目录 id 不许直接当模型 id」这一条规则。
+ *
+ * ⚠️ **规则**（2026-12-20 真机读数驱动，两条都成立才放行）：
+ * ① 该 id **出现在该档的注册面**（neuron 运行期注册表）里 ⇒ ⇒ 放行
+ *    （大脑按 id 解析得到）；
+ * ② 该档**没有**注册面条目 ⇒ ⇒ 放行（这一档靠 neuron's **懒注册**把
+ *    「盘上有」变成「消费时解析得到」—— embedding/rerank 见
+ *    `neuron/src/embedding/registry.rs` 的 `runtime_for`；llm 那条腿的懒
+ *    注册只覆盖 candle/safetensors，见 `neuron/src/llm/registry.rs`）。
+ * ⇒ ⇒ 两条都不成立 ⇒ ⇒ **不许**进候选（存得进去、用不了）。
+ *
+ * ⚠️ **为什么 llm 档按注册表收窄** —— 真机逐字（2026-12-20）：目录面 id 是
+ * `Qwen/Qwen3-0.6B`，注册表里是 `qwen3-0.6b` ⇒ ⇒ 目录 id **解析不到**
+ * ⇒ ⇒ llm 档**不再出现** `Qwen/Qwen3-0.6B` ⇒ ⇒ 改出现注册面那一枚。
+ *
+ * ⚠️ **为什么 embedding 档不动** —— 它**没有**注册面条目（走规则②）
+ * ⇒ ⇒ 「盘上有」那一批照旧（上一刀 bdef280b 的成果，不许退回去）。
+ *
+ * ⚠️ **读不到注册面 ⇒ 全部放行**（退化口径）—— 读不到 ≠ 没有 ⇒ ⇒ 宁可多给
+ * 候选，也别把整张卡的下拉清空。
+ */
+export function neuronLocalIdAllowed(
+  cap: string,
+  id: string,
+  neuronRegistered: Record<string, string[]> = {},
+): boolean {
+  const reg = neuronRegistered[cap] ?? [];
+  if (reg.length === 0) return true;
+  return reg.includes(id);
+}
+
+/**
  * 每档的**可选项** —— 大脑说哪几档按引擎 id 解析，就按哪套命名空间取。
  *
  * ⚠️ **按引擎 id 解析的档 ⇒ 候选取「已注册面」**（不是目录面）—— 目录面
@@ -539,11 +654,24 @@ export function capabilityOptionsByCapability(
      * 得到」成立 ⇒ ⇒ 这一层与移动端同一把尺。
      */
     localOnDisk?: Record<string, string[]>;
+    /**
+     * **neuron 运行期注册表**（按能力档分组，`model_id` **原样**）——
+     * 来自大脑 `GET /api/encephalon/neuron/preview/models`。
+     *
+     * ⚠️ **这就是「注册面」** —— neuron's `server/dispatch.rs`
+     * `resolve_llm_target` 真正去查的那张表 ⇒ ⇒ **候选 id 必须取它**
+     * （2026-12-20 真机逐字：注册表里是 `qwen3-0.6b`，目录面里是
+     * `Qwen/Qwen3-0.6B` ⇒ ⇒ 剥前缀也解决不了 ⇒ ⇒ 只能换源）。
+     *
+     * ⚠️ **原样不剥** —— 它**就是**注册表的形状 ⇒ ⇒ 剥了就点不亮那一行。
+     */
+    neuronRegistered?: Record<string, string[]>;
   },
 ): Record<string, CapabilityCandidateOption[]> {
   const engineResolved = new Set(info?.engineResolved ?? []);
   const registered = info?.registered ?? {};
   const localOnDisk = opts?.localOnDisk ?? {};
+  const neuronRegistered = opts?.neuronRegistered ?? {};
   // ⚠️ **注册面 = engine_resolved ∪ `registered` 的键**（2026-11-21）——
   // 大脑只为 `REGISTRY_BACKED` 那几档下发键 ⇒ ⇒ 键本身就是「这一档有
   // 注册表」的声明。旧口径只认 engine_resolved（asr / tts / image_gen）
@@ -569,21 +697,59 @@ export function capabilityOptionsByCapability(
   const selectable = (c: CapabilityModelCandidate): boolean =>
     c.cloud || c.available !== false;
 
+  /**
+   * **一条候选的形状**（注册面／盘上那批用同一把尺）—— 显示名优先取目录面
+   * 那份（同一个 id 两套显示名更让人困惑），取不到就用 id 自己。
+   */
+  const shapeOf = (cap: string, id: string): CapabilityCandidateOption => {
+    const hit = (catalog?.[cap] ?? []).find((c) => c.id === id);
+    return {
+      id,
+      label: hit?.label ?? id,
+      usableNow: isServedCapability(cap, info),
+      modelClass: hit?.modelClass,
+      inputModalities: hit?.inputModalities ?? [],
+    };
+  };
+
+  /** 本地目录 id 的准入判据（与 [neuronLocalIdAllowed] 同一份）。 */
+  const localIdAllowed = (cap: string, id: string): boolean =>
+    neuronLocalIdAllowed(cap, id, neuronRegistered);
+
   for (const [cap, list] of Object.entries(catalog ?? {})) {
     // ⚠️ **大脑不服务这一档 ⇒ 一律标「此刻用不了」**（2026-11-16）——
     // 「词表里有」≠「大脑能调」⇒ ⇒ 否则给用户一个必然失败的选项
     // （**存得进去、用不了**）。
     const served = isServedCapability(cap, info);
     if (!registeredFace.has(cap)) {
-      out[cap] = (list ?? [])
-        .filter((c) => selectable(c))
-        .map((c) => ({
+      const seen = new Set<string>();
+      const options: CapabilityCandidateOption[] = [];
+      for (const c of list ?? []) {
+        if (!selectable(c)) continue;
+        // ⚠️ **本地（内置目录）那半的 id 要过「注册面/懒注册」这一关**
+        // （2026-12-20）⇒ ⇒ 云供应商的 id 一律放行（大脑按 id 代理云端）
+        // ⇒ ⇒ 内置目录的本地 id 要么在注册面里、要么这一档没有注册面
+        // （走懒注册）⇒ ⇒ 否则就是「存得进去、用不了」。
+        if (!c.cloud && !localIdAllowed(cap, c.id)) continue;
+        if (seen.has(c.id)) continue;
+        seen.add(c.id);
+        options.push({
           id: c.id,
           label: c.label,
           usableNow: served,
           modelClass: c.modelClass,
           inputModalities: c.inputModalities ?? [],
-        }));
+        });
+      }
+      // ⚠️ **注册面那批也并进来**（2026-12-20）—— 目录面里**根本没有**那些
+      // id（注册表里是 `qwen3-0.6b`，目录面给的是 `Qwen/Qwen3-0.6B`）
+      // ⇒ ⇒ 不并 ⇒ ⇒ 「本地已注册的模型在下拉里看不见」。
+      for (const id of neuronRegistered[cap] ?? []) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        options.push(shapeOf(cap, id));
+      }
+      out[cap] = options;
       continue;
     }
     const ids = registered[cap] ?? [];
@@ -604,6 +770,9 @@ export function capabilityOptionsByCapability(
         // ⚠️ asr/tts 只并**云供应商**条目 —— 内置目录的本地 id 大脑解析
         // 不到（[CLOUD_ONLY_UNION_TIERS]）。image_gen 整档并（原状）。
         if (CLOUD_ONLY_UNION_TIERS.has(cap) && !c.cloud) continue;
+        // ⚠️ **本地目录 id 也要过「注册面/懒注册」这一关**（2026-12-20）
+        // ⇒ ⇒ 与上面那条同源 ⇒ ⇒ 两处不会漂。
+        if (!c.cloud && !localIdAllowed(cap, c.id)) continue;
         // ⚠️ **没下载的本地权重不许进下拉**（2026-12-06 那一刀）—— 云条目
         // 恒放行；本地条目 `available === false` ⇒ 挡掉。
         if (!selectable(c)) continue;
@@ -626,6 +795,9 @@ export function capabilityOptionsByCapability(
       const seen = new Set(options.map((o) => o.id));
       for (const id of localOnDisk[cap] ?? []) {
         if (seen.has(id)) continue;
+        // ⚠️ **同一条规则**（目录 id 不许直接当模型 id，2026-12-20）—— 这一档
+        // 有注册面条目时 ⇒ ⇒ 盘上那枚也必须**注册面里有它**才算数。
+        if (!localIdAllowed(cap, id)) continue;
         options.push({
           id,
           label: id,
@@ -652,6 +824,10 @@ export function capabilityOptionsByCapability(
   const chatCandidates = catalog?.llm ?? [];
   out.translation = (chatCandidates ?? [])
     .filter((c) => selectable(c))
+    // ⚠️ **翻译那一档的候选就是对话模型** ⇒ ⇒ 它跟 llm 档**共用一把尺**
+    // （2026-12-20）⇒ ⇒ llm 档被收窄掉的本地目录 id（注册面里没有它）
+    // ⇒ ⇒ 也不许在翻译那一行重新冒出来（否则换个地方又是「用不了」）。
+    .filter((c) => c.cloud || localIdAllowed(CHAT_CAPABILITY, c.id))
     .map((c) => ({
       id: c.id,
       label: c.label,
@@ -668,8 +844,15 @@ export function capabilityOptionsByCapability(
     // ⚠️ **盘上本地 id 同样并**（与移动端逐字同源）—— 目录面没有这一档时
     // **不能**因为「已注册为空」就整档跳过（本地候选是从 neuron 目录面
     // 来的，不在 `registered` 里）。
-    const locals = localOnDisk[cap] ?? [];
-    if (ids.length === 0 && locals.length === 0) continue;
+    // ⚠️ **同一条规则**（目录 id 不许直接当模型 id，2026-12-20）—— 这一档有
+    // 注册面条目时 ⇒ ⇒ 盘上那枚也必须注册面里有它才算数。
+    const locals = (localOnDisk[cap] ?? []).filter((id) =>
+      localIdAllowed(cap, id),
+    );
+    // ⚠️ **注册面那批也并**（2026-12-20）—— 目录面没有这一档时也一样
+    // ⇒ ⇒ 「本地已注册的模型」在哪儿都要看得见。
+    const regs = neuronRegistered[cap] ?? [];
+    if (ids.length === 0 && locals.length === 0 && regs.length === 0) continue;
     const shape = (id: string) => ({
       id,
       label: id,
@@ -681,7 +864,10 @@ export function capabilityOptionsByCapability(
     });
     out[cap] = [
       ...ids.map(shape),
-      ...locals.filter((id) => !ids.includes(id)).map(shape),
+      ...regs.filter((id) => !ids.includes(id)).map(shape),
+      ...locals
+        .filter((id) => !ids.includes(id) && !regs.includes(id))
+        .map(shape),
     ];
   }
 
@@ -728,9 +914,43 @@ export function unusableCapabilityDefaults(
   defaults: Record<string, string>,
   info: EngineResolvedInfo,
   catalog: Record<string, CapabilityModelCandidate[]> = {},
+  opts?: {
+    /**
+     * **盘上有的本地模型**（按能力档分组，裸名 id）—— 与移动端
+     * `localOnDiskIdsByCapability` **逐字同源**。
+     *
+     * ⚠️ **为什么这一格必须有**（2026-12-20 真机读数驱动）：「已注册面」是
+     * **消费时**才填的（neuron 的懒注册：`try_register_downloaded` ⇒ 盘上有
+     * 就地注册）⇒ ⇒ **页面加载那一刻**注册表里往往还没有这枚 ⇒ ⇒ 拿它当
+     * 「能不能跑」的判据 ⇒ ⇒ **报假红条**。
+     *
+     * ⚠️ **真机逐字**（2026-12-20 01:39 桌面端截图）：「向量模型 ·
+     * wemm-embedding-2b」被报成「这台大脑还没注册 —— 设置存住了，但引擎
+     * 注册前跑不起来」⇒ ⇒ 而**盘上真的有**那份权重（2,227,999,488 B，
+     * 两件并排）⇒ ⇒ 真机 POST `/v1/embeddings`（model=
+     * `wemm-embedding-2b`）⇒ ⇒ **2048 维、26 s 出结果** ⇒ ⇒
+     * **那条路本来就能跑** ⇒ ⇒ 红条是**假话**（失败长得像成功的反面：
+     * 能跑却报「跑不起来」）。
+     *
+     * ⚠️ **判据与下拉候选同源**（这一条是纪律）：下拉里给的就是「已注册面
+     * ∪ 盘上那批」⇒ ⇒ 红条必须用**同一把尺** ⇒ ⇒ 否则「下拉里有、下面
+     * 却说它用不了」＝自相矛盾。
+     */
+    localOnDisk?: Record<string, string[]>;
+    /**
+     * **neuron 运行期注册表**（按能力档分组，`model_id` **原样**）——
+     * 与下拉候选**同一个来源**（见
+     * [capabilityOptionsByCapability] 的同名选项）。
+     *
+     * ⚠️ **判据同源**（纪律）：红条与下拉必须用**同一把尺** ⇒ ⇒ 候选口径
+     * 改了它跟着走 ⇒ ⇒ 不会「下拉里有、下面却标它用不了」。
+     */
+    neuronRegistered?: Record<string, string[]>;
+  },
 ): { capability: string; modelId: string }[] {
   const engineResolved = new Set(info?.engineResolved ?? []);
   const registered = info?.registered ?? {};
+  const neuronRegistered = opts?.neuronRegistered ?? {};
   // ⚠️ **注册面 = engine_resolved ∪ `registered` 的键**（与
   // [capabilityOptionsByCapability] 同一口径，2026-11-21）——
   // embedding / rerank 配了个注册表里没有的 id 同样用不了，必须报得出来。
@@ -748,6 +968,37 @@ export function unusableCapabilityDefaults(
     if (!registeredFace.has(cap)) continue;
     const ids = registered[cap] ?? [];
     if (ids.includes(id)) continue;
+    // ⚠️⚠️ **「盘上有」⇒ 放行**（2026-12-20 真机读数驱动）—— neuron's
+    // 懒注册（`try_register_downloaded`）让「盘上有」⇒「消费时解析得到」
+    // 成立 ⇒ ⇒ **注册表此刻没有它** ≠「跑不起来」⇒ ⇒ 真机实测：
+    // 注册表为空时 POST `/v1/embeddings` 照样回 2048 维向量。
+    //
+    // ⚠️ **判据与下拉候选同源** —— 下拉里给的就是「已注册面 ∪ 盘上那批」
+    // ⇒ ⇒ 红条必须用同一把尺 ⇒ ⇒ 否则「下拉里有、下面却说它用不了」。
+    const localOnDisk = opts?.localOnDisk ?? {};
+    // ⚠️ **「盘上有」⇒ 放行**（2026-12-20 真机读数驱动）—— neuron's
+    // 懒注册（`try_register_downloaded`）让「盘上有」⇒「消费时解析得到」
+    // 成立 ⇒ ⇒ **注册表此刻没有它** ≠「跑不起来」⇒ ⇒ 真机实测：
+    // 注册表为空时 POST `/v1/embeddings` 照样回 2048 维向量。
+    //
+    // ⚠️ **这一格对本地 llm 同样成立** ⇒ ⇒ 「盘上有但未注册」的本地 llm
+    // **不许误报红**（报红＝把能跑的说成跑不起来＝假话）。
+    // ⚠️ **对话档（llm）不许只凭「盘上有」放行**（2026-12-20 真机读数驱动）
+    // ⇒ neuron's llm 那条腿的**懒注册只覆盖 candle/safetensors**
+    //   （neuron/src/llm/registry.rs:110-124 ⇒ 要 model.safetensors）
+    // ⇒ ⇒ 盘上有**不保证**解析得到 ⇒ ⇒ 真机逐字：目录面 `llm/Qwen/Qwen3-0.6B`
+    //   与注册表 `qwen3-0.6b` 是**两枚** ⇒ ⇒ 点名前者＝404
+    //   （`no engine registered for model 'llm/Qwen/Qwen3-0.6B'`）
+    // ⇒ ⇒ 这一档按**注册面**判 ⇒ ⇒ 红条**说真话**（并给一键修复出口）
+    // ⚠️ **其它档照旧**（embedding/rerank/asr/tts 走 neuron's 懒注册 ⇒ 「盘上有」
+    //   ⇒「消费时解析得到」成立）⇒ ⇒ **不许**把这一格普遍收紧（会误报红）
+    if (
+      (localOnDisk[cap] ?? []).includes(id) &&
+      (cap !== CHAT_CAPABILITY ||
+        neuronLocalIdAllowed(cap, id, neuronRegistered))
+    ) {
+      continue;
+    }
     if (
       CATALOG_RESOLVED_TIERS.has(cap) &&
       (catalog[cap] ?? []).some(
@@ -755,7 +1006,11 @@ export function unusableCapabilityDefaults(
           c.id === id &&
           // ⚠️ asr/tts 的目录面放行只对**云供应商**的 id 成立（内置目录的
           // 本地 id 大脑解析不到 ⇒ 照旧要报）。
-          (!CLOUD_ONLY_UNION_TIERS.has(cap) || c.cloud),
+          (!CLOUD_ONLY_UNION_TIERS.has(cap) || c.cloud) &&
+          // ⚠️ **与下拉候选同一把尺**（2026-12-20）—— 本地目录 id 还要过
+          // 「注册面/懒注册」这一关 ⇒ ⇒ 两处不会漂 ⇒ ⇒ 不会「下拉里没有、
+          // 下面却说有候选」那种自相矛盾。
+          (c.cloud || neuronLocalIdAllowed(cap, c.id, neuronRegistered)),
       )
     ) {
       continue;

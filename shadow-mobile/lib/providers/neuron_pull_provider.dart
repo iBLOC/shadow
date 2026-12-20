@@ -449,7 +449,11 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
       final jobId = await _client.neuronPull(
         reference: reference,
         engine: entry.engine,
-        id: entry.modelId,
+        // ⚠ **提交的是 [pullId]**（只剥引擎段、保留命名空间），不是
+        // `modelId`（无条件剥第一段）—— 否则 neuron 落盘 id ＝ `engine/` ＋
+        // 提交值 ⇒ ⇒ 目录面那一行永远点不亮（依据见
+        // [NeuronCatalogEntry.pullId]）。
+        id: entry.pullId,
         source: source,
       );
       if (!mounted) return;

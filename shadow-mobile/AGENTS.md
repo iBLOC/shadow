@@ -1,3 +1,60 @@
+**Updated**: 2026-12-20 (㯏 **「移动端同一口径：那 6 档从哪来 ＋ 检索路径跑没跑」—— 而这一刀真正的收获:**「**『客户端不派生』这一条要落到**每一格** —— 连『记忆库的向量维度』也得由脑面说出来，客户端不许自己猜 384**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户逐字「活大脑的 registered.embedding 与 /model/defaults 两处都是空，桌面端落盘里却有 6 档」＋「移动端同一口径也查一遍」| 改动=**本条只落台账**（移动端产品代码的判据修复已落在上一条：`lib/providers/brain_model_source_provider.dart` ＋ `lib/widgets/brain/capability_default_section.dart`）—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **移动端那 6 档的归属查清了（代码面）** —— ⚠️ **移动端源码里 `wemm` 零命中** ⇒ ⇒ 移动端**不会自己**长出这一枚（既无硬编码默认值，也没有静态模型表那一行 ⇒ ⇒ 上一条那一刀已把 `known_models.dart` 那份残留静态表拆净）⇒ ⇒ 移动端 durable 副本的键 ＝ `brain_model_routing` → `capability_defaults`（`brain_model_source_provider.dart`）⇒ ⇒ **若用户在手机那端选过同一枚，它会下发到同一台大脑**（大脑那份 `model-defaults.json` 里的六档**可能就是手机写的** ⇒ ⇒ 本刀**无法区分写入方**）⇒ ⇒ **真机那一格未取**（`com.ibloc.shadow` 非 debuggable ⇒ `run-as` 被拒）。
+　❷ **移动端与桌面端是**同一台大脑、同一套检索链** ⇒ ⇒ 检索路径那一格（向量维度不配 ⇒ 真向量写不进去 ⇒ 检索退化成关键词）对**两端同时成立** ⇒ ⇒ 手机上「记住 X」写成功、检索命不中，也是同一族 ⇒ ⇒ **修法也在同一处**（海马体按模型实际维度建列 ＋ 把模型递进真正服务那一份海马体）⇒ ⇒ 客户端侧两端同形（上一条已落）。
+　❸ **「客户端不派生」要落到每一格** —— 连**记忆库的向量维度**也得由脑面说出来（`preview/storage-defaults` 现在只有 `local_default_root`／`active_uri`，**没有维度**）⇒ ⇒ 客户端**不许**自己猜 384（那正是客户端自派生）⇒ ⇒ 本刀**如实登记为欠账**。
+
+② **⚠ 真撞** ——
+　❶ **移动端跑判据那道门卡在「Windows 要 symlink」** —— `flutter pub get` 报「Building with plugins requires symlink support」（Developer Mode 未开）⇒ ⇒ 改走 `flutter test --no-pub` ＋ 复用 `package_config.json`（`rootUri`＝相对 `../` ⇒ ⇒ 指到工作树自己）⇒ ⇒ **62 条真跑出来**｜期间 `pub get` 顺手改了 `pubspec.lock` ⇒ ⇒ **已逐字还原**。
+　❷ **「两端逐字同源」最容易漂在参数名上** —— 桌面端那版是位置参数 + 具名 `opts.localOnDisk`，移动端是具名参数 `localOnDisk:` ⇒ ⇒ 形不同、**规则必须同** ⇒ ⇒ 两端各写判据把「盘上有 ⇒ 放行」与「一键修复」钉住。
+　❸ **取号那一遍不是一次性的** —— 第一阶段那三枚在写第二阶段时被别的会话占掉 ⇒ ⇒ 逐枚双查后**向上取** U+3BCF。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级（移动端）✔** ⇒ ⇒ `flutter test --no-pub test/unit/capability_default_candidates_test.dart` ⇒ **62 条全过**（EXIT=0），新增 **5 条**逐条跑到｜`flutter analyze --no-pub` 零问题｜`lib/generated/l10n/*` 重生成（＋29 行）｜`pubspec.lock` **已逐字还原**。
+　❷ **真机级（共享那一半 · 桌面端内嵌脑）✔** ⇒ ⇒ 写记忆 **200 / 0.304 s / `embedding:null`**｜语义检索 **200 / 2.86 s / `source:"Keyword"`**｜日志逐字 **`embedding dim must be 384`** ⇒ ⇒ **向量检索此刻没有真跑**（手机走同一台大脑 ⇒ 同一结论）｜neuron 目录面 wemm `dimensions=2048`／盘上 2,227,999,488 B｜POST `/v1/embeddings` ⇒ **dim=2048**｜`all-minilm-l6-v2` **dim=384／3.0 s**（与记忆库那 384 对得上）。
+　❸ **⛔ 移动端真机级（手机上那份 durable 副本）未取**（run-as 被拒）｜**⛔ 装机级页面复测未取**（需冷启动 ＋ 新包）｜**⛔ 「检索真跑起来」未取**。
+
+④ **⚠️ 仍然欠着的** ——
+　❶ **手机上那份 durable 副本未取到** ⇒ ⇒ 下一步出路：出一版 debuggable 包读 `shared_prefs`，或从手机 App 设置页导出那份路由。
+　❷ **「记忆／向量检索真跑起来」这一格未取**（机制已查死：维度不配）⇒ ⇒ 待验：换一枚与记忆库同维的模型（dim=384）写记忆 → 语义检索 ⇒ ⇒ 预期 `source:"Vector"`。
+　❸ **脑面没把记忆库向量维度说出来** ⇒ ⇒ 两端客户端都判不了「维度配不配」⇒ ⇒ 如实留白。
+　❹ **「用哪枚向量模型」没递进真正服务那一份海马体**（桌面拓扑下＝桌面端自己那只）⇒ ⇒ 跨仓（海马体仓 ＋ 桌面端仓），本刀**未改**。
+　❺ **真 CI 未跑**｜本刀**未合 master、未推远端**。
+
+⑤ **⚠️ 圈码：本条占 U+3BCF（㯏）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`）⇒ ⇒ **落笔前**那一遍：移动端 8 枚窗口**全被占** ⇒ ⇒ 逐枚双查（字形 ＋ 码位串）后**向上取** U+3BCF（双零）｜⚠️ 取号纪律：候选窗口内逐枚双查、取最高的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出，不凭手打｜⚠️ 父仓同刀落条（U+3CE0／㳠）｜⚠️ 三面各算各的 ⇒ ⇒ 跨 space 仍可能撞号（由 R1 兜底 ⇒ ⇒ 撞了会红，不是静默）。
+
+**Updated**: 2026-12-20 (㮯 **「移动端那条红条是同一把尺」—— 而这一刀真正的收获:**「**两端判据必须**逐字同源** —— 桌面端修了『盘上有』放行，移动端不跟着改 ⇒ ⇒ 两端页面同一句话、一边绿一边红**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户逐字「默认模型页顶部红条：下面这几档指向的模型这台大脑还没注册」＋点名「向量模型 · wemm-embedding-2b」＋「移动端同一口径也查一遍」| 改动=**shadow-mobile**〔改 `lib/providers/brain_model_source_provider.dart`（`unusableCapabilityDefaults` 加具名参数 `localOnDisk` ＋「盘上有」放行 `:2102`；**新** `clearedCapabilityDefaults` `:1677`）｜改 `lib/widgets/brain/capability_default_section.dart`（判据传 `localOnDisk` `:103`／`:113` ＋ **新**「一键修复」`:216`／`:174`）｜改 `lib/l10n/app_zh.arb` ＋ `app_en.arb`（＋2 键 `:1624`／`:1625`）＋ 重生成 `lib/generated/l10n/*`｜改 `test/unit/capability_default_candidates_test.dart`（＋5 条）〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰主检出的在飞面｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **移动端那条红条是**同一把尺** ⇒ ⇒ 孪生判据 `lib/providers/brain_model_source_provider.dart:2047` `unusableCapabilityDefaults` 也只查「已注册面」⇒ ⇒ 同样会对「盘上有 ⇒ 消费时解析得到」的那一枚报「这台大脑还没注册」⇒ ⇒ **同一句话，两端会一边绿一边红** ⇒ ⇒ 本刀按桌面端同一口径补齐。
+　❷ **判据与下拉候选同源** —— 移动端下拉早就把「盘上那批」并进去了（`capabilityOptionsByCapability` 的 `localOnDisk` 分支，注释逐字写着「neuron 的懒注册让『盘上有 ⇒ 消费时解析得到』成立」）⇒ ⇒ 而判据那侧**没有**这一层 ⇒ ⇒ 放行补在 `:2102`（位置＝「已注册面」查表之后、`catalogResolvedTiers` 放行之前）⇒ ⇒ 与桌面端 `capabilityDefaults.ts:812` **逐字同形**。
+　❸ **给已存下来的残留默认一个一键出口**：`lib/widgets/brain/capability_default_section.dart:216` `_repairUnusable` ＋ `:174` 按钮「一键重置这些档（改成「不指定」）」⇒ ⇒ 写路径「先大脑、后本地」（`setCapabilityDefaults` 成功才落 durable 副本）⇒ ⇒ **删掉那一档**（不是配空串）⇒ ⇒ 基线＝「本地副本 ∪ 大脑当前值」｜与桌面端 `clearedCapabilityDefaults`（`:1677`）**逐字同源**。
+　❹ **「移动端同一口径是否也有残留默认」这一格查清了** —— ① **代码面**：`shadow-mobile/lib` 源码 **零命中** `wemm`（既没有硬编码默认值，也没有静态模型表里那一行 ⇒ ⇒ 移动端**不会自己**长出这一枚）⇒ ⇒ 移动端 durable 副本的键＝`brain_model_routing` → `capability_defaults` 字段（`brain_model_source_provider.dart`）⇒ ⇒ 若用户在那台手机上选过同一枚，它会**下发到大脑**（与桌面端同一张表）⇒ ⇒ 大脑侧那份 `model-defaults.json` 里 `embedding:wemm-embedding-2b` **可能就是手机写的**（本条无法区分写入方）；② **真机面**：手机上的副本**取不到**（`adb shell run-as com.ibloc.shadow` ⇒ 「package not debuggable」）⇒ ⇒ **未取**（见 ④❶）。
+
+② **⚠ 真撞** ——
+　❶ **移动端跑判据那道门卡在「Windows 要 symlink」** —— `flutter pub get` 报「Building with plugins requires symlink support」（Developer Mode 未开）⇒ ⇒ 改走 `flutter test --no-pub` ＋ 复用 `package_config.json`（`rootUri`＝相对 `../` ⇒ ⇒ 指到工作树自己）⇒ ⇒ **62 条真跑出来**（不是推的）｜期间 `pub get` 顺手改了 `pubspec.lock` ⇒ ⇒ **已逐字还原**（不入本次改动）。
+　❷ **「两端逐字同源」这件事最容易漂在参数名上** —— 桌面端那版签名是位置参数（`opts.localOnDisk` 具名），移动端是具名参数（`localOnDisk:`）⇒ ⇒ 形不同、**规则必须同** ⇒ ⇒ 两端各写一条判据把「盘上有 ⇒ 放行」钉住（桌面端 2 条 ＋ 移动端 2 条）＋ 各写三条把「一键修复」钉住。
+　❸ **真机那份注册表被探针改了** —— 我那次 `/v1/embeddings` 探针**顺手填上了** embedding 注册表 ⇒ ⇒ 「此刻红条不出现」不代表问题不存在（见父仓同条 ②❶）。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级（移动端）✔** ⇒ ⇒ `flutter test --no-pub test/unit/capability_default_candidates_test.dart` ⇒ ⇒ **62 条全过**（EXIT=0），其中**新增 5 条**逐条跑到：「盘上有」⇒ 放行｜负控「盘上没有」⇒ 照旧要报｜`clearedCapabilityDefaults` 三条（只清点名那几档／基线＝本地 ∪ 大脑／空名单原样返回）。
+　❷ **判据级（移动端 · 静态）✔** ⇒ ⇒ `flutter analyze --no-pub`（本刀 2 文件）⇒ ⇒ **零问题**（EXIT=0）｜重生成 `lib/generated/l10n/*`（＋29 行，两个新键逐字在 `app_localizations.dart` 里）｜`app_zh.arb`／`app_en.arb` 各 2 键（zh／en 逐字同形）。
+　❸ **真机级（共享那一半）✔** ⇒ ⇒ 桌面端内嵌脑的向量链实跑：POST `/v1/embeddings`（model=wemm-embedding-2b）⇒ ⇒ **成功、dim=2048、26,013 ms** ⇒ ⇒ **记忆／向量检索这条路现在就能跑**（跑不了的是那条红条）｜盘上两件并排 2,227,999,488 B ＝ 目录面 `size_bytes` 逐字一致。
+　❹ **⛔ 移动端真机级（手机上那一份 durable 副本）未取** —— run-as 被拒 ⇒ ⇒ 只到代码面 ＋ 共享脑面。
+　❺ **⛔ 装机级（两端真机页面复测）未取** —— 装好的整包是改前那一版 ⇒ ⇒ 复测要**冷启动**。
+
+④ **⚠️ 仍然欠着的** ——
+　❶ **手机上那份 durable 副本未取到**（`com.ibloc.shadow` 非 debuggable ⇒ run-as 被拒）⇒ ⇒ 「移动端是否有同一枚残留默认」＝**代码面已查清**（源码零命中 `wemm`）**＋真机面未取** ⇒ ⇒ 下一步出路：出一版 debuggable 包读 `shared_prefs`，或从手机 App 的设置页导出那份路由。
+　❷ **移动端「一键修复」的真机点击读数未取**（判据级已钉住语义）。
+　❸ **真 CI 未跑**（未推远端）｜本刀**未合 master、未推远端**。
+
+⑤ **⚠️ 圈码：本条占 U+3BAF（㮯）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`）⇒ ⇒ **落笔前**那一遍：移动端 8 枚窗口**全被占** ⇒ ⇒ 逐枚双查（字形 ＋ 码位串）后**向上取** U+3BAF（双零）｜⚠️ 取号纪律：候选窗口内逐枚双查、取最高的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出，不凭手打｜⚠️ 父仓同刀落条（U+3CD7／㳗）｜⚠️ 三面各算各的 ⇒ ⇒ 跨 space 仍可能撞号（由 R1 兜底 ⇒ ⇒ 撞了会红，不是静默）。
+
 **Updated**: 2026-12-19 (㮣 **「记忆页重设计 —— 而这一刀真正的收获:**「**『空』不是一种状态，是三种：真没有、读不到、藏在脚注里 ⇒ ⇒ 界面每格都要给出口，数字不许替行说话**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「重新评估移动端记忆页面的页面设计尝试重新设计」| 改动=**shadow-mobile**〔改 `lib/screens/memory_center_screen.dart`（**默认格 manage**（底 tab「记忆」第一眼是记忆，不是相册）＋ chips 裸灰退场走 `colorScheme` ＋ **任务经验三档全列**（「没有质量分」从脚注一个数字变成真档、每条带「无分」芯片）＋ 语义色 token（`Colors.green/orange` 退场）＋ **图格瘦身**（头行只说中心是谁；节点列表收进 `ExpansionTile` 且**子树懒构建**——收起时不建几十行；`ontology:entity:…` 工程字降成弱色小字）＋ **统一空态 `_EmptyState`**（图空/图错/经验空/经验错四处一个形状））｜改 `lib/router/app_router.dart`（`/memory` 不带 `?tab=` 的 else 分支改递 `manage`）｜改 `lib/widgets/brain/memory_manage_panel.dart`（「还没选哪一类」那一屏加**空态出口**：「记忆从对话里长出来」一句 ＋ 「去对话」按钮（`context.go(AppRoutes.chat)`））｜改 `lib/l10n/app_zh.arb` ＋ `app_en.arb`（**＋4 键**：memoryManageFromChat／memoryGoToChat／memoryExperienceUnscored／memoryExperienceNoScore，原格式 CRLF 插入）＋ 重生成 `lib/generated/l10n/*`｜改 `test/widget/memory_center_test.dart`（＋2 判据：无分档逐条列出；节点抽屉默认收起、点开才展开；两条重置判据按新形状重写——默认格 manage 后面板 initState 会为概览卡读一次图，读数口径 1→2→3）｜改 `test/widget/memory_center_screen_test.dart`（＋2 判据：默认落记忆管理（面板在、资料库不在）；**路由源码钉住** else 分支递 manage（bootTheme ❹ 同款「认接线不认词元」）；chip 面改四块）〕 —— 未改任何版本号｜未改 API 契约｜未删任何闸｜未改弱任何既有闸｜2026-11-23/11-25 的裁定**一字未翻**（四格 IA、本体记忆=图＋条目、账目归本体浏览器都照旧；「记忆条目」卡在图下保留）| 读数=见 ③ | status=active | supersedes=none

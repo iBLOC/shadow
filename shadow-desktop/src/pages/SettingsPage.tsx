@@ -41,6 +41,9 @@ import {
   onGlobalKeyCapture,
 } from '../lib/globalKeysClient';
 import { encephalonClient, type ScanResult, type InstalledWasmList, type AgentSearchResponse, type McpAgentBinding, type McpServerRecord, type ModelProvider } from '../lib/encephalonClient';
+// ⚠️ **唯一那一份 id 归一**（2026-12-20 真机读数驱动）—— 只有第一段是引擎段
+// 才剥 ⇒ ⇒ 云 id 与组织前缀 id 一个字都不动。
+import { neuronBareId } from '../lib/neuronModelId';
 import { type ProviderListState } from '../lib/modelConfigProbe';
 // ⚠️ **叶区 / agent 的显示名**（2026-11-22）—— 大脑那边只有英文原名 ⇒ ⇒
 // 界面顶着英文名 ⇒ ⇒ 用户原话：「各个agent都是英语名称 这个需要i18n支持」。
@@ -353,7 +356,14 @@ function ServiceAndAgentsSection() {
 
   const handleModelChange = useCallback(async (agentName: string, modelId: string) => {
     try {
-      await encephalonClient.updateLobeConfig(agentName, { model_id: modelId });
+      // ⚠️ **下发前归一**（2026-12-20 真机读数驱动）—— agent 的
+      // `config.model_id` 是**引擎 id 的第三个来源**（另两处：分档默认的
+      // llm 档、路由面的 `lobes/models`）⇒ ⇒ 三处必须**同一把尺**
+      // ⇒ ⇒ 只有第一段是引擎段才剥 ⇒ ⇒ 云 id（`mimo-v2.6-flash`）与组织
+      // 前缀 id（`Qwen/Qwen3-0.6B`）**一个字都不动**。
+      await encephalonClient.updateLobeConfig(agentName, {
+        model_id: neuronBareId(modelId),
+      });
       await refreshEncephalon();
     } catch (e) {
       console.error('Failed to update model config:', e);
@@ -1093,7 +1103,11 @@ function InternalAgentCard({
                 {providers.map((p) => (
                   <optgroup key={p.id} label={p.name}>
                     {p.models.map((m) => (
-                      <option key={m.id} value={m.id}>{m.name}</option>
+                      // ⚠️ **候选同走归一**（2026-12-20）—— 下发链用的是那份
+                      // 归一 ⇒ ⇒ 这里给的候选必须是**同一个形状**
+                      // ⇒ ⇒ 否则界面上选的那枚与真正下发的那枚不是同一枚
+                      // ⇒ ⇒ 失败长得像成功。
+                      <option key={m.id} value={neuronBareId(m.id)}>{m.name}</option>
                     ))}
                   </optgroup>
                 ))}

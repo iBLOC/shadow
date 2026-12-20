@@ -1,3 +1,42 @@
+**Updated**: 2026-12-20 (㳹 **「默认模型页这一格的真因 —— 客户端把 neuron's 目录面 id 当模型 id 用，而引擎注册表按另一套命名持有」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户 2026-12-20 逐字「修好『默认模型页向量档未注册』这条（当前误选目录 id 是 llm/Qwen/Qwen3-0.6B，普通聊天报 no engine registered），并确保模型页的数据（模型类型、可用的模型）全部来自 neuron 接口，桌面端不再自派生档位」＋完成标准四条 | 改动=**shadow-desktop/src/lib/{neuronModelId.ts,capabilityDefaults.ts,encephalonClient.ts,neuronAsrRegister.ts}＋src/components/business/{CapabilityDefaultsCard.tsx,LobeModelMatrixCard.tsx}＋src/pages/SettingsPage.tsx＋新判据 4 个**｜**shadow-mobile/lib/**（同口径孪生）**｜父仓 AGENTS.md（本条目）** | **未合 master、未推远端** | **主检出的在飞面一件未动**（本条**只落工作树**） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **真因（一句话）：neuron 有两套 id 命名，客户端把「目录面 id」当模型 id 用了** —— 真机三张面逐字取回：**目录面** `GET /v1/models`（58 行）id ＝ `<引擎段>/<名字>`，引擎段实测**只有 9 个**（asr／embedding／imagegen／llm／ocr／rerank／tts／vad／vision）⇒ 目录面 llm 那 23 行里**同时**有 `llm/Qwen/Qwen3-0.6B`（1,519,209,243 B）与 `llm/qwen3-0.6b`（1,519,209,873 B）⇒ **同一份权重的两套落盘形状**；**运行期注册表**（`GET /api/encephalon/neuron/preview/models`）里只有 `qwen2.5-0.5b`／`qwen3-0.6b`（**全小写、无命名空间**）⇒ ⇒ **目录 id ≠ 注册 id**。
+　❷ **完整因果（逐环有出处）** —— 客户端候选合成处**零归一**（`shadow-desktop/src/lib/capabilityDefaults.ts:131-133 modelIdOf`、:155、:606-607）⇒ ⇒ 下发 `llm/Qwen/Qwen3-0.6B` ⇒ 大脑按 id 解析 ⇒ neuron `server/dispatch.rs:489 resolve_llm_target` → `:473 llm_bare_id`（**只剥 `llm/`**）⇒ 得 `Qwen/Qwen3-0.6B` ⇒ 注册表里是 `qwen3-0.6b` ⇒ **miss** ⇒ ⇒ **404 `no engine registered for model 'llm/Qwen/Qwen3-0.6B'`**（neuron 报原样 id ⇒ 与用户逐字对上）⇒ ⇒ **剥前缀解决不了这一枚**（大小写＋命名空间两处都不同）⇒ ⇒ **候选 id 必须取注册面**。
+　❸ **改法（桌面端 ＋ 移动端同口径）** —— ① 归一收口成**一份**（按 9 个实测引擎段剥，保留命名空间 ⇒ 云 id 与 `Qwen/…` 一字不动）⇒ 三处旧实现（`pullIdFor`／`neuronModelId`／`neuronAsrRegister`）全委托它（原先 `neuronModelId` 是**无条件剥第一段** ⇒ 会把 `Qwen/Qwen3-0.6B` 剥成 `Qwen3-0.6B`、丢组织前缀）② 候选 id 取**注册面**（脑面 `preview/models` 的 `model_id`，原样不剥）＋ 本地目录 id 要过「注册面／该档无注册面＝走懒注册」这一关 ③ 下发链归一 ④ **客户端副本残留默认根除**（脑面非空 ⇒ 副本跟脑面走；脑面全空 ⇒ 副本不动＋回灌前归一）。
+
+② **⚠ 真撞** ——
+　❶ **「目录面 id 与注册表 id 是同一枚」——不是** —— 同一枚权重在盘上有两个目录（大小写两套），注册表只认其中一枚 ⇒ ⇒ 客户端照抄目录 id ⇒ 必然 404。
+　❷ **「剥前缀就能对上」——也不是** —— 剥完还差大小写与命名空间 ⇒ ⇒ 这一格只能**换源**。
+　❸ **「客户端有三份剥法，口径还不一样」** —— 而其中一份自称「两个面板共用一份」却**生产零引用** ⇒ ⇒ 「两份面板共用一份」这件事当时是**假话**。
+　❹ **「wemm-embedding-2b 是客户端残留默认」——实锤** —— WebView2 leveldb 里 durable 副本键 `brain_capability_defaults` 的末版含它，而脑面早已是 `all-minilm-l6-v2`；同一份 leveldb 里 `all-minilm-l6-v2` **零命中** ⇒ ⇒ 副本一直留着 wemm ⇒ ⇒ 而副本只在脑面全空时回灌 ⇒ ⇒ **潜伏复发路径**（wemm 2048 维 ⇒ 384 维的记忆库再次对不上）。
+　❺ **「红条是假话」在装机级被证实** —— 改前那一版真机页面原文点名「**向量模型 · all-minilm-l6-v2**」，而这一枚在盘上、`POST /v1/embeddings` 实测 **200／1.19 s 出真 384 维向量** ⇒ ⇒ 页面在撒谎。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **承载级（改后 · 真脑面数据 × 出货代码）✔** —— 逐字取真脑面三张面喂出货判据函数：**llm 候选** ＝ 16 条（云 13 条 ＋ 本地 `qwen2.5-0.5b`／`qwen3-0.6b`）⇒ ⇒ **`Qwen/Qwen3-0.6B` 不再出现**；**embedding 候选** ＝ `["all-minilm-l6-v2"]`；**红条判到的档** ＝ `[{"capability":"video_gen","modelId":"MiniMax-H3"}]` ⇒ ⇒ **向量档不再报红**。
+　❷ **真机 API 级（改前）** —— 脑面 `GET /model/defaults` ＝ `{asr:mimo-v2.5-asr, embedding:all-minilm-l6-v2, image_gen:MiniMax-H3-Image, llm:mimo-v2.6-flash, tts:mimo-v2.5-tts, video_gen:MiniMax-H3}`（**没有**那个带前缀 id）｜`GET /api/encephalon/lobes/routing` 的 `lobe_models` ＝ `{}`、`default_model` ＝ null ⇒ ⇒ 误选 id **不是脑面存的** ⇒ ⇒ 是**客户端当场写进去的**。
+　❸ **判据级（改后）** —— 桌面端相关 5 文件 **35/35 过** ＋ 新增 2 条红条判据后 **37/37 过** ＋ live 判据 **1/1 过**；全量 vitest **272 文件过／5 文件红**（那 5 个**改前就红**，已用回退重跑对证）｜`tsc -b` EXIT=0｜移动端 `flutter test --no-pub` **158/158 过**、`flutter analyze` **0 error**。
+　❹ **检索级（真机）** —— 写记忆 `embedding: null`｜检索 `source: "Keyword"`｜库内向量 dim=384 **非零=3**（hash-bag）⇒ ⇒ **结论：记忆／向量检索现在仍不能真跑**（真因＝海马体侧 base 快照，不是维度）。
+　❺ **⛔ 装机级「改后」页面读数未取** —— 整包构建被**机器级内存耗尽**打死（`rustc-LLVM ERROR: out of memory`；同刻 cargo 12＋rustc 9；空闲物理内存低至 **102 MiB**）⇒ ⇒ 按纪律停掉本刀那棵编译树 ⇒ ⇒ 页面复测只到承载级；浏览器形态因 **web 部署无 proxy** 打不到脑面。
+
+④ **⚠️ 仍然欠着的** ——
+　❶ **装机级「改后」页面读数**（截图）—— 待机器空出后出整包再取（本条不拿承载级冒充装机级）。
+　❷ **向量检索的真修（跨仓：海马体＋桌面端 Rust）** —— 上一条已写明归属，本条不越界改。
+　❸ **注册面收窄对 asr/tts 的连带影响待真机确认**。
+　❹ **未合 master、未推远端**。
+
+⑥ **⚠️ 落笔后补节 —— 合线那一轮：远端连着前进、编号改号、以及本刀自己写出来的两处红（移动端）** ——
+　❶ **合线基点换了三次，前两遍合并都作废** —— 本条落笔时远端 master ＝ `ecaf1abf`；合线前远端先到 `3da2980d`（ACP 派活那把刀的合并）⇒ ⇒ 第一遍合并 `2a26a97c` 作废；再取到 `6af6ad82`（ACP 那把刀 ＋ 台账补节 ＋ 一笔台账订正）⇒ ⇒ 第二遍合并 `4ee9f2a9` 也作废 ⇒ ⇒ **最终在 `6af6ad82` 之上 --no-ff 重做** ⇒ ⇒ ACP 那把刀（`acp_dispatch.rs`／`acpStore.ts`／`acp-probe/`／专项闸／`ci.yml` 接线）**一件没被顶掉**；本条链上带的出包链三处真因（`18ef5d1c`＋`c585c132`：vcvars 注入／requires 假红／拉权重脚本语法错）**也仍在**。
+　❷ **⚠️ 圈码：本条原占 U+3CF3（㳳）⇒ ⇒ 改占 U+3CF9（㳹）（父仓）；桌面端那条原占 U+3C95（㲕）⇒ ⇒ 改占 U+3C92（㲒）** —— ACP 那把占了父仓 **U+3CDE（㳞）**／桌面端 **U+3C83（㲃）** ⇒ ⇒ 原来那两枚**不在「窗口内最高双零」那一枚上** ⇒ ⇒ 按纪律「逐枚双查（字形＋码位串，禁正则、字面 split 计数）取**最高**双零」重取 ⇒ ⇒ 双查读数：父仓 U+3CF9 字形 0／串 0；桌面端 U+3C92 字形 0／串 0（负控 U+3CF1 字形 85／串 106 ⇒ 扫描器不是恒零的假读数）⇒ ⇒ **条目本体（标题＋正文）一字未改，只换码位**。
+　❸ **本刀自己引入的两处红（移动端），被仓里早就存在的老测试当场逮到并修掉** ——
+　　❶ **叶区那张表被我整表换成脑面那份 ⇒ 会抹掉本机叶区格子** —— `encephalon_mobile_provider_test.dart` 的「重放是「本地 ∪ 大脑」——桌面矩阵卡设的格子不许被本机一次重放抹掉」那条**在 master 侧全绿、在本刀这侧红**（隔离单跑对证：master 树 +49 全过）⇒ ⇒ 修法：叶区表**回到并集**；能力档那张表**仍是脑面优先**（它是**整份替换的整张表** ⇒ 本地独有的格只可能是残留）⇒ ⇒ 两张表的基线口径**不一样**，各按各的形状来。
+　　❷ **widget build 期多 watch 了一个取目录面的 provider ⇒ 撞两条断言** —— 直接 watch `brainLocalOnDiskByCapabilityProvider` ⇒ ⇒ 它在 **build 期同步创建** ⇒ ⇒ **同步**起大脑 ⇒ ⇒ **同步**改 `EncephalonMobileNotifier` 的 state ⇒ ⇒ 撞 Riverpod「Providers are not allowed to modify other providers during their initialization」（debug 模式必炸）；改成「先 await 一道」后又起一个 30 秒的等脑面定时器 ⇒ ⇒ 撞 widget 测试的 pending-timer 断言 ⇒ ⇒ **最终改法：红条判据的「盘上那批」直接从下拉候选里取**（候选合成时把盘上那批标 `onDisk`）⇒ ⇒ **build 期不再取目录面** ⇒ ⇒ 与下拉**同一份数据**（判据与候选同源）。
+　　❸ **这一格最值钱的一句** —— 那两处红**不是「测试太严」** ⇒ ⇒ 是**我这一刀自己写出来的缺陷** ⇒ ⇒ 被**早就存在**的老测试当场逮到 ⇒ ⇒ 老测试比新代码更可信。
+　❹ **判据级读数（落笔时已取）** —— 移动端：`flutter analyze` **101 issues／0 error**（与基线逐字同，**无一条**落在改动文件）｜隔离两条 **+49 全绿**；全量 `flutter test --no-pub`、桌面端三闸（vitest 6 文件／`tsc -b`／eslint）、台账三闸、以及推远端与三处 sha 读回 —— **见落笔后的回执**（本节不写没验过的数）。
+
+
 **Updated**: 2026-12-20 (㳞 **「桌面端编码任务派发改 ACP client 形态 —— 而这一刀真正的收获:**「**『换接入形态』不等于『换掉能力』—— 被换掉的是端口与那套自起的服务；协议层一行都没重写**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户逐字「桌面端编码任务派发改 ACP client 形态：起 stdio 子进程走 ACP（mcode acp／opencode acp）＋ 调家族既有 acp_delegate 面；协议层用 Rust crate agent-client-protocol 与家族既有实现，不自写 JSON-RPC 握手或适配层；opencode_manager.rs 那套 serve 安装／停止逻辑不许删或改退役；实现不依赖 Windows 专供命令；权限面留位但不许硬编码成放行」 | 改动=**父仓**〔**新** `scripts/check-desktop-acp-dispatch.mjs`（**12 条判据** ＋ **对抗式变异自检** 22/22）｜改 `.github/workflows/ci.yml`（**新**接两道：判 ＋ 自检）｜改 `AGENTS.md`（本条台账）〕＋**shadow-desktop**〔**新** `src-tauri/src/acp_dispatch.rs`（派活面：**无端口** ＋ 权限插槽 ＋ 失败态六分类）｜**新** `src/stores/acpStore.ts`｜**新** `acp-probe/`（承载级探针 crate，**独立 workspace**，`#[path]` 直接 include 桌面端**真正用的那份**文件）｜改 `src/types/index.ts`（ACP 四型，**无 port 格**）｜改 `src-tauri/src/lib.rs`（`mod acp_dispatch;` ＋ AppState 一格 ＋ **新**两个 Tauri 命令 `acp_list_agents`／`acp_dispatch_task` ＋ `workflow_execute_step` **切 ACP**）｜改 `src-tauri/Cargo.toml`（synapse **开 acp feature** —— **不新增任何 crate**）〕—— 未改任何版本号｜未删任何端点（**只加**两个）｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜未碰兄弟仓（`synapse`／`prefrontal` **只读**）｜未碰主检出的在飞面（主检出那 **21** 项在飞改动**一件未动**）｜本刀未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none

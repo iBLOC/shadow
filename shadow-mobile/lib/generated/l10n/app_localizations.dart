@@ -5443,6 +5443,18 @@ abstract class AppLocalizations {
   /// **'These tiers are not served by this brain yet (no endpoint behind them) - the setting is saved, but the brain cannot run them yet.'**
   String get capabilityDefaultsUnservedNow;
 
+  /// No description provided for @capabilityDefaultsRepairUnusable.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset these tiers (set to \"not set\")'**
+  String get capabilityDefaultsRepairUnusable;
+
+  /// No description provided for @capabilityDefaultsRepaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset the default of {count} tier(s) (set to \"not set\")'**
+  String capabilityDefaultsRepaired(int count);
+
   /// No description provided for @providersDownloadModels.
   ///
   /// In en, this message translates to:

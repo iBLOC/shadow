@@ -3027,6 +3027,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'These tiers are not served by this brain yet (no endpoint behind them) - the setting is saved, but the brain cannot run them yet.';
 
   @override
+  String get capabilityDefaultsRepairUnusable =>
+      'Reset these tiers (set to \"not set\")';
+
+  @override
+  String capabilityDefaultsRepaired(int count) {
+    return 'Reset the default of $count tier(s) (set to \"not set\")';
+  }
+
+  @override
   String get providersDownloadModels => 'Download local models';
 
   @override

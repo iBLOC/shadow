@@ -6,8 +6,10 @@ import {
   capabilityCandidatesByCapability,
   capabilityOptionsByCapability,
   isVisionCapableOption,
+  neuronRegisteredByCapability,
   tierHasGlobalDefaultReader,
 } from '@/lib/capabilityDefaults';
+import { neuronBareId } from '@/lib/neuronModelId';
 // ⚠️ **叶区显示名**（2026-11-22）—— 大脑给的是英文原名 ⇒ ⇒ 这里显示本地化名字。
 import { lobeDisplayName, lobeRawName } from '@/lib/lobeLabels';
 import {
@@ -127,6 +129,12 @@ export function LobeModelMatrixCard({
   // ⚠️ **盘上有的本地模型**（按能力档分组）—— 与移动端同一把尺（2026-12-06
   // 桌面端补齐）⇒ ⇒ 叶区那一档的下拉与全局默认那张卡**看到同一批**。
   const [localOnDisk, setLocalOnDisk] = useState<Record<string, string[]>>({});
+  // ⚠️ **neuron 运行期注册表**（2026-12-20 真机读数驱动）—— 候选 id 必须取
+  // **它**（大脑解析引擎时查的那张表）⇒ ⇒ 目录面 id 与注册表 id 不是一回事
+  // ⇒ ⇒ 不取注册面 ⇒ ⇒ 本地已注册的模型在这一张卡里看不见。
+  const [neuronRegistered, setNeuronRegistered] = useState<
+    Record<string, string[]>
+  >({});
   const [isLoading, setIsLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -158,6 +166,14 @@ export function LobeModelMatrixCard({
         setLocalOnDisk(localOnDiskIdsByCapability(await encephalonClient.neuron.catalog()));
       } catch {
         setLocalOnDisk({});
+      }
+      // ⚠️ **注册面**（neuron 运行期注册表）—— 读不到 ⇒ 只少候选（同一处理）。
+      try {
+        setNeuronRegistered(
+          neuronRegisteredByCapability(await encephalonClient.neuron.models()),
+        );
+      } catch {
+        setNeuronRegistered({});
       }
       setLoaded(true);
 
@@ -226,11 +242,19 @@ export function LobeModelMatrixCard({
    */
   const llmOptions = useMemo(
     () =>
-      capabilityOptionsByCapability(capabilityCandidatesByCapability(providers), {
-        engineResolved: [],
-        registered: {},
-      })['llm'] ?? [],
-    [providers],
+      capabilityOptionsByCapability(
+        capabilityCandidatesByCapability(providers),
+        {
+          engineResolved: [],
+          registered: {},
+        },
+        // ⚠️ **同一份合成**（2026-12-20 真机读数驱动）—— 与
+        // `CapabilityDefaultsCard` 那张卡**逐字同源** ⇒ ⇒ 补传「盘上那批」
+        // ＋「**注册面**那批」⇒ ⇒ 本地**已注册**的模型在这一张卡里看得见
+        // （以前这里只有脑面供应商目录那一半 ⇒ ⇒ 一个本地模型都看不见）。
+        { localOnDisk, neuronRegistered },
+      )['llm'] ?? [],
+    [providers, localOnDisk, neuronRegistered],
   );
 
   /**
@@ -247,9 +271,11 @@ export function LobeModelMatrixCard({
           registered: capabilityView?.registered ?? {},
           served: capabilityView?.served,
         },
-        { localOnDisk },
+        // ⚠️ **注册面也一起给**（2026-12-20）—— 候选 id 必须取注册表那张面
+        // ⇒ ⇒ 与全局默认那张卡**同一把尺**。
+        { localOnDisk, neuronRegistered },
       ),
-    [providers, capabilityView, localOnDisk],
+    [providers, capabilityView, localOnDisk, neuronRegistered],
   );
 
   /** 某叶区某引擎档的**覆盖**（空串 = 跟随全局）。
@@ -338,7 +364,10 @@ export function LobeModelMatrixCard({
         } else if (value === '__local__') {
           merged[lobe] = null;
         } else {
-          merged[lobe] = value;
+          // ⚠️ **下发前归一**（2026-12-20 真机读数驱动）—— 只有第一段是引擎段
+          // 才剥 ⇒ ⇒ 云 id（`mimo-v2.6-flash`）与组织前缀 id
+          // （`Qwen/Qwen3-0.6B`）**一个字都不动**。
+          merged[lobe] = neuronBareId(value);
         }
         // ⚠️ `providers: []` = 不注册新引擎；`default_model` 不给 = 不动全局。
         const view = await encephalonClient.setLobeModels({

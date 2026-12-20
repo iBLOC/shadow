@@ -124,7 +124,6 @@ async function main() {
         : [];
     for (const m of entries) all.push(m);
   }
-  }
   if (!all.length) {
     console.error('FAIL —— 清单里一个权重都没有 ⇒ ⇒ 判不了');
     process.exitCode = 2;

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CapabilityDefaultsCard } from '../CapabilityDefaultsCard';
 import {
   encephalonClient,
@@ -146,11 +146,15 @@ function mockBackend(
     defaults?: Record<string, string>;
     voices?: Record<string, string[]>;
     ttsVoice?: string | null;
+    /** ⚠️ **注册面覆盖**（2026-12-20）—— 真机「页面加载那一刻」的注册面
+     *  与「消费过一次之后」的不一样 ⇒ ⇒ 这一格必须能夹具出来。 */
+    registered?: Record<string, string[]>;
   } = {},
 ) {
-  vi.spyOn(encephalonClient, 'getCapabilityDefaults').mockResolvedValue(
-    defaultsView(opts.voices),
-  );
+  vi.spyOn(encephalonClient, 'getCapabilityDefaults').mockResolvedValue({
+    ...defaultsView(opts.voices),
+    ...(opts.registered ? { registered: opts.registered } : {}),
+  });
   // ⚠️ **大脑面那份**（默认模型的唯一真源）—— 与能力目录**分开 mock**。
   vi.spyOn(encephalonClient, 'getBrainModelDefaults').mockResolvedValue(
     brainDefaultsView(opts.defaults, opts.ttsVoice),
@@ -445,6 +449,86 @@ describe('CapabilityDefaultsCard（TTS 音色行 · 目录面 voices 驱动）',
     expect(await screen.findByText(/capabilityDefaults\.voiceNotInList/)).toBeInTheDocument();
   });
 
+/**
+ * ⚠️ **那条红条**（2026-12-20 真机读数驱动）——
+ * 「向量模型 · wemm-embedding-2b」被报成「这台大脑还没注册 —— 设置存住了，
+ * 但引擎注册前跑不起来」⇒ ⇒ 而**盘上真的有**那份权重（2,227,999,488 B，两件
+ * 并排）⇒ ⇒ 真机 POST `/v1/embeddings` ⇒ ⇒ **2048 维、26 s 出结果**
+ * ⇒ ⇒ **那条路本来就能跑** ⇒ ⇒ 红条是**假话**。
+ *
+ * ⚠️ **根因**：判据只查「已注册面」，而 neuron's 懒注册让「盘上有 ⇒ 消费时
+ * 解析得到」成立 ⇒ ⇒ 注册表此刻为空 ≠ 跑不起来 ⇒ ⇒ 判据必须与**下拉候选
+ * 同源**（「已注册面 ∪ 盘上那批」）。
+ */
+describe('CapabilityDefaultsCard —— 那条红条（真机读数驱动）', () => {
+  /** ⚠️ **页面加载那一刻**的注册面 —— embedding 那一档注册表**是空的**。 */
+  const PAGE_LOAD_REGISTERED = {
+    asr: [],
+    tts: [],
+    image_gen: [],
+    embedding: [],
+  };
+
+  it('⚠️「盘上有」⇒ 不报「还没注册」（改前会报 —— 那正是真机那条红条）', async () => {
+    mockBackend({
+      defaults: { embedding: 'wemm-embedding-2b' },
+      registered: PAGE_LOAD_REGISTERED,
+    });
+    // ⚠️ **盘上真的有**（真机逐字：2,227,999,488 B、两个文件）。
+    vi.spyOn(encephalonClient.neuron, 'catalog').mockResolvedValue([
+      {
+        id: 'embedding/wemm-embedding-2b',
+        engine: 'embedding',
+        available: true,
+        size_bytes: 2227999488,
+        file_count: 2,
+        capabilities: ['embedding'],
+      },
+    ]);
+
+    render(<CapabilityDefaultsCard />);
+
+    // ⚠️ **红条不许出现** —— 能跑却报「跑不起来」＝假话。
+    await waitFor(() =>
+      expect(screen.queryByText('capabilityDefaults.unusableNow')).toBeNull(),
+    );
+    // 而下拉里**有**这一枚 ⇒ ⇒ 改前就是「下拉里有、下面却标它用不了」。
+    const embTrigger = await findRowTrigger('向量模型');
+    expect((await openOptions(embTrigger)).map((o) => o.value)).toContain(
+      'wemm-embedding-2b',
+    );
+  });
+
+  it('⚠️ 盘上没有 ⇒ 红条照旧报，**并且给一键修复的出口**', async () => {
+    mockBackend({
+      defaults: { embedding: 'wemm-embedding-2b' },
+      registered: PAGE_LOAD_REGISTERED,
+    });
+    // ⚠️ **盘上没有**（目录面 available=false ⇒ ⇒ 那份权重没下载）。
+    vi.spyOn(encephalonClient.neuron, 'catalog').mockResolvedValue([
+      {
+        id: 'embedding/wemm-embedding-2b',
+        engine: 'embedding',
+        available: false,
+        size_bytes: 2227999488,
+        file_count: 0,
+        capabilities: ['embedding'],
+      },
+    ]);
+    const setCapabilityDefaults = vi
+      .spyOn(encephalonClient, 'setCapabilityDefaults')
+      .mockResolvedValue(brainDefaultsView());
+
+    render(<CapabilityDefaultsCard />);
+
+    expect(await screen.findByText('capabilityDefaults.unusableNow')).toBeInTheDocument();
+    // ⚠️ **一键修复**（不是只报一条红字 ⇒ ⇒ 把活留给用户）。
+    fireEvent.click(screen.getByText('capabilityDefaults.repairUnusable'));
+    await waitFor(() => expect(setCapabilityDefaults).toHaveBeenCalledTimes(1));
+    // ⚠️ **重置成「不指定」** ＝ 那一档从表里**删掉**（不是配成空串）。
+    expect(setCapabilityDefaults.mock.calls[0][0]).not.toHaveProperty('embedding');
+  });
+});
   it('⚠️ 模型没有内置音色清单 ⇒ 不画空下拉，只给一句状态话', async () => {
     mockBackend({ defaults: { tts: 'voxcpm2' }, voices: {} });
     render(<CapabilityDefaultsCard />);
