@@ -85,6 +85,15 @@
 　❸ **合线后判据读数（合并树面）** —— 源码级闸 **14/14** ＋ 自检 **16/16**｜装机判据自检 **10/10**｜既有 `check-mirage-desktop.mjs` **154 条 0 条不成立**｜撞号 **EXIT=0**（三面各 1214 条）＋ 可读性 **EXIT=0**（三面各 6/6）＋ 替换字符 **EXIT=1 ＝ 基线同 3 处**（零新增）｜`check-yaml-valid.mjs` **52 个 YAML 零违规**。
 　❹ **仍然欠着的** —— ❶ **装机级「改后」读的是「同一套装机版 ＋ 当前 master 的前端构建」**，不是「重编的整包」⇒ ⇒ 出包后要**再跑一次** `check-desktop-pet-window-installed.mjs --app="<新包>"`（＝出包那道 CELL1）｜❷ **闸纪律闸本机未取到终读数**（不拿旧读数充数；本刀未新造不合纪律的闸）｜❸ **96px 回退脸按规格 §6 保留**，但**可被机器分清**。
 
+**补节（承 U+3C99）—— 装机级最终读数（整包那一格已取）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=本条 U+3C99 的装机级验收（整包编成完成后取） | 改动=**shadow-desktop/AGENTS.md**（本节）｜**未改任何产品代码**｜**未改弱任何既有闸** | 读数=见下 | status=active | supersedes=none
+
+　❶ **装机级最终读数（桌面端这一侧 · 真机 · 真 WebView2 · 真整包）✔** —— **旧装件（负对照）** ＝ `%LOCALAPPDATA%\Shadow Desktop\shadow-desktop.exe`（mtime **2026-12-19 15:52:52**／607,003,648 B）⇒ ⇒ `PET_WINDOW_LABEL=pet`、`PET_WINDOW_BOOT_SPLASH=**PRESENT**`、`PET_WINDOW_SURFACE=Y`、`PET_WINDOW_AVATAR_FALLBACK=N`、`PET_WINDOW_CANVAS_PX=23478`、`PET_WINDOW_AVATAR_READY=true` ⇒ ⇒ `CELL1_BOOT_SPLASH=FAIL`、`VERDICT=FAIL`／**退出码 1（红）** ｜ **新整包（改后）** ＝ `C:\Projects\iBLOC\shadow\.worktrees\fix-embedding-default-red-20261220\shadow-desktop\src-tauri\target\release\shadow-desktop.exe`（mtime **2026-12-20 19:41:36**／607,932,416 B）⇒ ⇒ `PET_WINDOW_BOOT_SPLASH=**GONE**`、`PET_WINDOW_SURFACE=Y`、`PET_WINDOW_AVATAR_FALLBACK=N`、`PET_WINDOW_CANVAS_PX=40692`、`PET_WINDOW_AVATAR_READY=true` ⇒ ⇒ `CELL1_BOOT_SPLASH=PASS`、`VERDICT=PASS`／**退出码 0（绿）** ｜ **同一台机器、同一判据、同一 CDP 端口 9481、背靠背连跑** ⇒ ⇒ 「旧件红／新整包绿」在真机上成立。
+　❷ **可信边界（如实写）** —— 该整包由并发会话的树（HEAD `efa00ff5`）编出，那棵树的 `PetSurface.tsx` 与 master **逐字节相同** ⇒ ⇒ `:41` import／`:70` 挂载即摘**在包里**；那棵树**不含**本条那两枚判据脚本（判据不在产品运行路径上）｜同刻 NSIS 安装包 `Shadow Desktop_0.0.1_x64-setup.exe`（163,807,124 B／19:51:17）已产出｜⚠️ **读的是「整包里那个 exe」**，**不是**「安装位上换过的那一份」⇒ ⇒ 装后仍建议再跑一次 `node scripts/check-desktop-pet-window-installed.mjs --app="<安装位 exe>"`。
+　❸ **既有能力不回退（当前 master `1af66efd` 树上复核）** —— 既有 `check-mirage-desktop.mjs` **154 条判据 0 条不成立（EXIT=0）**＋其自检 **67/67**｜既有 `PetSurface.test.tsx` **6/6 过**（12.09 s）｜桌宠源码级闸 **14/14 全过**＋自检 **16/16**｜宠物相关源码在本条提交与当前 master 之间 `git diff` **逐字节为空** ⇒ ⇒ 人偶显示／正脸站立／`pet://visibility` 显隐／**发消息触发一次转身**这几格的判据与既有测试**仍通过**（转身那一格的真机级仍未取，见 ❹）。
+　❹ **仍然欠着的** —— ❶ **装机级读的是整包里那个 exe，不是安装位上那一份**（装后复测属出包那把的验收）｜❷ **「发消息触发一次转身」的真机级仍未取**（本机没配 LLM 引擎）⇒ ⇒ 只到判据级｜❸ **闸纪律闸本机未取到终读数**（不拿旧读数充数）｜❹ **96px 回退脸按规格 §6 保留**，但**可被机器分清**。
+
 
 **Updated**: 2026-12-20 (㲒 **「默认模型页的两个默认值真相 —— 误选目录 id 的根因是『目录面 id ≠ 注册表 id』，wemm 的根因是客户端副本残留」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
 
