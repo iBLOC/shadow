@@ -86,6 +86,28 @@
 ⑤ **仍然欠着的（如实记，不许装成已完成）** —— ❶ **装机级（第二个整包）未验**（改动在隔离工作树，未出包）⇒ ⇒ 桌宠窗里「转没转」「回不回人话」在装机包里**未验**。❷ **事发当时的动作真值永久不可核读**。❸ **真 CI 未跑**（未推远端）。❹ ②❹ 那一格未修（不属本刀）。❺ **远端 master 与主检出内容不同**（远端 `82598452`、主检出 `3786f536` ＋ 20 项在飞面）⇒ ⇒ 本条所有取证均取自**本机主检出与两棵隔离工作树**，凡引行号处已写明是哪棵树。
 
 ⑥ **改动落点 ＋ 合线读回** —— 脑仓工作树 `C:\Projects\iBLOC\encephalon-wt-visual-intent-20261220`（分支 `fix/visual-intent-fallback-20261220`，基点 `471fb31`）｜桌面端工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-chat-routing-20261220`（分支 `feat/desktop-chat-routing-20261220`，基点 `3786f536`）｜**两个主检出与远端均未被本刀改动**｜⚠️ 合线基点以**各仓当前远端 master** 为准 ⇒ ⇒ 合线读数与三处 sha 读回**待补**（本条落笔时未合、未推）
+**补节（承 U+3CD5）—— 合线与推送读数（基点前移后重做）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=project | source=本条 U+3CD5 的落笔后自检（续） | 改动=**父仓 `AGENTS.md`（本节）**｜**未改任何产品代码**｜**未建 PR／未发 Pages／未 force push／未删任何分支／未删任何工作树**｜**回收站只读未清** | 读数=见下 | status=active | supersedes=none
+
+　❶ **合并与推送（两仓都只推 master）** —— shadow 合并提交 **`0d9bbd3c`**（父 `1fbc88ad` ＋ `7b453b72`，`--no-ff`）｜脑仓合并提交 **`beea177`**（父 `471fb31` ＋ `515aec8`，零冲突）｜推送：shadow `1fbc88ad → 0d9bbd3c`、脑仓 `471fb31 → beea177`｜⚠️ 直连用一次性 `-c http.https://github.com.proxy=`（全局 `http.proxy` 仍指向已死的 `127.0.0.1:7897`）⇒ ⇒ **两个 gitconfig 一个字未改**。
+
+　❷ **三处 sha 逐字一致** —— shadow：本地 master ＝ `refs/remotes/origin/master` ＝ `git ls-remote origin master` ＝ **`0d9bbd3c1e694450c4ba0e3deac21f8de3ee033a`**｜脑仓：三处同 ＝ **`beea177115e4d6d49a7ab8ca761b4e143355ada2`**。
+
+　❸ **基点前移 ⇒ 退避重做（不是硬冲）** —— 落笔时基点是 `82598452`；推之前实测远端 master 已前移到 **`1fbc88ad`**（另两刀合入：多引擎 benchmark ＋ 菜单浮层阴影）⇒ ⇒ 原来那一笔合并（`37da56db`）**不在新基点里** ⇒ ⇒ **在新基点上重做一次 `--no-ff`**（旧提交留在分支 `merge/desktop-chat-routing-20261220` 作审计）｜两本台账冲突**按码位从大到小人工拼**（父仓：ACP `㳘` U+3CD8 → 本刀 `㳕` U+3CD5；桌面端：本刀 `㱾` U+3C7E → 命令窗口 `㱺` U+3C7A）⇒ ⇒ 两本台账条目数 814／79，冲突标记残留 **0**。
+
+　❹ **闸批（相对基线零新增红）** —— 基线 `1fbc88ad` vs 合并树 `0d9bbd3c` 六道并排跑：撞号闸 **0／0**｜可读性闸 **0／0**｜替换字符闸 **1／1**（两侧**同 3 处存量债** ⇒ 零新增）｜mirage 接线闸 **0／0**（154 条判据）｜浮层表面闸 **0／0**｜叶区直发闸：先前 **EXIT=2「判不了」**＝**工作树布局下找不到兄弟仓 `occipital`**（本机 `C:\Projects\iBLOC\occipital\src\main.rs` **在**）⇒ ⇒ 显式指派 `SHADOW_SIBLING_OCCIPITAL` 后 **绿 13/13** ⇒ ⇒ **不是本刀引入的红**。
+
+　❺ **判据读数（在合并树上跑的）** —— 桌面端 vitest **6 文件 59 条全过**（EXIT=0）｜`tsc --noEmit` **EXIT=0**｜脑仓 `cargo test --lib visual -j 2` **EXIT=0**（**92 passed / 0 failed**）｜浮层表面闸在合并树面 **EXIT=0**（13 族判据全过、38/38 变异被抓住）。
+
+　❻ **跨刀冲突：别让它悄悄回退 master（两处都处理了）** ——
+　　❶ **桌面端** —— 主检出在飞的 `ConversationPage.tsx`（摄像头那一刀的在飞面）把复制结果浮条那一行写回了 `text-xs shadow-lg` ⇒ ⇒ 主检出浮层闸 **EXIT=1（2 条违规）** ⇒ ⇒ **只改这一个 class 名**为 `shadow-overlay`（其余在飞内容原样）⇒ ⇒ 主检出闸转 **EXIT=0**；合并树那一行本来就是 `shadow-overlay` ⇒ ⇒ **本刀提交不回退菜单那一刀**。
+　　❷ **脑仓** —— 主检出在飞的 `src/lobes/mod.rs`（枕叶注册那一刀，+494 行）**不含本刀补丁**且仍留着那句硬编码英文诊断 ⇒ ⇒ 三方合并（`git merge-file`，基点 `471fb31`）**零冲突** ⇒ ⇒ 把合并结果落回他们的在飞文件 ⇒ ⇒ 对方 494 行改动与本刀 142 行补丁**两侧都在**（`normalize_intent_for_visual_qa` 命中 5 处、英文诊断只剩注释里那一处）。
+　　❸ **推进本地 master 后的工作树补齐** —— 两个主检出的在飞工作树都基于旧基点 ⇒ ⇒ 推进 `refs/heads/master` 后把**本刀新增／改动的文件补进工作树**（shadow 的 `avatarAction.ts` ＋ `avatarAction.test.ts`、脑仓的 `src/lobes/intent.rs`）⇒ ⇒ **他们提交时不会把本刀的改动当成删除**；两处在飞台账（父仓 819 条／桌面端 77 条）**仍缺 master 上的条目**，本节**只报不改**（属那一把刀的在飞面）。
+
+　❼ **仍然欠着的（如实记）** —— ❶ **装机级仍未验**（改动在隔离工作树，**未出包**）⇒ ⇒ 桌宠窗里「转没转」「回不回人话」在装机包里还没验过｜❷ **脑仓那把刀的在飞 `mod.rs` 里带着本刀的补丁**（合并结果已落盘，但**由他们提交**）｜❸ **主检出那把刀的在飞台账仍缺 master 上的条目**（父仓缺 `U+3CD8`／`U+3CD5`，桌面端缺 `U+3C7A`）⇒ ⇒ 若他们原样提交 ⇒ ⇒ master 上会少这几条台账条目（**提交前钩子只拦零字节；台账「少了要声明」在 commit-msg 钩子里判**）。
+
+
 **Updated**: 2026-12-19 (㳐 **「桌宠小窗只显示加载球」—— 而这一刀真正的收获:**「**『用户看到的那枚黑圆盘』不是加载球 —— 它是**没人摘的第一帧启动画片**；而『绿』与『对』不是一回事：把时间线拉直才看得出谁在骗人**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「桌宠小窗只显示加载球、不渲染出人偶」＋事项简报「Mirage 实时数字人」| 改动=**shadow-desktop**〔改 `src-tauri/src/pet_window.rs`（**新** `PET_VISIBILITY_EVENT` ＋ `PetVisibility{visible}` ＋ `open_pet()`／`close_pet()` 各发一次可见性事件）｜**新** `src/lib/bootSplash.ts`（`BOOT_SPLASH_ID` ＋ `retireBootSplash()` —— 从 `StartupScreen` 里拆出来）｜改 `src/components/StartupScreen.tsx`（只做**转出**，对外形状一字不改）｜改 `src/lib/petWindow.ts`（**新** `subscribePetVisibility()` ＋ 事件名／载荷与 Rust 侧一一对应）｜改 `src/components/pet/PetSurface.tsx`（**退掉第一帧启动画片** ＋ **可见性改由 Rust 事件驱动**（轮询只当兜底）＋ **露出来时重问状态** ＋ **还没起来就继续问**）｜**新** `src/components/pet/__tests__/PetSurface.test.tsx`（6 条）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜未碰 mirage（`turn_around` 与放松手底姿一字未动）｜未碰主检出的在飞面（主检出跟踪面干净；**5 个未跟踪文件一件未动**）｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none

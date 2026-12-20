@@ -24,6 +24,19 @@
 
 ⑥ **改动落点 ＋ 合线读回** —— 工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-desktop-chat-routing-20261220`（分支 `feat/desktop-chat-routing-20261220`，基点 `3786f536`）｜**主检出与远端均未被本刀改动**｜⚠️ 合线基点以**远端 master `82598452`** 为准（本地 `origin/master` 已是它）⇒ ⇒ 合线读数与三处 sha 读回**待补**（本条落笔时未合、未推）
 
+**补节（承 U+3C7E）—— 合线与推送读数** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=本条 U+3C7E 的落笔后自检（续） | 改动=**`shadow-desktop/AGENTS.md`（本节）**｜**未改任何产品代码** | 读数=见下 | status=active | supersedes=none
+
+　❶ **合并与推送** —— 合并提交 **`0d9bbd3c`**（父 `1fbc88ad` ＋ `7b453b72`，`--no-ff`）｜只推 master：`1fbc88ad → 0d9bbd3c`｜三处 sha 逐字一致 ＝ **`0d9bbd3c1e694450c4ba0e3deac21f8de3ee033a`**｜台账冲突按码位从大到小人工拼（本刀 `㱾` U+3C7E → 命令窗口 `㱺` U+3C7A）⇒ ⇒ 桌面端台账条目数 79、冲突标记残留 0。
+
+　❷ **判据（合并树面）** —— vitest **6 文件 59 条全过**｜`tsc --noEmit` **EXIT=0**｜浮层表面闸 **EXIT=0**（13 族判据全过、38/38 变异被抓住）｜mirage 接线闸 **154 条判据 0 条不成立**。
+
+　❸ **跨刀那一处（只改一个 class 名）** —— 主检出在飞的 `ConversationPage.tsx` 把复制结果浮条写回 `text-xs shadow-lg` ⇒ ⇒ 浮层闸 **EXIT=1（2 条违规）** ⇒ ⇒ **只改这一个 class 名**为 `shadow-overlay`（其余在飞内容原样）⇒ ⇒ 主检出闸转 **EXIT=0**；合并树那一行本就是 `shadow-overlay` ⇒ ⇒ 本刀提交**不回退**菜单那一刀。
+
+　❹ **仍然欠着的** —— ❶ **装机级仍未验**（未出包）｜❷ 主检出那把刀的在飞桌面端台账仍缺 master 上的 `U+3C7A`（命令窗口那条）⇒ ⇒ 若原样提交 ⇒ ⇒ master 上会少那条台账条目。
+
+
 **Updated**: 2026-12-20 (㱺 **「桌面端启动时弹出四五次命令窗口」—— 而这一刀真正的收获:**「**『弹窗』只是病的一张脸 —— 同一根因还让每条外部命令多等十几秒；真正的病根是『起了一个会分配控制台的子进程』，不是『窗口画在哪』**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「桌面端启动时弹出四五次命令窗口」＋ 用户口径「桌面端还要能跑在 Ubuntu 等非 Windows 平台，且实现优先用跨平台库而不是调外部命令（netsh／PowerShell 那套是 Windows 专供）」＋ 用户口径「shadow 自己不提供编码能力，编码任务一律派发给外部编码工具，这些工具统一走 ACP 接入」 | 改动=**shadow-desktop**〔**新** `src-tauri/src/quiet_process.rs`（CREATE_NO_WINDOW 封装：`std_command`／`tokio_command`，**旗标只挂 `cfg(windows)`**）｜**新** `src-tauri/src/lan_shared/net_native/`（**新** `mod.rs` 统一接口＋跨平台形状 `AdapterEntry{alias,description,prefix_len}`｜**新** `interfaces.rs`（if-addrs ＋平台补全）｜**新** `win_adapters.rs`（GetAdaptersAddresses，按 (GUID,IP) 归属，取权威前缀长度）｜**新** `default_route.rs`（Windows `GetIpForwardTable2`＋`GetIfTable2`／Linux **只读** `/proc/net/route`／macOS 诚实 `None`）｜**新** `ssid.rs`＋**新** `ssid_windows.rs`（Win32 WLAN API）｜**新** `ssid_linux.rs`（nl80211 netlink，只读，不起 `iw`／`wpa_cli`））｜改 `lan_shared/identity.rs`（三条外部命令（powershell×2、netsh）全部改走 `net_native`；删 `SSID_COMMAND`／`IP_PS_SCRIPT`／`DEFAULT_ROUTE_PS_SCRIPT`／`parse_ip_json`；旧 JSON／命令字面量测试换成**真机读数观察测试**）｜改 `lan_shared/net_probe.rs`（删已死的 `parse_netsh_ssid`＋`split_key_value`＋4 条 netsh 测试）｜改 `lan_shared/mod.rs`（`pub mod net_native;`）｜改 `src/lib.rs`（`mod quiet_process;`）｜改 `worktree_manager.rs`（2 处 git）｜改 `opencode_manager.rs`（4 处 opencode／sh／kill：**只加旗标，不改 ACP、不删**）｜改 `src-tauri/Cargo.toml`（`if-addrs` 0.7；`windows` 加四个 WiFi-网络 feature；**新** linux 段 `libc`）｜改 `src-tauri/Cargo.lock`（最小 +4/-1）｜改 `scripts/check-lan-shared-auth.mjs`（C2 改盯**原生读数**＋**新**增「不许再起外部命令读网络身份」一条；C9 给 if-addrs 开**唯一且有条件**的口子（必须在 Cargo.lock 里⇒不是新 crate⇒依赖图零变化））〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸（**只加**判据）｜未碰移动端｜未碰 neuron／脑仓｜未碰主检出的在飞面｜**已合 master**（`--no-ff` 合并提交 `5386451b`）｜**已推远端**（只推 master；台账补注 `f3b31a6a`） | 读数=见 ③ | status=active | supersedes=none
