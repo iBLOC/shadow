@@ -1553,7 +1553,8 @@
     "permissionHint": "Grant camera access to discover video sources",
     "grantAccess": "Grant Access",
     "duplicateSource": "Duplicate source",
-    "duplicateSourceHint": "This source already exists in your sources"
+    "duplicateSourceHint": "This source already exists in your sources",
+    "shapeAnomaly": "The local list has an unexpected shape ({{shape}}) — ignored, not shown as 'no devices'"
   },
   "encephalonStatus": {
     "title": "Encephalon Internal Status",
