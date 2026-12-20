@@ -142,6 +142,9 @@
 　⇒ ⇒ 修形后的三面读数（`check-ledger-codepoints.mjs` ＋ `check-ledger-readability.mjs`，工作树内）：**工作树面 ✅ 零违规（1,196 条条目：码位两两不同 ＋ 注解与真实码位一致）**／**索引面 ✅ 零违规**／**提交树面 ❌ 1 条红（U+3CE7 撞号）＝「还没提交」那一面**（闸自己的原话：「**修好了但没提交** ⇒ ⇒ 提交后这一面就绿」）｜
 　⇒ ⇒ 可读性闸同面：**worktree ✅ 6/6**／**index ✅ 6/6**／**commit ❌ 4 条 [R3]（U+3CE7）** ⇒ ⇒ **同因、同解**｜
 　⇒ ⇒ ⚠️ **另一把的账不在本条**：主检出的 `[swallowed-anchor] 第 66 行`（U+3CD6 那条正文里**引用**了旧标题形状）＋ `[R5] worktree 面（U+3C74／U+3C7A／U+3CD8／U+3CF1）`（提交树面上有、工作树面查无此条 ⇒ ⇒ **主检出的台账被并发会话整份改写过**：那份现在是 **LF 行尾**，工作树这份是 **CRLF**）⇒ ⇒ **本刀不代劳、不恢复、不覆盖**。
+　❾ **⚠️ 兄弟那把的真机读数与本条真因**同源（这一格是交叉印证）** —— 兄弟那把（桌面端消息误入视觉链路）的 `artifacts/e2e-AFTER-fixed.txt`（15:0x）⇒ ⇒ 12 发普通消息的读数＝「**视觉诊断 0 次 ／ 正常回复 0 次 ／ 报错（不计入）12 次**」（每发都是 `TypeError: fetch failed`）⇒ ⇒ 那个 brain 进程的尾巴原文＝**`thread 'main' (28032) panicked at C:\Projects\iBLOC\hippocampus\hippocampus-server\src\lib.rs:347:21: failed to connect to lance storage at file://.\data\lance: ... Unable to canonicalize filesystem root: \\.\data`** ⇒ ⇒ **同一个死法**（Lance 连不上 ⇒ `panic!` ⇒ 整张脑面被带走 ⇒ 客户端只剩 "fetch failed"）⇒ ⇒ 只是这次触发点是**根路径是相对的**（不是本条那 3 秒预算）⇒ ⇒ ⇒ **上游那一条需求因此更硬**：`hippocampus-server/src/lib.rs:341-350` 的连接失败**不许 panic**（要降级）⇒ ⇒ 否则两个宿主（桌面端内嵌脑面／独立脑面服务器）会分别被两种触发点打死 ⇒ ⇒ 本条这一侧的**降级重建**＝宿主侧兜底｜
+　⇒ ⇒ 另：兄弟那把的 `artifacts/real-machine-turn-around-20261220.json` ⇒ ⇒ **桌宠转身动作真机跑通 ✔**（`triggered: true`／`motionId: "turn_around"`／`currentNameZh: "原地转身"`／`playing: true`／`durationMs: 2100`／`err: null`）⇒ ⇒ **「桌宠转身」那一半已销**；**「普通消息 → 正常回复」那一半仍未跑通**（12 发全是 fetch failed）⇒ ⇒ 根因就是上面那条 ⇒ ⇒ **本刀的降级重建正是它的解法**。
+
 
 **Updated**: 2026-12-19 (㳐 **「桌宠小窗只显示加载球」—— 而这一刀真正的收获:**「**『用户看到的那枚黑圆盘』不是加载球 —— 它是**没人摘的第一帧启动画片**；而『绿』与『对』不是一回事：把时间线拉直才看得出谁在骗人**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
