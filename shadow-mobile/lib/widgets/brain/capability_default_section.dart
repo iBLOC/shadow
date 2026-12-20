@@ -49,7 +49,13 @@ class CapabilityDefaultSection extends ConsumerWidget {
     // ⚠️ **盘上有的本地模型**（2026-12-20 真机读数驱动）—— 与桌面端**逐字
     // 同源** ⇒ ⇒ 红条判据必须与下拉候选用同一把尺（「已注册面 ∪ 盘上那批」）
     // ⇒ ⇒ 否则「下拉里有、下面却标它用不了」＝自相矛盾。
-    final localOnDiskAsync = ref.watch(brainLocalOnDiskByCapabilityProvider);
+    // ⚠️⚠️ **从下拉候选里取，不另取一次目录面**（2026-12-20 订正）——
+    // 候选本身就是「已注册面 ∪ 盘上那批」合成出来的（盘上那批在合成时
+    // 标了 `onDisk`）⇒ ⇒ 同一份数据 ⇒ ⇒ 不用在 **widget build 期**再取
+    // 一次目录面 ⇒ ⇒ 那一次会起一个 30 秒的等脑面定时器 ⇒ ⇒ 撞 Riverpod
+    // 「Providers are not allowed to modify other providers during their
+    // initialization」（debug 模式必炸）＋ widget 测试的 pending-timer 断言
+    // ⇒ ⇒ 这两条断言当场各逮到过一次（agents_screen_test）。
 
     return viewAsync.when(
       loading: () => const Padding(
@@ -110,8 +116,11 @@ class CapabilityDefaultSection extends ConsumerWidget {
           },
           served: view.served,
           // ⚠️ **「盘上有」那一批要放行**（2026-12-20）—— 与下拉候选同源。
-          localOnDisk:
-              localOnDiskAsync.valueOrNull ?? const <String, List<String>>{},
+          localOnDisk: {
+            for (final entry in candidates.entries)
+              if (entry.value.any((o) => o.onDisk))
+                entry.key: [for (final o in entry.value) if (o.onDisk) o.id],
+          },
         );
         // ⚠️ **「用不了」有两种原因**（2026-11-16）—— 分开说，不许混成一句：
         // ① 大脑**不服务**这一档（词表里有、背后没有调用入口 ⇒ 视频那一档）；

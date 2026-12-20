@@ -1731,17 +1731,6 @@ Map<String, String> capabilityDefaultsBaseline({
       : Map<String, String>.from(remote);
 }
 
-/// **逐叶区分档覆盖的基线** —— 与 [capabilityDefaultsBaseline] 同一条规则。
-Map<String, Map<String, String>> lobeDefaultsBaseline({
-  required Map<String, Map<String, String>> local,
-  required Map<String, Map<String, String>> remote,
-}) {
-  final source = remote.isEmpty ? local : remote;
-  return {
-    for (final e in source.entries) e.key: Map<String, String>.from(e.value),
-  };
-}
-
 /// 构造「要下发给大脑的那一份」**逐叶区分档覆盖**（`lobe_defaults`）。
 ///
 /// ⚠️ 基线 = **本地副本 ∪ 大脑当前值**（[unionLobeDefaults]）⇒ ⇒ 只拿本地
@@ -1825,12 +1814,25 @@ class CapabilityCandidateOption {
   /// 置灰那一行的说明原话（「需要 ~13.1 GB，本机预算 12.9 GB」）。
   final String? memoryNote;
 
+  /// ⚠️ **这一枚是「盘上有」的本地模型**（2026-12-20 真机读数驱动）——
+  /// neuron 的懒注册让「盘上有」⇒「消费时解析得到」成立 ⇒ ⇒ 红条判据
+  /// 要用它**放行**（否则「下拉里有、下面却标它用不了」＝自相矛盾）。
+  ///
+  /// ⚠️ **为什么要标在选项上**（2026-12-20 订正）—— 界面要的是「盘上那批
+  /// ＋已注册面」这一份，而它**已经在下拉候选里合成好了**（
+  /// [capabilityOptionsByCapability] 把盘上那批并进去）⇒ ⇒ 标一下就够
+  /// ⇒ ⇒ **不用在 widget build 期再取一次目录面**（那一次会起一个 30 秒
+  /// 的等脑面定时器 ⇒ ⇒ 撞 Riverpod「构建中改别的 provider」＋ widget
+  /// 测试的 pending-timer 断言 ⇒ ⇒ 这两条断言当场各逮到过一次）。
+  final bool onDisk;
+
   const CapabilityCandidateOption({
     required this.id,
     required this.label,
     this.usableNow = true,
     this.memoryBlocked = false,
     this.memoryNote,
+    this.onDisk = false,
   });
 }
 
@@ -1979,6 +1981,7 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
     String id, {
     String? label,
     bool cloud = false,
+    bool onDisk = false,
   }) {
     final fit = fitFor(cap, id, cloud: cloud);
     return CapabilityCandidateOption(
@@ -1986,6 +1989,7 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
       label: label ?? id,
       memoryBlocked: fit?.isBlocked ?? false,
       memoryNote: fit?.isBlocked == true ? fit!.note : null,
+      onDisk: onDisk,
     );
   }
 
@@ -2027,7 +2031,8 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
       final seen = {for (final o in options) o.id};
       for (final id in localOnDisk[cap] ?? const <String>[]) {
         if (seen.contains(id)) continue;
-        options.add(optionOf(cap, id));
+        // ⚠️ 标 onDisk ⇒ ⇒ 红条判据能认出「这一枚是盘上有的」⇒ ⇒ 放行。
+        options.add(optionOf(cap, id, onDisk: true));
       }
     }
     out[cap] = options;
@@ -2046,7 +2051,7 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
     out[cap] = [
       for (final id in ids) optionOf(cap, id),
       for (final id in locals)
-        if (!ids.contains(id)) optionOf(cap, id),
+        if (!ids.contains(id)) optionOf(cap, id, onDisk: true),
     ];
   }
   // ⚠️ **翻译那一档：候选＝对话模型那批**（显式映射，见上面的说明）。

@@ -78,31 +78,38 @@ void main() {
     });
   });
 
-  group('逐叶区分档覆盖的基线（同一把尺）', () {
-    test('脑面非空 ⇒ 副本换成脑面那份', () {
-      final baseline = lobeDefaultsBaseline(
+  group('叶区那张表仍是并集（不许整表换成脑面那份）', () {
+    test('脑面非空 ⇒ 本机叶区格子不许被挤掉（另一端设的也要留着）', () {
+      final next = mergeLobeDefaultsForPush(
         local: const {
-          'temporal': {'asr': 'wemm-asr'},
+          'temporal': {'asr': 'whisper-model'},
         },
         remote: const {
-          'occipital': {'tts': 'vits-zh-aishell3'},
+          'prefrontal': {'tts': 'voxcpm2'},
         },
+        lobe: 'temporal',
+        capability: 'asr',
+        model: 'whisper-model',
       );
-      expect(baseline, {
-        'occipital': {'tts': 'vits-zh-aishell3'},
-      });
+      expect(next['temporal'], {'asr': 'whisper-model'});
+      expect(
+        next['prefrontal'],
+        {'tts': 'voxcpm2'},
+        reason: '桌面矩阵卡设的格子不许被本机一次重放抹掉',
+      );
     });
 
-    test('脑面全空 ⇒ 副本不动', () {
-      final baseline = lobeDefaultsBaseline(
+    test('脑面全空 ⇒ 本机叶区格子照旧发出去', () {
+      final next = mergeLobeDefaultsForPush(
         local: const {
-          'temporal': {'asr': 'wemm-asr'},
+          'temporal': {'asr': 'whisper-model'},
         },
         remote: const {},
+        lobe: 'temporal',
+        capability: 'asr',
+        model: 'whisper-model',
       );
-      expect(baseline, {
-        'temporal': {'asr': 'wemm-asr'},
-      });
+      expect(next['temporal'], {'asr': 'whisper-model'});
     });
   });
 }

@@ -1,4 +1,4 @@
-**Updated**: 2026-12-20 (㲕 **「默认模型页的两个默认值真相 —— 误选目录 id 的根因是『目录面 id ≠ 注册表 id』，wemm 的根因是客户端副本残留」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
+**Updated**: 2026-12-20 (㲒 **「默认模型页的两个默认值真相 —— 误选目录 id 的根因是『目录面 id ≠ 注册表 id』，wemm 的根因是客户端副本残留」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户 2026-12-20 逐字「修好『默认模型页向量档未注册』这条（当前误选目录 id 是 llm/Qwen/Qwen3-0.6B，普通聊天报 no engine registered），并确保模型页的数据全部来自 neuron 接口，桌面端不再自派生档位」＋完成标准四条 | 改动=**shadow-desktop/src/lib/{neuronModelId.ts,capabilityDefaults.ts,encephalonClient.ts,neuronAsrRegister.ts}＋src/components/business/{CapabilityDefaultsCard.tsx,LobeModelMatrixCard.tsx}＋src/pages/SettingsPage.tsx＋新判据 4 个（含 1 条 live）**｜**shadow-mobile/lib/**（同口径孪生）**｜未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰主检出的在飞面｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
 
@@ -28,6 +28,15 @@
 　❸ **注册面收窄对 asr/tts 的连带影响待真机确认** —— 真实注册表里 asr 只有 `cohere-transcribe-2.0`、tts 只有 5 枚 ⇒ 「盘上有但不在注册面」的 asr/tts 本地模型会从下拉里消失 ⇒ ⇒ 这一格按「asr/tts 无懒注册腿」判定，**但与上一刀在 asr/tts 上的成果有张力** ⇒ ⇒ 待真机复核。
 　❹ **移动端真机副本未取**（`com.ibloc.shadow` 非 debuggable ⇒ `run-as` 被拒）⇒ ⇒ 代码面已查清（移动端源码对 `wemm` **零命中**，不会自己长出那一枚；真因同源：durable 副本键 `brain_model_routing` → `capability_defaults`）。
 　❺ **未合 master、未推远端**（用户拍板后再合）。
+
+⑤ **⚠️ 落笔后补节 —— 编号改号 ＋ 本刀自己写出来的两处红（移动端）** ——
+　❶ **⚠️ 圈码：本条原占 U+3C95（㲕）⇒ ⇒ 改占 U+3C92（㲒）（桌面端）** —— ACP 那把占了桌面端 **U+3C83（㲃）**／父仓 **U+3CDE（㳞）** ⇒ ⇒ 原来那一枚**不在「窗口内最高双零」那一枚上** ⇒ ⇒ 按纪律重取最高双零（U+3C92 字形 0／串 0；负控 U+3CF1 字形 85／串 106）⇒ ⇒ **条目本体（标题＋正文）一字未改，只换码位**。
+　❷ **本刀自己引入的两处红（移动端），被仓里早就存在的老测试当场逮到并修掉** ——
+　　❶ **叶区表被我整表换成脑面那份 ⇒ 会抹掉本机叶区格子** ⇒ ⇒ 「重放是「本地 ∪ 大脑」」那条在 master 侧全绿、在本刀这侧红 ⇒ ⇒ 叶区表**回到并集**（能力档那张表仍是脑面优先）。
+　　❷ **widget build 期多 watch 了一个取目录面的 provider** ⇒ ⇒ 撞 Riverpod「Providers are not allowed to modify other providers during their initialization」＋ widget 测试的 pending-timer 断言 ⇒ ⇒ **最终改法：红条判据的「盘上那批」从下拉候选里取**（合成时标 `onDisk`）⇒ ⇒ build 期不再取目录面 ⇒ ⇒ 与下拉同一份数据。
+　　❸ **这一格最值钱的一句** —— 那两处红**不是「测试太严」** ⇒ ⇒ 是**我这一刀自己写出来的缺陷** ⇒ ⇒ 被**早就存在**的老测试当场逮到 ⇒ ⇒ 老测试比新代码更可信。
+　❸ **判据级读数（落笔时已取）** —— 移动端：`flutter analyze` **101 issues／0 error**（与基线逐字同，无一条落在改动文件）｜隔离两条 **+49 全绿**；其余读数（移动端全量／桌面端三闸／台账三闸／推远端与三处 sha 读回）**见落笔后的回执**（本节不写没验过的数）。
+
 
 **Updated**: 2026-12-20 (㲔 **「出包链的三道真因 ＋ 那一格'记忆检索能不能真跑'的答案」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
