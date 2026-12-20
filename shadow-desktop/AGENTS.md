@@ -29,6 +29,37 @@
 　❸ **真 CI 未跑** —— 本条落笔时**未推远端**；推送与三处 sha 读回见**后续补节**。
 
 ⑥ **⚠ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`--verify`，**落笔后**那一遍）⇒ ⇒ 判「已被本条占用」＝ 那是**自己占自己**（落笔前那一遍是字形 0 ／ 串 0 ⇒ CLEAN）｜❷ **纪律闸**（基线／合并后对照）｜❸ **推送与三处 sha 读回** —— **见本条后续补节**（只追加，不改写上面任何一字）。
+**Updated**: 2026-12-20 (㲙 **「桌宠小窗正中那枚大 logo —— 桌面端这一侧真正的收获:**「**用户看到的是旧包的样子** —— 而 master 那一行调用**早就在跑**；这一刀要做的不是再改一次代码，而是把『那一格』钉成**机器可判**的判据**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「为什么桌宠中间还有个大logo 能不能去掉」＋主对话 2026-12-20 逐字三条实测事实（master 的摘画片调用「无条件、挂载即摘」／第二候选＝数字人没 ready 时的 96px 回退脸／旧装件 mtime＝2026-12-19 15:52:52 未含 0752b570） | 改动=**shadow-desktop/**（**零产品代码改动** —— 那一格 master 早已修好）｜**父仓**〔**新** `scripts/check-desktop-pet-window.mjs`（**源码级 14 条判据** ＋ 对抗式变异自检 16/16）｜**新** `scripts/check-desktop-pet-window-installed.mjs`（**装机可跑的机器判据 6 条** ＋ 自检 10/10）｜改 `.github/workflows/ci.yml`（**新**接四步）〕｜未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜未碰兄弟仓｜未碰主检出的在飞面｜本条分支未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面端这一侧）** ——
+　❶ **那枚标志的真实来源** ＝ **`shadow-desktop/index.html` 里那张第一帧启动画片**（`<div id="boot-splash">` ＋ 80×80 的 `.shadow-mark` 蚀标 SVG ＋ `position: fixed; inset: 0` 居中那一格 CSS）⇒ ⇒ 它是**文档级**的 ⇒ ⇒ **平时摘它的是 `StartupScreen`**（`src/components/StartupScreen.tsx` 的 `useLayoutEffect`）⇒ ⇒ **桌宠那一面永远没有 `StartupScreen`**（`src/main.tsx` 按 `isPetWindow()` 分流去渲染 `src/components/pet/PetSurface.tsx`）⇒ ⇒ 没人摘 ⇒ ⇒ 它压在小窗正中（装机级实测：`svgRect [95,144,80,80]`、`fill rgb(0,0,0)`、`body.children = [DIV#root, DIV#boot-splash]`）。
+　❷ **master 那一格早就是对的** —— `PetSurface.tsx` 第 41 行 `import { retireBootSplash } from '../../lib/bootSplash';` ＋ 挂载即摘的 `useEffect(() => { retireBootSplash(); }, [])` ⇒ ⇒ 桌宠窗与 `#boot-splash` **同一个 document**（`tauri.conf.json` 里那个窗 `"url": "index.html"`）⇒ ⇒ 那一行**必跑** ⇒ ⇒ 本条**不改产品代码**（主对话第 3 档：「若它确实够，就补判据」）。
+　❸ **两条新判据（一条 CI 可跑、一条装机可跑）** ——
+　　· `scripts/check-desktop-pet-window.mjs`：**14 条**（正控八 ＋ 负控六）⇒ ⇒ 含**不许删 `index.html` 里那张蚀标**（主窗第一帧）、**不许 CSS 藏它**、**不许复制第二份**、**不许自己再写一份 remove**、**不许把主界面那一套塞进小窗** 五条负控 ⇒ ⇒ 糊弄过去的那几条路都不许悄悄长回来。
+　　· `scripts/check-desktop-pet-window-installed.mjs`：**装机可跑**（真机 · 真 WebView2 · 真那个包）⇒ ⇒ **先把桌宠那一面重新加载一遍**（默认开；`--no-reload` 可关）⇒ ⇒ 量的是「这一份前端**刚加载**的样子」⇒ ⇒ 不被上一次加载残留骗到（否则旧包也会被读成 GONE ⇒ ⇒ 「旧件红／新件绿」成空话）⇒ ⇒ 输出 `PET_WINDOW_BOOT_SPLASH`／`PET_WINDOW_AVATAR_FALLBACK`／`PET_WINDOW_CANVAS_PX`／`PET_WINDOW_AVATAR_READY`／`CELL1_BOOT_SPLASH`／`VERDICT` 等**机器可读**行 ＋ 退出码（0 绿／1 红／2 判不了）⇒ ⇒ **＝出包那道 CELL1 的可执行版本**。
+　❹ **第二枚居中物也钉住了** —— `AvatarFace`（96px 的 2D 静态脸，数字人没 ready 时的回退，规格 §6）也**居中** ⇒ ⇒ 给它钉一个 `data-testid="avatar-face"`（机器抓手）＋ 机器判据读 `PET_WINDOW_AVATAR_FALLBACK` ⇒ ⇒ 两枚居中物都能被机器分清（装机件实测 `FALLBACK=N` ⇒ ⇒ 用户看到的那一枚确定是 80×80 的蚀标）。
+
+② **⚠ 真撞（桌面端这一侧）** ——
+　❶ **「master 还没修」是错的** —— 我第一反应是去改代码（把 `index.html` 的画片收进 `<template>` ＋ 用脚本决定建不建）⇒ ⇒ **主对话当场拦下**：**不许把 `#boot-splash` 从 `index.html` 里删掉**（那是主窗第一帧，删了主窗第一帧就是白的）⇒ ⇒ **正解是桌宠窗自己摘** ⇒ ⇒ 而 master **已经是**桌宠窗自己摘 ⇒ ⇒ 那一刀的方向整个改了（⇒ ⇒ 本条对 `shadow-desktop/` 的改动**全部回退**，工作树面与 master 逐字节一致）。
+　❷ **装机级 ≠ master 级** —— 装机件（**2026-12-19 15:52:52**）**不含** `0752b570`（**20:47:16** 才提交）⇒ ⇒ 拿它测 master 的行为 ⇒ ⇒ **测的是旧包** ⇒ ⇒ 真机读数必须先说清**测的是哪一版**。
+　❸ **CDP 的 `Page.addScriptToEvaluateOnNewDocument` 在这台 WebView2 上不生效**（两次探针都读回 `null`）⇒ ⇒ 改用 **Fetch 拦截**（把新 `dist/` 喂给正在跑的装机版）⇒ ⇒ 反而更强：**同一个 exe、同一个 WebView2、同一个 Rust、同一个 mirage 渲染器，只换前端** ⇒ ⇒ 差别只可能是那一行调用。
+
+③ **⚠ 读数与权威等级（桌面端这一侧）** ——
+　❶ **真机级（装机级 · 旧装包 · 负对照）✔** ⇒ ⇒ `PET_WINDOW_BOOT_SPLASH=PRESENT`、`PET_WINDOW_SURFACE=Y`、`PET_WINDOW_AVATAR_FALLBACK=N`、`PET_WINDOW_CANVAS_PX=23415`、`PET_WINDOW_AVATAR_READY=true`、模型＝`%LOCALAPPDATA%\Shadow Desktop\models\anna.vrm` ⇒ ⇒ `CELL1_BOOT_SPLASH=FAIL`、`VERDICT=FAIL` ⇒ ⇒ **退出码 1（红）** ✔｜**该负对照可由判据自己复现**（判据先重载那一面 ⇒ ⇒ 旧包装回自己那份旧前端 ⇒ ⇒ 仍读出 `PRESENT` ⇒ ⇒ 退出码 1，像素 23,387）✔
+　❷ **真机级（改后 · 同一套装机版 ＋ 当前 master 的前端构建）✔** ⇒ ⇒ `PET_WINDOW_BOOT_SPLASH=GONE`、`PET_WINDOW_CANVAS_PX=23454`、`PET_WINDOW_AVATAR_FALLBACK=N`、`PET_WINDOW_AVATAR_READY=true` ⇒ ⇒ `CELL1_BOOT_SPLASH=PASS`、`VERDICT=PASS` ⇒ ⇒ **退出码 0（绿）** ✔｜**实拍**：正面站立的人偶，**正中那一枚蚀标不在**。
+　❸ **判据级 ✔** —— **新** `check-desktop-pet-window.mjs`：普通跑 **14/14**（EXIT=0）；`--self-test` **16/16**（16 条坏法逐条被逮住）｜**新** `check-desktop-pet-window-installed.mjs`：`--self-test` **10/10**（EXIT=0）｜既有 `check-mirage-desktop.mjs` **154 条判据 0 条不成立**（EXIT=0）＋ 自检 **67/67**｜既有 `PetSurface.test.tsx` **6/6 过**（16.15 s）｜`check-yaml-valid.mjs` **52 个 YAML 零违规**｜`check-gate-tally-coverage.mjs` **零违规**。
+　❹ **构建级 ✔** —— 桌面端 `tsc -b` **EXIT=0**｜前端 `vite build` **built in 16.59 s**。
+　❺ **台账取号（逐枚双查 · 字形 ＋ 码位串 · 禁正则）** —— 桌面端候选 **U+3C9C（串 31）／U+3C9A（字形 4／串 3）／U+3C96（串 62）／U+3C95／U+3C94 被占** ⇒ ⇒ 落到 **U+3C99（字形 0／串 0）**；负控 U+3CF9（字形 17／串 19）⇒ ⇒ 扫描器**不是恒零的假读数** ✔
+
+④ **⚠ 仍然欠着的（桌面端这一侧）** ——
+　❶ **「改后」那一格读的是「同一套装机版 ＋ 新前端」，不是「重编的整包」** —— 本机**不许起全量重编** ⇒ ⇒ 整包出包后要**再跑一次** `check-desktop-pet-window-installed.mjs --app=<新包>` ⇒ ⇒ 那才是装机级的最终读数。
+　❷ **96px 的 2D 回退脸按规格 §6 保留**（数字人起不来时「不是一块空白」）⇒ ⇒ 本条**不改它**，但它**可被机器分清**（`PET_WINDOW_AVATAR_FALLBACK`）⇒ ⇒ 若要改成「可区分的形态」，那是**另开一刀**。
+　❸ **闸纪律闸本刀未跑完**（本机负载下跑不完 ⇒ ⇒ 不拿旧读数充数）｜**本条分支未合 master、未推远端**（合线与推送读数见落笔后的补节）。
+
+⑤ **⚠ 圈码（桌面端这一侧）** —— 本条占 **U+3C99（㲙）**（桌面端）｜父仓那一条占 **U+3D00（㴀）**（父仓）⇒ ⇒ 两枚**互不相同**，且都取自**各自 space 的水位之上**（桌面端水位 U+3C92 ⇒ 取 U+3C99；父仓水位 U+3CF9 ⇒ 取 U+3D00）⇒ ⇒ 取号纪律：**逐枚双查（字形 ＋ 码位串）取最高双零**。
+
 **Updated**: 2026-12-20 (㲒 **「默认模型页的两个默认值真相 —— 误选目录 id 的根因是『目录面 id ≠ 注册表 id』，wemm 的根因是客户端副本残留」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户 2026-12-20 逐字「修好『默认模型页向量档未注册』这条（当前误选目录 id 是 llm/Qwen/Qwen3-0.6B，普通聊天报 no engine registered），并确保模型页的数据全部来自 neuron 接口，桌面端不再自派生档位」＋完成标准四条 | 改动=**shadow-desktop/src/lib/{neuronModelId.ts,capabilityDefaults.ts,encephalonClient.ts,neuronAsrRegister.ts}＋src/components/business/{CapabilityDefaultsCard.tsx,LobeModelMatrixCard.tsx}＋src/pages/SettingsPage.tsx＋新判据 4 个（含 1 条 live）**｜**shadow-mobile/lib/**（同口径孪生）**｜未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰主检出的在飞面｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
