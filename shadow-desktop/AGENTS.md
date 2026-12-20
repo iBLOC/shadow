@@ -125,6 +125,12 @@
 　　❸ **这一格最值钱的一句** —— 那两处红**不是「测试太严」** ⇒ ⇒ 是**我这一刀自己写出来的缺陷** ⇒ ⇒ 被**早就存在**的老测试当场逮到 ⇒ ⇒ 老测试比新代码更可信。
 　❸ **判据级读数（落笔时已取）** —— 移动端：`flutter analyze` **101 issues／0 error**（与基线逐字同，无一条落在改动文件）｜隔离两条 **+49 全绿**；其余读数（移动端全量／桌面端三闸／台账三闸／推远端与三处 sha 读回）**见落笔后的回执**（本节不写没验过的数）。
 
+⑥ **⚠️ 落笔后补节 —— 推送读数 ＋ 移动端全量那条红的定性** ——
+　❶ **推送读数 ✔** —— 合并提交 **`c441662e`** 推上远端 master ⇒ ⇒ 回执逐字 `efb32d90..c441662e`、**EXIT=0** ⇒ ⇒ **三处 sha 逐字一致**（合并工作树 HEAD ／ `refs/remotes/origin/master` ／ `git ls-remote origin refs/heads/master` ＝ **`c441662e`**）｜`merge-base --is-ancestor` **EXIT=0** ⇒ ⇒ ⚠️ **主检出的 master 指针未动**（本刀只落工作树）｜⚠️ 推完远端被别的会话连着推进 ⇒ ⇒ 本刀那一笔**始终是祖先**（每次复查 EXIT=0）｜**本补节这一笔按纪律在最新 tip 上重做**（旧基点上落的那几笔均未推、未进远端）。
+　❷ **移动端全量那 1 条红的定性：环境偶发，不是本刀的账** —— 原文逐字 ＝ **`Unable to connect to flutter_tester process: WebSocketException: Invalid WebSocket upgrade request`**（`loading` 阶段就断 ⇒ ⇒ **不是断言红**）⇒ ⇒ 该文件与它唯一的被测依赖 `app_config_service.dart` **本刀逐字未碰**（`git diff` 空）⇒ ⇒ **隔离重跑该文件 EXIT=0／4 条全过** ⇒ ⇒ 同一份代码上一遍的那 2 条红（`encephalon_mobile_provider_test.dart`／`agents_screen_test.dart`）**已被 `efa00ff5` 修掉**、这一遍全量日志里**一条 `[E]` 都没有** ⇒ ⇒ **本刀零新增红**。
+　❸ **覆盖度如实标注** —— live 承载级：注册面四枚（`qwen2.5-0.5b`／`qwen3-0.6b`／`cohere-transcribe-2.0`／`chronos-bolt-small`）｜**llm 候选里 `Qwen/Qwen3-0.6B` 与 `llm/Qwen/Qwen3-0.6B` 均不出现**｜embedding 候选 ＝ `all-minilm-l6-v2`｜⚠️ **脑面此刻默认全空**（`{"defaults":{},"lobe_defaults":{}}`）⇒ ⇒ **红条判到的档 ＝ []** ⇒ ⇒ **「向量档不再报红」那一格本轮是空跑**（判据无输入）⇒ ⇒ **不拿候选面冒充红条读数**。
+　❹ **五棵合并工作树已清退（可恢复）** —— 合并那一笔 `c441662e` 已进 master；四棵带 junction 的先摘链接再走回收站 ⇒ ⇒ **主检出的 `node_modules` 一件没动**（非 reparse、顶层 66 项）｜**`fix-embedding-default-red-20261220` 保留**（三个构建副作用 `Cargo.lock`／`Cargo.toml`／`endpoints.json` 原样在里面）。
+
 
 **Updated**: 2026-12-20 (㲉 **「去掉「重心转移」—— 而这一刀真正的收获:**「**动作被摘掉的时候，连**钉着它的那枚变异演练**也会跟着变成空操作**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
