@@ -216,6 +216,13 @@
 ⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`--verify U+3D08 U+3CB6`，落笔后）⇒ 两枚均**已被占用＝自己占自己**（落笔前均 0/0 ⇒ CLEAN）：U+3CB6 字形 **6**／串 **10** ✔｜❷ 撞号闸 EXIT=0／可读性闸 EXIT=0（三面各 6/6）／替换字符闸 EXIT=1＝基线同 3 处 ⇒ 零新增｜❸ 相机闸／persist 闸／mirage／tsc／全量 vitest（精确基线）见 ③。
 
 ⑦ **⚠️ 本条落笔时的状态** —— 同父仓条 ⑦（master＝a6184761；主检出＝master＋本刀增量；精确路径装配）。
+
+**补节（承 U+3CB6）—— 装机级 UI 面收口** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=同父仓 U+3D08 补节（新包 610,653,696 B 已装且含本刀：指纹 `camera_capture` 命中） | 读数=见下 | status=active | supersedes=none
+
+❶ **装机级 Rust 面 ✔** —— CDP 9222 探针（主窗 target＝/chat）：`enumerate_uvc` ＝ 真设备列表（`uvc_b1c5beea24bd74e9`／"camera"／platformPath 全带）；`camera_capture` ＝ 真帧 160×120 JPEG（base64 头 `/9j/4AAQ`）。
+❷ **装机级 UI 面 ✔** —— 真 UI 路径：设置 → 视频源 → 重新扫描 ⇒ 「可用（未添加）」段渲染 **camera 行＋添加钮**；`video-sources-local-error` 不存在；「已与大脑同步」徽章在。实拍＝`%TEMP%\cam-ui-evidence\installed-video-card.png`（不进主线）。④ 的「装机级 UI 面」**收口**；仍欠＝麦克风／非 Windows／分辨率档三格。
 **Updated**: 2026-12-20 (㲬 **「弹出层全部换成组件库组件 —— 而这一刀真正的收获:**「**『菜单本来就是组件库；没做完的是弹出层』**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=父仓那一条（U+3D09）＋ 事项简报「shadow 桌面端组件库统一」＋ 用户逐字「整体重新设计菜单使用组件库组件」「已经换成最新的组件库方案了吗」 | 改动=**shadow-desktop**〔**新** `src/components/ui/overlay-adapter.tsx`（子元素扫描 ＋ 宽度翻译）｜**重写** `src/components/ui/dialog.tsx`（Radix ⇒ **astryx Dialog**，原生 `<dialog>`）｜**重写** `src/components/ui/alert-dialog.tsx`（Radix ⇒ **astryx Dialog ＋ APG alertdialog 语义**）｜**重写** `src/components/ui/questionnaire.tsx`（shadcn ⇒ **astryx 原语 ＋ 原生 input 契约**）｜三处手写浮层换原语（`MoveSessionDialog`／`DelegateToPeerDialog`／`settings/StorageMigrationDialog`）｜`src/components/ui/select.tsx`（**保留理由改写**：旧理由「astryx 没有 Select」不准确）｜`src/index.css`（`.dialog-surface` 走 `--shadow-overlay`）｜`src/styles/astryxTheme.ts`（`--color-background-surface` 别名）｜`tests/setup.ts`（jsdom `<dialog>` 垫片）｜`tests/components/questionnaire.astryx.test.tsx`（**新**，10 条原生 input 契约）｜**删** `@radix-ui/react-dialog` ＋ `@radix-ui/react-alert-dialog` ＋ `@shadcn/react`〕—— 未改任何产品版本号｜未删任何既有闸｜未改弱任何既有闸｜**未起 Rust 重编译**｜主检出的在飞面一件未碰 | 读数=见 ③ | status=active | supersedes=none
