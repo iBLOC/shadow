@@ -1,3 +1,30 @@
+**Updated**: 2026-12-21 (㴬 **「agent 能力 benchmark 的读数终于上了落地页 —— 而这一刀真正的收获:**「**『读数』与『宣称』必须是同一份东西的两种视图 —— 所以治法不是『记得同步』，是让机器判**」**」** —— 本条记**落了什么**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字「跑通 shadow agent 能力 benchmark ＋ 读数进落地页 ＋ 新增一条能抓住『读数与宣称不符』的判据 ＋ 未测到的格写清缺什么数据」＋ 事项简报「shadow 能力 benchmark」 | 改动=**父仓 12 个文件**（**新** `scripts/check-benchmark-landing-readings.mjs`（十族判据 ＋ 18 枚自检 ＋ 8 步副本演练）｜**新** `benchmark/docs/agent-capability-readings.json`（单一真源）｜**新** `benchmark/docs/agent-capability-readings.md`（人读读数表）｜**新** `.github/workflows/benchmark-readings.yml`（独立灯）｜**新** `benchmark/docs/reports/2026-12-21-agent-capability/`（两份实测报告）｜改 `landing/index.html`（新增 `#agent-readings` 一节 ＋ 导航一项）｜改 `landing/main.js`｜改 `landing/styles.css`｜改 `landing/README.md`）—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**ci.yml 一字未改**（独立 workflow ⇒ ⇒ 接线面零共享）｜未合 master、未推远端（隔离工作树分支 `feat/auto-20261221-68cbd211`） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D2C（㴬）。
+　❶ **读数单一真源** —— **新** `benchmark/docs/agent-capability-readings.json`（schema `shadow-agent-capability-readings/1`）＝ **7 个维度**（规则判定／说话人／桌面端全栈对话／大脑独立栈／跨模型对照／Android 真机／公开多说话人集）｜每条带 `status`（measured／not-measured）、`caliber_level`（判据级／组件级／未测到）、`command`、`output_summary`、`values`、`page_values`、`page_note`、`missing`、`page_gap`、`source`、`source_commit`、`evidence` ＋ `evidence_state` ⇒ ⇒ **落地页与仓内读数表只从它取数** ⇒ ⇒ 页面不许另写一份数（这正是「读数与宣称不符」的根因面）。
+　❷ **新闸十族** —— **新** `scripts/check-benchmark-landing-readings.mjs`：R1 真源可读（读不到 ⇒ ⇒ 退出码 2 ＝ 判不了 ≠ 没问题）｜R2 落地页维度行 ⇔ 真源一一对应｜**R3 读数格逐字等于真源**（这一族就是「读数与宣称不符」本体）｜R4 状态标签（实测＝已测到 ／ 未测到＝未测到）｜R5 口径档｜R6 **未测到的格子必须写清缺什么**｜R7 出处提交号｜R8 **命令不许上页面**｜R9 仓内读数表逐格对账（表行）｜R10 逐格明细对账 ＋ **证据文件在不在仓里**（in-tree ⇒ 必须在；pending-merge ⇒ 必须还不在且有说明 ⇒ ⇒ 状态过期会红）⇒ ⇒ 自检 **18/18**、副本演练 **8/8**。
+　❸ **落地页那一节** —— 新增 `#agent-readings`「Agent 能力读数」（导航加一项 ＋ `main.js` 的 SECTIONS 加一节 ＋ `styles.css` 加 `.reading-table`）⇒ ⇒ 用**独立标记** `data-reading`（**不是** `data-claim`／`data-evidence`）⇒ ⇒ **「29 条」三处同数一条不动** ⇒ ⇒ `check-landing-claims.mjs` **零改动仍绿**｜措辞按老纪律写：标「已测到」的是**跑过**，不写成「已具备」；相似度**不**写成准确率。
+　❹ **多说话人收进同一张表** —— 按用户口径：**多说话人不是与 agent 能力 benchmark 并列的第三类，而是它底下的一个能力维度**（agent 要在多人会议／嘈杂环境里判断「谁在说话、该不该回应」）⇒ ⇒ 与其它维度**同一套入口、同一张读数表当其中一格**，不另起体系｜小米 Xiaomi-CocktailASR-1 是该维度的**外部参照与候选解法**（另刀取证，结论建议不接）⇒ ⇒ 本刀**引用**另刀提交 `6798ce0d` 的读数，并在本机**独立复跑复核**（21 格数值逐字一致）后才引用。
+
+② **⚠ 真撞** ——
+　❶ **「读数」与「宣称」本来会长成两份** —— 页面、文档、真源三处各写各的 ⇒ ⇒ 页面上的数会**悄悄**变成宣称值 ⇒ ⇒ 治法不是「记得同步」，是**让机器判**（三面逐条对账 ⇒ ⇒ 任何一面改了数 ⇒ ⇒ 另两面红）。
+　❷ **落地页禁 `http://`** ⇒ ⇒ **命令与 URL 只能进仓内文档** ⇒ ⇒ 落地页只放结果与口径（「页面放命令 ＝ 放一份会过期的数」）。
+　❸ **「未测到」那一格最容易写成「分低」** —— 桌面端那格实跑是 0/10，但那是**基础设施失败**（被测对象是 12-19 装机版 app，不是本仓工作树）⇒ ⇒ 页面读数格写占位符、状态写「未测到」、另设一格写**缺什么** ⇒ ⇒ 闸 R6 专门钉这一格。
+　❹ **取号撞了一次** —— 先前双查过的那一枚（窗内最高双零）在落笔前被**另一会话的工作树**占了 ⇒ ⇒ 复双查整窗 ⇒ ⇒ 改占窗内**次高双零**那一枚（本条占位）⇒ ⇒ 「占用即占号，预留也算」。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级（真跑）** —— 新闸普通跑 **10/10 族全绿**（EXIT=0；7 个维度 × 三面逐字一致）｜自检 **18/18**（EXIT=0）｜**副本演练 8/8**（EXIT=0）：**改前红**（落地页去掉读数那一节 ⇒ EXIT=1，R2 增量 7）｜**改后绿**（副本原样 EXIT=0）｜**变异被逮**（页面读数格被改 ⇒ R3 增量 1；仓内读数表被改 ⇒ R9 增量 1；命令被搬上页面 ⇒ R8 增量 1）｜**真源被删 ⇒ EXIT=2**（判不了 ≠ 绿）｜真文件 SHA256 前后一致（演练零写入）。
+　❷ **实测读数（真跑出来的，不是文档宣称值）** —— **规则判定**维度：命令 `cd benchmark && cargo run --bin bench -- run --suite suites/rule-engine-smoke.json --agents agents-tb.toml --only rule-engine-zen --repeat 3 --out reports/rule-engine-20261221` ⇒ ⇒ 输出 `rule-engine-zen passed 8/8 (skip 0) pass^k 100% median 0.00s`（EXIT=0；零网络零 LLM；报告已入库）｜**说话人**维度：21 格（通过 17 · 判红 0 · 未测到 4），本机独立复跑（判据自检 7/7，逐格数值逐字一致）；**能**＝认单人（跨片段命中 0.917443、第二说话人 0.937963、拒识陌生人 0.014082）；**不能**＝重叠两人只给一个标签（候选 0.778939 ／ 次优 0.251188）、连说两人被整段吞掉（0.814430 ／ 0.396025）⇒ ⇒ 数字是**余弦相似度**，不是准确率。
+　❸ **未测到（缺什么数据，如实记）** —— **桌面端全栈对话** 0/10 ＝ 基础设施失败（4445 上是 12-19 装机版 app、跑测途中 pid 从 37776 换成 33608）｜**大脑独立栈**（:8123 在位，但聊天面鉴权不过 ＋ 本机 LLM 预算 498,102,272 B < 需求 3,908,580,852 B）｜**跨模型对照**（环境无模型密钥）｜**Android 真机**（192.168.31.235:5555 是 32 位 ARMv7 ＋ wasmtime 不支持 32 位 ARM ⇒ ⇒ 装上的包里没有可用的运行时 ⇒ ⇒ 大脑面优雅降级；arm64 目标机 adbd 不在线）｜**公开多说话人集**（AliMeeting／AMI／LibriMix 未入库 ⇒ ⇒ 本表里的相似度不是可比指标）。
+　❹ **既有闸（相对基线零新增红）** —— `check-landing-claims.mjs` 自检 **21/21** ＋ 普通跑 **EXIT=0（12/12 族）**｜`check-yaml-valid` 全过｜台账三闸 ＋ 替换字符闸与基线同｜⚠️ **CI 级未测到**（未推远端 ⇒ ⇒ CI 无从跑起；本刀零构建）。
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ **桌面端那一格在本机取不到能力读数** —— 要取它需在隔离工作树起 `pnpm tauri dev` 并让脑面可达 ⇒ ⇒ 那一格留给出包那一刀。
+　❷ **大脑独立栈那一格缺本机内存** —— 本机 LLM 腿装不下 ⇒ ⇒ 要么换更小的模型，要么换一台内存够的机器。
+　❸ **跨模型对照缺模型 API 密钥** —— 环境里 `SHADOW_BENCH_DEEPSEEK_KEY` 等一律未设置。
+　❹ **合线与推远端** —— 本条**未合 master、未推远端**（隔离工作树分支 `feat/auto-20261221-68cbd211`）⇒ ⇒ 代码一笔 ＋ 父仓台账本笔（本枚）⇒ ⇒ 交回主对话核对后排合线窗口。
 **Updated**: 2026-12-21 (㴦 **「跨仓 legacy 闸判据④收口 —— 「引擎副本缺失本身还没有闸」那一格欠账偿还：比对面扩到全家族 ＋ 副本缺失从「不判」变阻断 ＋ CI 清单必须含副本仓」** —— 本条记**落了什么**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=本会话 2026-12-15 parity 刀台账 ④ 仍欠着的 ❸「引擎副本缺失本身还没有闸 ⇒ 要不要把『SELF_OWNED 的仓必须带着引擎副本』也变成阻断项留给下一刀拍板」＋ 事项 context.md 待定⑩ | 改动=**shadow 仓 2 个文件**（闸 `scripts/check-legacy-residue-all.mjs` ＋ 注册表 `scripts/lib/legacy-registry.mjs`，**189 增 20 删**），引擎双副本一字未动｜ci.yml 一字未改（现清单已含副本仓 ⇒ ④ⓒ 现装即绿）｜未合 master、未推远端（隔离工作树分支 `feat/legacy-gate-parity-closeout-20261221`） | 读数=见 ③ | status=active | supersedes=none

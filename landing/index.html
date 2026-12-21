@@ -36,6 +36,7 @@
       <a href="#meeting-access">会议纪要 / Meetings</a>
       <a href="#download">下载 / Download</a>
       <a href="#evidence">出处 / Evidence</a>
+      <a href="#agent-readings">读数 / Readings</a>
     </nav>
   </div>
 </header>
@@ -841,6 +842,100 @@
       <a href="https://github.com/iBLOC/shadow/blob/master/docs/superpowers/landing/2026-12-11-landing-user-stories-family-lan-sharing.md">用户故事文档</a>，
       逐条主张的取证过程见
       <a href="https://github.com/iBLOC/shadow/blob/master/docs/superpowers/landing/2026-12-11-landing-theme-evidence.md">主题取证对照表</a>。
+    </p>
+  </div>
+</section>
+
+<!-- ── Agent 能力读数（实测 / 未测到） ───────────────────── -->
+<section class="section section-alt" id="agent-readings">
+  <div class="wrap">
+    <h2>Agent 能力读数 <span class="h2-en">Agent capability readings</span></h2>
+    <p class="section-intro">
+      这一节只放<strong>跑出来的数</strong>，以及<strong>没跑出来的那几格缺什么</strong>。
+      每一格都标了<strong>口径</strong>—— 这个数是机器判出来的、还是组件跑出来的、还是压根没测到。
+      页面上的数与仓内那张读数表是<strong>同一份</strong>（抄来的，不是另写的）；
+      没测到的格子写清<strong>缺什么数据</strong>，不拿文档里的宣称值当读数。
+    </p>
+
+    <div class="table-scroll">
+    <table class="reading-table">
+      <caption class="sr-only">Agent 能力各维度的实测读数、未测到项与缺什么数据</caption>
+      <thead>
+        <tr>
+          <th scope="col">维度</th>
+          <th scope="col">状态 · 口径</th>
+          <th scope="col">读数</th>
+          <th scope="col">这一格现在到哪</th>
+          <th scope="col">缺什么数据</th>
+          <th scope="col">出处</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr data-reading="rule-engine">
+          <td data-reading-head="rule-engine">规则判定（thalamus 热路径规则引擎）</td>
+          <td data-reading-status="rule-engine"><span class="tag ok">已测到</span> · 判据级</td>
+          <td data-reading-values="rule-engine">8/8 · 100% · 3 · 0.00 s</td>
+          <td data-reading-note="rule-engine">零网络零 LLM 的确定性对照 ⇒ ⇒ 它量的是规则引擎，不是模型能力。</td>
+          <td data-reading-gap="rule-engine">—</td>
+          <td data-reading-source="rule-engine">shadow · <code>7a1d6f66</code></td>
+        </tr>
+        <tr data-reading="speaker">
+          <td data-reading-head="speaker">说话人／多说话人（谁在说话、该不该回应）</td>
+          <td data-reading-status="speaker"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-reading-values="speaker">21 格 · 17 格 · 0 格 · 4 格 · 0.917443 · 0.937963 · 0.014082 · 0.778939 · 0.814430</td>
+          <td data-reading-note="speaker">能认单个说话人（跨片段命中、陌生人当场拒识）；但混合两人只给一个标签、连说两人被整段吞掉 ⇒ ⇒ 还不等于分得开谁是谁。数字是余弦相似度，不是评测得分。</td>
+          <td data-reading-gap="speaker">—</td>
+          <td data-reading-source="speaker">shadow · <code>6798ce0d</code></td>
+        </tr>
+        <tr data-reading="desktop-conversation">
+          <td data-reading-head="desktop-conversation">桌面端全栈对话（真实 Tauri 应用）</td>
+          <td data-reading-status="desktop-conversation"><span class="tag untested">未测到</span> · 未测到</td>
+          <td data-reading-values="desktop-conversation">—</td>
+          <td data-reading-note="desktop-conversation">这一格跑的是<strong>已安装的桌面版</strong>，不是本仓工作树 ⇒ ⇒ 0/10 是基础设施失败，不是能力读数。</td>
+          <td data-reading-gap="desktop-conversation">缺一条能用的被测链路（本机跑的是已安装的桌面版，不是本仓工作树）⇒ ⇒ 这一格没有能力读数。</td>
+          <td data-reading-source="desktop-conversation">shadow · <code>7a1d6f66</code></td>
+        </tr>
+        <tr data-reading="brain-standalone">
+          <td data-reading-head="brain-standalone">大脑独立栈（encephalon A2A）</td>
+          <td data-reading-status="brain-standalone"><span class="tag untested">未测到</span> · 未测到</td>
+          <td data-reading-values="brain-standalone">—</td>
+          <td data-reading-note="brain-standalone">脑面在本机在位，但聊天面鉴权与本地模型内存预算两格都没过 ⇒ ⇒ 没跑起来。</td>
+          <td data-reading-gap="brain-standalone">缺本机内存预算（本地模型装不下）⇒ ⇒ 这一格没有能力读数。</td>
+          <td data-reading-source="brain-standalone">shadow · <code>7a1d6f66</code></td>
+        </tr>
+        <tr data-reading="model-cross">
+          <td data-reading-head="model-cross">跨模型对照（同一 harness 跑不同模型）</td>
+          <td data-reading-status="model-cross"><span class="tag untested">未测到</span> · 未测到</td>
+          <td data-reading-values="model-cross">—</td>
+          <td data-reading-note="model-cross">同一套 harness 换模型这一族，配置面已就位 ⇒ ⇒ 缺的是密钥。</td>
+          <td data-reading-gap="model-cross">缺模型 API 密钥 ⇒ ⇒ 这一格没有能力读数。</td>
+          <td data-reading-source="model-cross">shadow · <code>7a1d6f66</code></td>
+        </tr>
+        <tr data-reading="android-device">
+          <td data-reading-head="android-device">Android 真机（模型×引擎×平台矩阵）</td>
+          <td data-reading-status="android-device"><span class="tag untested">未测到</span> · 未测到</td>
+          <td data-reading-values="android-device">—</td>
+          <td data-reading-note="android-device">模型×引擎×平台这一格在真机上还没取到读数 ⇒ ⇒ 缺的是可运行的运行时。</td>
+          <td data-reading-gap="android-device">这台真机是 32 位 ARM，装上的包里没有可用的运行时 ⇒ ⇒ 这一格没有真机读数。</td>
+          <td data-reading-source="android-device">shadow · <code>7a1d6f66</code></td>
+        </tr>
+        <tr data-reading="public-multispeaker">
+          <td data-reading-head="public-multispeaker">公开多说话人集可比指标（AliMeeting／AMI／LibriMix）</td>
+          <td data-reading-status="public-multispeaker"><span class="tag untested">未测到</span> · 未测到</td>
+          <td data-reading-values="public-multispeaker">—</td>
+          <td data-reading-note="public-multispeaker">本表里的相似度读数来自三段录音 ⇒ ⇒ 不是公开集上的可比指标。</td>
+          <td data-reading-gap="public-multispeaker">缺会议多轨数据集 ⇒ ⇒ 这一格没有可比指标。</td>
+          <td data-reading-source="public-multispeaker">shadow · <code>6798ce0d</code></td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+
+    <p class="section-note">
+      口径三档：<strong>判据级</strong>＝源码级机器判（最硬的一档）｜<strong>组件级</strong>＝组件跑通了、产品腿没跑 ｜
+      <strong>未测到</strong>＝没跑起来或没有数据 —— <strong>它不是读数</strong>，只是「这一格还欠着」的显式登记。
+      相似度那一类数字是<strong>余弦相似度</strong>，不是准确率，也不能跟公开榜单直接比（公开会议数据集还没入库）。
+      完整命令与逐格明细在仓内读数表里。
     </p>
   </div>
 </section>

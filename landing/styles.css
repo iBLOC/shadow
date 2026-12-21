@@ -279,6 +279,14 @@ h3 { margin: 0 0 var(--space-sm); font-size: 17px; font-weight: 600; line-height
 .evidence-table td { color: var(--text-secondary); }
 .evidence-table td:first-child { color: var(--text-primary); font-weight: 550; }
 
+/* ── 读数表 ──────────────────────────────────────────── */
+.reading-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.reading-table th, .reading-table td { text-align: left; padding: var(--space-md); border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+.reading-table th { color: var(--text-muted); font-weight: 600; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+.reading-table td { color: var(--text-secondary); }
+.reading-table td:first-child { color: var(--text-primary); font-weight: 550; }
+.reading-table code { font-size: 12px; }
+
 /* ── 页脚 ────────────────────────────────────────────── */
 .site-foot { border-top: 1px solid var(--border-subtle); background: var(--surface-sunken); padding: var(--space-2xl) 0 var(--space-xl); }
 .foot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-xl); margin-bottom: var(--space-xl); }
