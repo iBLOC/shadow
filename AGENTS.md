@@ -1,3 +1,33 @@
+**Updated**: 2026-12-21 (㴷 **「设置 → 系统多了一张『应用信息』卡（两端同款）—— 而这一刀真正的收获:**「**版本与构建事实的真相源各归各家 —— 界面永远不复制第二份；『读不到』与『没有』在两端各堵一遍**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字「桌面端设置 系统中增加 当前应用版本 构建事件等信息」＋「移动端最好也加一下」＋「完成后合并到主分支 及时清理残留」 | 改动=**shadow-desktop 7 个文件**〔**新** `src-tauri/src/app_info.rs`（命令 `app_build_info` ＋ 纯函数 `format_utc` ＋ 3 条单测）｜**新** `src/components/settings/AboutCard.tsx` ＋ 单测（3 用例）｜改 `src-tauri/build.rs`（编译期打 `SHADOW_BUILD_TIME`／`SHADOW_BUILD_COMMIT` 两枚 rustc-env）｜改 `src-tauri/src/lib.rs`（mod ＋ 注册 ⇒ 91 条命令）｜改 `src/pages/SettingsPage.tsx`（SystemSection 挂卡）｜改 `src/i18n/{zh-CN,en-US}.json`（`settings.about` 7 键 ×2）〕＋**shadow-mobile 9 个文件**〔**新** `android/.../device/AppInfoBridge.kt`（纯只读零权限零状态）｜**新** `lib/services/app_info_service.dart` ＋ `lib/widgets/settings/app_info_section.dart` ＋ `test/widget/app_info_section_test.dart`｜改 `android/app/build.gradle.kts`（`buildFeatures.buildConfig` ＋ 两枚 `buildConfigField` ＋ 顶上 `java.time` import）｜改 `MainActivity.kt`（`app_info` 通道）｜改 `lib/screens/settings_screen.dart`（系统与诊断第三档，**纯新增** +10 行）｜改 `lib/l10n/{app_en,app_zh}.arb`（7 键 ×2）＋ gen-l10n 三份生成物｜改 `test/widget/settings_screen_test.dart`（+1 用例，**纯新增**）〕—— 未改任何产品版本号｜未动 versionCode 地板｜未删任何闸｜未改弱任何既有闸｜未碰 iOS｜已提交本地 master（**未推远端**，等用户单独授权） | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D37（㴷）。
+　❶ **四格事实（两端同款）** —— 应用版本｜构建时间｜构建提交｜运行平台 —— 回答「哪一版／什么时候编的／从哪个提交／哪个平台」（报问题对版本的第一手事实）。用户那句「构建事件」按「构建时间」落（同音笔误）。桌面端挂设置 → **系统**节顶（与更新检查／托盘同节）；移动端挂设置 → **系统与诊断**第三档（2026-12-04 五组 IA **不翻**，不另起第六组）。
+　❷ **真相源各归各家（界面不许复制第二份）** —— 桌面：版本 = `AppHandle::package_info()`（tauri-build 从 `tauri.conf.json` 的 `0.0.1` 注入；⚠️ tauri 2.11 里它是 **AppHandle 固有方法**、不经 Manager trait ⇒ import trait 反而吃 unused-import 警告，冷编实测）；构建时间/提交 = `build.rs` 编译期 `rustc-env`（env 同名可覆盖 ⇒ 可复现构建；git 取不到 ⇒ 诚实 `unknown`，**不许编**）；平台 = `std::env::consts`。移动：版本/versionCode = `PackageManager`（真相源 pubspec 的 `version`；⚠️ 包名读**运行期** `context.packageName` —— debug 档是 `.devicetest` 后缀的**另一个包**，读死包名会拿错包）；构建时间/提交 = gradle 配置期打进 `BuildConfig`（同 env 口径）；平台 = `Build.VERSION` ＋ 首选 ABI。前端一律**不从** package.json／`String.fromEnvironment` 另编一份 —— 两份来源迟早各说各话。
+　❸ **读不到 ≠ 没有（两端各堵一遍）** —— Rust 用 `option_env!` 不用 `env!`（工具链没跑 build script 也不编译红）；桌面命令失败 ⇒ 卡上明说「读不到」，**不许**画假值；移动 fetch 三态穷尽（在途／读不到／取到）。判据各三态一条 ＋ 折叠契约一条（移动：默认收着 ⇒ 内容**不构建** ⇒ 展开才建）。
+
+② **⚠ 真撞**
+　❶ **主检出五级 path 塌 `C:\encephalon`** —— `Cargo.toml` 的 `../../../../../` 从 `src-tauri` 上溯 5 级 = `C:\` ⇒ 整 crate 编译级跑不了 ⇒ 按家族老配方（desktop-tauri-package-traps）**临时**改三层（与该文件 `:196` 注释「并入落地后即 ../../../encephalon」同款）⇒ 读数取到后 `git checkout` 还原 ⇒ 终态 diff **0 行**。
+　❷ **gradle 脚本里 `java.time` 被 Android `java` 扩展遮蔽** —— 裸写 `java.time.ZonedDateTime` ⇒ 「Unresolved reference: time」⇒ **正是 `build.gradle.kts` 文件头注写明的同一个坑**（当年 `java.util.Properties` 那条）⇒ 同款修法：顶上显式 `import java.time.*`，正文用短名。
+　❸ **widget 测试是假时钟** —— 不挂替身的 MethodChannel **永远不回**（真平台线程不在 fake-async 区里跑）⇒「桥不在」那一态**测不到** ⇒ 改用「替身回 null」（＝引擎对无桥通道的真实应答形状 ⇒ invokeMethod 抛 MissingPluginException）⇒ 三态各自有判据。
+　❹ **dart format 与仓风格不合** —— 本仓 Dart 大面积不按 dart format 排（抽 214 个文件 174 个「会被改」）⇒ 对共享旧文件跑 format 会重排**无关行** ⇒ 已回退重落 ⇒ `settings_screen.dart` ＋ `settings_screen_test.dart` 终态**纯新增**（合计 +27 行 / 0 删）。
+　❺ **并发相机刀共用 `src-tauri/src/lib.rs`** —— 它在飞的一行 `video_source::camera_formats` 注册（指向**未提交**的新函数）与我的注册同文件 ⇒ 提交时**手术式**：索引只落「HEAD ＋ 我的 hunks」（hash-object ＋ 工作树换回法），它那一行留给它自己的提交 ⇒ 双方零吞并。
+　❻ **本刀唯一红归属相机在飞面** —— 整 crate 冷编唯一 error E0609 在 `camera/msmf.rs:379`（`chosen.friendly_name` —— 该行是它**未提交 diff 的新增**；HEAD 上那 7 处 `friendly_name` 全在设备结构体上）⇒ 非本刀文件、非本刀引入。
+
+③ **⚠ 取号与落笔前双查（官方口径：--next 定窗 ＋ 整窗 --verify 逐枚双查，落笔前那一遍作数）** —— 三枚（父仓/桌面端/移动端）逐枚双查（字形 ＋ 码位串，禁正则）初验后**落笔前再验一遍** ⇒ 第二遍三枚**全 0/0（落笔安全）**；窗内其余候选枚**已被占用**（命中源全是别的会话工作树的台账正文 ⇒ 「说过话」＝占号）⇒ 各 space 取**最高双零**一枚｜负控＝上一刀所占那枚：字形 19 ／ 码位串 44 ⇒ 扫描器**不是恒零的假读数** ✔｜扫面＝家族根 Depth 7 · **206** 本 AGENTS.md ＋ 本仓三面｜⚠️ 本条正文除自己这三枚外**零处别的裸号**（写出来＝占号）。
+
+④ **⚠ 读数（分档，不许用低档冒充高档）**
+　❶ **判据级（真跑）** —— 桌面：`tsc --noEmit` **EXIT=0**｜`vitest run src/components/settings/__tests__` ⇒ **9 文件 / 59 用例 / 59 过**（含 AboutCard 3 条）｜`SettingsPage.surface` **4/4**｜eslint（3 个改动文件）**EXIT=0**｜i18n 键完备 **1467/1467**。移动：`flutter test` 组件级 **3/3**｜`settings_screen_test.dart` **28/28**（27 旧 ＋ 1 新）｜`flutter analyze`（5 个改动文件）**零 issues**｜l10n 生成物同步闸**五条判据全绿**。
+　❷ **组件级（真跑）** —— `app_info.rs` 经最小 crate（`#[path]` 直指**真文件** ＋ `#[tauri::command]` 透传 stub ＋ tauri 形状 stub）`cargo test --offline` ⇒ **3/3 过、EXIT=0**（epoch／跨年已知值／闰日）。
+　❸ **编译级（真跑）** —— 移动 Kotlin：`gradlew :app:compileDebugKotlin --offline` ⇒ **BUILD SUCCESSFUL 6m52s、EXIT=0**（修掉 ②❷ 那处后）；生成物 `BuildConfig.java` **实证** `SHADOW_BUILD_COMMIT="d9dbce54"`（＝当时 HEAD）＋ `SHADOW_BUILD_TIME="2026-12-21T11:04:44Z"`（＝真实构建时刻）⇒ 整链（gradle → BuildConfig → 桥 → 卡）有真值。桌面 Rust：独立 target（`src-tauri/target/`，gitignored）＋ 严格 `-j 1` ＋ `--offline` ＋ `--no-default-features`（默认档在本机是构建环境级失败：llama-cpp-sys 的 cmake 要 MSVC env，与前刀同口径）冷编 **~1.5 h** ⇒ **EXIT=101 ＝ 红 1 处**（**归属相机在飞面**，见 ②❻）⇒ **rustc 一趟把全 crate 类型错报完 ⇒ 本刀文件零错误**；本刀唯一警告（unused `tauri::Manager` import）**当场修掉** ⇒ 修后本刀**零错误零警告**。
+　❹ **既有闸（相对基线零新增红 ✔）** —— failure-masking／desktop-test-assertions 对本刀全部文件**零命中**（后者只余基线已知那一条：`CapabilityDefaultsCard.test.tsx:478`）；台账三闸读数见落笔后复跑（本条写入时同步跑）。
+　❺ **装机级未测到** —— 「用户在屏上看到四格」要出包（桌面 Tauri 包／移动 APK）＋真机 ⇒ 那格留给出包那一刀。
+
+⑤ **⚠ 仍然欠着的** —— ❶ 装机级读数（两端都要出包）｜❷ **CI 级未测到**（未推远端 ⇒ CI 无从跑起）｜❸ **未推远端**（等用户单独授权）｜❹ 冷编 target（`src-tauri/target/` ~7 GB 可再生产物）已按「及时清理残留」删除。
+
+⑥ **⚠ 圈码** —— 本条占 **U+3D37（㴷）**（父仓）｜桌面端同刀条占 **U+3CD4（㳔）**（另本）｜移动端同刀条占 **U+3BED（㯭）**（另本）⇒ 三枚互不相同、各自在各自 space 水位之上（落笔前父仓水位 U+3D35、桌面端 U+3CCE、移动端 U+3BE2）⇒ 三本条目数只增不减、对 master 零删除。
+
 **Updated**: 2026-12-21 (㴶 **「叶区 WASM 试点决策复核」—— 而这一刀真正的收获:**「**12-11 那篇决策今天仍然成立**；变的是它的**成本前提**，不是它的**结论**」** —— 本条记**复核了什么**、**哪三条前提变了**、**人日量级的推导依据**，以及**今天可拍板的三个选项**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=事项「叶区 WASM 化与端脑去留」推进建议「拍板：叶区 WASM 试点是否启动」＋ `docs/superpowers/architecture/2026-12-11-lobe-wasm-and-telencephalon-keep-or-kill.md`（12-11 那篇决策档；带日期 ⇒ 史证 ⇒ **本刀一个字不改它**） | 改动=**父仓**（新 `docs/superpowers/architecture/2026-12-21-leaf-wasm-pilot-recheck.md` ＋ 架构索引一行 ＋ 本台账条）—— **零产品代码改动**｜各仓主检出的在飞面一字未动｜未合 master、未推远端（合线与推送按约定交回主对话） | 读数=见 ⑤ | status=active | supersedes=none
