@@ -503,6 +503,65 @@ export function codeMask(src) {
 }
 
 /**
+ * **`` 行注释族`的位置视图 —— YAML / TOML / PowerShell / Kconfig(.conf)。
+ *
+ * ⚠️ **为什么要有这一份（2026-12-21 实测撞到）**：`codeMask` 只认 `//` 与**块注释**（C 家族那种）
+ *   ⇒ ⇒ YAML／TOML／PowerShell／`.conf` 里的 `` 注释在它眼里**全是「代码位」**
+ *   ⇒ ⇒ 那些注释里的字样会被判成**活代码残留**（假红）⇒ ⇒ 尺子误红 ⇒ ⇒ 尺子被关掉。
+ *   ⇒ ⇒ 所以另开一份**只多认 `` 行注释**的位置视图（其余口径与 `codeMask` 逐条相同）。
+ * ⚠️ `` 的两条口径（YAML／TOML 的真规则）：
+ *   ① `` 只在**行首**或**前面是空白**时才是注释（⇒ ⇒ `color:#fff` 里的 `` 是值）；
+ *   ② 字符串里的 `` 不是注释（⇒ ⇒ 扫描从左到右，字符串整段吃掉）。
+ * ⚠️ **为什么不改 `codeMask` 本身**：它是**共享**实现（认证后门闸／宽绑定闸都用）
+ *   ⇒ ⇒ 改默认行为 ⇒ ⇒ 别人的读数会变 ⇒ ⇒ 这里只**加**一份，不动它。
+ */
+export function hashCodeMask(src) {
+  const text = String(src || '');
+  const n = text.length;
+  const mask = new Array(n).fill('code');
+  const mark = (from, to, kind) => {
+    for (let k = from; k < to && k < n; k++) mask[k] = kind;
+  };
+  let i = 0;
+  let lineStart = true;
+  while (i < n) {
+    const ch = text[i];
+    if (ch === '\n') { lineStart = true; i += 1; continue; }
+    if (ch === ' ' || ch === '\t' || ch === '\r') { i += 1; continue; }
+    if (ch === '#' && (lineStart || /\s/.test(text[i - 1] || ''))) {
+      let j = i;
+      while (j < n && text[j] !== '\n') { mask[j] = 'comment'; j += 1; }
+      i = j;
+      continue;
+    }
+    if (ch === '/' && text[i + 1] === '/') {
+      let j = i;
+      while (j < n && text[j] !== '\n') { mask[j] = 'comment'; j += 1; }
+      i = j;
+      continue;
+    }
+    if (ch === '/' && text[i + 1] === '*') {
+      let j = i + 2;
+      while (j < n && !(text[j] === '*' && text[j + 1] === '/')) { j += 1; }
+      const end = Math.min(j + 2, n);
+      mark(i, end, 'comment');
+      i = end;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const end = copyQuoted(text, i, () => {});
+      mark(i, end, 'string');
+      i = end;
+      lineStart = false;
+      continue;
+    }
+    lineStart = false;
+    i += 1;
+  }
+  return mask;
+}
+
+/**
  * **Rust 视角**的位置视图 —— 逐字符标出「代码 / 注释 / 字符串」。
  *
  * ⚠️ **为什么 JS 那份（`codeMask`）不能直接用**（2026-12-08 实测撞到）——

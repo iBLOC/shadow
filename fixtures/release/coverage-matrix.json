@@ -466,7 +466,7 @@
       "gap": "describe.skipIf(!LIVE) ⇒ 整份默认跳过；CI 夜间 workflow 有摘要断言防它"
     },
     {
-      "id": "desktop.endbrain_tasks_live",
+      "id": "desktop.encephalon_tasks_live",
       "feature": "端脑任务真运行档",
       "end": "desktop",
       "surface": "shadow-desktop/tests/lib/encephalonTasksLive.test.ts",
@@ -852,7 +852,7 @@
       ]
     },
     {
-      "id": "mobile.endbrain_access",
+      "id": "mobile.encephalon_access",
       "feature": "端脑接入（地址／门／钥匙／租户）",
       "end": "mobile",
       "surface": "shadow-mobile/lib/services/encephalon_endpoint.dart",
@@ -876,7 +876,7 @@
       "evidence": [
         "shadow-mobile/test/unit/reminder_inbox_test.dart"
       ],
-      "gap": "live 档整份默认跳过（SHADOW_LIVE_ENDBRAIN != 1）⇒ 移动端单看恒为空跑"
+      "gap": "live 档整份默认跳过（SHADOW_LIVE_ENCEPHALON != 1）⇒ 移动端单看恒为空跑"
     },
     {
       "id": "mobile.background_run",
@@ -1033,7 +1033,7 @@
       "gap": "零引用（产品明确「入口隐藏」⇒ 有意为空，不是遗漏）"
     },
     {
-      "id": "mobile.endbrain_integration",
+      "id": "mobile.encephalon_integration",
       "feature": "真机联调族（端脑真字节）",
       "end": "mobile",
       "surface": "shadow-mobile/integration_test/encephalon_test_endpoint.dart",

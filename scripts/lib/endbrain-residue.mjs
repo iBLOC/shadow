@@ -3,7 +3,7 @@
  * 端脑残留闸 —— **判据引擎**（纯函数 · 零依赖）
  * ============================================================================
  *
- * ## 这道闸判什么（六族）
+ * ## 这道闸判什么（七族）
  *
  *   R1  「端脑」二字在运行时代码面里不许再当**标识符**用
  *       · 代码位（剥注释后的标识符位）⇒ ⇒ **零容忍** ⇒ ⇒ 红
@@ -16,6 +16,10 @@
  *       ⇒ ⇒ 本闸**直接调它** ⇒ ⇒ 真判（不是名义委托 ⇒ ⇒ 「恒真」那一格被堵住）
  *   R5  **用户可见文案面**（i18n / l10n / 生成物 / 落地页）⇒ ⇒ 「端脑」**零容忍**
  *   R6  **文档现状真相源面**（README / ARCHITECTURE / INDEX …）⇒ ⇒ 只许**史证词形**
+ *   R7  **英文 `endbrain` 标识符族 ＋ 模块路径族**
+ *       · 代码位／字符串位**零容忍**；注释位只许**英文史证词形**
+ *       · 模块路径（文件名／目录名）里的 endbrain ⇒ ⇒ 一律判红
+ *       · ⇒ ⇒ 六族都只盯**中文「端脑」**与 **telencephalon** ⇒ ⇒ 英文那一层此前**无人判**
  *
  * ## 两条纪律（2026-12-15 补）
  * ⚠️ **不许静默默认绿**：每族判据都带**行为探针**（合成坏样本）
@@ -34,7 +38,7 @@
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, sep, resolve, extname, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { codeMask, rustCodeMask, matchBrace } from './strip-comments.mjs';
+import { codeMask, rustCodeMask, hashCodeMask, matchBrace } from './strip-comments.mjs';
 import {
   CODE_FACES,
   SOURCE_KINDS,
@@ -47,6 +51,8 @@ import {
   GATE_NEGATIVE_FIXTURES,
   R2_EXEMPTIONS,
   R3_EXEMPTIONS,
+  R7_EXEMPTIONS,
+  R7_HISTORY_FORMS,
   UI_TEXT_FACES,
   DOC_FACES,
   LANDING_FACE,
@@ -69,6 +75,9 @@ export const REPO_ROOT = resolve(HERE, '..', '..');
 export function maskFor(file) {
   const ext = extname(file).toLowerCase();
   if (SOURCE_KINDS.rust.includes(ext)) return rustCodeMask;
+  // ⚠️ **2026-12-21 扩面**：`` 行注释族（YAML／TOML／PowerShell／.conf）用自己的位置视图
+  //   ⇒ ⇒ 否则那些 `` 注释里的字样会被当成**代码位**（假红）。
+  if (SOURCE_KINDS.hash.includes(ext)) return hashCodeMask;
   return codeMask;
 }
 
@@ -79,7 +88,11 @@ export function isSourceFile(name) {
     SOURCE_KINDS.rust.includes(ext) ||
     SOURCE_KINDS.js.includes(ext) ||
     SOURCE_KINDS.dart.includes(ext) ||
-    SOURCE_KINDS.text.includes(ext)
+    SOURCE_KINDS.text.includes(ext) ||
+    // ⚠️ **2026-12-21 扩面**：设备端 C／宿主 Kotlin／`` 注释族。
+    SOURCE_KINDS.c.includes(ext) ||
+    SOURCE_KINDS.kotlin.includes(ext) ||
+    SOURCE_KINDS.hash.includes(ext)
   );
 }
 
@@ -207,6 +220,8 @@ export const RULE_PROBES = [
   { rule: 'R4', kind: 'retired-arch-layer', name: 'R4 落地页把端脑画成一层', input: { repo: 'shadow', rel: 'landing/index.html', text: '<p class="arch-layer-label">端脑 / Telencephalon</p>\n' } },
   { rule: 'R5', kind: 'cn-ui-copy', name: 'R5 用户可见文案里的「端脑」', input: { repo: 'shadow', rel: 'shadow-desktop/src/i18n/probe.json', text: '{"a":"端脑"}\n' } },
   { rule: 'R6', kind: 'cn-doc', name: 'R6 文档现状面里的「端脑」', input: { repo: 'shadow', rel: 'README.md', text: '# 现状\n\n端脑还在跑。\n' } },
+  // ⚠️ **R7 的探针** —— 英文 endbrain 标识符（代码位）⇒ ⇒ 判据不咬它 ⇒ ⇒ 闸当场红。
+  { rule: 'R7', kind: 'endbrain-identifier', name: 'R7 活代码里的英文 endbrain 标识符', input: { repo: 'shadow', rel: 'probe.dart', text: 'final String endbrainTestUrl = 1;\n' } },
 ];
 
 /** 行号（1 基）。 */
@@ -486,7 +501,11 @@ export function evaluate(input) {
 
   // ── R2 / R3：判「活代码」⇒ ⇒ Rust 的测试块先抹掉 ──────────────────
   const live = isRust ? stripRustTestBlocks(text) : text;
-  const liveMask = isRust ? rustCodeMask(live) : codeMask(live);
+  // ⚠️ **2026-12-21 扩面**：非 Rust 那一支改走 maskFor(rel) ⇒ ⇒
+  //   `` 行注释族（YAML／TOML／PowerShell／.conf）才能用自己的位置视图
+  //   ⇒ ⇒ 否则那些 `` 注释里的 telencephalon 会被当成**活代码**（假红）。
+  //   ⚠️ 对既有面（.rs／.ts／.dart／.json）**行为逐字不变**（maskFor 对它们返回 codeMask）。
+  const liveMask = isRust ? rustCodeMask(live) : maskFor(rel)(live);
 
   const tel = rules.includes('R2') && !isGateFixture
     ? occurrences(live, liveMask, 'telencephalon', { caseInsensitive: true }).filter(
@@ -604,6 +623,61 @@ export function evaluate(input) {
         });
         at = low.indexOf('telencephalon', at + 13);
       }
+    }
+  }
+
+  // ── R7：英文 endbrain 标识符族 ＋ 模块路径族 ─────────────────────────
+  // ⚠️ **为什么不抹 Rust 测试块**：R2/R3 抹掉 #[cfg(test)] 是因为测试里那些是**假地址**（夹具）
+  //   ⇒ ⇒ 而 R7 要判的**恰恰是测试里的标识符**（synapse src/tenant.rs 那个测试函数名就是残留）
+  //   ⇒ ⇒ 所以 R7 判**全文**（不剥测试块）。
+  // ⚠️ **为什么必须有这一族**：R1 只盯中文「端脑」、R2 只盯 telencephalon
+  //   ⇒ ⇒ 英文 endbrain 标识符**六族全不判** ⇒ ⇒ 「那一层已废除」在英文层没有证据。
+  if (rules.includes('R7')) {
+    const r7Ranges = [];
+    for (const entry of entriesFor(repo, rel, R7_EXEMPTIONS)) {
+      for (const r of entryRanges(text, entry, null)) r7Ranges.push(r);
+    }
+    const r7mask = maskFor(rel)(text);
+    for (const o of occurrences(text, r7mask, 'endbrain', { caseInsensitive: true })) {
+      if (isCovered(r7Ranges, o.index)) continue;
+      if (o.pos === 'comment') {
+        const win = text.slice(Math.max(0, o.index - 24), o.index + 24);
+        if (R7_HISTORY_FORMS.some((re) => re.test(win))) continue;
+      }
+      violations.push({
+        rule: 'R7',
+        kind: 'endbrain-identifier',
+        repo,
+        rel,
+        line: lineOf(text, o.index),
+        text: text.slice(Math.max(0, o.index - 40), o.index + 40).replace(/\n/g, ' '),
+        why:
+          '英文 endbrain 出现在' +
+          (o.pos === 'comment' ? '注释' : o.pos === 'string' ? '字符串' : '代码') +
+          '位 ⇒ ⇒ 那一层已于 2026-12-12 废除 ⇒ ⇒ 标识符口径是 encephalon（中文：大脑／脑面）',
+      });
+    }
+    // ⚠️ **模块路径族** —— 文件名／目录名里的 endbrain（旧六族**连文件名都不看**）
+    const pathRanges = [];
+    for (const entry of entriesFor(repo, rel, R7_EXEMPTIONS)) {
+      for (const r of entryRanges(rel, entry, null)) pathRanges.push(r);
+    }
+    const lowRel = rel.toLowerCase();
+    let at = lowRel.indexOf('endbrain');
+    while (at >= 0) {
+      if (!isCovered(pathRanges, at)) {
+        violations.push({
+          rule: 'R7',
+          kind: 'endbrain-path',
+          repo,
+          rel,
+          line: 0,
+          text: rel,
+          why:
+            '**模块路径**里还有 endbrain ⇒ ⇒ 那是一条以「已废除的那一层」命名的活路径 ⇒ ⇒ 改名（新名是 encephalon）',
+        });
+      }
+      at = lowRel.indexOf('endbrain', at + 8);
     }
   }
 
