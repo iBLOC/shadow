@@ -1,6 +1,6 @@
 # 架构文档索引 —— 每一份的**现状状态**
 
-> ⚠️ **这个目录里 88 个文件（86 份 `.md` ＋ 2 份非 `.md`）；表格里列的 41 份文档，只有 14 份还能当「现状」读。**
+> ⚠️ **这个目录里 91 个文件（89 份 `.md` ＋ 2 份非 `.md`）；表格里列的 42 份文档，只有 14 份还能当「现状」读。**
 > 其余 26 份是**带日期的设计稿 / 审计 / 实测快照** —— 它们记录的是**当时**的决策与现场，
 > 不是今天的代码。README 曾经把整个目录标成「现行架构文档」⇒ ⇒ 那会把人引向已被推翻的
 > 结论（最典型：桌面端那个 `:8085` 端口早就不存在了，neuron 2026-11-03 起是 router-only）。
@@ -68,6 +68,7 @@
 | [`2026-09-25-doc-sync-changelog.md`](2026-09-25-doc-sync-changelog.md) | ❌ 一次性文档同步清单（`cerebellum/` 已退役，工作流栈迁进大脑 workspace） |
 | [`2026-12-15-desktop-overlay-shadow-scrollbar.md`](2026-12-15-desktop-overlay-shadow-scrollbar.md) | ✅ **当天有效**：桌面端浮层全量清单（含阴影来源／滚动条来源／文件:行）＋ 三套组件库的**实读**选型论证（Radix vs astryx vs @shadcn/react）＋ 「之前为什么没做对、这次靠什么结构性改动才一次做对」＋ 明暗两套真机读数 · ⚠️ **清单与行号会随代码漂** ⇒ ⇒ 现状以 `AGENTS.md` ＋ 新闸 `scripts/check-desktop-overlay-surface.mjs` 为准 · ⚠️ 真机截图来自 **Playwright ＋ 本机 Chrome**（内置 Browser 面板当次不可用） |
 | [`2026-09-25-shadow-desktop-test-bugfix.md`](2026-09-25-shadow-desktop-test-bugfix.md) | ❌ 一次性读数型报告（测试规模、`prefrontalUrl` 端口都变了） |
+| [`2026-12-21-leaf-wasm-pilot-recheck.md`](2026-12-21-leaf-wasm-pilot-recheck.md) | ✅ **当天有效**：12-11 那篇「叶区要能独立升级」决策的**复核件**（触发条件逐条核对 ＋ 五阶段今天的状态 ＋ 「低频」能不能机判 ＋ 人日量级推导 ＋ 今天可拍板的三个选项）｜⚠️ 12-11 那篇（`2026-12-11-lobe-wasm-and-telencephalon-keep-or-kill.md`）是**史证**，本件**不改写**它 ｜ ⚠️ 本件的文件:行号读数会随代码漂 |
 
 ## 📐 设计稿（**尚未实现** —— 不得当「现状」读）
 
