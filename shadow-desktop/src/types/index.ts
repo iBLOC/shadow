@@ -568,5 +568,11 @@ export interface Memory {
 export interface SearchResult {
   memory: Memory;
   score: number;
+  /**
+   * **主导的那一格**（对这条命中的分数贡献最大的那格）。
+   * ⚠️ 2026-12-22：旧服务端只报「第一个命中的那一格」⇒ ⇒ 向量通道的贡献看不见。
+   */
   source: 'Keyword' | 'Vector' | 'Graph';
+  /** **所有**命中这条记忆的通道（并集，按贡献降序）—— 2026-12-22 新增。 */
+  sources?: Array<'Keyword' | 'Vector' | 'Graph'>;
 }
