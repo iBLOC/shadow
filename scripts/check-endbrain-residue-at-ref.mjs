@@ -67,7 +67,13 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SHADOW_ROOT = resolve(HERE, '..', '..');
+/**
+ * 本仓根 ＝ 本脚本所在仓（工具住在 `<仓根>/scripts/`，仓根 ＝ `resolve(HERE,'..')`）。
+ * ⚠️ **2026-12-22 合线后实测与修：原写法 `resolve(HERE,'..','..')` ⇒ ⇒ 主检出里指到 **家族根**（`C:/Projects/iBLOC`，
+ *   那儿没有 `scripts/`）⇒ ⇒ 工作树里指到 **`<shadow>/.worktrees`**（也没有 `scripts/`）
+ *   ⇒ ⇒ `--self-test` 档两处都崩（MODULE_NOT_FOUND）⇒ ⇒ 现按脚本自身位置反推仓根。
+ */
+const REPO_ROOT = resolve(HERE, '..');
 
 /** 家族根（兄弟仓在 `<家族根>/<仓名>`）。 */
 const FAMILY_ROOT = process.env.LEDGER_FAMILY_ROOT || 'C:/Projects/iBLOC';
@@ -147,8 +153,13 @@ const opts = parseArgs(process.argv.slice(2));
 
 /* ── 自检档：不需要导出（自检是纯函数级） ─────────────────────────── */
 if (opts.selfTest) {
-  const r = spawnSync(process.execPath, [join(SHADOW_ROOT, 'scripts', 'check-endbrain-residue.mjs'), '--self-test'], {
-    cwd: SHADOW_ROOT, stdio: 'inherit',
+  const gate = join(REPO_ROOT, 'scripts', 'check-endbrain-residue.mjs');
+  if (!existsSync(gate)) {
+    console.error('⚠️ 自检档：闸脚本不在位 ⇒ ⇒ ' + gate + ' ⇒ ⇒ 判不了（退出码 2）');
+    process.exit(2);
+  }
+  const r = spawnSync(process.execPath, [gate, '--self-test'], {
+    cwd: REPO_ROOT, stdio: 'inherit',
   });
   process.exit(r.status === null ? 2 : r.status);
 }
