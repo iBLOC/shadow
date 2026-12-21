@@ -357,6 +357,16 @@ windows = { version = "0.61", features = [
     # ⇒ 这两个特性是 PROPVARIANT／VARENUM 的家）。
     "Win32_System_Variant",
     "Win32_System_Com_StructuredStorage",
+    # 设备枚举层（src/devices/）—— WASAPI 音频端点枚举：friendly name
+    # （PKEY_Device_FriendlyName ＋ IPropertyStore ＋ PROPVARIANT）。
+    # ⚠️ **只是加特性，不是新增依赖** —— `windows` 本来就是本仓的直接
+    #    依赖（0.61）⇒ ⇒ 许可面零变化（MIT OR Apache-2.0）⇒ ⇒ 编译面
+    #    只多这三个特性的代码量。
+    # ⚠️ **与相机那一层共用两个 PROPVARIANT 特性**（StructuredStorage ＋
+    #    Variant）—— 上面相机那一段已经给出 ⇒ ⇒ 这里**不重复列**（重复列不
+    #    报错，但会让「谁需要哪个」读不出来）。
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_UI_Shell_PropertiesSystem",
 ] }
 
 # ── Linux 那一支（lan_shared/net_native 的 nl80211 读数）──────────────────
