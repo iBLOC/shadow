@@ -302,6 +302,22 @@ wasmtime = { version = "20", default-features = false, features = [
 enigo = { version = "0.6", default-features = false, features = ["serde", "x11rb"] }
 xcap = "0.9"
 
+# ── 本地离线唤醒判定（sherpa-onnx）—— 2026-12-21「形象恒在」那一刀合并后补 ──
+# ⚠⚠️ **这条边是「关键词唤醒」那一刀漏下的**（master e15ad431 已合远端）：
+#   `src/wake/asr.rs` 里 `use sherpa_onnx::{…}` ⇒ ⇒ 而 **Rust 2018 起，
+#   `use` 只能看见本 crate 自己 `[dependencies]` 里**直接声明**的 crate** ⇒ ⇒
+#   之前桌面端只有 `[patch.crates-io] sherpa-onnx = { path = … }` ⇒ ⇒
+#   **patch 只改「版本从哪儿来」，不造「直接依赖边」** ⇒ ⇒
+#   于是 `use sherpa_onnx::` 解析不到 ⇒ ⇒ **整 crate 编译红 1 处**。
+# ⇒ ⇒ 修法＝把这枚 crate **提成直接依赖**（照本仓既有做法：「只是提成直接依赖、
+#   钉住版本口径，零新增编译面」—— 见上面 image／base64 那两段）。
+# ⇒ ⇒ **零新增编译面**：默认档下 sherpa-onnx 本来就在依赖图里
+#   （default → sherpa → encephalon/sherpa → neuron → sherpa-onnx）⇒ ⇒
+#   同一个包实例、只编一次 ⇒ ⇒ 出包二进制零变化。
+# ⇒ ⇒ **为什么走 vendored 副本而不是 crates.io**：见下面 `[patch.crates-io]` 那段
+#   （Windows 这一腿必须走「动态 /MD」，否则与桌面端的 /MD 混链 ⇒ LNK4098 两套 CRT）。
+sherpa-onnx = { path = "vendor/sherpa-onnx" }
+
 # Windows UI Automation — element-based computer-use (find button by
 # name, invoke it, read text, set value). Strongly preferred over
 # coordinate-based mouse for Windows hosts because it survives window
