@@ -108,6 +108,17 @@
 　❻ **⚠️ 订正上面正文两处（不改写原文，只在此订正）** —— ① ①❺ 与 ③ 里写的「`StorageMigrationDialog` 改走 `purpose="required"`」**已订正为 `purpose="blocking"`** ② 信封里写的「L1–L7／9 枚变异／11 条自检」**已订正为「L1–L8／12 枚变异／14 条自检」**。
 　❼ **仍然欠着的** —— 装机级（WebView2 原生窗口）读数等新整包装机后再取；本刀**尚未 commit／未合 master／未推远端**；主检出的在飞面一件未碰。
 
+**补节二（承 U+3CAC）—— 合线与推送读数**
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=父仓那一条（U+3D09）的合线与推送 | 读数=见下 | status=active | supersedes=none
+
+❶ **合线** —— `--no-ff`，基点 **`6b46dc7c`**（落笔时的远端 master）｜母 **`9bb851d7`**｜母父 **`5cbfef3d`**｜**合并提交 `b226b23f`**｜⚠️ 前两遍基点（`16e4db86`／`ce6e3011`）作废 —— 远端被别的会话连着推 ⇒ ⇒ **基点重取是流程的一部分**。
+　❷ **台账按码位人工拼（真冲突标记 0）** —— 桌面端：U+3CBF（㲿）→ U+3CB6（㲶）→ **U+3CAC（㲬，本刀）** ⇒ 码位降序｜相对基点 **+32／−0** ⇒ ⇒ 既有条目一条没丢；相对本刀分支只差 3 行 ⇒ ⇒ 那 3 行是 master 自己的改号（旧号 U+3C92（㲒）→ **U+3CA5（㲥）**）⇒ ⇒ 保留 master 的新号。
+　❸ **读数（合线树上重取）** —— 撞号 **EXIT=0**（三面各 **1222** 条）｜可读性 **EXIT=0**（三面各 6/6）｜替换字符 **EXIT=1 ＝ 基线同 3 处**（零新增）｜新闸 **EXIT=0**（489 文件）＋ **12/12** 变异 ＋ 自检 **14/14**｜既有 R1–R13 **EXIT=0**（38/38）、W1–W6 **EXIT=0**（16/16 ＋ 真渲染六面 **176／160／202／260／160／180px**，上限 **260px**）｜`tsc --noEmit` **EXIT=0**｜单测 **11 文件／118 条全过**。
+　❹ **推送** —— 一次性直连（gitconfig 未改）＋ 带重试（第 3 次成功）｜回执 `6b46dc7c..b226b23f  merge/menu-library-20261221c -> master`（EXIT=0）｜只推 `refs/heads/master` 一条、不 force｜**三处 sha 逐字一致 ＝ `b226b23f27c5689ca85e8796fa640e2e3bc3c732`**（隔离树 HEAD ＝ `refs/remotes/origin/master` ＝ `ls-remote`）｜is-ancestor 对 `origin/master`：`b226b23f`／`5cbfef3d`／`9bb851d7` 全 **0**｜主检出的 `refs/heads/master` **刻意未移动**。
+　❺ **⚠️ 什么时候能看到** —— 本刀的读数只到**真浏览器**这一档（WebView2 原生窗口那一档等新整包装机后按「同机背靠背」取）｜用户看到的那枚阴影来自 **2026-12-19 15:52:52 那个旧包装机件**（基点不含本刀的阴影收口）｜⚠️ **正在编的整包基点 `996ddcb6` 不含本刀** ⇒ ⇒ 菜单的组件库收口与阴影修复**要等下一个整包**才看得到。
+　❻ **仍然欠着的** —— 装机级那一格；内层旧债；tooltip 一族；问卷 `shortcut` 的取舍。
+
 **Updated**: 2026-12-20 (㲚 **「视频源卡的 Map 字段持久化往返归一 —— 而这一刀真正的收获:**「**『存要摊平、读要还原、调用点要容错』—— 三头缺一头，重启后就是崩**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=事项简报「崩溃修复合线与推远端」＋ 用户逐字「所有的修改都可以合并到master」 | 改动=**shadow-desktop**〔**新** `src/stores/persistMap.ts`（共享归一 `toMap`／`toSet`）｜改 `src/stores/videoSourceStore.ts`（persist：getItem 侧还原 ＋ 落盘侧摊成 entries）｜改 `src/components/business/VideoSourcesCard/VideoSourcesCard.tsx`（裸 `.values()` ⇒ 容错读法）｜改 i18n 两份｜**新** `tests/stores/videoSourceStore.persist.test.tsx`〕＋**父仓**〔**新** `scripts/check-desktop-persist-map-state.mjs` ＋ `scripts/lib/desktop-persist-map-state.mjs`，已接进 `.github/workflows/unwired-gates.yml`〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜**未起 Rust 重编译**（本刀前端侧为主，不抢别人的 target 锁）｜主检出的在飞面一件未碰 | 读数=见 ④ | status=active | supersedes=none
