@@ -323,6 +323,17 @@
 　❸ **本轮自己踩的坑** —— 探针 v1 只看 switches **末尾** ⇒ ⇒ 假红（动作表是**追加式**的，转身之后又来一枚 `greet_wave` 就把末尾顶掉了）⇒ ⇒ v2 改成**全表**判 ＋ 轮询等账 ＋ 抓控制台 ⇒ ⇒ **先在参照件上验探针，再在出货件上取数**。
 　❹ **顺带记清** —— 真 UI 路径上那条 LLM 回执**照旧 404**（`no engine registered for model 'llm/Qwen/Qwen3-0.6B'`）⇒ ⇒ **转身不受它影响**；**单实例互斥体只认 identifier** ⇒ ⇒ 出货件与参照件**不能同时在跑** ⇒ ⇒ 取数一个一个来。
 　❺ **仍然欠着的** —— ❶ **出货那一格**（出包基点树的 release 构建 **98+ 分钟**仍无 exe；守候 v6 挂着）｜❷ **「安装位那一份」转绿**｜❸ **出货件上的回执落账**（参照件上没有 ⇒ ⇒ 待出货件上取）。
+**补节（承 U+3C99）—— 合并与推送的终局读数 ＋ 本刀本地分支真删 ＋ 隔离工作树退役（桌面端这一侧）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=用户逐字「合并 推送 清理」 | 改动=**shadow-desktop/AGENTS.md**（本节）｜**未改任何产品代码**｜未增删任何端点｜未删任何闸｜未改弱任何既有闸 | 读数=见下 | status=active | supersedes=none
+
+　❶ **合并与推送（现读远端，不信本地 ref）** —— 远端 master 现读 ＝ **`2ae675dd`** ＝ 本地 `origin/master` ＝ 本工作树 HEAD ⇒ ⇒ **三处 sha 逐字一致**；本刀**八笔**对远端的祖先判定**逐笔 0** ⇒ ⇒ 判据（`scripts/check-desktop-pet-window.mjs` ＋ `scripts/check-desktop-pet-window-installed.mjs`）与 CI 接线（`.github/workflows/desktop-pet-window.yml`）**全部已在远端**。
+　❷ **本刀本地分支真删（七枚）** —— `feat/auto-20261220-8c0a6fe5`／`merge/pet-window-20261220b`／`merge/pet-window-20261220c`／`merge/pet-window-ci-20261221`／`merge/pet-window-ledger2-20261221` 走 `-d`（已并入远端）；`merge/pet-window-20261220`（`fcf7a897`）未被并入 ⇒ ⇒ **先做内容级核对**（它那 4 行台账新增在 master 两本账里逐行命中 4/4；它改的装机判据脚本与 master 逐字 diff ＝ 0 行）⇒ ⇒ 确认内容已在 master ⇒ ⇒ 才 `-D` 真删 ⇒ ⇒ **零条目丢失**。
+　❸ **隔离工作树退役（真删）** —— 本刀工作树 **0.94 GiB**：`shadow-desktop/node_modules` **855,878,299 B**／`shadow-desktop/dist` **16,749,238 B**／`.pet-probe`（**1,338 件／24,683,649 B**，证据已外传）⇒ ⇒ **4635 个 junction 全部指向本工作树内部（指向外部 0）** ⇒ ⇒ 真删不外溢｜本节落笔并推送后即执行。
+　❹ **主检出的在飞面：一件未碰** —— 主检出 HEAD `d8be115f` 未改｜5 件未跟踪文件逐件 SHA-256 前后一致 ⇒ ⇒ **零字节改动**。
+　❺ **判据级读数（最新 master 面上复跑）** —— 源码级 **14/14**（EXIT=0）｜自检 **16/16**（EXIT=0）｜装机级自检 **10/10**（EXIT=0）⇒ ⇒ 全绿。
+　❻ **⚠ 不代他人清理** —— 出包基点树 `build-nsis-20261220b`（locked，出包链所有，release 构建在跑）**不是本刀的** ⇒ ⇒ 不删；另几棵隔离树与 12-19 那把刀的 `merge/pet-window-20261219*` **不是本刀的** ⇒ ⇒ 一律不动。
+　❼ **仍然欠着的** —— ❶ **出货那一格**（master 基点那个包的 exe 至今未编出；守候 v7 于 12:02 TIMEOUT ＝ 没等到，不是失败）｜❷ **「安装位那一份」转绿**（须装新包；未获授权 ⇒ ⇒ 本轮不装）｜❸ **出货件上的回执落账**（待出货件上取）。
 **Updated**: 2026-12-20 (㲥 **「默认模型页的两个默认值真相 —— 误选目录 id 的根因是『目录面 id ≠ 注册表 id』，wemm 的根因是客户端副本残留」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户 2026-12-20 逐字「修好『默认模型页向量档未注册』这条（当前误选目录 id 是 llm/Qwen/Qwen3-0.6B，普通聊天报 no engine registered），并确保模型页的数据全部来自 neuron 接口，桌面端不再自派生档位」＋完成标准四条 | 改动=**shadow-desktop/src/lib/{neuronModelId.ts,capabilityDefaults.ts,encephalonClient.ts,neuronAsrRegister.ts}＋src/components/business/{CapabilityDefaultsCard.tsx,LobeModelMatrixCard.tsx}＋src/pages/SettingsPage.tsx＋新判据 4 个（含 1 条 live）**｜**shadow-mobile/lib/**（同口径孪生）**｜未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰主检出的在飞面｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
