@@ -53,6 +53,15 @@
 
 ⑤ **⚠ 圈码：本条占 U+3D40（㵀）** —— 官方口径（父仓 scripts/check-ledger-codepoint-take.mjs --verify，家族根 C:\Projects\iBLOC，Depth 7，**191** 本 AGENTS.md ＋ 父仓三面）⇒ ⇒ 落笔前 **字形命中 0 ／ 码位串命中 0 ⇒ CLEAN（真空闲）**｜负控 U+3D3F（㴿）字形 **18** ／ 码位串 **18** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ **一刀一号、跨仓同号** —— 父仓／海马体／neuron／synapse 四本记的是**同一刀**的**同一枚**号｜⚠️ 字形由码位算出，不凭手打。
 
+⑥ **⚠ 台账补节（这一刀已合线并推远端，2026-12-22 凌晨）** —— 承本条（U+3D40），**不另起号**。
+　❶ **合线**：父仓 `master` ← `feat/embedding-endpoint-runtime-20261221`，`--no-ff` 合并提交 **366c91e7**（双亲 `74161125` ＋ `4215ebf4`）⇒ ⇒ 台账冲突 1 处（AGENTS.md 顶部）⇒ ⇒ 按码位降序人工拼：本条（U+3D40）排在并发那一刀（U+3D47 条）之后、U+3D3F 条之前 ⇒ ⇒ 两边条目一条没丢（`--cached --numstat AGENTS.md` ＝ **22／0**，纯新增零删除）⇒ ⇒ 代码面零冲突。
+　❷ **圈码纪律**：本刀四本台账同用 **U+3D40（㵀）**（一刀一号、跨仓同号）⇒ ⇒ 落笔前整窗逐枚双查（字形 ＋ 码位串，禁正则）⇒ ⇒ 本枚的命中源**逐条查清全是本刀自己那四本**（四个仓的特性工作树副本）＋ 负控那一枚 字形 39／码位串 39 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔ ⇒ ⇒ **不改号**；并发那一刀（WASM 四笔）取的是本枚之上的一枚 ⇒ ⇒ 两侧各占各的，互不撞号。
+　❸ **闸读数**：跨四仓判据闸（`scripts/check-embedding-endpoint-runtime.mjs`）在合并尖端上 **4/4 绿（EXIT=0）**｜`--self-test` **5/5（EXIT=0）**｜`--before` 对改前那一面 **4/4 红（EXIT=1，负对照）**；台账三闸：圈码 **EXIT=0**（三面各 1241 条、零违规）｜可读性 **EXIT=0**（三面各 6/6）｜取号闸相对基线 **零新增红**；端脑残留闸（`git archive` 干净导出树，**不是工作树直跑**）**判据 7/7、EXIT=0**、自检 **48/48、EXIT=0**。
+　❹ **既有闸（相对基线零新增红）**：失败遮蔽／桌面端测试断言／死 env 三闸的红点**逐条查清都不在本刀的文件上**（失败遮蔽 6 条落在 webrtcPeer.ts、videoSourceStore.ts（相机刀在飞面）、companion_loop_provider.dart、legacy_import_service.dart、lan_shared_settings_group.dart；桌面端断言那 1 条是基线已知的一条；死 env 15 条全是改名链化石）⇒ ⇒ 本刀零命中；设备向量闸 EXIT=2 ＝ 判不了（`--serial` 必填、无真机）；向量基线一致闸 **EXIT=0**。
+　❺ **推送**：直连一次性 `-c http.https://github.com.proxy=`、一次一仓、只推默认分支那一条远端引用 ⇒ ⇒ 零 force、两个 gitconfig 逐字未改；推后三处 sha 对齐（本地 HEAD ／ `refs/remotes/origin/master` ／ `git ls-remote origin master`）＝ **366c91e7** 三处逐字一致；推前旧 sha `dd7da2c5` 的祖先判定 **EXIT=0**（⇒ 全为快进）。
+　❻ **编译级／单测级：未测到** —— 本机空闲内存多次读数 0.95–2.83 GiB（门槛 2 GiB）＋ 另一把刀（Windows 整包出包）的 cargo/rustc 全程在编 ⇒ ⇒ 按「全局只允许一把刀在编」**本轮不开编译** ⇒ ⇒ 缺什么数据：synapse「换底址 ⇒ 下一次调用就用新底址」1 条、hippocampus-storage「同一台脑换口 ⇒ 指纹不变／真换 provider ⇒ 指纹变／不知道 ≠ 变了」4 条；补测条件＝ `cargo/rustc` ＝ 0 且空闲内存 ≥ 2048 MB 且 C 盘 ≥ 100 GiB（本机 782 GiB ✔）⇒ ⇒ 一个仓一个仓串行、前台编、`-j 1`。
+　❼ **仍然欠着的**：真机级四格（写记忆 `embedding` 非 null｜库内 384 维且非零 ≫ 3｜检索 `source` ＝ Vector｜脑面换口后再写一次仍非 null）⇒ ⇒ 欠下一次 Windows 整包出包。
+
 **Updated**: 2026-12-21 (㴿 **「说话人归属三仓合线 —— 而这一刀真正的收获:**「**『分人』不是重写一遍功能，是把三块各自成形的零件按依赖顺序装到同一根线上**」** —— 本条记**合了什么**、**零冲突**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=事项「iBLOC 分支合入」＋ 用户逐字「把『能认人能分人』那一刀按海马体→颞叶→脑仓顺序合进各仓默认分支」 | 改动=**三仓各一次 --no-ff 合并**〔**海马体 hippocampus**：`master` ← `feat/speaker-attribution-20261221`（代码 `3de88e9` ＋ 台账 `23bc9cd`）｜**颞叶 temporal**：`master` ← 同名分支（代码 `e11fe16` ＋ 台账 `105a165`）｜**脑仓 encephalon**：`master` ← 同名分支（代码 `d6e56ed`；本仓无 AGENTS.md ⇒ 无台账可落）〕＋**父仓**（本台账条）—— **未推远端**（本批推送由主对话统一执行）｜未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**三仓主检出的在飞面一字未碰** | 读数=见 ③ | status=active | supersedes=none
