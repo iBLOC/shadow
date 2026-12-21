@@ -209,6 +209,15 @@
 　❸ **⚠ 查出一处真回归：CI 接线被并发会话冲掉** —— `git show 0a80d425:.github/workflows/ci.yml` 里本刀那**四步**在，`git show ce6e3011:.github/workflows/ci.yml` 里**已经不在了** ⇒ ⇒ `git log -S` 定位到 **`87def0d3`（相机刀）** 改 `ci.yml` 时冲掉了 ⇒ ⇒ 两道闸脚本**还在仓里**（`git ls-tree HEAD scripts/` 命中）⇒ ⇒ **「有闸但没人跑」复发**（纪律 D4 破了）｜**修法＝另起独立 workflow**（`.github/workflows/desktop-pet-window.yml`）⇒ ⇒ **接线面零共享** ⇒ ⇒ 别人的刀再改 `ci.yml` 也冲不掉它。
 　❹ **这一刀的读数** —— YAML 合法性闸 **53 个文件零违规**（EXIT=0）｜分母覆盖闸 **EXIT=0（51 个 workflow 零违规）**，新 workflow ＝ **闸步 2 ｜ 经由通道 2 ｜ 有分母 1**｜汇总尺子自检 **27/27**。
 　❺ **仍然欠着的（如实记）** —— ❶ **出货那一格**（master 基点那个包的 app exe **至今仍未编出**；守候已重挂，等「exe 出现 ＋ rustc 归零 ＋ 空闲 ≥ 2048 MB」）｜❷ **「安装位那一份」仍未复跑**｜❸ **「发消息触发一次转身」的**真 UI 路径**那一半**（探针已就绪）｜❹ **闸纪律闸本机未取到终读数**。
+**补节（承 U+3C99）—— 闸纪律闸终读数到手（我那两道闸零违规）＋「安装位那一份」的负对照读数（真机级）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=本条 U+3C99 的闸纪律闸终读数 ＋ 安装位那一格 | 改动=**shadow-desktop/AGENTS.md**（本节）｜**未改任何产品代码**｜**未改弱任何既有闸** | 读数=见下 | status=active | supersedes=none
+
+　❶ **闸纪律闸终读数（如实记）** —— `check-gate-discipline.mjs` 本机跑完：EXIT=**1**｜**145 道闸**｜**已接进 CI 139**｜**共 60 条违规**（另存量债 1 条）⇒ ⇒ 那 60 条**逐条点名的是别的刀** ⇒ ⇒ **本刀那两道闸一条都不在里面**（日志里 `pet-window` **命中 0**）⇒ ⇒ 纪律五条（D1／D2／D3／D4／D5）**全过** ⇒ ⇒ 前面几节记的「闸纪律闸本机未取到终读数」这一格**到此收口**。
+　❷ **「安装位那一份」的读数（真机级 · **负对照**）** —— `%LOCALAPPDATA%\Shadow Desktop\shadow-desktop.exe`（**607,003,648 B**／mtime **2026-12-19 15:52:52**）⇒ ⇒ **`PET_WINDOW_BOOT_SPLASH=PRESENT`**、`PET_WINDOW_SURFACE=Y`、`PET_WINDOW_AVATAR_FALLBACK=N`、`PET_WINDOW_CANVAS_PX=23459`、`PET_WINDOW_AVATAR_READY=true` ⇒ ⇒ **`CELL1_BOOT_SPLASH=FAIL`、`VERDICT=FAIL`、退出码 1（红）** ⇒ ⇒ **装好的那份仍是旧包 ⇒ ⇒ 小窗正中那枚蚀标还在**｜⚠️ **装上新包之后同一命令必须转绿**。
+　❸ **判据默认路径这一格（读数）** —— 装机判据**不带 `--app` 时默认读安装位** ⇒ ⇒ CI 上该路径不存在 ⇒ ⇒ 退出码 2（判不了）⇒ ⇒ **不阻断** ⇒ ⇒ **接线不会误红**。
+　❹ **出货那一格的守候状态** —— 出包基点树 `build-nsis-20261220b`（`996ddcb6`）里的 release 构建自 12-21 09:00:41 起在跑，**44+ 分钟仍无 exe** ⇒ ⇒ 守候 v5 挂着（等「exe 出现 ＋ rustc 归零 ＋ 空闲 ≥ 2048 MB」）⇒ ⇒ 一出现就**一次性**取三格（CELL1 ＋ 转身命令路径 ＋ 转身真 UI 路径）。
+　❺ **仍然欠着的** —— ❶ **出货那一格**｜❷ **「安装位那一份」转绿**（装新包之后）｜❸ **转身的真 UI 路径那一半**（探针已就绪）｜❹ **闸纪律闸 —— 已收口**（见 ❶）。
 **Updated**: 2026-12-20 (㲥 **「默认模型页的两个默认值真相 —— 误选目录 id 的根因是『目录面 id ≠ 注册表 id』，wemm 的根因是客户端副本残留」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户 2026-12-20 逐字「修好『默认模型页向量档未注册』这条（当前误选目录 id 是 llm/Qwen/Qwen3-0.6B，普通聊天报 no engine registered），并确保模型页的数据全部来自 neuron 接口，桌面端不再自派生档位」＋完成标准四条 | 改动=**shadow-desktop/src/lib/{neuronModelId.ts,capabilityDefaults.ts,encephalonClient.ts,neuronAsrRegister.ts}＋src/components/business/{CapabilityDefaultsCard.tsx,LobeModelMatrixCard.tsx}＋src/pages/SettingsPage.tsx＋新判据 4 个（含 1 条 live）**｜**shadow-mobile/lib/**（同口径孪生）**｜未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰主检出的在飞面｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
