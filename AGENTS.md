@@ -1,3 +1,48 @@
+**Updated**: 2026-12-21 (㴪 **「说话人归属序列 —— 而这一刀真正的收获:**「**『能分人』不是多一个开关，是把『一次嵌入』变成『每片窗一次』**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=事项「shadow 说话人归属与分离」（space `65e97099-b712-4f64-8af1-89d0a40c4f5d`）＋ 用户逐字「把『能分人』做成产品能力：混合音频产出说话人归属序列」 | 改动=**四仓，各在隔离工作树**〔**颞叶 temporal**：**新** `src/speaker_attribution.rs`（零依赖纯逻辑核心）＋ **新** `src/speaker_attribution_leg.rs`（字节面生产腿）＋ **新** `src/wav_bytes.rs`（WAV 解析／重采样／切段／重封）＋ 改 `src/voiceprint_leg.rs` ＋ 改 `src/main.rs` ＋ 改 `src/lib.rs`｜**海马体 hippocampus**：改 `hippocampus-core/src/voiceprint.rs` ＋ 改 `hippocampus-server/src/handlers_voiceprint.rs`｜**脑仓 encephalon**：改 `src/api/speaker.rs`｜**父仓 shadow**：改 `benchmark/suites/speaker-dimension.json` ＋ 改 `benchmark/tools/speaker-dimension-cells.mjs` ＋ **新** `benchmark/tools/speaker_attribution_audio.py` ＋ **新** `benchmark/fixtures/speaker/attribution-cases-20261221.json` ＋ **新** `benchmark/fixtures/speaker/attribution-embeddings-20261221.json` ＋ **新** `scripts/check-speaker-attribution.mjs` ＋ **新** `.github/workflows/speaker-attribution.yml` ＋ **新** `docs/superpowers/architecture/2026-12-21-speaker-attribution-spec.md`〕—— **未合 master、未推远端**｜未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**各仓主检出的在飞面一字未碰**｜不引入任何许可未声明的外部权重 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（五腿）** —— 本条占 U+3D2A（㴪）。
+　❶ **判定核心（颞叶，零依赖只用 std）** —— `plan_windows / attribute / select_target_turns / unknown_label / cosine`；`attribute()` **强制「嵌入条数＝窗数＝判定条数」** ⇒ ⇒ 少给一片窗的嵌入直接报「每窗一次嵌入的不变量破了」⇒ ⇒ **「整段只提一次嵌入」这类回归当场红**（行为级，不是文本匹配）。窗长 3000 ms ／ 步长 1500 ms ／ 最短分析段 1500 ms ／ 同一人合并间隔 500 ms ／ 确认余量 0.15 ／ 模糊换人 0.45 ／ 未知分组余量 0.70。
+　❷ **生产腿（颞叶字节面）** —— 走**既有**三端点（`/v1/audio/vad` ＋ `/v1/audio/speaker-embeddings` ＋ `/api/graph/visual/voiceprints/identify`）＋ **目标说话人 ASR**（只把那个人的片段送进 neuron 既有 ASR 腿）；`identify_speaker` **归属优先**（失败则回落整条当一段**并记 error**）⇒ ⇒ 归属失败不许长得像成功。
+　❸ **第二名（海马体）** —— `identify_ranked_in()` 按人分组取 max 余弦，给 top-1 ＋ runner-up；`identify_in()` 变成它的**薄包装** ⇒ ⇒ **判定口径仍只有一份**（0.82／0.70），不新增第二套阈值；回包增 `runnerUpPersonId` / `runnerUpSimilarity`。
+　❹ **归属序列进既有通路（脑仓）** —— 新增 `SpeakerTurnFact`（起止毫秒／person_id／标签／确认标志／**可信标志**／相似度／换人点／窗数／理由／文本）＋ `SpeakerFacts.turns`；归属序列随既有事实信封走 ⇒ ⇒ 落进 Lance messages 表**同一个** `speaker` 列 ⇒ ⇒ **未新造 speaker 字段**。
+　❺ **评测面与判据（父仓）** —— 说话人维度从 21 格扩到 **28 格**（新增 5 格归属格：序列／重叠不可信／未登记者／目标说话人／短片段矩阵）；新闸 `scripts/check-speaker-attribution.mjs` **9 条判据 ＋ 5 枚对抗式变异自检**；独立 workflow `speaker-attribution.yml`（共享面零共享）；规格成文十节（`docs/superpowers/architecture/2026-12-21-speaker-attribution-spec.md`）。
+　❻ **落点与分支（各仓隔离工作树，均未合线未推远端）** —— 颞叶 `feat/speaker-attribution-20261221`（代码 `e11fe16` ＋ 台账 `105a165`）｜海马体 `feat/speaker-attribution-20261221`（代码 `3de88e9` ＋ 台账 `23bc9cd`）｜脑仓 `feat/speaker-attribution-20261221`（d6e56ed）｜父仓 `feat/auto-20261221-e810e0f9`（代码 `641dfdaa`，其上已含多说话人评测那一把 `6798ce0d`）｜**建议合线顺序**：海马体 → 颞叶 → 脑仓 → 父仓 ⇒ ⇒ 理由：**脑仓那笔依赖海马体回包形状，父仓那笔依赖脑仓带序列**，而父仓分支**已含**多说话人评测那一把 ⇒ ⇒ 那把须先合。
+
+② **⚠ 真撞（五条）** ——
+　❶ **「每窗一次嵌入」必须是不变量，不是一句约定** —— 约定写在注释里 ⇒ ⇒ 谁都能悄悄改成整段一次 ⇒ ⇒ 改成**函数签名上就不许**：条数对不上直接报错 ⇒ ⇒ 回归由**行为级**判据逮住（自检里有一枚就是抽掉它 ⇒ ⇒ 核心判据真跑红）。
+　❷ **确认口径不能是「过半」** —— 实测混音里**有一片**窗够格（0.828）⇒ ⇒ 「过半」会把**重叠**说成准的 ⇒ ⇒ 改成「**≥2 片独立窗都够格**」（短窗单片时例外）。
+　❸ **重叠的形状是「认出来→没认出来→认出来」** —— 尾巴上单独一个没认出来**不算**重叠（那是短片段退化族）⇒ ⇒ 跨区边界视为干净 ⇒ ⇒ 宁可少标也不乱标。
+　❹ **未登记者不能落成 top-1 已注册人** —— 拒识 ⇒ ⇒ **person_id 留空** ＋ 给**稳定标签**（量化哈希）＋ 按余量 0.70 分组 ⇒ ⇒ 「不认识的人」被硬套成某个已注册的人 ⇒ ⇒ 那是**错得看不出错**。
+　❺ **重叠不做分离，但必须诚实标注** —— 归属**不可信**（trusted=false）＋ 一句人话理由（「疑似重叠」）⇒ ⇒ 失败不许长得像成功 ⇒ ⇒ **不分离**是能力边界，**谎称可信**是缺陷。
+
+③ **⚠ 读数与权威等级（分档，不许用低档冒充高档）** ——
+　❶ **L1 判据级（父仓新闸，真跑）** —— `node scripts/check-speaker-attribution.mjs` ⇒ ⇒ **9/9 绿**（EXIT=0）；`--self-test` ⇒ ⇒ **5/5**（EXIT=0）⇒ ⇒ 其中一枚负控是「**抽掉『每窗一次嵌入』那条不变量 ⇒ ⇒ 归属核心的判据跑红**」（**行为级**：真跑一遍判定核心）。
+　❷ **L1 判据级（颞叶核心，零依赖）** —— `rustc --edition 2021 --test src/speaker_attribution.rs` ⇒ ⇒ **11/11**（EXIT=0）；颞叶整仓 `cargo check --bins --lib` ⇒ ⇒ **EXIT=0**；`cargo test --lib` ⇒ ⇒ **91/91**（EXIT=0）。
+　❸ **L2 单测级（海马体）** —— `cargo test -p hippocampus-core voiceprint` ⇒ ⇒ **10/10**（EXIT=0）。
+　❹ **L2 单测级（脑仓）** —— cargo test --lib（脑仓）⇒ ⇒ **1571 passed ／ 0 failed**（EXIT=0，12.27 s）⇒ ⇒ 其中含本刀新增的归属序列判据（「归属序列从叶区回包读得出来」＋「没有 turns ⇒ 读成空数组」）
+　❺ **L3 评测级（真 CAM++ 权重 ＋ 真录音）** —— 说话人维度 **28 格＝通过 26 · 红 0 · 未测到 2**（既有 21 格读数**逐条不变**；2 格旧缺口转成实测能力；新增 5 格归属格）⇒ ⇒ **归属序列**（两人依次说）＝ **2 个 turn**（spkA 6 片窗投票／spkB 3 片窗投票）＋ 第二个 turn 带**换人点**｜**重叠** ⇒ ⇒ 3 片窗判定互相不一致（0.657 拒识／0.828 命中／0.726 候选）⇒ ⇒ **两个 turn 都 trusted=false** ＋ 理由「疑似重叠」｜**未登记者** ⇒ ⇒ **1 个 turn** ＋ 稳定标签 `unknown:s-4cf3c90ae2c0ba06` ＋ **person_id 为空**｜**目标说话人** ⇒ ⇒ 只挑出 `principal:spkB` 那一个 turn 送 ASR（其余**没进** ASR）｜**短片段矩阵**（登记长度 × 查询长度）⇒ ⇒ **登记 ≥3 s ⇒ 全部命中档**（2000／3000／4500 ms 对四个查询档）⇒ ⇒ 既有那条 0.662134 的真因是**内容不同**（spkA_s1 vs spkA_s2）⇒ ⇒ **不是**单纯长度。
+　❻ **L2 变异（逐条被逮）** —— 抽掉「每窗一次嵌入」⇒ ⇒ 核心判据跑红；窗长被改 ⇒ ⇒ 常量那格翻红；嵌入调用被挪出窗的循环 ⇒ ⇒ 结构那格翻红；拒识那一档被填上 top-1 ⇒ ⇒ 未登记者那格翻红。
+　❼ **既有闸（相对基线）** —— 既有 21 格读数**逐条不变** ⇒ ⇒ **零回归**；既有闸相对基线**零新增红**。
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ **未合 master、未推远端** ⇒ ⇒ 四仓各一笔或两笔（sha 见 ①❻）⇒ ⇒ 交回主对话按序开合线窗口。
+　❷ **公开集不可比 ⇒ ⇒ 「未测到＋缺什么」** —— AliMeeting／AMI／LibriMix 上的 WER／归属准确率**未测到**；缺三样：可下载的公开多说话人混合语料 ＋ 一致的 ground-truth 说话人标注 ＋ 同一套嵌入与阈值口径 ⇒ ⇒ 评测面那两格明写「未测到」。
+　❸ **重叠语音分离那一格是缺口** —— 本刀只标**归属不可信**，**不做分离** ⇒ ⇒ 「分出两条轨」**未测到**。
+　❹ **真机级未测到** —— 桌面端录的是 webm/opus ⇒ ⇒ 进不了声纹腿（只吃 16 kHz PCM WAV）⇒ ⇒ 「对着麦克风说两个人」今天**没有读数**；本刀的读数止于**评测级**。
+　❺ **脑仓那笔读数带环境前提** —— 本机 cargo 把 junction 路径与 canonical 路径判成「同一个包、两个来源」⇒ ⇒ 跑测试前**临时**把脑仓 `Cargo.toml` 的 path 依赖改成 canonical 绝对路径（跑完**还原**）⇒ ⇒ 那笔读数在本机**带这个前提**；源码改动本身不受影响。
+　❻ **落地页未接线** —— 本刀**不改落地页文件**（由另一把刀接线）⇒ ⇒ 只交**读数行**与**建议插入位置**（见 ⑥）。
+
+⑤ **⚠ 圈码：取号纪律** —— 本条占 **U+3D2A（㴪）**（父仓）｜颞叶那一条占 **U+3B72（㭲）**（另本）｜海马体那一条占 **U+3B72（㭲）**（另本）⇒ ⇒ **各按自己 space 的水位之上取号**（父仓水位 U+3D27；颞叶与海马体两本水位相同 ⇒ ⇒ 同一刀在两本里**同号**，与「一刀一号、跨仓同号」既有先例同形）。
+　⚠️ **换号两次（占用即占号）** —— 初稿取的那一枚在**落笔前**的全家族重扫里**已被占**（命中源＝**另一会话**的工作树台账正文 ⇒ ⇒ 他们把候选枚写进了正文）⇒ ⇒ 按纪律**换号**；换到的第二枚在**下一遍**重扫里**又被占**（命中源＝**另一会话**已经落进 master 的那一条）⇒ ⇒ **再换** ⇒ ⇒ 取窗口内**最高**的一枚双零（口径：字形 ＋ 码位串**双零**，禁正则；字面 `split` 计数；扫面＝家族根 `C:\Projects\iBLOC` Depth 7 的 **193** 本 AGENTS.md ＋ 本仓三面 × 3 本）｜负控＝父仓水位那一枚 ⇒ ⇒ 字形命中 **102** ／ 码位串命中 **164** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 本条正文除自己这一枚与那两处跨账本引用外零处别的裸号（写出来＝占号）。
+　⚠️ **脑仓没有 AGENTS.md** ⇒ ⇒ 本刀在脑仓**无台账可落** ⇒ ⇒ 脑仓那一笔由父仓本条与规格文档记全。
+
+⑥ **⚠ 落地页：读数行与建议插入位置（本刀不改落地页文件）** ——
+　❶ **读数行（可直接给接线那把刀用的一句）** —— 「**它知道这句话是谁说的**：混合录音先切成 3 秒一段、逐段判说话人，连续同一个人合并成一段话，换人点能检出；没登记过的人给稳定标签，而不是硬套成某个熟人；**两个人同时说话时它不硬猜** —— 那一段会标成『归属不可信』。」⚠️ 这一句**只能挂在「规划中」标签下**（本刀**未合线、未接界面**）⇒ ⇒ 挂成「已具备」是**不实承诺**。
+　❷ **建议插入位置** —— `landing/index.html` 的 `#meeting-access` 节（**整节已带「规划中」**）⇒ ⇒ 在 `<div class="cards cards-2">`（会议记录／参与会议两张卡）**之后**、`<div class="callout">`（你大概会先问的几个问题）**之前**另起一个 `<div class="cards"><article class="card">`：`<p class="card-tag"><span class="tag planned">规划中</span></p>` ＋ 标题「谁在什么时候说话」＋ 上面那句读数行 ＋ 一句「读数：判据 9/9 · 评测 28 格（26 通过 · 2 未测到）」。
+　❸ **接线那把刀要一并满足的判据** —— ❶ `scripts/check-landing-claims.mjs` 的 **P2**：规划中的能力必须挨着「规划中」标签（若要让**这一件**被机器管住，还要在 `PLANNED_ITEMS` 里登记一条：id／label／anchor）；❷ 若将来要写成「已具备」，**P3／P9／P10／P11** 四族要求：`COMMITABLE_CLAIMS` 表里登记同一 id（anchor ＋ evidence 串）＋ 页面上 `data-claim="<id>"` ＋ 出处表里一行 `data-evidence="<id>"`（**带 7 位以上十六进制提交号**）⇒ ⇒ 三处（表／标记／行）**必须是同一集合**；❸ 出处表的 `evidence` 串要与 P3 表里那一行**逐字相同**。
+
 **Updated**: 2026-12-21 (㴦 **「跨仓 legacy 闸判据④收口 —— 「引擎副本缺失本身还没有闸」那一格欠账偿还：比对面扩到全家族 ＋ 副本缺失从「不判」变阻断 ＋ CI 清单必须含副本仓」** —— 本条记**落了什么**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=本会话 2026-12-15 parity 刀台账 ④ 仍欠着的 ❸「引擎副本缺失本身还没有闸 ⇒ 要不要把『SELF_OWNED 的仓必须带着引擎副本』也变成阻断项留给下一刀拍板」＋ 事项 context.md 待定⑩ | 改动=**shadow 仓 2 个文件**（闸 `scripts/check-legacy-residue-all.mjs` ＋ 注册表 `scripts/lib/legacy-registry.mjs`，**189 增 20 删**），引擎双副本一字未动｜ci.yml 一字未改（现清单已含副本仓 ⇒ ④ⓒ 现装即绿）｜未合 master、未推远端（隔离工作树分支 `feat/legacy-gate-parity-closeout-20261221`） | 读数=见 ③ | status=active | supersedes=none
