@@ -1,0 +1,398 @@
+{
+  "suite": "rule-engine-smoke",
+  "agents": [
+    "rule-engine-zen"
+  ],
+  "repeat": 3,
+  "results": [
+    {
+      "agent": "rule-engine-zen",
+      "task_id": "rule-high-notifies",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0027762,
+          "answer": "notify",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 1,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0002988,
+          "answer": "notify",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 2,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0002647,
+          "answer": "notify",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        }
+      ],
+      "pass_k": true
+    },
+    {
+      "agent": "rule-engine-zen",
+      "task_id": "rule-low-notifies",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.000337,
+          "answer": "notify",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 1,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.000332,
+          "answer": "notify",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 2,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0013095,
+          "answer": "notify",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        }
+      ],
+      "pass_k": true
+    },
+    {
+      "agent": "rule-engine-zen",
+      "task_id": "rule-comfort-ignores",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0004766,
+          "answer": "ignore",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 1,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0003147,
+          "answer": "ignore",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 2,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0002619,
+          "answer": "ignore",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        }
+      ],
+      "pass_k": true
+    },
+    {
+      "agent": "rule-engine-zen",
+      "task_id": "rule-boundary-25-strict-gt",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0002745,
+          "answer": "ignore",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 1,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0003359,
+          "answer": "ignore",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 2,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0002916,
+          "answer": "ignore",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        }
+      ],
+      "pass_k": true
+    },
+    {
+      "agent": "rule-engine-zen",
+      "task_id": "rule-boundary-20-strict-lt",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0003392,
+          "answer": "ignore",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 1,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0002607,
+          "answer": "ignore",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 2,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0005686,
+          "answer": "ignore",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        }
+      ],
+      "pass_k": true
+    },
+    {
+      "agent": "rule-engine-zen",
+      "task_id": "rule-far-high-notifies",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0004076,
+          "answer": "notify",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 1,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0003204,
+          "answer": "notify",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 2,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0004262,
+          "answer": "notify",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        }
+      ],
+      "pass_k": true
+    },
+    {
+      "agent": "rule-engine-zen",
+      "task_id": "rule-far-low-notifies",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0002821,
+          "answer": "notify",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 1,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0002369,
+          "answer": "notify",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 2,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0002882,
+          "answer": "notify",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        }
+      ],
+      "pass_k": true
+    },
+    {
+      "agent": "rule-engine-zen",
+      "task_id": "rule-mid-band-ignores",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0003432,
+          "answer": "ignore",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 1,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0003045,
+          "answer": "ignore",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        },
+        {
+          "repeat": 2,
+          "passed": true,
+          "detail": "contains all markers",
+          "duration_secs": 0.0003819,
+          "answer": "ignore",
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0
+        }
+      ],
+      "pass_k": true
+    }
+  ],
+  "summaries": [
+    {
+      "agent": "rule-engine-zen",
+      "tasks_total": 8,
+      "tasks_passed": 8,
+      "tasks_failed": 0,
+      "tasks_skipped": 0,
+      "pass_rate": 1.0,
+      "pass_k_rate": 1.0,
+      "median_duration_secs": 0.000332
+    }
+  ],
+  "generated_at": "unix-1797836673"
+}

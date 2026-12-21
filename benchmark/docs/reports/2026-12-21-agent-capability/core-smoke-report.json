@@ -1,0 +1,232 @@
+{
+  "suite": "core-smoke",
+  "agents": [
+    "shadow-desktop-agentic"
+  ],
+  "repeat": 1,
+  "results": [
+    {
+      "agent": "shadow-desktop-agentic",
+      "task_id": "arithmetic",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": false,
+          "detail": "",
+          "duration_secs": 600.012994,
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0,
+          "error": "agent 'shadow-desktop-agentic' failed: task timed out after 600s"
+        }
+      ],
+      "pass_k": false
+    },
+    {
+      "agent": "shadow-desktop-agentic",
+      "task_id": "rate-problem",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": false,
+          "detail": "",
+          "duration_secs": 600.0139743,
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0,
+          "error": "agent 'shadow-desktop-agentic' failed: task timed out after 600s"
+        }
+      ],
+      "pass_k": false
+    },
+    {
+      "agent": "shadow-desktop-agentic",
+      "task_id": "letter-count",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": false,
+          "detail": "",
+          "duration_secs": 4.0472306,
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0,
+          "error": "agent 'shadow-desktop-agentic' failed: webdriver POST /session: error sending request for url (http://127.0.0.1:4445/session)"
+        }
+      ],
+      "pass_k": false
+    },
+    {
+      "agent": "shadow-desktop-agentic",
+      "task_id": "extraction",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": false,
+          "detail": "",
+          "duration_secs": 2.0355388,
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0,
+          "error": "agent 'shadow-desktop-agentic' failed: webdriver POST /session: error sending request for url (http://127.0.0.1:4445/session)"
+        }
+      ],
+      "pass_k": false
+    },
+    {
+      "agent": "shadow-desktop-agentic",
+      "task_id": "json-output",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": false,
+          "detail": "",
+          "duration_secs": 2.0305372,
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0,
+          "error": "agent 'shadow-desktop-agentic' failed: webdriver POST /session: error sending request for url (http://127.0.0.1:4445/session)"
+        }
+      ],
+      "pass_k": false
+    },
+    {
+      "agent": "shadow-desktop-agentic",
+      "task_id": "format-following",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": false,
+          "detail": "",
+          "duration_secs": 2.0403559,
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0,
+          "error": "agent 'shadow-desktop-agentic' failed: webdriver POST /session: error sending request for url (http://127.0.0.1:4445/session)"
+        }
+      ],
+      "pass_k": false
+    },
+    {
+      "agent": "shadow-desktop-agentic",
+      "task_id": "sql",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": false,
+          "detail": "",
+          "duration_secs": 71.261092,
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0,
+          "error": "agent 'shadow-desktop-agentic' failed: instruction never rendered as a user bubble after 3 attempts"
+        }
+      ],
+      "pass_k": false
+    },
+    {
+      "agent": "shadow-desktop-agentic",
+      "task_id": "code-fix-python",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": false,
+          "detail": "",
+          "duration_secs": 240.016811,
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0,
+          "error": "agent 'shadow-desktop-agentic' failed: task timed out after 240s"
+        }
+      ],
+      "pass_k": false
+    },
+    {
+      "agent": "shadow-desktop-agentic",
+      "task_id": "code-implement-python",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": false,
+          "detail": "",
+          "duration_secs": 240.0058795,
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0,
+          "error": "agent 'shadow-desktop-agentic' failed: task timed out after 240s"
+        }
+      ],
+      "pass_k": false
+    },
+    {
+      "agent": "shadow-desktop-agentic",
+      "task_id": "code-fix-rust-sha",
+      "skipped": false,
+      "runs": [
+        {
+          "repeat": 0,
+          "passed": false,
+          "detail": "",
+          "duration_secs": 600.0233096,
+          "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "tool_calls": 0,
+          "error": "agent 'shadow-desktop-agentic' failed: task timed out after 600s"
+        }
+      ],
+      "pass_k": false
+    }
+  ],
+  "summaries": [
+    {
+      "agent": "shadow-desktop-agentic",
+      "tasks_total": 10,
+      "tasks_passed": 0,
+      "tasks_failed": 10,
+      "tasks_skipped": 0,
+      "pass_rate": 0.0,
+      "pass_k_rate": 0.0,
+      "median_duration_secs": 240.0058795
+    }
+  ],
+  "generated_at": "unix-1797839044"
+}
