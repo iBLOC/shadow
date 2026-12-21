@@ -1,0 +1,67 @@
+name: Speaker Attribution Gate
+
+# ⚠️ **它守的是什么** —— 「能认人」与「能分人」是两件事：
+#   2026-12-21 实测：颞叶的声纹腿把**整条**载荷当一段
+#   （segments: 1／segmented: false ⇒ ⇒ 一次嵌入、一次判定）
+#   ⇒ ⇒ 混合录音与「两人依次说」都只给得出**一条**标签
+#   ⇒ ⇒ 「分人」**不成立**。
+#
+# ⚠️ **为什么独立成文件**（与其它闸同理）：ci.yml 是**共享文件**（并行会话在飞）
+# ⇒ ⇒ 接线面**零共享**。
+#
+# ⚠️ **退出码语义**：0 = 全绿；1 = 有红；2 = 判不了（兄弟仓没检出 ⇒ ⇒ **不是**绿）。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  speaker-attribution:
+    name: Speaker Attribution (diarization)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      # ⚠️ **兄弟仓** —— 事实格要读它们的真源（颞叶／海马体／大脑）。
+      - name: Checkout temporal (sibling repo)
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/temporal
+          path: temporal
+      - name: Checkout hippocampus (sibling repo)
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/hippocampus
+          path: hippocampus
+      - name: Checkout encephalon (sibling repo)
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/encephalon
+          path: encephalon
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 真跑。
+      - name: 说话人归属（自检）
+        run: node scripts/check-speaker-attribution.mjs --self-test
+
+      - name: 说话人归属（真跑）
+        run: node scripts/run-gate-once.mjs --strict scripts/check-speaker-attribution.mjs
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 带分母的读数。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

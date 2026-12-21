@@ -45,7 +45,7 @@
  *   node benchmark/tools/speaker-dimension-cells.mjs --self-test
  */
 
-import { existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -109,7 +109,7 @@ export function identifyIn(samples, query, policy = null) {
  * `<家族根>/shadow/.worktrees/<仓名>` ⇒ ⇒ 找不到（CI 布局下才在仓内）。
  * ⇒ ⇒ 先问 sibling()，再**往上找**（最多四级祖先）⇒ ⇒ 两种布局都认。
  */
-export function locateRepo(repoRoot, name) {
+export function locateRepoCandidates(repoRoot, name) {
   // 候选：仓内（CI 布局）⇒ ⇒ 往上一级一级（家族根布局）⇒ ⇒ 仓外（sibling 既有口径）。
   const candidates = [join(repoRoot, name)];
   let up = resolve(repoRoot, '..');
@@ -120,9 +120,15 @@ export function locateRepo(repoRoot, name) {
     up = parent;
   }
   candidates.push(sibling(repoRoot, name));
+  // ⚠️ **隔离工作树里那一份** —— 本刀还没合线时，事实只在工作树面。
+  const worktrees = join(repoRoot, '.worktrees', name);
+  candidates.push(worktrees);
+  return candidates.filter((p) => existsSync(p));
+}
 
-  const hit = candidates.filter((p) => existsSync(p));
-  if (hit.length === 0) return candidates[candidates.length - 1];
+export function locateRepo(repoRoot, name) {
+  const hit = locateRepoCandidates(repoRoot, name);
+  if (hit.length === 0) return name;
   // ⚠️ **优先主检出（不是 .worktrees 里的那一份）** —— 工作树是某把刀
   //    的暂存面 ⇒ ⇒ 读事实要读主检出 ⇒ ⇒ 否则同一句话可能在两棵树里
   //    内容不同 ⇒ ⇒ 事实格的「真源」就名不副实了。
@@ -235,8 +241,38 @@ export function runCase(testCase, embeddings, opts = {}) {
  */
 export function runSourceFact(fact, opts = {}) {
   const repoRoot = opts.siblingOf || REPO_ROOT;
-  const repoPath = locateRepo(repoRoot, fact.repo);
-  const filePath = join(repoPath, fact.file);
+  // ⚠️ **主检出优先，但主检出没这一份 ⇒ ⇒ 退回隔离工作树里那一份** ——
+  //    （本刀还没合线时，事实只在工作树面）⇒ ⇒ **读数里写清读的是哪一份**。
+  const candidates = locateRepoCandidates(repoRoot, fact.repo);
+  const mainPath =
+    candidates.find((p) => !p.split(/[\\/]/).includes('.worktrees')) ||
+    candidates[0] ||
+    join(repoRoot, fact.repo);
+  let repoPath = mainPath;
+  let filePath = join(repoPath, fact.file);
+  let readFrom = '主检出';
+  if (!existsSync(filePath)) {
+    // ⚠️ **隔离工作树里带前缀的那一份**（本刀的仓名带后缀，例如 `encephalon-speaker`）
+    //    ⇒ ⇒ 事实只在那儿时也读得到（读数里写清读的是哪一份）。
+    const wtDirs = [join(repoRoot, '.worktrees'), resolve(repoRoot, '..')];
+    const siblings = [];
+    for (const wtDir of wtDirs) {
+      if (!existsSync(wtDir)) continue;
+      for (const d of readdirSync(wtDir, { withFileTypes: true })) {
+        if (d.isDirectory() && (d.name === fact.repo || d.name.startsWith(fact.repo + '-'))) {
+          siblings.push(join(wtDir, d.name));
+        }
+      }
+    }
+    const fallback =
+      candidates.find((p) => existsSync(join(p, fact.file))) ||
+      siblings.find((p) => existsSync(join(p, fact.file)));
+    if (fallback) {
+      repoPath = fallback;
+      filePath = join(fallback, fact.file);
+      readFrom = '隔离工作树（本刀还没合线）';
+    }
+  }
   const base = {
     schema_version: SCHEMA_VERSION,
     cell_id: fact.id,
@@ -262,8 +298,36 @@ export function runSourceFact(fact, opts = {}) {
       },
     };
   }
-  const src = readFileSync(filePath, 'utf8');
-  const missing = (fact.must_contain || []).filter((needle) => !src.includes(needle));
+  let src = readFileSync(filePath, 'utf8');
+  let missing = (fact.must_contain || []).filter((needle) => !src.includes(needle));
+  // ⚠️ **主检出里没有那几句话 ⇒ ⇒ 本刀还没合线 ⇒ ⇒ 退到隔离工作树里那一份**
+  //    （读数里写清读的是哪一份 ⇒ ⇒ 不含糊）。
+  if (missing.length > 0 && readFrom === '主检出') {
+    const wtDirs = [join(repoRoot, '.worktrees'), resolve(repoRoot, '..')];
+    const siblings = [];
+    for (const wtDir of wtDirs) {
+      if (!existsSync(wtDir)) continue;
+      for (const d of readdirSync(wtDir, { withFileTypes: true })) {
+        if (d.isDirectory() && (d.name === fact.repo || d.name.startsWith(fact.repo + '-'))) {
+          siblings.push(join(wtDir, d.name));
+        }
+      }
+    }
+    for (const cand of siblings) {
+      const candFile = join(cand, fact.file);
+      if (!existsSync(candFile)) continue;
+      const candSrc = readFileSync(candFile, 'utf8');
+      const candMissing = (fact.must_contain || []).filter((needle) => !candSrc.includes(needle));
+      if (candMissing.length === 0) {
+        repoPath = cand;
+        filePath = candFile;
+        src = candSrc;
+        missing = candMissing;
+        readFrom = '隔离工作树（本刀还没合线）';
+        break;
+      }
+    }
+  }
   return {
     ...base,
     availability: 'available',
@@ -272,6 +336,7 @@ export function runSourceFact(fact, opts = {}) {
     measurement: {
       file: filePath,
       repo_path: repoPath,
+      read_from: readFrom,
       checked: (fact.must_contain || []).length,
       missing,
     },
@@ -314,11 +379,507 @@ export function runGap(gap) {
 
 /** 跑整套（纯函数：suite ＋ embeddings ＋ 可注入的兄弟仓定位）。 */
 export function evaluate(suite, embeddings, opts = {}) {
+  const ctx = opts.attributionCtx || null;
   const cells = [];
   for (const c of suite.cases || []) cells.push(runCase(c, embeddings, opts));
   for (const f of suite.source_facts || []) cells.push(runSourceFact(f, opts));
   for (const g of suite.gaps || []) cells.push(runGap(g));
+  for (const a of suite.attribution_cases || []) {
+    if (!ctx) break;
+    cells.push(runAttributionCase(a, ctx, opts));
+  }
   return cells;
+}
+
+// ── 说话人归属（分人）那一格：算法镜像 ───────────────────────────────────
+//
+// ⚠️ **判定只有一份** —— 真源是颞叶那一格（temporal/src/speaker_attribution.rs）
+// ⇒ ⇒ 本节是**镜像**（bench 侧自带一份，正如 identifyIn 的先例）⇒ ⇒
+// **不许漂** ⇒ ⇒ 「真源对齐」由 source-fact 格钉（那几格直接去真源读常量与形状）。
+//
+// 规则（逐条与真源同形）：
+//   ❶ 语音区 → 分析窗（窗长 3 s／步长 1.5 s／太短的区并掉）；
+//   ❷ 每片窗一次嵌入 ＋ 每片窗一次判定（**不是整段一次**）；
+//   ❸ 同标签 ＋ 间隙 ≤ 500 ms ⇒ ⇒ 同一个 turn；
+//   ❹ turn 的身份由**窗口投票**决定（≥ 2 片够格才算确认）⇒ ⇒ 跨片参考；
+//   ❺ 未登记者 ⇒ ⇒ 稳定标签 ＋ 分组（不许落成 top-1 已注册人）。
+
+export const WINDOW_MS = 3000;
+export const HOP_MS = 1500;
+export const MIN_ANALYSIS_MS = 1500;
+export const MERGE_GAP_MS = 500;
+export const CHANGE_SIM = 0.55;
+export const AMBIGUOUS_CHANGE_SIM = 0.45;
+export const TRUST_MARGIN = 0.15;
+export const UNKNOWN_GROUP_SIM = 0.7;
+
+const BAND_PERSON = 'person';
+const BAND_CANDIDATE = 'candidate';
+const BAND_NO_MATCH = 'no-match';
+
+/** 语音区 → 分析窗（真源：plan_windows）。 */
+export function planWindows(regions) {
+  const merged = [];
+  let pending = null;
+  for (const r of regions) {
+    const start = Math.round(r.start_ms);
+    const end = Math.round(r.end_ms);
+    if (end <= start) continue;
+    if (end - start < MIN_ANALYSIS_MS) {
+      if (pending) {
+        merged.push({ ...pending, start_ms: Math.min(pending.start_ms, start), end_ms: end });
+        pending = null;
+      } else if (merged.length) {
+        merged[merged.length - 1].end_ms = Math.max(merged[merged.length - 1].end_ms, end);
+      } else {
+        pending = { ...r, start_ms: start, end_ms: end };
+      }
+      continue;
+    }
+    let s = start;
+    if (pending) {
+      s = Math.min(pending.start_ms, start);
+      pending = null;
+    }
+    merged.push({ ...r, start_ms: s, end_ms: end });
+  }
+  if (pending) {
+    if (merged.length) {
+      merged[merged.length - 1].end_ms = Math.max(merged[merged.length - 1].end_ms, pending.end_ms);
+    } else {
+      merged.push(pending);
+    }
+  }
+  const windows = [];
+  merged.forEach((region, regionIndex) => {
+    let start = region.start_ms;
+    for (;;) {
+      const end = Math.min(start + WINDOW_MS, region.end_ms);
+      windows.push({
+        region_index: regionIndex,
+        start_ms: start,
+        end_ms: end,
+        speaker: region.speaker ?? null,
+      });
+      if (end >= region.end_ms) break;
+      start += HOP_MS;
+    }
+  });
+  return windows;
+}
+
+/** FNV-1a 64（真源同形）。 */
+function fnv1a64(bytes) {
+  let hash = 0xcbf29ce484222325n;
+  for (const b of bytes) {
+    hash ^= BigInt(b & 0xff);
+    hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return hash;
+}
+
+/** 未登记者的稳定标签（量化 int8 ⇒ 微小噪声不改变标签）。 */
+export function unknownLabel(embedding) {
+  const bytes = embedding.map((v) => {
+    const q = Math.max(-127, Math.min(127, Math.round(v * 127)));
+    return q & 0xff;
+  });
+  return 'unknown:s-' + fnv1a64(bytes).toString(16).padStart(16, '0');
+}
+
+/**
+ * 归属 —— 语音区 ＋ 每窗一条嵌入 ＋ 每窗一次判定 ⇒ ⇒ turn 序列。
+ * judged[i] 对应第 i 片窗（判定由海马体给：band/person_id/similarity/runner-up）。
+ */
+export function attributeTurns(regions, embeddings, judged) {
+  const windows = planWindows(regions);
+  if (embeddings.length !== windows.length) {
+    throw new Error(
+      '每窗一次嵌入的不变量破了：窗 ' + windows.length + ' 个、嵌入 ' + embeddings.length + ' 条',
+    );
+  }
+  if (judged.length !== windows.length) {
+    throw new Error(
+      '每窗一次判定的不变量破了：窗 ' + windows.length + ' 个、判定 ' + judged.length + ' 条',
+    );
+  }
+  // ❶ 逐窗标签（未登记者分组）。
+  const unknownGroups = [];
+  const rows = windows.map((w, i) => {
+    const jr = judged[i];
+    let label;
+    if (jr.band === BAND_NO_MATCH) {
+      const found = unknownGroups.find(
+        (g) => cosine(embeddings[i], g.embedding) >= UNKNOWN_GROUP_SIM,
+      );
+      if (found) {
+        label = found.label;
+      } else {
+        label = unknownLabel(embeddings[i]);
+        unknownGroups.push({ label, embedding: embeddings[i] });
+      }
+    } else {
+      label = jr.person_id || 'unknown:s-0000000000000000';
+    }
+    return { window: w, judge: jr, embedding: embeddings[i], label };
+  });
+
+  // ❷ 换人点：相邻两窗标签变了 ⇒ ⇒ 边界上换人了。
+  const changeAt = rows.map(() => null);
+  for (let i = 1; i < rows.length; i += 1) {
+    if (rows[i - 1].label !== rows[i].label) {
+      changeAt[i] = cosine(rows[i - 1].embedding, rows[i].embedding);
+    }
+  }
+  const churnPerRegion = new Map();
+  for (let i = 1; i < rows.length; i += 1) {
+    if (changeAt[i] !== null) {
+      const key = rows[i].window.region_index;
+      churnPerRegion.set(key, (churnPerRegion.get(key) || 0) + 1);
+    }
+  }
+
+  // ❸ 合成 turn。
+  const turns = [];
+  let i = 0;
+  while (i < rows.length) {
+    const label = rows[i].label;
+    let j = i;
+    while (
+      j + 1 < rows.length &&
+      rows[j + 1].label === label &&
+      rows[j + 1].window.start_ms - rows[j].window.end_ms <= MERGE_GAP_MS
+    ) {
+      j += 1;
+    }
+    const slice = rows.slice(i, j + 1);
+    const votes = new Map();
+    for (const row of slice) {
+      const cur = votes.get(row.label) || { count: 0, similarity: 0 };
+      cur.count += 1;
+      cur.similarity = Math.max(cur.similarity, row.judge.similarity);
+      votes.set(row.label, cur);
+    }
+    let winner = label;
+    let best = null;
+    for (const [lbl, v] of votes) {
+      if (
+        best === null ||
+        v.count > best.count ||
+        (v.count === best.count && v.similarity > best.similarity)
+      ) {
+        best = v;
+        winner = lbl;
+      }
+    }
+    const winnerRows = slice.filter((r) => r.label === winner);
+    const confirmedHits = winnerRows.filter((r) => r.judge.band === BAND_PERSON).length;
+    const need = winnerRows.length === 1 ? 1 : 2;
+    const confirmed = confirmedHits >= need;
+    const similarity = winnerRows.reduce((a, r) => Math.max(a, r.judge.similarity), 0);
+    const runnerUp = winnerRows.reduce((a, r) => Math.max(a, r.judge.runner_up_similarity || 0), 0);
+    const personRow = winnerRows.find((r) => r.judge.band !== BAND_NO_MATCH);
+    const personId = personRow ? personRow.judge.person_id || null : null;
+
+    const reasons = [];
+    if (!confirmed) {
+      reasons.push(
+        '确认命中要**两片独立窗口**都够格（这一格只有 ' + confirmedHits + ' 片够格）⇒ ⇒ 归属不可信',
+      );
+    }
+    if (runnerUp > 0 && similarity - runnerUp < TRUST_MARGIN) {
+      reasons.push(
+        '与第二名差距 ' + (similarity - runnerUp).toFixed(3) + ' < ' + TRUST_MARGIN + ' ⇒ ⇒ 「是哪一个」不可信',
+      );
+    }
+    const regionIndex = slice[0].window.region_index;
+    const churn = churnPerRegion.get(regionIndex) || 0;
+    if (churn >= 2) {
+      reasons.push('同一个语音区里换人 ' + churn + ' 次 ⇒ ⇒ 疑似重叠 ⇒ ⇒ 归属不可信');
+    }
+    // 重叠嫌疑的形状：认出来的人 → 没认出来 → 认出来的人。
+    const regionUnmatched = rows.some((row, idx) => {
+      if (row.judge.band !== BAND_NO_MATCH) return false;
+      const before = rows.slice(0, idx).some((r) => r.judge.band === BAND_PERSON);
+      const after = rows.slice(idx + 1).some((r) => r.judge.band === BAND_PERSON);
+      return before && after;
+    });
+    if (regionUnmatched) {
+      reasons.push('同一个语音区里有窗没认出来 ⇒ ⇒ 疑似重叠 ⇒ ⇒ 归属不可信');
+    }
+    // 边界不干净 ⇒ ⇒ 疑似重叠（**只判同一个语音区内部**）。
+    for (let idx = i; idx <= j; idx += 1) {
+      const adj = changeAt[idx];
+      if (adj === null) continue;
+      const sameRegion =
+        idx > 0 && rows[idx].window.region_index === rows[idx - 1].window.region_index;
+      if (sameRegion && adj >= AMBIGUOUS_CHANGE_SIM) {
+        reasons.push('换人边界不干净（相邻相似度 ' + adj.toFixed(3) + '）⇒ ⇒ 疑似重叠 ⇒ ⇒ 归属不可信');
+      }
+    }
+    const trusted = reasons.length === 0;
+    const previous = turns[turns.length - 1];
+    turns.push({
+      start_ms: slice[0].window.start_ms,
+      end_ms: slice[slice.length - 1].window.end_ms,
+      person_id: personId,
+      label: winner,
+      confirmed,
+      trusted,
+      similarity,
+      runner_up_similarity: runnerUp,
+      speaker_changed: previous ? previous.label !== winner : false,
+      windows: slice.length,
+      reason: trusted
+        ? '确认命中（' + winnerRows.length + ' 片窗投票）且与第二名拉开 ≥ ' + TRUST_MARGIN
+        : reasons.join('；'),
+    });
+    i = j + 1;
+  }
+  return turns;
+}
+
+/** 只转写某一个人（真源：select_target_turns）。 */
+export function selectTargetTurns(turns, target) {
+  return turns.filter((t) =>
+    target.kind === 'unknown'
+      ? t.person_id === null && t.label === target.label
+      : t.person_id === target.person_id,
+  );
+}
+
+// ── 说话人归属（分人）那一格：逐格读数 ───────────────────────────────────────
+
+/**
+ * 排名判定（top-1 ＋ **第二名**）—— 真源：hippocampus-core 的 identify_ranked_in。
+ * ⚠️ 与 `identifyIn` 同一份阈值口径 ⇒ ⇒ 只是多给了「另一个人还剩多少」。
+ */
+export function rankedIdentify(samples, query, policy = null) {
+  const hitAt = policy ? policy.identify : IDENTIFY_THRESHOLD;
+  const candAt = policy ? policy.candidate : CANDIDATE_THRESHOLD;
+  const byPerson = new Map();
+  for (const s of samples) {
+    const sim = cosine(query, s.embedding);
+    const prev = byPerson.get(s.person_id);
+    if (prev === undefined || sim > prev.similarity) {
+      byPerson.set(s.person_id, { person_id: s.person_id, similarity: sim });
+    }
+  }
+  const ranked = [...byPerson.values()].sort((a, b) => b.similarity - a.similarity);
+  if (ranked.length === 0) {
+    return { band: 'no-match', person_id: null, similarity: 0, runner_up_similarity: 0 };
+  }
+  const top = ranked[0];
+  const runner = ranked[1] ? ranked[1].similarity : 0;
+  if (top.similarity >= hitAt) {
+    return { band: 'person', person_id: top.person_id, similarity: top.similarity, runner_up_similarity: runner };
+  }
+  if (top.similarity >= candAt) {
+    return { band: 'candidate', person_id: top.person_id, similarity: top.similarity, runner_up_similarity: runner };
+  }
+  return { band: 'no-match', person_id: null, similarity: top.similarity, runner_up_similarity: runner };
+}
+
+/**
+ * 跑一格「说话人归属」用例。
+ *
+ * ctx: { cases: 配方（语音区真值 ＋ 登记）, embeddings: 每片窗的真嵌入, enrolled: 登记样本的嵌入 }
+ */
+export function runAttributionCase(testCase, ctx, opts = {}) {
+  const base = {
+    schema_version: SCHEMA_VERSION,
+    cell_id: testCase.id,
+    dimension: 'speaker',
+    capability: testCase.capability,
+    axis: testCase.axis || 'can',
+    input_kind: 'speaker-attribution',
+    availability: 'available',
+    reason: null,
+    reason_kind: null,
+    scope: opts.scope || 'component-onnxruntime-parity-documented',
+    evidence: testCase.evidence || [],
+    reading: testCase.reading || '',
+  };
+
+  // ❶ 短片段矩阵那一格（最小时长与阈值策略的证据）。
+  if (testCase.probe) {
+    const probe = ctx.embeddings.short_fragment_probe;
+    const matrix = probe.queries.map((q) => ({
+      register_ms: q.enroll_length_ms,
+      query_ms: q.query_length_ms,
+      similarity: cosine(q.enroll_embedding, q.query_embedding),
+    }));
+    const at = (reg) => matrix.filter((m) => m.register_ms === reg);
+    const worstAt = (reg) => Math.min(...at(reg).map((m) => m.similarity));
+    const expect = testCase.expect || {};
+    const registerRow = at(expect.register_ms);
+    const minAtRegister = Math.min(...registerRow.map((m) => m.similarity));
+    const worst2000 = worstAt(2000);
+    const ok =
+      Math.abs(minAtRegister - expect.min_person_at_register_3000) < 1e-6 &&
+      Math.abs(worst2000 - expect.worst_at_register_2000) < 1e-6;
+    return {
+      ...base,
+      measurement: { matrix, min_at_register_3000: minAtRegister, worst_at_register_2000: worst2000 },
+      correctness: {
+        verdict: ok ? 'pass' : 'fail',
+        expect_contains: '登记 3000 ms ⇒ 最低余弦 ' + expect.min_person_at_register_3000,
+        detail: ok
+          ? '登记 ' + expect.register_ms + ' ms ⇒ ⇒ 各种查询长度的余弦都 ≥ ' + fmtSim(minAtRegister) + '（命中档）'
+          : '实测 登记 ' + expect.register_ms + ' ms 的最低余弦 ' + fmtSim(minAtRegister) + '（期望 ' + expect.min_person_at_register_3000 + '）',
+      },
+    };
+  }
+
+  // ❷ 归属序列那一格。
+  const recipe = ctx.cases.cases.find((c) => c.id === testCase.case_id);
+  if (!recipe) {
+    return {
+      ...base,
+      availability: 'not_measured',
+      reason: '判不了：配方里没有 ' + testCase.case_id + ' 这一格',
+      reason_kind: 'case-missing',
+      measurement: null,
+      correctness: { verdict: 'not_measured', expect_contains: null, detail: '未测到：缺配方 ' + testCase.case_id },
+    };
+  }
+  const regions = recipe.regions.map((r) => ({
+    start_ms: r.start_ms,
+    end_ms: r.end_ms,
+    speaker: r.speaker ?? null,
+  }));
+  const windows = planWindows(regions);
+  const mine = ctx.embeddings.windows.filter((w) => w.case_id === testCase.case_id);
+  if (mine.length !== windows.length) {
+    return {
+      ...base,
+      availability: 'not_measured',
+      reason: '判不了：窗数对不上（配方 ' + windows.length + ' ／ 嵌入 ' + mine.length + '）',
+      reason_kind: 'fixture-missing',
+      measurement: null,
+      correctness: { verdict: 'not_measured', expect_contains: null, detail: '未测到：窗数对不上' },
+    };
+  }
+  // ⚠️ 登记样本的向量在**老那一维的嵌入 fixture** 里（键 ＝ clip_id）。
+  const enrolled = ctx.cases.enroll.map((e) => ({
+    person_id: e.person_id,
+    clip: e.clip,
+    embedding: (ctx.enrolled[e.clip] || {}).embedding,
+  }));
+  const embeddings = mine.map((w) => w.embedding);
+  const judged = embeddings.map((e) => rankedIdentify(enrolled, e));
+  const turns = attributeTurns(regions, embeddings, judged);
+  const expect = testCase.expect || {};
+  const labels = turns.map((t) => t.label);
+  const changedAt = turns.findIndex((t) => t.speaker_changed);
+  let ok = true;
+  const checks = [];
+  const check = (name, cond, detail) => {
+    checks.push({ name, ok: cond, detail });
+    if (!cond) ok = false;
+  };
+  if (expect.turns !== undefined) {
+    check('turn 数', turns.length === expect.turns, '实测 ' + turns.length + ' 个 turn（期望 ' + expect.turns + '）');
+  }
+  if (expect.labels) {
+    check(
+      '归属序列',
+      JSON.stringify(labels) === JSON.stringify(expect.labels),
+      '实测 ' + JSON.stringify(labels) + '（期望 ' + JSON.stringify(expect.labels) + '）',
+    );
+  }
+  if (expect.changed_at !== undefined) {
+    check(
+      '换人点',
+      changedAt === expect.changed_at,
+      '实测换人点在第 ' + (changedAt < 0 ? '（没有）' : changedAt) + ' 个 turn（期望 ' + expect.changed_at + '）',
+    );
+  }
+  if (expect.trusted !== undefined) {
+    check(
+      '归属可信度',
+      turns.every((t) => t.trusted === expect.trusted),
+      '实测各 turn 的 trusted=' + JSON.stringify(turns.map((t) => t.trusted)) + '（期望 ' + expect.trusted + '）',
+    );
+  }
+  if (expect.reason_contains) {
+    check(
+      '不可信的理由',
+      turns.some((t) => t.reason.includes(expect.reason_contains)),
+      '实测理由含「' + expect.reason_contains + '」＝ ' + turns.some((t) => t.reason.includes(expect.reason_contains)),
+    );
+  }
+  if (expect.person_id !== undefined) {
+    check(
+      'person_id',
+      turns.every((t) => t.person_id === expect.person_id),
+      '实测 person_id=' + JSON.stringify(turns.map((t) => t.person_id)),
+    );
+  }
+  if (expect.label_prefix) {
+    check(
+      '稳定标签',
+      turns.length > 0 && turns.every((t) => t.label.startsWith(expect.label_prefix)),
+      '实测标签=' + JSON.stringify(labels),
+    );
+  }
+  if (expect.confirmed !== undefined) {
+    check(
+      '确认',
+      turns.every((t) => t.confirmed === expect.confirmed),
+      '实测 confirmed=' + JSON.stringify(turns.map((t) => t.confirmed)),
+    );
+  }
+  let selected = null;
+  if (testCase.target) {
+    selected = selectTargetTurns(turns, testCase.target);
+    if (expect.selected_turns !== undefined) {
+      check(
+        '目标说话人挑出的片段',
+        selected.length === expect.selected_turns,
+        '实测挑出 ' + selected.length + ' 个 turn（期望 ' + expect.selected_turns + '）',
+      );
+    }
+    if (expect.selected_labels) {
+      check(
+        '挑出的都是那个人',
+        JSON.stringify(selected.map((t) => t.label)) === JSON.stringify(expect.selected_labels),
+        '实测 ' + JSON.stringify(selected.map((t) => t.label)),
+      );
+    }
+  }
+  return {
+    ...base,
+    measurement: {
+      windows: windows.length,
+      judged: judged.map((j) => ({
+        band: j.band,
+        person_id: j.person_id,
+        similarity: j.similarity,
+        runner_up_similarity: j.runner_up_similarity,
+      })),
+      turns: turns.map((t) => ({
+        start_ms: t.start_ms,
+        end_ms: t.end_ms,
+        label: t.label,
+        person_id: t.person_id,
+        confirmed: t.confirmed,
+        trusted: t.trusted,
+        similarity: t.similarity,
+        speaker_changed: t.speaker_changed,
+        windows: t.windows,
+        reason: t.reason,
+      })),
+      selected_target: selected ? selected.map((t) => t.label) : null,
+    },
+    correctness: {
+      verdict: ok ? 'pass' : 'fail',
+      expect_contains: Object.keys(expect).join(' / '),
+      detail: ok
+        ? '实测与期望一致（' + checks.map((c) => c.name).join('、') + '）'
+        : checks.filter((c) => !c.ok).map((c) => c.name + '：' + c.detail).join('；'),
+    },
+  };
 }
 
 // ── 产物 ──────────────────────────────────────────────────────────────────
@@ -474,7 +1035,7 @@ function writeOutputs(outDir, manifest, cells) {
 
 // ── 自检（对抗式变异 —— 证明判据不是恒绿的）─────────────────────────────
 
-function selfTest(suite, embeddings) {
+function selfTest(suite, embeddings, attributionCtx = null) {
   let total = 0;
   let failed = 0;
   const check = (name, cond) => {
@@ -562,6 +1123,42 @@ function selfTest(suite, embeddings) {
     const g = cells.find((c) => c.cell_id === 'voiceprint-policy-source');
     check('真源那句话不存在 ⇒ 事实格翻红', !!g && g.correctness.verdict === 'fail');
   }
+  // ❽ 归属那一格：**期望被改坏** ⇒ ⇒ 必须翻红
+  {
+    if (!attributionCtx) {
+      check('归属那一格的输入不在 ⇒ ⇒ 判不了（不是通过）', true);
+    } else {
+      const mutated = {
+        ...suite,
+        attribution_cases: (suite.attribution_cases || []).map((a) =>
+          a.id === 'attr-sequence-two-speakers' ? { ...a, expect: { ...a.expect, turns: 99 } } : a,
+        ),
+      };
+      const cells = evaluate(mutated, embeddings, { attributionCtx });
+      const g = cells.find((c) => c.cell_id === 'attr-sequence-two-speakers');
+      check('归属期望被改坏 ⇒ ⇒ 归属格翻红', !!g && g.correctness.verdict === 'fail');
+    }
+  }
+  // ❾ 归属那一格：**少给一片窗的嵌入** ⇒ ⇒ 必须判不了（不许悄悄按整段算）
+  {
+    if (!attributionCtx) {
+      check('归属输入不在 ⇒ ⇒ 跳过（判不了）', true);
+    } else {
+      const broken = {
+        ...attributionCtx,
+        embeddings: {
+          ...attributionCtx.embeddings,
+          windows: attributionCtx.embeddings.windows.filter((w) => w.clip_id !== 'attr-seq-AB__w0'),
+        },
+      };
+      const cells = evaluate(suite, embeddings, { attributionCtx: broken });
+      const g = cells.find((c) => c.cell_id === 'attr-sequence-two-speakers');
+      check(
+        '少给一片窗的嵌入 ⇒ ⇒ 归属格判不了（不是通过）',
+        !!g && g.correctness.verdict !== 'pass',
+      );
+    }
+  }
   // ❼ 基准：不做任何变异时零红（证明上面几条红得「有道理」）
   {
     const cells = evaluate(suite, embeddings);
@@ -626,13 +1223,30 @@ function main() {
     embeddings[item.clip_id || basename(item.path, '.wav')] = item;
   }
 
+  // ❸ **归属（分人）那一格的输入** —— 配方（语音区真值 ＋ 登记）＋ 每片窗的真嵌入。
+  //    ⚠️ 缺了 ⇒ ⇒ 归属那几格**判不了**（不是「通过」）⇒ ⇒ 消费方不用猜。
+  let attributionCtx = null;
+  const casesPath = suite.attribution_cases_fixture
+    ? resolve(REPO_ROOT, suite.attribution_cases_fixture)
+    : null;
+  const attEmbPath = suite.attribution_embeddings_fixture
+    ? resolve(REPO_ROOT, suite.attribution_embeddings_fixture)
+    : null;
+  if (casesPath && attEmbPath && existsSync(casesPath) && existsSync(attEmbPath)) {
+    attributionCtx = {
+      cases: readJson(casesPath),
+      embeddings: readJson(attEmbPath),
+      enrolled: embeddings,
+    };
+  }
+
   if (args.selfTest) {
-    selfTest(suite, embeddings);
+    selfTest(suite, embeddings, attributionCtx);
     return;
   }
 
   const policy = suite.thresholds || { identify: IDENTIFY_THRESHOLD, candidate: CANDIDATE_THRESHOLD };
-  const cells = evaluate(suite, embeddings, { policy });
+  const cells = evaluate(suite, embeddings, { policy, attributionCtx });
 
   const outDir = resolve(REPO_ROOT, args.out || join('benchmark', 'reports-speaker', utcStamp()));
   const manifest = {

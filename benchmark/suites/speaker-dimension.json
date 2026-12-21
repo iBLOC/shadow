@@ -311,32 +311,67 @@
         "req.speaker"
       ],
       "claim": "海马体那一跳是「收下不解释」：Option<String> 原样落库 ⇒ ⇒ 语义是大脑定的"
+    },
+    {
+      "id": "speaker-attribution-core-source",
+      "repo": "temporal",
+      "file": "src/speaker_attribution.rs",
+      "capability": "说话人归属（分人）的判定真源（纯逻辑核心，零依赖）",
+      "must_contain": [
+        "pub const WINDOW_MS: i64 = 3000;",
+        "pub const HOP_MS: i64 = 1500;",
+        "pub const MIN_ANALYSIS_MS: i64 = 1500;",
+        "pub const MERGE_GAP_MS: i64 = 500;",
+        "pub const CHANGE_SIM: f32 = 0.55;",
+        "pub const TRUST_MARGIN: f32 = 0.15;",
+        "pub const UNKNOWN_GROUP_SIM: f32 = 0.70;",
+        "pub fn plan_windows(",
+        "pub fn attribute(",
+        "pub fn select_target_turns",
+        "pub fn unknown_label("
+      ],
+      "claim": "「分人」的判定只有一份实现：颞叶的纯逻辑核心（每片窗一次嵌入的不变量、换人点、turn 合并、未登记者分组、归属可信度）"
+    },
+    {
+      "id": "speaker-attribution-leg-source",
+      "repo": "temporal",
+      "file": "src/speaker_attribution_leg.rs",
+      "capability": "归属那一腿（字节面生产路径：VAD → 每窗一次嵌入 → 每窗一次判定）",
+      "must_contain": [
+        "pub const VAD_PATH: &str = \"/v1/audio/vad\";",
+        "pub const SPEAKER_EMBEDDINGS_PATH: &str = \"/v1/audio/speaker-embeddings\";",
+        "pub const VOICEPRINTS_IDENTIFY_PATH: &str = \"/api/graph/visual/voiceprints/identify\";",
+        "pub async fn attribute(",
+        "pub async fn transcribe_turns("
+      ],
+      "claim": "生产路径：neuron 的 VAD 切语音区 ⇒ **每片分析窗一次嵌入** ⇒ 海马体**每片一次判定** ⇒ ⇒ 归属序列；目标说话人 ASR 只送目标那个人的片段"
+    },
+    {
+      "id": "brain-carries-attribution-sequence",
+      "repo": "encephalon",
+      "file": "src/api/speaker.rs",
+      "capability": "大脑把归属序列带着说话人事实一起走（落进 Lance 消息表**同一个** speaker 列）",
+      "must_contain": [
+        "pub struct SpeakerTurnFact",
+        "pub turns: Vec<SpeakerTurnFact>",
+        "pub fn speaker_facts_from_reply("
+      ],
+      "claim": "归属序列**不新造字段** —— 它跟着说话人事实一起进事实信封 ⇒ ⇒ 落进 Lance messages 表**同一个** `speaker` 列"
+    },
+    {
+      "id": "hippocampus-runner-up-source",
+      "repo": "hippocampus",
+      "file": "hippocampus-core/src/voiceprint.rs",
+      "capability": "第二名（另一个人）—— 归属可信不可信要看它",
+      "must_contain": [
+        "pub fn identify_ranked_in(",
+        "pub struct RankedIdentity",
+        "pub const IDENTIFY_THRESHOLD: f32 = 0.82;"
+      ],
+      "claim": "判定仍只有一份（identify_in 是 identify_ranked_in 的薄包装）⇒ ⇒ 另加**第二名** ⇒ ⇒ 颞叶能判「两个人都很像 ⇒ ⇒ 归属不可信」"
     }
   ],
   "gaps": [
-    {
-      "id": "gap-target-speaker-asr",
-      "capability": "目标说话人 ASR（给一段参考音频，只转写某一个人）",
-      "axis": "cannot",
-      "availability": "unavailable",
-      "reason": "全链路没有「参考音频」这一格：颞叶的 ASR 端口签名是 transcribe(&PcmSegment)（temporal/src/audio_pipeline.rs），neuron 的四条 ASR 腿（candle-whisper／tract-SenseVoice／sherpa-SenseVoice／llamacpp-Qwen3-ASR）也都没有目标说话人入参 ⇒ ⇒ 这一维度在我们栈里**结构性不存在**",
-      "detail": "未测到：能力不存在 ⇒ ⇒ 缺的是「目标说话人条件」这条输入，不是缺数据",
-      "evidence": [
-        "temporal/src/audio_pipeline.rs",
-        "neuron/src/asr/mod.rs"
-      ]
-    },
-    {
-      "id": "gap-diarization-turn-attribution",
-      "capability": "说话人归属序列（谁在什么时候说话、说话人有没有换）",
-      "axis": "cannot",
-      "availability": "unavailable",
-      "reason": "颞叶产出的是**段级**事件（TemporalAudioEvent：start/end/text/person_id），没有说话人变更检测、没有 turn 合并；VAD 只切语音／非语音（VadPort.detect 返回毫秒区间）⇒ ⇒ 重叠语音段仍然只有一条向量、一个标签",
-      "detail": "未测到：没有归属序列的实现 ⇒ ⇒ 缺的是「说话人变更检测」这一层",
-      "evidence": [
-        "temporal/src/audio_pipeline.rs"
-      ]
-    },
     {
       "id": "gap-overlap-separation",
       "capability": "重叠语音分离（两人同时说话 ⇒ 分出两条轨）",
@@ -367,5 +402,122 @@
     "音频输入未入库（neuron 本地 .local 目录）⇒ ⇒ 配方＋每个产物的 sha256 入库（benchmark/fixtures/speaker/audio-spec.json 与 clips-manifest）⇒ ⇒ 可溯源、可照方重造；换台机器要先把那三段录音放回同一路径。",
     "判定层是 bench 侧镜像（JS，f64 余弦）⇒ ⇒ 真源对齐由 source-fact 格钉（本轮全绿）；与海马体 Rust 侧 f32 余弦的差在 1e-6 量级。",
     "样本量极小（3 个说话人、每人 1 段录音）⇒ ⇒ 读数是「这条链在这些样本上成立／不成立」的**存在性**读数，不是统计意义上的准确率。"
-  ]
+  ],
+  "attribution_cases_fixture": "benchmark/fixtures/speaker/attribution-cases-20261221.json",
+  "attribution_policy": {
+    "window_ms": 3000,
+    "hop_ms": 1500,
+    "min_analysis_ms": 1500
+  },
+  "attribution_cases": [
+    {
+      "id": "attr-sequence-two-speakers",
+      "capability": "说话人归属序列（两个人依次说 ⇒ ⇒ 两个 turn ＋ 换人点）",
+      "axis": "can",
+      "case_id": "attr-seq-AB",
+      "expect": {
+        "turns": 2,
+        "labels": [
+          "principal:spkA",
+          "principal:spkB"
+        ],
+        "changed_at": 1,
+        "confirmed": true,
+        "trusted": true
+      },
+      "reading": "A 的 6 片窗投票 ⇒ ⇒ 一个 turn（确认 ＋ 可信）；B 的 3 片窗 ⇒ ⇒ 第二个 turn（带**换人点**标记）⇒ ⇒ 「谁在什么时候说话」这条序列成立（**每片窗一次嵌入**，不是整段一次）",
+      "evidence": [
+        "temporal/src/speaker_attribution.rs（plan_windows ＋ attribute）",
+        "temporal/src/speaker_attribution_leg.rs（每窗一次嵌入／一次判定）"
+      ]
+    },
+    {
+      "id": "attr-overlap-marks-untrusted",
+      "capability": "重叠语音（**不分离**，但归属**必须标不可信**）",
+      "axis": "partial",
+      "case_id": "attr-overlap-AB",
+      "expect": {
+        "trusted": false,
+        "reason_contains": "重叠",
+        "no_split": true
+      },
+      "reading": "两人重叠 ⇒ ⇒ 三片窗的判定**互相不一致**（0.657 拒识／0.828 命中／0.726 候选）⇒ ⇒ **两个 turn 都标 trusted=false** ＋ 理由写明「疑似重叠」⇒ ⇒ **不分离，但诚实标注**",
+      "evidence": [
+        "temporal/src/speaker_attribution.rs（确认要两片独立窗口 ＋ 重叠嫌疑的形状）"
+      ]
+    },
+    {
+      "id": "attr-unknown-speaker-stable-label",
+      "capability": "未登记者（稳定标签 ＋ 分组 ＋ **不落成 top-1 已注册人**）",
+      "axis": "can",
+      "case_id": "attr-unknown-C",
+      "expect": {
+        "person_id": null,
+        "label_prefix": "unknown:s-",
+        "turns": 1
+      },
+      "reading": "没登记过的人（中文参考音）⇒ ⇒ 两片窗**归成同一个**未登记者（相邻相似度 0.874 ≥ 0.70）⇒ ⇒ 一个 turn ＋ 稳定标签 `unknown:s-<hash>` ＋ person_id 为空 ⇒ ⇒ **没有**落成 top-1 已注册人",
+      "evidence": [
+        "temporal/src/speaker_attribution.rs（unknown_label ＋ 分组余量 0.70）"
+      ]
+    },
+    {
+      "id": "attr-target-speaker-only",
+      "capability": "目标说话人 ASR（**只转写某一个人** ⇒ ⇒ 只把那个人的片段送 ASR）",
+      "axis": "can",
+      "case_id": "attr-seq-AB",
+      "target": {
+        "kind": "person",
+        "person_id": "principal:spkB"
+      },
+      "expect": {
+        "selected_turns": 1,
+        "selected_labels": [
+          "principal:spkB"
+        ]
+      },
+      "reading": "⚠️ **实测的是「送进 ASR 的片段集合」**（归属挑出来的那一个 turn）—— **不是** ASR 文本质量（本机没有 neuron 的 ASR 运行时 ⇒ ⇒ 文本质量**未测到**）⇒ ⇒ 但「只转写某一个人」这条**机制**成立：其余说话人的片段**根本没进 ASR**",
+      "evidence": [
+        "temporal/src/speaker_attribution_leg.rs（transcribe_turns：只送目标那个人的片段）",
+        "temporal/src/speaker_attribution.rs（select_target_turns）"
+      ]
+    },
+    {
+      "id": "attr-short-fragment-policy",
+      "capability": "最小时长与阈值策略（**登记长度 × 查询长度**矩阵）",
+      "axis": "can",
+      "probe": true,
+      "expect": {
+        "register_ms": 3000,
+        "min_person_at_register_3000": 0.882629,
+        "worst_at_register_2000": 0.819074
+      },
+      "reading": "同一个说话人：**登记 3 s** ⇒ ⇒ 查询 2.0／2.1／3.0／4.5 s 的余弦都 ≥ 0.882629（**都在命中档**）⇒ ⇒ 而**登记 2 s** ⇒ ⇒ 查询 4.5 s 掉到 0.819074（灰区）⇒ ⇒ 加上「登记 2.0 s ／ 查询 2.1 s（**不同内容**）⇒ 0.662134」那条既有读数 ⇒ ⇒ **短片段退化的真因是「内容不同」为主、「登记太短」为辅** ⇒ ⇒ 口径：**登记 ≥ 3 s** ＋ **分析窗 3 s** ＋ **turn 级投票（≥ 2 片够格）**",
+      "evidence": [
+        "benchmark/fixtures/speaker/attribution-cases-20261221.json（short_fragment_probe）",
+        "本维既有格 single-reject-same-speaker-short-fragment（0.662134）"
+      ]
+    }
+  ],
+  "closed_gaps": [
+    {
+      "id": "closed-gap-target-speaker-asr",
+      "was": "目标说话人 ASR（给一段参考音频，只转写某一个人）",
+      "closed_by": [
+        "attr-target-speaker-only"
+      ],
+      "note": "⚠️ **不是引入外部权重** —— 用的是 neuron 已有的 ASR 腿 ＋ **我们自己的**分段与归属 ⇒ ⇒「只转写某一个人」的机制成立（实测的是**送进 ASR 的片段集合**；ASR 文本质量本机未测到）"
+    },
+    {
+      "id": "closed-gap-diarization-turn-attribution",
+      "was": "说话人归属序列（谁在什么时候说话、说话人有没有换）",
+      "closed_by": [
+        "attr-sequence-two-speakers",
+        "attr-overlap-marks-untrusted",
+        "attr-unknown-speaker-stable-label"
+      ],
+      "note": "归属序列、换人点、turn 合并、未登记者分组、重叠不可信标注**全部落成**（纯逻辑核心在颞叶，判定口径只有一份）"
+    }
+  ],
+  "attribution_embeddings_fixture": "benchmark/fixtures/speaker/attribution-embeddings-20261221.json"
 }

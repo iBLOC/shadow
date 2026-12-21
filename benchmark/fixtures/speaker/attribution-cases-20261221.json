@@ -1,0 +1,111 @@
+{
+  "note": "说话人归属（分人）那一格的评测配方 —— 语音区（VAD 的**真值**：配方知道谁在什么时候说）＋ 每片分析窗的真嵌入。真录音来自 neuron 本地模型目录 .local/ming3-ckpt（未入库）⇒ ⇒ 配方＋sha256 入库，可照方重造。",
+  "policy": {
+    "window_ms": 3000,
+    "hop_ms": 1500,
+    "min_analysis_ms": 1500,
+    "change_sim": 0.55,
+    "trust_margin": 0.15,
+    "unknown_group_sim": 0.7
+  },
+  "enroll": [
+    {
+      "person_id": "principal:spkA",
+      "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+      "start_ms": 0,
+      "end_ms": 4500,
+      "clip": "spkA_p1"
+    },
+    {
+      "person_id": "principal:spkB",
+      "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav",
+      "start_ms": 0,
+      "end_ms": 5000,
+      "clip": "spkB_p1"
+    }
+  ],
+  "cases": [
+    {
+      "id": "attr-seq-AB",
+      "capability": "归属序列（两个人依次说 ⇒ ⇒ 两个 turn ＋ 换人点）",
+      "regions": [
+        {
+          "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+          "start_ms": 0,
+          "end_ms": 9310,
+          "speaker": "principal:spkA"
+        },
+        {
+          "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav",
+          "start_ms": 0,
+          "end_ms": 5070,
+          "speaker": "principal:spkB"
+        }
+      ],
+      "expect": {
+        "turns": 2,
+        "labels": [
+          "principal:spkA",
+          "principal:spkB"
+        ],
+        "changed_at": 1,
+        "trusted": true
+      }
+    },
+    {
+      "id": "attr-overlap-AB",
+      "capability": "重叠语音（不分离 ⇒ ⇒ 归属不可信）",
+      "regions": [
+        {
+          "op": "mix",
+          "gain": 0.5,
+          "srcs": [
+            "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+            "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav"
+          ],
+          "start_ms": 0,
+          "end_ms": 5070,
+          "speaker": null
+        }
+      ],
+      "expect": {
+        "trusted": false
+      }
+    },
+    {
+      "id": "attr-unknown-C",
+      "capability": "未登记者（稳定标签 ＋ 分组 ＋ 不落成 top-1）",
+      "regions": [
+        {
+          "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\ref-lingguang.wav",
+          "start_ms": 0,
+          "end_ms": 3290,
+          "speaker": null
+        }
+      ],
+      "expect": {
+        "person_id": null,
+        "label_prefix": "unknown:s-",
+        "turns": 1
+      }
+    }
+  ],
+  "short_fragment_probe": {
+    "note": "短片段那一格：同一个说话人、**注册 4.5 s**，**查询**取不同长度 ⇒ ⇒ 相似度随长度掉多少（最小时长与阈值策略的证据）。",
+    "person_id": "principal:spkA",
+    "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+    "enroll_start_ms": 0,
+    "enroll_end_ms": 4500,
+    "query_lengths_ms": [
+      2000,
+      2100,
+      3000,
+      4500
+    ],
+    "enroll_lengths_ms": [
+      2000,
+      3000,
+      4500
+    ]
+  }
+}
