@@ -3,6 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const mockPush = vi.hoisted(() => vi.fn(async () => {}));
 const mockStatus = vi.hoisted(() => vi.fn(async (): Promise<unknown> => null));
+/** **设备那一格的选择**（麦克风那一栏）—— 唤醒那一格直接读它。 */
+const mockDeviceSelection = vi.hoisted(() => ({
+  camera: 'default',
+  microphone: 'default',
+  speaker: 'default',
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -14,8 +20,12 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../lib/wakeListener', () => ({
   fetchWakeStatus: () => mockStatus(),
   pushWakeConfig: () => mockPush(),
-  readSelectedMicrophoneId: () => 'default',
-  DEFAULT_DEVICE_ID: 'default',
+}));
+
+// ⚠️ **设备 store 是那一把尺** —— 唤醒那一格不许自己解析持久化。
+vi.mock('../../../stores/deviceStore', () => ({
+  useDeviceStore: (selector: (s: { selection: Record<string, string> }) => unknown) =>
+    selector({ selection: { ...mockDeviceSelection } }),
 }));
 
 import { WakeWordCard } from '../WakeWordCard';
@@ -46,6 +56,7 @@ describe('唤醒那一格', () => {
     cleanup();
     mockStatus.mockReset();
     mockPush.mockClear();
+    mockDeviceSelection.microphone = 'default';
   });
 
   it('**没有开关** —— 形象在就一直在听', () => {
@@ -69,6 +80,16 @@ describe('唤醒那一格', () => {
     await waitFor(() =>
       expect(screen.getByTestId('wake-word-mic').textContent).toBe(
         'settings.wakeWord.micDefault',
+      ),
+    );
+  });
+
+  it('麦克风那一格显示的是**设备那一格选的那台**（同一把尺）', async () => {
+    mockDeviceSelection.microphone = 'wasapi_in_0123456789abcdef';
+    render(<WakeWordCard />);
+    await waitFor(() =>
+      expect(screen.getByTestId('wake-word-mic').textContent).toBe(
+        'wasapi_in_0123456789abcdef',
       ),
     );
   });

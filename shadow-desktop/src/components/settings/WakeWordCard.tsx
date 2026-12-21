@@ -30,11 +30,11 @@ import { Badge } from '../ui';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { useWakeStore, wakeCandidates } from '../../stores/wakeStore';
+import { useDeviceStore } from '../../stores/deviceStore';
+import { DEFAULT_DEVICE_ID } from '../../lib/devices';
 import {
-  DEFAULT_DEVICE_ID,
   fetchWakeStatus,
   pushWakeConfig,
-  readSelectedMicrophoneId,
   type WakeStatus,
 } from '../../lib/wakeListener';
 import { MAX_WAKE_NAME_LEN } from '../../lib/wakeName';
@@ -66,14 +66,15 @@ export function WakeWordCard() {
   const [draftName, setDraftName] = useState(name);
   const [draftAlias, setDraftAlias] = useState('');
   const [status, setStatus] = useState<WakeStatus | null>(null);
-  const [micId, setMicId] = useState(DEFAULT_DEVICE_ID);
+  // ⚠️ **麦克风那一栏直接读设备 store** —— 设备选择是那一格的事
+  //    ⇒ ⇒ 这里不自己再解析一遍持久化 ⇒ ⇒ 两边不会漂。
+  const micId = useDeviceStore((s) => s.selection?.microphone ?? DEFAULT_DEVICE_ID);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const next = await fetchWakeStatus();
     if (next) setStatus(next);
-    setMicId(readSelectedMicrophoneId());
   }, []);
 
   useEffect(() => {

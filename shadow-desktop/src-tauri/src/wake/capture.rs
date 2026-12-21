@@ -169,11 +169,12 @@ mod platform {
                     // ❶ **点名（带平台路径）** —— 前端当场枚举时拿到的 endpoint id。
                     Some(path) => find_by_endpoint_id(&enumerator, path)?,
                     // ❷ **只给设备 id** —— 落盘的那个 `wasapi_in_*`
-                    //    ⇒ ⇒ 这里用**同一把尺**（FNV-1a64）把它算回去
-                    //    ⇒ ⇒ 不必依赖"设备卡那一格已经合进来"。
+                    //    ⇒ ⇒ 这里用**同一把尺**（`crate::devices::short_id`，
+                    //    设备契约那一格唯一的那把）把它算回去。
                     None => match spec.device_id.as_str() {
-                        // ❸ **哨兵值 `default`** —— 不点名，让系统挑。
-                        id if id.is_empty() || id == "default" => enumerator
+                        // ❸ **哨兵值 `default`** —— 不点名，让系统挑
+                        //    （哨兵值也取设备契约那一格的常量，不许各写一份）。
+                        id if id.is_empty() || id == crate::devices::DEFAULT_DEVICE_ID => enumerator
                             .GetDefaultAudioEndpoint(eCapture, eConsole)
                             .map_err(|_| WakeErrorKind::MicUnavailable)?,
                         // ❹ **点名那一台** —— 按系统枚举出来的 id 比对。
@@ -302,8 +303,9 @@ mod platform {
 
     /// **按设备 id 点名那一台**（`wasapi_in_*`）。
     ///
-    /// ⚠️ **用同一把尺算 id**（`core::microphone_device_id`）⇒ ⇒
-    /// 与设备契约那一格算出来的是同一个 ⇒ ⇒ 用户选的那台就是这一台。
+    /// ⚠️ **用同一把尺算 id**（`crate::devices::short_id` —— 设备契约
+    ///    那一格**唯一**的那把尺）⇒ ⇒ 与设备页算出来的是同一个
+    /// ⇒ ⇒ 用户选的那台就是这一台 ⇒ ⇒ **不许在这里再写一份派生器**。
     unsafe fn find_by_device_id(
         enumerator: &IMMDeviceEnumerator,
         device_id: &str,
@@ -324,7 +326,7 @@ mod platform {
             if id.is_empty() {
                 continue;
             }
-            if crate::wake::core::microphone_device_id(&id) == device_id {
+            if crate::devices::short_id(crate::devices::KIND_MICROPHONE, &id) == device_id {
                 return Ok(device);
             }
         }

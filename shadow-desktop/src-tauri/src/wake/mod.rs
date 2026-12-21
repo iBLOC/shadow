@@ -76,7 +76,7 @@ impl Default for WakeOptions {
         Self {
             name: core::DEFAULT_WAKE_NAME.to_string(),
             aliases: Vec::new(),
-            device_id: "default".to_string(),
+            device_id: crate::devices::DEFAULT_DEVICE_ID.to_string(),
             platform_path: None,
         }
     }

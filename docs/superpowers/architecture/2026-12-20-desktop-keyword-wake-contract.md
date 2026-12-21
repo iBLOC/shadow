@@ -79,12 +79,19 @@
 
   | | |
   |---|---|
-  | 读哪儿 | `shadow.devices.v1` 里**麦克风那一栏**的选择 |
-  | id 命名空间 | `wasapi_in_*`（FNV-1a64 派生，与设备契约**同一把尺**） |
-  | 「系统默认」 | 哨兵值 `default`（**不是一个设备**） |
+  | 读哪儿 | **设备 store**（`useDeviceStore`，落盘键 `shadow.devices.v1`）里**麦克风那一栏**的选择 |
+  | id 命名空间 | `wasapi_in_*`（**由 `crate::devices::short_id` 唯一产出**） |
+  | 「系统默认」 | 哨兵值 `default`（**不是一个设备**；常量取 `crate::devices::DEFAULT_DEVICE_ID`） |
   | 点名用 | 系统枚举的 endpoint id（**现场**，不落盘） |
 
 * **落盘的是选择，不是枚举**（与设备契约同一条：拔了还写着在＝一句谎）。
+* ⚠️ **一把尺（2026-12-20 收口）** —— 设备 id、哨兵值、持久化解析**各只许一份**：
+  · 原生侧：`wake/capture.rs` 按设备 id 点名时**调** `crate::devices::short_id`
+    ⇒ ⇒ 唤醒核心里**不许**再写一份哈希派生（零依赖那一层也因此保住了 `rustc --test`）；
+  · 前端：`wakeListener.ts` **只读** `useDeviceStore`（**不许**自己再解析一遍 localStorage）
+    ⇒ ⇒ 解析两遍就会漂（格式一改，唤醒这一侧默默读错 ⇒ ⇒ 「选了没用」）；
+  · 设置页那一格的麦克风那一栏**直接订阅**设备 store ⇒ ⇒ 显示的就是选的那台。
+  ⇒ ⇒ 机器判据：`check-desktop-keyword-wake.mjs` 的 **R10**（对齐）＋ **R17**（不许第二把尺）。
 
 ### §4.2 判定：**本地离线**
 

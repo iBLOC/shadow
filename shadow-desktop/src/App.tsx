@@ -11,6 +11,7 @@ import { migrateLegacyTenant } from './lib/tenantMigration';
 // ⚠️ **唤醒桥**（2026-12-20）—— 把「用户给的名字」推给原生侧 ＋ 接住命中。
 import { startWakeBridge, pushWakeConfig } from './lib/wakeListener';
 import { useWakeStore } from './stores/wakeStore';
+import { useDeviceStore } from './stores/deviceStore';
 import { isTauri } from './lib/platform';
 import { safeEventListen } from './lib/tauriSafe';
 import { notify, notifyIfWindowHidden } from './lib/notify';
@@ -111,8 +112,17 @@ function App() {
         void pushWakeConfig();
       }
     });
+    // ⚠️ **换了麦克风要立刻推上去** —— 设备那一格选的那台
+    //    ⇒ ⇒ 唤醒必须跟着换 ⇒ ⇒ 否则「设备页选的那台」与
+    //    「唤醒在听的那台」不是同一台 ⇒ ⇒ 那是「选了没用」。
+    const unsubscribeDevice = useDeviceStore.subscribe((state, prev) => {
+      if (state.selection.microphone !== prev.selection.microphone) {
+        void pushWakeConfig();
+      }
+    });
     return () => {
       unsubscribe();
+      unsubscribeDevice();
       stop?.();
     };
   }, []);

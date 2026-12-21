@@ -7,9 +7,12 @@
  *    原生侧只持有一份运行时副本 ⇒ ⇒ 改了名字要**立刻**推上去
  *    （否则原生侧还拿旧名字去匹配 ⇒ ⇒ 「配了不生效」）。
  *
- * ❷ **把麦克风选择对齐** —— 读 `shadow.devices.v1` 里**麦克风那一栏**
- *    （设备契约那一格）⇒ ⇒ 唤醒用的就是用户选的那台
- *    ⇒ ⇒ 哨兵值 `default` ＝ 系统默认。
+ * ❷ **把麦克风选择对齐** —— 读**设备 store**（`shadow.devices.v1`
+ *    那个）里**麦克风那一栏**（设备契约那一格）⇒ ⇒ 唤醒用的就是用户
+ *    选的那台 ⇒ ⇒ 哨兵值 `default` ＝ 系统默认。
+ *
+ *    ⚠️ **只读那个 store，不自己再解析一遍 localStorage** ——
+ *    解析两遍就会漂（格式一改，唤醒这一侧默默读错 ⇒ ⇒ 「选了没用」）。
  *
  * ❸ **接命中** —— 原生侧命中 ⇒ ⇒ 把那句话记进待发队列
  *    ⇒ ⇒ 对话页取走 ⇒ ⇒ **走对话页那一条发送路径**（不另开一条）。
@@ -22,18 +25,14 @@
  */
 import { safeEventListen, safeInvoke } from './tauriSafe';
 import { useWakeStore, wakeCandidates } from '../stores/wakeStore';
+import { useDeviceStore } from '../stores/deviceStore';
+import { DEFAULT_DEVICE_ID } from './devices';
 
 /** **命中事件名** —— 与原生侧 `WAKE_HIT_EVENT` 逐字相同。 */
 export const WAKE_HIT_EVENT = 'wake://hit';
 
 /** **状态事件名** —— 与原生侧 `WAKE_STATE_EVENT` 逐字相同。 */
 export const WAKE_STATE_EVENT = 'wake://state';
-
-/** **设备选择的持久化键** —— 设备契约那一格（与原生侧共用）。 */
-export const DEVICE_PERSIST_KEY = 'shadow.devices.v1';
-
-/** **「系统默认」的哨兵值** —— 与设备契约那一格逐字相同。 */
-export const DEFAULT_DEVICE_ID = 'default';
 
 /** **原生侧的状态读数**。 */
 export interface WakeStatus {
@@ -58,22 +57,29 @@ export interface WakeHit {
 /**
  * **读设备选择里「麦克风」那一栏** —— 读不到就落回哨兵值 `default`。
  *
+ * ⚠️ **走设备 store 那一把尺** —— 设备选择是 `useDeviceStore` 的事
+ *    ⇒ ⇒ 这里**只读它** ⇒ ⇒ 不许自己再解析一遍 localStorage
+ *    （解析两遍就会漂 ⇒ ⇒ 格式一改，唤醒这一侧默默读错 ⇒ ⇒ 「选了没用」）。
  * ⚠️ **只读选择，不读枚举** —— 与设备契约同一条（枚举是现场）。
  * ⚠️ **读不到不是错** —— 那是「用户还没配」⇒ ⇒ 落回系统默认。
  */
 export function readSelectedMicrophoneId(): string {
-  if (typeof localStorage === 'undefined') return DEFAULT_DEVICE_ID;
-  try {
-    const raw = localStorage.getItem(DEVICE_PERSIST_KEY);
-    if (!raw) return DEFAULT_DEVICE_ID;
-    const parsed = JSON.parse(raw) as {
-      state?: { selection?: Record<string, string> };
-    };
-    const id = parsed?.state?.selection?.microphone;
-    return id && id.trim() ? id : DEFAULT_DEVICE_ID;
-  } catch {
-    return DEFAULT_DEVICE_ID;
-  }
+  const id = useDeviceStore.getState().selection?.microphone;
+  return id && id.trim() ? id : DEFAULT_DEVICE_ID;
+}
+
+/**
+ * **读用户选的那台的现场路径**（WASAPI endpoint id）—— 点名用。
+ *
+ * ⚠️ **枚举是现场** —— 那一台现在插着才有 ⇒ ⇒ 读不到就落回 `null`
+ *    ⇒ ⇒ 原生侧改走「按设备 id 点名」（枚举时再找一遍）。
+ */
+export function readSelectedMicrophonePlatformPath(): string | null {
+  const state = useDeviceStore.getState();
+  const id = state.selection?.microphone;
+  if (!id || id === DEFAULT_DEVICE_ID) return null;
+  const hit = (state.devices?.microphone ?? []).find((d) => d.deviceId === id);
+  return hit?.platformPath ?? null;
 }
 
 /**
@@ -86,7 +92,7 @@ export async function pushWakeConfig(): Promise<void> {
       name: state.name,
       aliases: state.aliases,
       deviceId: readSelectedMicrophoneId(),
-      platformPath: null,
+      platformPath: readSelectedMicrophonePlatformPath(),
     },
   });
 }

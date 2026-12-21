@@ -15,7 +15,8 @@
  * | **始终开启** | 「形象在不在」是**唯一**的开关（`engine_action`）；**没有**第二个开关 |
  * | **原生采集** | 采集走 WASAPI；唤醒路径里**零** `getUserMedia` |
  * | **离线判定** | 唤醒路径里**零** 网络调用（录音不出这台机器） |
- * | **设备对齐** | 麦克风走 `shadow.devices.v1` 的选择（`wasapi_in_*` ／ 哨兵 `default`） |
+ * | **设备对齐** | 麦克风走**设备 store**（`shadow.devices.v1`）里的选择（`wasapi_in_*` ／ 哨兵 `default`） |
+ * | **一把尺** | 设备 id **只有一处**产出（`crate::devices::short_id`）；唤醒侧**不许**再写一份派生器／再解析一遍持久化 |
  * | **命中进对话** | 命中 ⇒ 走**对话页那一条**发送路径（不另开一条） |
  * | **三态可判** | 命中／未命中／超时各有一次**真跑**的读数（`rustc --test`） |
  *
@@ -39,7 +40,7 @@ import { tmpdir } from 'node:os';
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 16;
+export const RULE_COUNT = 17;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 export function hits(src, needle) {
@@ -289,18 +290,31 @@ export function evaluate(src) {
     }
   }
 
-  // —— R10 —— 设备契约对齐（shadow.devices.v1 ／ wasapi_in_ ／ default 哨兵）
-  if (src.core !== null && hits(src.core, 'wasapi_in_') === 0) {
-    add('R10', PATHS.core, '原生侧没有 wasapi_in_ 这个命名空间 ⇒ ⇒ 与设备契约那一格对不上');
-  }
+  // —— R10 —— 设备契约对齐（**一把尺**：设备那一格是唯一出处）
   if (src.wakeListener !== null) {
     const listenerCode = stripComments(src.wakeListener);
-    if (hits(listenerCode, 'shadow.devices.v1') === 0) {
-      add('R10', PATHS.wakeListener, '前端没读 shadow.devices.v1 ⇒ ⇒ 唤醒用的麦克风与「设备」那一格选的不是同一台');
+    // ❶ 前端：**走设备 store**（不许自己解析一遍持久化）。
+    if (hits(listenerCode, 'useDeviceStore') === 0) {
+      add('R10', PATHS.wakeListener, '唤醒桥没走设备 store ⇒ ⇒ 唤醒用的麦克风与「设备」那一格选的不是同一台');
     }
-    if (hits(listenerCode, "'default'") === 0) {
-      add('R10', PATHS.wakeListener, '前端没有「系统默认」哨兵值 ⇒ ⇒ 没选设备时不知道落回哪一台');
+    if (hits(listenerCode, 'selection') === 0) {
+      add('R10', PATHS.wakeListener, '唤醒桥没读设备那一格的选择 ⇒ ⇒ 唤醒用的麦克风与「设备」那一格选的不是同一台');
     }
+    // ❷ 哨兵值从设备契约那一格**导入**（不许自己再写一份）。
+    if (
+      hits(listenerCode, "from './devices'") === 0 &&
+      hits(listenerCode, "from '../lib/devices'") === 0
+    ) {
+      add('R10', PATHS.wakeListener, '唤醒桥没从设备契约那一格导入哨兵值 ⇒ ⇒ 两端各写一份 ⇒ ⇒ 迟早漂');
+    }
+  }
+  // ❸ 原生侧：按设备 id 点名时**用设备契约那一把尺**。
+  if (src.capture !== null && hits(src.capture, 'crate::devices::short_id') === 0) {
+    add('R10', PATHS.capture, '原生侧没用设备契约那一把尺算 id ⇒ ⇒ 用户选的那台与唤醒认的那台会对不上');
+  }
+  // ❹ 设置页那一格：麦克风那一栏**读设备 store**。
+  if (src.card !== null && hits(stripComments(src.card), 'useDeviceStore') === 0) {
+    add('R10', PATHS.card, '设置页那一格没走设备 store ⇒ ⇒ 显示的麦克风与「设备」那一格选的不是同一台');
   }
 
   // —— R11 —— 离线优先：唤醒路径里零网络调用
@@ -364,6 +378,30 @@ export function evaluate(src) {
     }
     if (hits(src.ci, 'check-desktop-keyword-wake.mjs --self-test') === 0) {
       add('R16', PATHS.ci, '自检那一步没接进 CI ⇒ ⇒ 判据自己坏掉时没人知道');
+    }
+  }
+
+  // —— R17 —— 不许第二把尺（设备 id／哨兵值／持久化解析，各只许一份）
+  if (src.core !== null) {
+    const coreCode = stripComments(src.core);
+    for (const bad of ['fn fnv1a64', 'fn microphone_device_id', 'wasapi_in_']) {
+      if (hits(coreCode, bad) > 0) {
+        add('R17', PATHS.core, '唤醒核心里又写了一份设备 id 的派生（' + bad + '）⇒ ⇒ 设备契约那一格（crate::devices::short_id）才是唯一出处 ⇒ ⇒ 两份迟早漂');
+      }
+    }
+  }
+  if (src.capture !== null && hits(stripComments(src.capture), 'fnv1a64') > 0) {
+    add('R17', PATHS.capture, '唤醒采集侧又写了一份哈希派生（fnv1a64）⇒ ⇒ 设备契约那一格才是唯一出处');
+  }
+  if (src.mod !== null && hits(stripComments(src.mod), 'device_id: "default"') > 0) {
+    add('R17', PATHS.mod, '唤醒配置里把哨兵值又写死了一份（"default"）⇒ ⇒ 设备契约那一格的 DEFAULT_DEVICE_ID 才是唯一出处');
+  }
+  if (src.wakeListener !== null) {
+    const listenerCode = stripComments(src.wakeListener);
+    for (const bad of ['localStorage', 'shadow.devices.v1', 'DEFAULT_DEVICE_ID =']) {
+      if (hits(listenerCode, bad) > 0) {
+        add('R17', PATHS.wakeListener, '唤醒桥自己又写了一份（' + bad + '）⇒ ⇒ 设备选择是设备 store 的事 ⇒ ⇒ 唤醒侧只许读它');
+      }
     }
   }
 
@@ -474,9 +512,9 @@ function selfTest() {
       mutate: (s) => ({ ...s, zh: s.zh.replace('"alwaysOn":', '"alwaysOnRemoved":') }),
     },
     {
-      name: '不读 shadow.devices.v1（设备契约断开）',
+      name: '唤醒桥不走设备 store（设备契约断开）',
       rule: 'R10',
-      mutate: (s) => ({ ...s, wakeListener: replaceAll(s.wakeListener, 'shadow.devices.v1', 'shadow.other.v1') }),
+      mutate: (s) => ({ ...s, wakeListener: replaceAll(s.wakeListener, 'useDeviceStore', 'useSomeOtherStore') }),
     },
     {
       name: '把录音发出去（fetch 混进来）',
@@ -517,6 +555,25 @@ function selfTest() {
       name: '不接进 CI',
       rule: 'R16',
       mutate: (s) => ({ ...s, ci: replaceAll(s.ci, 'check-desktop-keyword-wake.mjs', 'check-desktop-keyword-wake-disabled.mjs') }),
+    },
+    {
+      name: '唤醒侧又写了一份设备 id 派生（第二把尺）',
+      rule: 'R17',
+      mutate: (s) => ({
+        ...s,
+        core: s.core.replace(
+          'pub fn normalize_name',
+          'pub fn fnv1a64(s: &str) -> u64 { let mut h: u64 = 0; h ^= s.len() as u64; h }\n\npub fn normalize_name',
+        ),
+      }),
+    },
+    {
+      name: '唤醒桥自己解析一遍持久化（第二把尺）',
+      rule: 'R17',
+      mutate: (s) => ({
+        ...s,
+        wakeListener: s.wakeListener + "\nconst raw = localStorage.getItem('shadow.devices.v1');\n",
+      }),
     },
   ];
 
