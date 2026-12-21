@@ -98,6 +98,12 @@ export const shadowAstryxTheme = defineTheme({
     //   ⇒ ⇒ 这里把它改写成**我们**的 --popover ⇒ ⇒ 底色只有一处真相源。
     //   ⚠️ 不用 light-dark()：我们的明暗两套本来就由 .dark 类上的令牌分着。
     '--color-background-popover': 'hsl(var(--popover))',
+    // ⚠️⚠️ **2026-12-20（组件库统一那一刀）**：astryx 的 Dialog（以及其它
+    //   「表面」型原语）读的是 `--color-background-surface` ⇒ ⇒ 组件库主题
+    //   自己那档是 neutral 主题写死的 oklch ⇒ ⇒ 与本仓 --background 不是同一个
+    //   色 ⇒ ⇒ 同一个界面里两种表面底色不同 ⇒ ⇒ 这里把它改写成**我们**的
+    //   --background ⇒ ⇒ 底色只有一处真相源（与 --color-background-popover 同法）。
+    '--color-background-surface': 'hsl(var(--background))',
     '--shadow-low': 'var(--shadow-elevation-sm)',
     '--shadow-med': 'var(--shadow-elevation-md)',
     '--shadow-high': 'var(--shadow-elevation-lg)',

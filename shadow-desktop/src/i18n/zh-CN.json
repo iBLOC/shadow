@@ -898,6 +898,43 @@
       "speakerTestFailed": "播放失败：{{message}}",
       "speakerNoSink": "这一条播放链路不能把声音送到指定设备（Web Speech 不接受设备 id）—— 已用系统默认出声。"
     },
+    "wakeWord": {
+      "title": "唤醒（叫名字）",
+      "description": "数字形象存在时，这一段始终开着 —— 叫它的名字，它就开始对话。",
+      "nameLabel": "唤醒名字",
+      "namePlaceholder": "例如：小夏",
+      "nameHint": "≤ 8 字。改完立刻生效；会议里用的是同一个名字。",
+      "save": "保存",
+      "aliasesLabel": "其它叫法",
+      "aliasesPlaceholder": "再添一个叫法",
+      "aliasesAdd": "添加",
+      "aliasesRemove": "删掉这个叫法",
+      "aliasesEmpty": "还没有别的叫法 —— 只有上面那个名字。",
+      "candidatesLabel": "会认的叫法",
+      "micLabel": "麦克风",
+      "micDefault": "系统默认",
+      "micHint": "用的是「设备」那一格选的麦克风；没选就用系统默认。",
+      "statusLabel": "现在的状态",
+      "statusIdle": "没在听",
+      "statusListening": "在听",
+      "statusError": "出错了",
+      "outcome": {
+        "none": "还没叫过它",
+        "hit": "刚才叫到了",
+        "miss": "刚才没叫到",
+        "timeout": "刚才一直没出声"
+      },
+      "alwaysOn": "这里没有「开关」那一格 —— 形象在，它就在听；要停就把它收起来。",
+      "errors": {
+        "micUnavailable": "这台机器上没有可用的麦克风（或者你选的那台现在不在）—— 唤醒没在跑。",
+        "micPermissionDenied": "麦克风权限没给 —— 唤醒没在跑。给权限之后它自己会开始。",
+        "modelMissing": "这台机器还没装本地语音模型 —— 装上之后唤醒才能在本地认你的名字。",
+        "asrFailed": "本地识别这一轮没读出来 —— 再叫一次试试。",
+        "unsupportedPlatform": "这个平台上还没做原生麦克风采集 —— 唤醒暂时用不了。",
+        "captureFailed": "麦克风采集断了（设备被拔或被占用）—— 唤醒没在跑。",
+        "notConfigured": "还没配唤醒名字 —— 现在它认不出任何叫法。"
+      }
+    },
     "digitalHuman": {
       "title": "数字人",
       "description": "形象与它的动作库 —— 动作库由数字人那边持有，桌面端只调接口。",

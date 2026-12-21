@@ -898,6 +898,43 @@
       "speakerTestFailed": "Playback failed: {{message}}",
       "speakerNoSink": "This playback path cannot send the sound to a chosen device (Web Speech takes no device id) — it played through the system default."
     },
+    "wakeWord": {
+      "title": "Wake (say its name)",
+      "description": "This stays on while the digital avatar exists — say its name and it starts talking.",
+      "nameLabel": "Wake name",
+      "namePlaceholder": "For example: Xia",
+      "nameHint": "Up to 8 characters. Takes effect immediately; meetings use the same name.",
+      "save": "Save",
+      "aliasesLabel": "Other ways to call it",
+      "aliasesPlaceholder": "Add another way to call it",
+      "aliasesAdd": "Add",
+      "aliasesRemove": "Remove this way to call it",
+      "aliasesEmpty": "No other ways yet — only the name above.",
+      "candidatesLabel": "What it answers to",
+      "micLabel": "Microphone",
+      "micDefault": "System default",
+      "micHint": "Uses the microphone chosen under Devices; falls back to the system default.",
+      "statusLabel": "Current state",
+      "statusIdle": "Not listening",
+      "statusListening": "Listening",
+      "statusError": "Error",
+      "outcome": {
+        "none": "It has not been called yet",
+        "hit": "It was just called",
+        "miss": "It was not called just now",
+        "timeout": "Nothing was said just now"
+      },
+      "alwaysOn": "There is no on/off switch here — while the avatar exists it listens; put the avatar away to stop it.",
+      "errors": {
+        "micUnavailable": "No usable microphone on this machine (or the one you picked is not there) — wake is not running.",
+        "micPermissionDenied": "Microphone permission was not granted — wake is not running. It starts by itself once you grant it.",
+        "modelMissing": "This machine has no local speech model yet — install one so wake can recognise your name locally.",
+        "asrFailed": "Local recognition could not read that turn — try calling it again.",
+        "unsupportedPlatform": "Native microphone capture is not implemented on this platform yet — wake is unavailable for now.",
+        "captureFailed": "Microphone capture broke (device unplugged or busy) — wake is not running.",
+        "notConfigured": "No wake name is set — it cannot recognise any way of being called yet."
+      }
+    },
     "digitalHuman": {
       "title": "Digital human",
       "description": "The avatar and its motion library — the library is owned by the digital-human side; the desktop client only calls its interface.",
