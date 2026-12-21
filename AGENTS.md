@@ -61,6 +61,27 @@
 
 ⑧ **⚠ 圈码** —— 本补节**承 U+3D2E（㴨）**（**不另起号**）｜桌面端那一条的同刀补节承 **U+3CCE（㳎）**（另本）⇒ ⇒ 两枚**互不相同**，且**仍各自在各自 space 的水位之上**（父仓现读水位 U+3D27、桌面端现读水位 U+3CC7）⇒ ⇒ 本补节**对 master 零删除**（两本条目数只增不减）。
 
+**补节（承 U+3D2E）—— 重取基点重并 master ＋ 补上「关键词唤醒」那一刀漏掉的那条依赖边** —— 本节**只追加**，不改写上面任何一字。
+
+❶ **远端又前进 ⇒ ⇒ 重取基点重做合并** —— 本刀上一次并的是 `e15ad431`；本节落笔前远端已到 `7a1d6f66`（中间两笔：`7b914548` 台账 U+3D00／U+3C99 补节、`7a1d6f66` 相机闸接线）⇒ ⇒ 按纪律**重取基点**再合（提交 `119ca595`）⇒ ⇒ **冲突 1 处**（父仓 `AGENTS.md`）⇒ ⇒ 按**码位人工拼**：本刀 U+3D2E（㴮）条**在前** ＋ master U+3D26（㴦）条**在后** ＋ **原基座一字未丢**（`e15ad431` 的正文逐字保留）⇒ ⇒ 桌面端那本**自动合上**（本刀 U+3CCE／唤醒 U+3CC7／设备 U+3CBF 四条一条没丢）。
+
+❷ **唤醒那一刀漏了「直接依赖边」—— 本刀不认领、但顺手补上** —— 真因：`[patch.crates-io] sherpa-onnx = { path = … }` **只改「版本从哪儿来」，不造「直接依赖边」**；而 Rust 2018 起 `use` 只能看见本 crate 自己 `[dependencies]` 里**直接声明**的 crate ⇒ ⇒ master 的 `src/wake/asr.rs` 里 `use sherpa_onnx::{…}` **解析不到** ⇒ ⇒ **整 crate 编译红 1 处**（这一格欠在唤醒那一刀）⇒ ⇒ 本刀**不认领**，但它一直挡着整 crate 的编译级读数 ⇒ ⇒ **补上**（提交 `a10ac25a`）：`Cargo.toml` 把它**提成直接依赖**（走 vendored 副本 —— Windows 这一腿必须动态 /MD，否则与桌面端的 /MD 混链 ⇒ LNK4098 两套 CRT）｜**零新增编译面**：`Cargo.lock` **只多一行** `"sherpa-onnx"` 进 `shadow-desktop` 的依赖表 ⇒ ⇒ 无新包、无版本变动。
+
+❸ **更正上一轮的一处判断错误** —— 上一轮记「要绿需要出包链的 `.lib` 链接库 ⇒ ⇒ **本机取不到**」⇒ ⇒ **那是误判**：`shadow-desktop/src-tauri/.cargo/config.toml` 早已写死 `SHERPA_ONNX_LIB_DIR = { value = "resources/bin", relative = true }` ⇒ ⇒ 那四枚 DLL（onnxruntime／sherpa-onnx-c-api／sherpa-onnx-cxx-api／onnxruntime_providers_shared）**就在仓里** ⇒ ⇒ 缺的只是那条直接依赖边 ⇒ ⇒ **原生库从来不是缺口**。
+
+❹ **顺带查实一件纸面上看不出来的事：「焦点根本不许落在它身上」那一层，到底有没有落到窗口上** —— 读 tao 0.37.3 逐字：`window_state.rs:293-295` 是**建窗那一刻**（`to_window_styles()`）才把 `WS_EX_NOACTIVATE` 写进 ex-style ⇒ ⇒ 只看这一行会判「运行期那句 `set_focusable(false)` 没用」⇒ ⇒ 但 `set_window_flags`（`window_state.rs:411-430`）在 flag 有变化时**会重算并 `SetWindowLongW(GWL_EXSTYLE)`** ⇒ ⇒ 运行期那一句**确实**把 NOACTIVATE 写上 ⇒ ⇒ **两层都在**（❶ 配置里 `focus:false` ⇒ `MARKER_DONT_FOCUS` ⇒ `SW_SHOWNOACTIVATE`；❷ 运行期 `set_focusable(false)` ⇒ `WS_EX_NOACTIVATE`）⇒ ⇒ **这一格不是纸面的**（顺带实测：跑着的那份旧件，桌宠窗 ex-style ＝ 0x00040118（**有** TOPMOST、**无** NOACTIVATE）⇒ ⇒ 恰恰证明它是**别的**构建，不是本刀这份）。
+
+❺ **读数（分档，不许用低档冒充高档）** —— 判据面（复跑全绿）：策略闸 **22/22** ＋ 自检 **24/24**｜唤醒闸 **17/17** ＋ 自检 **19/19**（三态真跑仍印 `WAKE_TRISTATE hit=hit miss=miss timeout=timeout`）｜既有桌宠源码闸 **14/14** ＋ 自检 **16/16**（**一件未改**）｜装机判据自检 **16/16**｜既有 `check-mirage-desktop` **154 条 0 条不成立** ＋ 自检 **68/68**｜判读分母**零违规**（52 个 workflow）｜YAML **54 个零违规**｜`tsc --noEmit` **EXIT=0**｜vitest **5 文件 ／ 27 条 ／ 27 过**（⚠️ 退出码 1 ＝ 6 个 **unhandled rejection** ⇒ ⇒ 那是**基线既存债**（`MirageAvatarDialog.test.tsx` 的 mock 缺 `fetchAvatarNaturalState`／`setAvatarNaturalEnabled`）⇒ ⇒ 本刀**不认领**，也不替它洗白）。台账三闸：圈码 **EXIT=0**（工作树面 1227 条 ／ 提交树面 1226 条）｜可读性 **EXIT=0**｜替换字符 **EXIT=1** ＝ **基线同 3 处** ⇒ ⇒ **零新增红** ✔｜CI 接线：新闸在 `.github/workflows/desktop-pet-window.yml`（普通跑 ＋ 自检两步）⇒ ⇒ **每道闸只接一次** ✔。
+
+❻ **纪律闸基线对照（逐条，不看总数）** —— 另起一棵临时 master 基线工作树（`7a1d6f66`）**同口径**跑一遍，与本分支**逐条 findings 比对**（脚本按 ❌ 行做集合差）⇒ ⇒ **master 基线 62 条 ／ 本分支 62 条**；**只在本分支有的：0 条**；**只在 master 有的：0 条**；两边内部**无重复项** ⇒ ⇒ **新增 0 条 ／ 消失 0 条** ⇒ ⇒ **零新增红** ✔｜⚠️ 那 62 条红**全是 master 继承来的**（neuron／baseline-parity 一族：缺 `--self-test`、没接进 CI、自检没印可数读数、`commit-revert` 自检超时……）⇒ ⇒ 本刀**不认领**｜⚠️ 本刀新增的那道闸 `desktop-pet-policy` **不在红里**。
+
+❼ **Rust 侧（编译级）** —— 独立 target 目录（`target-petpolicy4`）＋ 严格 `-j 1` ＋ `--offline` ＋ `--no-default-features`（**沿用上一轮同口径，保证可比**）⇒ ⇒ **第一遍冷编跑满工具的一小时上限被掐断**（机器级：`Background bash timed out after 3600000ms`；日志零 `error` 行 ⇒ ⇒ **不是代码红**）⇒ ⇒ **续跑接着缓存**跑完 ⇒ ⇒ `Finished dev profile [unoptimized + debuginfo] target(s) in 27m 47s`、**EXIT=0** ⇒ ⇒ **整 crate 绿** ✔｜⚠️ 那 **24 条 warning** 全是**既存**的未用导入／未用依赖（`lan_shared/face.rs`／`camera/msmf.rs`／`open-lark`／`wasmtime`）⇒ ⇒ 与本刀无关｜⇒ ⇒ **这一格从「本刀那几处零错误、整 crate 红 1 处（master 的 `sherpa_onnx`）」升级成「整 crate 绿」** —— 升级就来自 ❷ 那条直接依赖边（**补它之前，这一格拿不到**）｜⚠️ 原生库不需要另找：`SHERPA_ONNX_LIB_DIR` 走仓内 `src-tauri/.cargo/config.toml`（relative ⇒ 指向 `resources/bin`，四枚 DLL 齐）｜⚠️ **链接那一步还需要两枚导入库**（`sherpa-onnx-c-api.lib`／`onnxruntime.lib`）⇒ ⇒ 由 `scripts/make-windows-import-libs.ps1` 用 DLL ＋ 本机 MSVC 工具离线生成（已从主检出取到那两枚 `.lib` 放进 `resources/bin`，gitignored，不进提交）。
+
+⑧ **仍然欠着的** —— ❶ **真机级（真包）**：「主窗口开着时桌宠可见且在应用窗之上」「点应用窗后焦点仍在应用」这两格**要一个带本刀 Rust 的包** ⇒ ⇒ 本刀**未出包** ⇒ ⇒ 装机判据的**新四条读数已就位**（`PET_WINDOW_VISIBLE_WITH_MAIN`／`PET_WINDOW_ALWAYS_ON_TOP`／`PET_WINDOW_FOCUSED`／`MAIN_WINDOW_FOCUSED`，真值取自宿主那条 `pet_window_state` 命令）⇒ ⇒ 旧件跑它 ⇒ ⇒ CELL2／CELL3／CELL4 **红** ⇒ ⇒ 负对照成立；❷ **唤醒侧的真机级**（「对着麦克风叫一次名字命中」）同样欠整包 ＋ 真设备（唤醒那一刀的 §10 已记）；❸ **本条分支未合 master、未推远端** ⇒ ⇒ 合线与推远端**要先回报再定**。
+
+⑨ **⚠ 圈码** —— 本补节**承 U+3D2E（㴮）**（**不另起号**）｜桌面端那一条的同刀补节承 **U+3CCE（㳎）**（另本）⇒ ⇒ 两枚**互不相同**，且**仍各自在各自 space 的水位之上**（父仓现读水位 U+3D27、桌面端现读水位 U+3CC7）⇒ ⇒ 本补节**对 master 零删除**（两本条目数只增不减）。
+
+
 **Updated**: 2026-12-21 (㴦 **「跨仓 legacy 闸判据④收口 —— 「引擎副本缺失本身还没有闸」那一格欠账偿还：比对面扩到全家族 ＋ 副本缺失从「不判」变阻断 ＋ CI 清单必须含副本仓」** —— 本条记**落了什么**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=本会话 2026-12-15 parity 刀台账 ④ 仍欠着的 ❸「引擎副本缺失本身还没有闸 ⇒ 要不要把『SELF_OWNED 的仓必须带着引擎副本』也变成阻断项留给下一刀拍板」＋ 事项 context.md 待定⑩ | 改动=**shadow 仓 2 个文件**（闸 `scripts/check-legacy-residue-all.mjs` ＋ 注册表 `scripts/lib/legacy-registry.mjs`，**189 增 20 删**），引擎双副本一字未动｜ci.yml 一字未改（现清单已含副本仓 ⇒ ④ⓒ 现装即绿）｜未合 master、未推远端（隔离工作树分支 `feat/legacy-gate-parity-closeout-20261221`） | 读数=见 ③ | status=active | supersedes=none

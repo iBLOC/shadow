@@ -50,6 +50,27 @@
 
 ⑦ **⚠ 圈码** —— 本补节**承 U+3CCE（㳎）**（**不另起号**）｜父仓那一条承 **U+3D2E（㴨）**（另本）⇒ ⇒ 两枚互不相同。
 
+**补节（承 U+3CCE）—— 桌面端这一半：重取基点重并 master ＋ 补上「关键词唤醒」那一刀漏掉的那条依赖边** —— 本节**只追加**，不改写上面任何一字。
+
+❶ **本节新落的三件事（桌面端这一半）** —— ❶ **远端又前进 ⇒ ⇒ 重取基点重做合并**（提交 `119ca595`；冲突只在父仓台账 ⇒ ⇒ **本那本自动合上**：本刀 U+3CCE／唤醒 U+3CC7／设备 U+3CBF 四条一条没丢）｜❷ **`Cargo.toml` 补上 `sherpa-onnx` 的直接依赖边**（提交 `a10ac25a`）｜❸ **查实「不抢焦点」第二层真的落到窗口上**（tao 源码逐字读，见下）。
+
+❷ **唤醒那一刀漏的那条边 —— 本刀不认领、但顺手补上** —— 真因：`[patch.crates-io] sherpa-onnx = { path = … }` **只改「版本从哪儿来」，不造「直接依赖边」**；Rust 2018 起 `use` 只能看见本 crate 自己 `[dependencies]` 里**直接声明**的 crate ⇒ ⇒ master 的 `src/wake/asr.rs` 里 `use sherpa_onnx::{…}` **解析不到** ⇒ ⇒ **整 crate 编译红 1 处** ⇒ ⇒ 补法＝**提成直接依赖**（走 vendored 副本 —— Windows 这一腿必须动态 /MD，否则与桌面端的 /MD 混链 ⇒ LNK4098 两套 CRT）｜**零新增编译面**：`Cargo.lock` **只多一行** `"sherpa-onnx"` ⇒ 无新包、无版本变动｜⚠️ 连带后果（如实记）：**任何档位的链接都要那两枚导入库**（`sherpa-onnx-c-api.lib`／`onnxruntime.lib`）⇒ ⇒ 出包前得先跑 `scripts/make-windows-import-libs.ps1`（用 DLL ＋ 本机 MSVC 工具离线生成）—— 本机已从主检出取到那两枚 `.lib` 放进 `resources/bin`（gitignored，不进提交）。
+
+❸ **更正上一轮的一处判断错误** —— 上一轮记「要绿需要出包链的 `.lib` 链接库 ⇒ ⇒ **本机取不到**」⇒ ⇒ **误判**：`src-tauri/.cargo/config.toml` 早已写死 `SHERPA_ONNX_LIB_DIR = { value = "resources/bin", relative = true }` ⇒ ⇒ 那四枚 DLL **就在仓里** ⇒ ⇒ 缺的只是那条直接依赖边 ⇒ ⇒ **原生库从来不是缺口**。
+
+❹ **「不抢焦点」那一层，不是纸面的（tao 0.37.3 逐字读）** —— `window_state.rs:293-295` 只在**建窗那一刻**（`to_window_styles()`）把 `WS_EX_NOACTIVATE` 写进 ex-style ⇒ ⇒ 只看这一行会判「运行期那句 `set_focusable(false)` 没用」⇒ ⇒ 但 `set_window_flags`（`window_state.rs:411-430`）在 flag 有变化时**会重算并 `SetWindowLongW(GWL_EXSTYLE)`** ⇒ ⇒ 运行期那一句**确实**把 NOACTIVATE 写上 ⇒ ⇒ **两层都在**（配置 `focus:false` ⇒ `MARKER_DONT_FOCUS` ⇒ `SW_SHOWNOACTIVATE`；运行期 `set_focusable(false)` ⇒ `WS_EX_NOACTIVATE`）｜⚠️ 顺带实测：跑着的那份旧件，桌宠窗 ex-style ＝ 0x00040118（**有** TOPMOST、**无** NOACTIVATE）⇒ ⇒ 恰恰证明它是**别的**构建，不是本刀这份（这一格**不能**拿来冒充真机读数）。
+
+❺ **判据面读数（复跑全绿）** —— 策略闸 **22/22** ＋ 自检 **24/24**｜唤醒闸 **17/17** ＋ 自检 **19/19**（三态真跑 `WAKE_TRISTATE hit=hit miss=miss timeout=timeout`）｜既有桌宠源码闸 **14/14** ＋ 自检 **16/16**（**一件未改**）｜装机判据自检 **16/16**｜mirage **154 条 0 条不成立** ＋ 自检 **68/68**｜判读分母**零违规**｜YAML **54 个零违规**｜`tsc --noEmit` **EXIT=0**｜vitest **5 文件 ／ 27 条 ／ 27 过**（⚠️ 退出码 1 ＝ 6 个 **unhandled rejection** ＝ **基线既存债**，本刀**不认领**）｜台账三闸：圈码 **EXIT=0**｜可读性 **EXIT=0**｜替换字符 **EXIT=1** ＝ **基线同 3 处** ⇒ ⇒ **零新增红** ✔｜CI 接线：`desktop-pet-window.yml`（普通跑 ＋ 自检两步）⇒ ⇒ **每道闸只接一次** ✔。
+
+❻ **纪律闸基线对照（逐条）** —— 另起临时 master 基线工作树（`7a1d6f66`）**同口径**跑，与本分支**逐条 findings 比对** ⇒ ⇒ **62 条 ／ 62 条**；**只在本分支有的 0 条**；**只在 master 有的 0 条** ⇒ ⇒ **新增 0 条 ／ 消失 0 条** ⇒ ⇒ **零新增红** ✔｜那 62 条红**全是 master 继承来的**（neuron／baseline-parity 一族）⇒ ⇒ 本刀**不认领**｜本刀新增的 `desktop-pet-policy` **不在红里**。
+
+❼ **Rust 侧（编译级）** —— 独立 target 目录（`target-petpolicy4`）＋ 严格 `-j 1` ＋ `--offline` ＋ `--no-default-features`（**沿用上一轮同口径，保证可比**）⇒ ⇒ **第一遍冷编跑满工具的一小时上限被掐断**（机器级：`Background bash timed out after 3600000ms`；日志零 `error` 行 ⇒ ⇒ **不是代码红**）⇒ ⇒ **续跑接着缓存**跑完 ⇒ ⇒ `Finished dev profile [unoptimized + debuginfo] target(s) in 27m 47s`、**EXIT=0** ⇒ ⇒ **整 crate 绿** ✔｜⚠️ 那 **24 条 warning** 全是**既存**的未用导入／未用依赖（`lan_shared/face.rs`／`camera/msmf.rs`／`open-lark`／`wasmtime`）⇒ ⇒ 与本刀无关｜⇒ ⇒ **这一格从「本刀那几处零错误、整 crate 红 1 处（master 的 `sherpa_onnx`）」升级成「整 crate 绿」** —— 升级就来自 ❷ 那条直接依赖边（**补它之前，这一格拿不到**）｜⚠️ 原生库不需要另找：`SHERPA_ONNX_LIB_DIR` 走仓内 `src-tauri/.cargo/config.toml`（relative ⇒ 指向 `resources/bin`，四枚 DLL 齐）｜⚠️ **链接那一步还需要两枚导入库**（`sherpa-onnx-c-api.lib`／`onnxruntime.lib`）⇒ ⇒ 由 `scripts/make-windows-import-libs.ps1` 用 DLL ＋ 本机 MSVC 工具离线生成（已从主检出取到那两枚 `.lib` 放进 `resources/bin`，gitignored，不进提交）。
+
+⑧ **仍然欠着的** —— ❶ **真机级（真包）**：两格「主窗开着时桌宠可见且在应用窗之上」「点应用窗后焦点仍在应用」**要一个带本刀 Rust 的包** ⇒ ⇒ 本刀**未出包** ⇒ ⇒ 装机判据的**新四条读数已就位**（真值取自宿主那条 `pet_window_state` 命令：visible／alwaysOnTop／focused／mainVisible／mainFocused）⇒ ⇒ 旧件跑它 ⇒ ⇒ CELL2／CELL3／CELL4 **红** ⇒ ⇒ 负对照成立；❷ **唤醒侧的真机级**（「对着麦克风说一次名字命中」）仍欠整包 ＋ 真设备；❸ **本条分支未合 master、未推远端** ⇒ ⇒ 合线与推远端**要先回报再定**。
+
+⑨ **⚠ 圈码** —— 本补节**承 U+3CCE（㳎）**（**不另起号**）｜父仓那一条承 **U+3D2E（㴮）**（另本）⇒ ⇒ 两枚**互不相同**，且**仍各自在各自 space 的水位之上**（桌面端现读水位 U+3CC7）⇒ ⇒ 本补节**对 master 零删除**（两本条目数只增不减）。
+
+
 **Updated**: 2026-12-20 (㳇 **「桌面端关键词唤醒（叫名字）—— 而这一刀真正的收获:**「**『始终开启』是**少一个开关**,不是多一个开关 —— 而『用户给的名字』是**一个**名字,不是两套**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=事项简报「shadow 陪伴模式语音链路」＋ 用户逐字「桌面端数字形象存在意味着始终开启关键词唤醒模式, 用户可以使用自定义的命名唤醒并开始对话」 | 改动=**shadow-desktop**〔**新** `src-tauri/src/wake/{mod,core,capture,asr}.rs`（原生侧：WASAPI 采集 ＋ 本地离线判定 ＋ 「形象在不在 ⇒ 起停」的监督）｜改 `src-tauri/src/lib.rs`（注册 `wake_status`／`wake_configure`／`wake_stop`／`wake_pending` ＋ 起监督）｜**新** `src/lib/wakeName.ts`（与 Rust 侧**逐条同源**的名字口径）｜**新** `src/stores/wakeStore.ts`（持久化键 `shadow.wake.v1`）｜**新** `src/lib/wakeListener.ts`（推配置 ＋ 接命中 ＋ 对齐 `shadow.devices.v1` 的麦克风选择）｜**新** `src/components/settings/WakeWordCard.tsx`（设置页那一格 ＋ 麦克风那一格）｜改 `src/pages/SettingsPage.tsx`（把「推后」的那一格**加回来**）｜改 `src/pages/ConversationPage.tsx`（命中 ⇒ 走**对话页那一条**发送路径）｜改 `src/App.tsx`（起唤醒桥）｜i18n 两份｜**新** 三个单测（`wakeName`／`wakeStore`／`WakeWordCard`）〕＋**父仓**〔**新** `docs/superpowers/architecture/2026-12-20-desktop-keyword-wake-contract.md`（契约成文）｜**新** `scripts/check-desktop-keyword-wake.mjs`（16 条判据 ＋ 16 枚变异自检 ＋ **三态真跑**）｜改 `.github/workflows/ci.yml`（新接两步）〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**未起 Rust 重编译**（本机 12–14 个 cargo／rustc 在跑全量冷编、可用内存不足 ⇒ ⇒ 不抢别人的 target 锁）｜主检出的在飞面一件未碰 | 读数=见 ③ | status=active | supersedes=none
