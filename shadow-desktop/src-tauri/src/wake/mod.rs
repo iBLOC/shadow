@@ -188,18 +188,18 @@ pub fn spawn_supervisor(app: AppHandle) {
 /// **按「形象在不在」起停引擎**（纯函数判在 `core`，这一层只执行）。
 fn reconcile(app: &AppHandle) {
     let present = presence(app);
-    let (action, should_start) = {
+    let action = {
         let mut rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
         rt.present = present;
-        let action = core::engine_action(present, rt.running);
-        (action, matches!(action, core::EngineAction::Start))
+        // ⚠️ **判据只有这一行**（「形象在不在 ⇒ 引擎该起该停」）——
+        //   它是 `core::engine_action` 那个**纯函数** ⇒ ⇒ 可单测。
+        core::engine_action(present, rt.running)
     };
     match action {
         core::EngineAction::Start => start_engine(app),
         core::EngineAction::Stop => stop_engine(app),
         core::EngineAction::Keep => {}
     }
-    let _ = should_start;
 }
 
 /// ── 起停 ────────────────────────────────────────────────────────────────
