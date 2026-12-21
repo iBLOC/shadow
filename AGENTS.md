@@ -1,3 +1,36 @@
+**Updated**: 2026-12-21 (㴿 **「说话人归属三仓合线 —— 而这一刀真正的收获:**「**『分人』不是重写一遍功能，是把三块各自成形的零件按依赖顺序装到同一根线上**」** —— 本条记**合了什么**、**零冲突**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=事项「iBLOC 分支合入」＋ 用户逐字「把『能认人能分人』那一刀按海马体→颞叶→脑仓顺序合进各仓默认分支」 | 改动=**三仓各一次 --no-ff 合并**〔**海马体 hippocampus**：`master` ← `feat/speaker-attribution-20261221`（代码 `3de88e9` ＋ 台账 `23bc9cd`）｜**颞叶 temporal**：`master` ← 同名分支（代码 `e11fe16` ＋ 台账 `105a165`）｜**脑仓 encephalon**：`master` ← 同名分支（代码 `d6e56ed`；本仓无 AGENTS.md ⇒ 无台账可落）〕＋**父仓**（本台账条）—— **未推远端**（本批推送由主对话统一执行）｜未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**三仓主检出的在飞面一字未碰** | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D3F（㴿）。
+　❶ **合线顺序不是流程洁癖，是依赖** —— 脑仓那笔要读海马体回包的「第二名」两个字段 ⇒ ⇒ 海马体先落，颞叶（它走那三个端点）次之，脑仓最后 ⇒ ⇒ 三笔各自落在自己仓的默认分支上，谁都不欠谁。
+　❷ **三笔全部 --no-ff（保留双亲）** —— 海马体 `af84126`（双亲 `ae96a780` ＋ `23bc9cd`）｜颞叶 `9fefe46`（双亲 `2f57839a` ＋ `105a165`）｜脑仓 `d95f16e`（双亲 `ce67127e` ＋ `d6e56ed`）⇒ ⇒ 三笔**零冲突**（逐仓 `git diff --name-only --diff-filter=U` 皆空）⇒ ⇒ 脑仓那笔是真三方合并（merge-base `b30a6e20` ≠ master），两侧**零路径重叠**（master 侧新增 `src/api/notifications.rs` ＋ `src/lobes/notification_inbox.rs`，特征侧新增 `src/api/speaker.rs` ＋ 改 `src/api/shadow/conversations.rs`）⇒ ⇒ 合得上不是运气。
+　❸ **默认分支是实读出来的** —— 三仓 `git symbolic-ref refs/remotes/origin/HEAD` 都指向 `master`（颞叶也在主检出实读）⇒ ⇒ 没假设。
+　❹ **内容级复核过，不只看 sha** —— 海马体 master 里 `identify_ranked_in` ＋ 回包 `runner_up_person_id`／`runner_up_similarity` 在位；颞叶 master 里 `speaker_attribution.rs`／`speaker_attribution_leg.rs`／`wav_bytes.rs` 三个新文件在位；脑仓 master 里 `SpeakerFacts.turns` 在位 ⇒ ⇒ 三仓相对合线前的净变与特征笔逐字吻合。
+　❺ **颞叶与海马体两本同取一枚号** —— 跨仓同号（同一刀的同一枚号，与既有先例同形）⇒ ⇒ 落笔后取号闸复查：命中源**逐条查清全是本刀自己**（那两本 ＋ 各自工作树副本 ＋ 父仓同刀条目里对这两本的叙述性提及）⇒ ⇒ **无别的会话占号 ⇒ 不改号**。
+
+② **⚠ 真撞（三条）** ——
+　❶ **「主检出在飞面」与「合并」会在同一个工作树里碰面** —— 海马体主检出有 3 处未提交的 `Cargo.toml` path 依赖改写、脑仓主检出有 3 个文件在飞 ⇒ ⇒ 做法＝先取**合线前** SHA-256 基线，合线后逐文件复算 ⇒ ⇒ 六个文件**逐字一致** ⇒ ⇒ 「在飞面一字未动」是**读出来的**，不是承诺出来的。
+　❷ **脑仓那笔不能靠「反正都是 master」蒙过去** —— 它的 merge-base 是 `b30a6e20` 而 master 已走到 `ce67127e` ⇒ ⇒ 合线前先比两侧改动路径 ⇒ ⇒ 零重叠才有资格谈零冲突。
+　❸ **父仓那三笔不归这把管** —— 说话人归属的父仓台账与评测面已由「已结案分支合线与工作树清理」那把合进 shadow master ⇒ ⇒ 本刀**不碰 shadow 的分支**，只落自己这一条台账。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **L1 判据级（父仓，真跑）** —— `node scripts/check-speaker-attribution.mjs` ⇒ **9/9 绿**（EXIT=0；其中 R1 真跑颞叶归属核心判据 ⇒ **11/11 全过**）｜`--self-test` ⇒ **5/5**（EXIT=0）。
+　❷ **L3 评测级** —— `node benchmark/tools/speaker-dimension-cells.mjs` ⇒ 说话人维度 **28 格＝通过 26 · 红 0 · 未测到 2**（既有 21 格读数逐条不变）。
+　❸ **L2 单测级（合线后逐仓复跑）** —— 颞叶 `rustc --edition 2021 --test src/speaker_attribution.rs` ⇒ **11/11**｜颞叶整仓 `cargo check --bins --lib` ⇒ **EXIT=0**（33.54s）｜颞叶 `cargo test --lib` ⇒ **91 passed ／ 0 failed**（EXIT=0）｜海马体 `cargo test -p hippocampus-core voiceprint` ⇒ **未测到＋原因**（本机内存被别刀两路编译占满 ⇒ 按纪律等窗口过期被主动中止 ⇒ 复跑待补节）｜脑仓 `cargo test --lib` ⇒ **未测到＋原因**（同一原因；那一路 22:38 抢到窗口后开编，本条落笔时仍在编 ⇒ 读数待补节）。
+　❹ **台账三闸（相对基线零新增红）** —— 圈码 **EXIT=0**（三面零违规）｜可读性 **EXIT=0**（三面各 6/6）｜替换字符 **EXIT=1 ＝ 3 处未登记**（＝基线同 3 处；那三处在 shadow 仓，本刀一字未碰）。
+　❺ **取号闸（落笔后复查）** —— `check-ledger-codepoint-take.mjs --verify U+3B72` ⇒ EXIT=1（**号已被本刀自己占用＝预期**）｜负控＝上一刀所占那一枚 ⇒ 字形 27 ／ 串 18 ⇒ 扫描器**不是恒零的假读数** ✔｜命中源逐条查清全是本刀自己 ⇒ **不改号**（故本条不需要「删除台账条目」那一行）。
+　❻ **三处 sha 对齐** —— 本地分支指针 ／ `refs/remotes/origin/master` ／ 直连 `ls-remote` 三处逐字一致（远端仍是合并前旧 HEAD ⇒ 印证**本刀未推**）。
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ **未推远端** —— 三仓本地各领先远端（海马体 3 笔／颞叶 3 笔／脑仓 2 笔）⇒ ⇒ 待推清单交回主对话统一推（走一次性 `-c http.https://github.com.proxy=` 直连，**不许 force push**）。
+　❷ **两格编译级读数待补节** —— 海马体 `voiceprint` 10/10 与脑仓 `cargo test --lib` 1571 那两格，原因见 ③❸（机器内存被别刀占满 ⇒ 本刀等窗口过期被主动中止）⇒ ⇒ 补节补齐后再更新。
+　❸ **真机级未测到** —— 「对着麦克风说两个人」那一格今天没有读数（桌面端录的是 webm/opus，进不了声纹腿）。
+　❹ **重叠语音分离那一格是缺口** —— 本刀只标「归属不可信」，**不做分离**。
+　❺ **公开多说话人集上的 WER／归属准确率未测到** —— 缺三样：可下载的公开多说话人混合语料 ＋ 一致的 ground-truth 说话人标注 ＋ 同一套嵌入与阈值口径。
+　❻ **脑仓那笔读数带环境前提** —— 本机 cargo 把 junction 与 canonical 路径判成两个来源 ⇒ ⇒ 复跑在**干净工作树**（detached 在合并提交上）里做，不受主检出在飞面污染。
+
+⑤ **⚠ 圈码** —— 本条占 **U+3D3F（㴿）**（父仓）｜颞叶与海马体两本那一条占 **U+3B72（㭲）**（各自 space，另本）｜本刀对那一枚只做**复查**，不新占 ⇒ ⇒ 父仓 space 水位之上取号：整窗 8 枚逐枚双查（窗内有一枚已被**移动端**账本占着 ⇒ ⇒ **跨 space 也算占号** ⇒ ⇒ 跳过它；命中源逐条查清）⇒ ⇒ 最高双零＝**U+3D3F**｜负控命中数不为零 ⇒ ⇒ 扫描器不是恒零假读数 ✔。
 **Updated**: 2026-12-21 (㴷 **「设置 → 系统多了一张『应用信息』卡（两端同款）—— 而这一刀真正的收获:**「**版本与构建事实的真相源各归各家 —— 界面永远不复制第二份；『读不到』与『没有』在两端各堵一遍**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字「桌面端设置 系统中增加 当前应用版本 构建事件等信息」＋「移动端最好也加一下」＋「完成后合并到主分支 及时清理残留」 | 改动=**shadow-desktop 7 个文件**〔**新** `src-tauri/src/app_info.rs`（命令 `app_build_info` ＋ 纯函数 `format_utc` ＋ 3 条单测）｜**新** `src/components/settings/AboutCard.tsx` ＋ 单测（3 用例）｜改 `src-tauri/build.rs`（编译期打 `SHADOW_BUILD_TIME`／`SHADOW_BUILD_COMMIT` 两枚 rustc-env）｜改 `src-tauri/src/lib.rs`（mod ＋ 注册 ⇒ 91 条命令）｜改 `src/pages/SettingsPage.tsx`（SystemSection 挂卡）｜改 `src/i18n/{zh-CN,en-US}.json`（`settings.about` 7 键 ×2）〕＋**shadow-mobile 9 个文件**〔**新** `android/.../device/AppInfoBridge.kt`（纯只读零权限零状态）｜**新** `lib/services/app_info_service.dart` ＋ `lib/widgets/settings/app_info_section.dart` ＋ `test/widget/app_info_section_test.dart`｜改 `android/app/build.gradle.kts`（`buildFeatures.buildConfig` ＋ 两枚 `buildConfigField` ＋ 顶上 `java.time` import）｜改 `MainActivity.kt`（`app_info` 通道）｜改 `lib/screens/settings_screen.dart`（系统与诊断第三档，**纯新增** +10 行）｜改 `lib/l10n/{app_en,app_zh}.arb`（7 键 ×2）＋ gen-l10n 三份生成物｜改 `test/widget/settings_screen_test.dart`（+1 用例，**纯新增**）〕—— 未改任何产品版本号｜未动 versionCode 地板｜未删任何闸｜未改弱任何既有闸｜未碰 iOS｜已提交本地 master（**未推远端**，等用户单独授权） | 读数=见 ④ | status=active | supersedes=none
