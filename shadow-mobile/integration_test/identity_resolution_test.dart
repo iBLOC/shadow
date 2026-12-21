@@ -18,7 +18,7 @@ import 'encephalon_test_endpoint.dart';
 /// 这里要钉的是另一件事：
 ///
 /// ⚠️ **大脑冷启动要十几秒**（抽 Flutter 资源 + 加载 150MB 的 `.so` +
-/// boot 端脑面），而单次身份解析有 15 秒的上界 ⇒ 启动那一次**大概率
+/// boot 脑面），而单次身份解析有 15 秒的上界 ⇒ 启动那一次**大概率
 /// 超时** ⇒ 如果失败之后**没有下一次**，身份就永远停在「背后没有人」、
 /// 租户永远停在 `default` ⇒ **手机端还在往 `default` 桶写** ⇒
 /// 桌面端读的是账号人格桶 ⇒ **两端其实没有读写同一份记忆**（还不报错）。
@@ -35,7 +35,7 @@ void main() {
     // 故意**不**起端脑 —— 这就是冷启动早期那一刻的样子。
     final client = EncephalonClient(baseUrl: 'http://127.0.0.1:59999');
     // ⚠️ **这里要的是「端脑**没起来**」那个形状** ⇒ ⇒ 必须指一个**没人听的**
-    // 口 ⇒ ⇒ **不许指 60080** —— 本机那个口上**真的在跑着一张端脑面**
+    // 口 ⇒ ⇒ **不许指 60080** —— 本机那个口上**真的在跑着一张脑面**
     // ⇒ ⇒ 指过去就变成「与陌生的大脑对话」⇒ ⇒ 失败长得像成功。
     final prefrontal = PrefrontalClient(baseUrl: 'http://127.0.0.1:59999');
     final notifier = IdentityNotifier(client, prefrontal);
@@ -65,14 +65,14 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 2));
     }
     final agentPort = started?['agentPort'] as int?;
-    expect(agentPort ?? 0, greaterThan(0), reason: '端脑面没起来');
+    expect(agentPort ?? 0, greaterThan(0), reason: '脑面没起来');
 
     // 2) 端脑自报的身份 —— **ground truth**。
     //
-    // ⚠️ 端脑面**可能**要求 shadow key（`<filesDir>/shadow.key` 存在时）⇒
+    // ⚠️ 脑面**可能**要求 shadow key（`<filesDir>/shadow.key` 存在时）⇒
     // 这里跟 App 一样把它带上（App 那边是宿主在启动时交给 client 的）。
-    // ⚠️ 端脑面上锁之前这个文件不存在 ⇒ key 为 null ⇒ 照旧按「不带 key」跑
-    // （那时端脑面是敞开的）；上锁之后它自动变成一条真的断言。
+    // ⚠️ 脑面上锁之前这个文件不存在 ⇒ key 为 null ⇒ 照旧按「不带 key」跑
+    // （那时脑面是敞开的）；上锁之后它自动变成一条真的断言。
     final key = await readShadowKey();
     final response = await http.get(
       Uri.parse('http://127.0.0.1:$agentPort/shadow/v1/identity'),

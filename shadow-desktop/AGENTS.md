@@ -28,6 +28,7 @@
 ⑤ **⚠ 取号** —— 本条占 **U+3CC7（㳇）**（桌面端）｜父仓那一条占 **U+3D18（㴘）**（另本）⇒ ⇒ 两枚**互不相同**，且都取自**各自 space 的水位之上**（落笔时 master 的桌面端水位＝**U+3CBF**、父仓水位＝**U+3D10** —— 设备卡那把占的）⇒ ⇒ 落笔前逐枚双查（窗口＝水位之上的 8 枚，自上而下取第一枚双零）：U+3CC7 字形 **0** ／ 串 **0**；U+3D18 字形 **0** ／ 串 **0**；负控 U+3D01 字形 **78** ／ 串 **157** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔。
 　⚠️ **换号那两次（如实记）** —— ❶ **第一遍**取的是 U+3CAE（桌面端）／U+3D09（父仓），落笔前双查**双零**；⇒ ⇒ **写台账的那一段工夫里**，两个空间各被**别的会话**抢走（占用即占号，预留也算）⇒ ⇒ 落笔后 `--verify` 判「已被占用」⇒ ⇒ **按纪律改号**（改到当时水位之上的最高双零）⇒ ⇒ **不是**「先占住再说」——那是抢号。
 　❷ **第二遍**取的是 U+3CB7（桌面端）／U+3D11（父仓）；**随后**设备卡那把合进 master，占了 **U+3CBF／U+3D10** ⇒ ⇒ 桌面端那一枚（U+3CB7）**落到了新水位之下** ⇒ ⇒ 那是「回填历史空洞」，不许用 ⇒ ⇒ 于是**再改一次**（U+3CC7／U+3D18，都取自 master 当前水位之上的窗口里的**最高双零**）。
+　❸ **第三遍（桌面端那一枚没动）** —— 合线前现读 master（`6b46dc7c`）⇒ ⇒ 桌面端那本里**从未出现过** U+3CC7 ⇒ ⇒ `--verify U+3CC7` 的命中**全是自己**（工作树面／索引面／提交树面）⇒ ⇒ 无撞号 ⇒ ⇒ **桌面端那一枚保持 U+3CC7（㳇）**；⇒ ⇒ **父仓那一枚又改了一次**（父仓水位被另一会话抬到 U+3D20 ⇒ ⇒ 初稿那一枚落到水位之下 ⇒ ⇒ 改到窗内最高双零，见父仓那本 ❸）。
 **补节（承 U+3CC7）—— 一把尺收口 ＋ CI 接线独立成文件 ＋ 终读数** —— 本节**只追加**，不改写上面任何一字。
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=本条 U+3CC7 的落笔后自检（续） | 改动=**桌面端**〔改 `src-tauri/src/wake/{core,capture,mod}.rs`／改 `src/lib/wakeListener.ts`／改 `src/components/settings/WakeWordCard.tsx`／改 `src/App.tsx`／改 `src/components/settings/__tests__/WakeWordCard.test.tsx`〕＋**父仓**〔改 `scripts/check-desktop-keyword-wake.mjs`（R10 改写 ＋ 新增 R17）／**新** `.github/workflows/desktop-keyword-wake.yml`／改 `.github/workflows/ci.yml`〕—— **未改任何产品版本号**｜**未删任何闸**｜**未改弱任何既有闸**｜**未碰移动端**｜**未起 Rust 重编译**（可用内存 1.31 GiB < 2 GiB ⇒ ⇒ 按家族规矩不开编） | 读数=见 ❺ | status=active | supersedes=none
@@ -260,6 +261,15 @@
 　❸ **判据默认路径这一格（读数）** —— 装机判据**不带 `--app` 时默认读安装位** ⇒ ⇒ CI 上该路径不存在 ⇒ ⇒ 退出码 2（判不了）⇒ ⇒ **不阻断** ⇒ ⇒ **接线不会误红**。
 　❹ **出货那一格的守候状态** —— 出包基点树 `build-nsis-20261220b`（`996ddcb6`）里的 release 构建自 12-21 09:00:41 起在跑，**44+ 分钟仍无 exe** ⇒ ⇒ 守候 v5 挂着（等「exe 出现 ＋ rustc 归零 ＋ 空闲 ≥ 2048 MB」）⇒ ⇒ 一出现就**一次性**取三格（CELL1 ＋ 转身命令路径 ＋ 转身真 UI 路径）。
 　❺ **仍然欠着的** —— ❶ **出货那一格**｜❷ **「安装位那一份」转绿**（装新包之后）｜❸ **转身的真 UI 路径那一半**（探针已就绪）｜❹ **闸纪律闸 —— 已收口**（见 ❶）。
+**补节（承 U+3C99）—— 「发消息触发一次转身」的**真 UI 路径**真机级读数（参照件上）＋ 一条口径订正（参照件基点**没有**回执落账那一刀）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=本条 U+3C99 的真 UI 路径取证（探针 v2 ＋ 口径订正） | 改动=**shadow-desktop/AGENTS.md**（本节）｜**未改任何产品代码**｜**未改弱任何既有闸** | 读数=见下 | status=active | supersedes=none
+
+　❶ **真 UI 路径的读数（真机级 · 参照件上）** —— 真打字 ＋ 真 Enter ⇒ ⇒ `UI_MSG_LANDED=true`（消息落进盘上那份会话历史）＋ `UI_SWITCH_HAS_TURN=true`（**switches 全表**里有 `turn_around`）＋ 画布像素 **40701 → 25402 → 40804** ＋ 三帧实拍 ⇒ ⇒ **真 UI 路径上转身确实发生了**（这一格由「真 UI 路径未重跑」**升到「真机级」**）｜⚠️ 页面内**直调**同一命令 **13 ms resolve**（`{triggered:true, reason:null, motionId:turn_around}`）⇒ ⇒ 判据与探针都自证过。
+　❷ **⚠ 口径订正（源码实读为证）** —— 参照件基点 `efa00ff5` 里**没有** `avatarAction.ts`，那一行**还是** `void notifyAvatarUserEvent('message');`（**回执被 void 掉**）⇒ ⇒ 在参照件上读不到 `avatar_actions` 是**基点决定的**，**不是**回退（引入回执落账的是 `f885ee71`）⇒ ⇒ **master 基点 `996ddcb6` 里两处都有** ⇒ ⇒ **出货那一格上应当能读到账**。
+　❸ **本轮自己踩的坑** —— 探针 v1 只看 switches **末尾** ⇒ ⇒ 假红（动作表是**追加式**的，转身之后又来一枚 `greet_wave` 就把末尾顶掉了）⇒ ⇒ v2 改成**全表**判 ＋ 轮询等账 ＋ 抓控制台 ⇒ ⇒ **先在参照件上验探针，再在出货件上取数**。
+　❹ **顺带记清** —— 真 UI 路径上那条 LLM 回执**照旧 404**（`no engine registered for model 'llm/Qwen/Qwen3-0.6B'`）⇒ ⇒ **转身不受它影响**；**单实例互斥体只认 identifier** ⇒ ⇒ 出货件与参照件**不能同时在跑** ⇒ ⇒ 取数一个一个来。
+　❺ **仍然欠着的** —— ❶ **出货那一格**（出包基点树的 release 构建 **98+ 分钟**仍无 exe；守候 v6 挂着）｜❷ **「安装位那一份」转绿**｜❸ **出货件上的回执落账**（参照件上没有 ⇒ ⇒ 待出货件上取）。
 **Updated**: 2026-12-20 (㲥 **「默认模型页的两个默认值真相 —— 误选目录 id 的根因是『目录面 id ≠ 注册表 id』，wemm 的根因是客户端副本残留」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户 2026-12-20 逐字「修好『默认模型页向量档未注册』这条（当前误选目录 id 是 llm/Qwen/Qwen3-0.6B，普通聊天报 no engine registered），并确保模型页的数据全部来自 neuron 接口，桌面端不再自派生档位」＋完成标准四条 | 改动=**shadow-desktop/src/lib/{neuronModelId.ts,capabilityDefaults.ts,encephalonClient.ts,neuronAsrRegister.ts}＋src/components/business/{CapabilityDefaultsCard.tsx,LobeModelMatrixCard.tsx}＋src/pages/SettingsPage.tsx＋新判据 4 个（含 1 条 live）**｜**shadow-mobile/lib/**（同口径孪生）**｜未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰主检出的在飞面｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
