@@ -515,6 +515,15 @@
 
 ⑦ **⚠️ 本条落笔时的状态** —— master＝`a6184761`（本地，含并行会话今日多刀：LAN 原生化 fd1ac709／persist 修复 a90f82ee／崩溃修复合线 㴁／桌宠装机级收口 728326e0＋a6184761——**桌宠装机级 lane 已由并行会话收口，本刀不再出包**）；主检出＝master＋本刀增量；本条提交只按**精确路径**装配。
 
+**补节（承 U+3D08）—— 装机级 UI 面收口（新包已装 ＋ CDP 探针 ＋ 实拍）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=④❹「装机级 UI 面欠——随下次出包」的那一格兑现（并行会话的出货守候交付了新包） | 读数=见下 | status=active | supersedes=none
+
+❶ **新包已装且含本刀** —— `%LOCALAPPDATA%\Shadow Desktop\shadow-desktop.exe`＝**610,653,696 B**（2026-12-21 15:13，并行会话出货守候交付的那枚）；二进制指纹 `camera_capture` 命中 ⇒ 本刀相机层**编译在内**。
+❷ **装机级 Rust 面 ✔（CDP 9222 探针，主窗 target＝/chat）** —— `invoke('enumerate_uvc')` ＝ **真设备列表**：`uvc_b1c5beea24bd74e9`／label "camera"／kind uvc／platformPath 全带；`invoke('camera_capture')` ＝ **真帧**：160×120／label "camera"／base64 长 2,248／头 `/9j/4AAQ`（标准 JPEG SOI）。
+❸ **装机级 UI 面 ✔（真 UI 路径，不是绕过）** —— 真点「设置」→「视频源」→「重新扫描」⇒ 「**可用（未添加）**」一段渲染出 **camera 行 ＋ 添加钮**；`video-sources-local-error` **不存在**（无枚举错误）；「已与大脑同步」徽章在。**实拍**＝`%TEMP%\cam-ui-evidence\installed-video-card.png`（留工作树不进主线；截图里还能看到恒在桌宠——形态刀的成果同框）。
+❹ **如实记** —— 验证时把用户正在跑的实例**关掉重启**（带 CDP 口）⇒ 现在跑着的就是带 CDP 的同一枚新包；④❹ 那一格（装机级 UI 面）**就此收口**；仍欠的只剩 ④❶❷❸（麦克风／非 Windows／分辨率档）。
+
 **Updated**: 2026-12-20 (㴁 **「崩溃修复合线到 master —— 而这一刀真正的收获:**「**合线不是把分支搬过去,是把那一刀的**账**也搬过去 —— 台账按码位人工拼,不按 git 自动合**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=事项简报「崩溃修复合线与推远端」＋ 用户逐字「所有的修改都可以合并到master」 | 改动=**父仓 shadow master**〔`--no-ff` 并入 `fix/video-source-persist-20261220`（两笔：`dd3baf13` ＋ `e80dc46b`）｜**新** `scripts/check-desktop-persist-map-state.mjs` ＋ `scripts/lib/desktop-persist-map-state.mjs`（该闸已接进 `.github/workflows/unwired-gates.yml`）｜桌面端：`src/stores/persistMap.ts`（共享归一）／`src/stores/videoSourceStore.ts`／`VideoSourcesCard.tsx`／i18n 两份／新单测 `tests/stores/videoSourceStore.persist.test.tsx`〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**主检出的在飞面一件未碰**（25 件逐件 SHA-256 合并前后逐字相同）｜**未起 Rust 重编译**（本刀前端侧为主，不抢别人的 target 锁）｜未建 PR／未发 Pages｜两个 gitconfig 一个字未改 | 读数=见 ④ | status=active | supersedes=none
