@@ -1,0 +1,85 @@
+name: Proactive Push
+
+# ⚠️ **它守的是什么** —— 「**评估后发**而不是每次都发」那一族。
+#
+#   · `scripts/check-proactive-push.mjs`（**跨仓 12 条 ＋ 12 枚对抗式变异自检**）——
+#     钉的是用户逐字那句「**shadow 从来没有主动给我发过任何消息**」⇒ ⇒ 要的是
+#     「**扫到值得说的才说**」：
+#     · **有评估器** —— 前额叶那仓有 `src/proactive/evaluator.rs` ＋ **穷尽**的抑制面枚举；
+#     · **静默语义** —— 评估器里**零**投递调用 ⇒ ⇒ `Silent` ⇒ ⇒ 零投递（对齐 `HEARTBEAT_OK`）；
+#     · **不另起定时器** —— 那一族**零** `tokio::spawn`／`interval` ⇒ ⇒ 挂在**既有**的 60 秒循环上；
+#     · **旋钮可配** —— 免打扰／活跃时段／冷却三档都有 env 旋钮；
+#     · **静默可回溯** —— 轮次**落盘** ＋ 有读面；
+#     · **反思不入热路径** —— 前额叶**定时**调 `/api/reflect` ⇒ ⇒ 海马体的入库路径**不许**回调前额叶；
+#     · **客户端只做投递** —— 客户端源码里**零**评估词；
+#     · **不新造通道** —— 端脑那张收件箱面有 `ingest` 写入口 ＋ 有 `Proactive` 类型。
+#
+# ⚠️ **为什么单独成文件**（与 `desktop-keyword-wake.yml` 同理）——
+#   `ci.yml` 是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ **接线面零共享**。
+#   纪律闸 D4「闸必须接进 CI」认的是**任何一个** workflow ⇒ ⇒ 这一格照样成立。
+#
+# ⚠️ **它是跨仓闸** —— 前额叶／海马体／端脑都在**兄弟仓**里 ⇒ ⇒ CI 上要
+#   把那三个仓也 checkout 出来（与端脑仓 `ci.yml` 同一套做法）⇒ ⇒ 否则
+#   **判不了**（退出码 2）⇒ ⇒ 不许把「读不到」当成「没问题」。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  proactive-push:
+    name: Proactive Push
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖**所有**真跑的闸。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      # ⚠️ **三个兄弟仓** —— 这一族跨仓判 ⇒ ⇒ 少一个就**判不了**。
+      - name: Checkout prefrontal
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/prefrontal
+          path: prefrontal
+
+      - name: Checkout hippocampus
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/hippocampus
+          path: hippocampus
+
+      - name: Checkout encephalon
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/encephalon
+          path: encephalon
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ `--strict`：退出码**原样透传** ⇒ ⇒ 「判不了」（退出码 2）也阻断。
+      - name: Proactive push check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-proactive-push.mjs
+
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）。
+      - name: Proactive push check (self-test)
+        run: node scripts/check-proactive-push.mjs --self-test
+
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

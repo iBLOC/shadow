@@ -37,9 +37,25 @@ export async function notify(title: string, body: string): Promise<boolean> {
 }
 
 /**
+ * 窗口**可见**吗？
+ *
+ * ⚠️ **判不出来就按「可见」处理** —— 宁可不发，不许误发。
+ * ⚠️ **这是唯一一把尺** —— 「主动消息」那一族也问它（⇒ ⇒ 不许第二份判法）。
+ */
+export async function isWindowVisible(): Promise<boolean> {
+  if (!isTauri()) return true;
+  try {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    return await getCurrentWindow().isVisible();
+  } catch {
+    return true;
+  }
+}
+
+/**
  * 只在**窗口藏在托盘**时才发通知（可见时用户正看着界面，再弹通知是打扰）。
  *
- * 可见性判不了（headless / 测试环境拿不到窗口）⇒ 按**可见**处理 ——
+ * 可见性判不了（headless / 测试环境拿不到窗口）⇒ 按**可见**处理 —— 
  * 宁可不发，不许误发。
  */
 export async function notifyIfWindowHidden(
@@ -47,18 +63,6 @@ export async function notifyIfWindowHidden(
   body: string,
 ): Promise<boolean> {
   if (!isTauri()) return false;
-  // ⚠️ **初值就是答案的一半**：判不出来的形态按「可见」处理（宁可不发，
-  //   不许误发）⇒ ⇒ 兜底那份 `true` **不是无用赋值**——它是 catch 臂的
-  //   出口值。eslint 10 的 `no-useless-assignment` 把它算成「赋了没被用」
-  //   （因为 try 臂自己会重新赋值）⇒ ⇒ 那就把「兜底可见」直接写成**出口**，
-  //   不靠初值 ⇒ ⇒ 语义更直白，尺子也闭嘴。
-  let visible: boolean;
-  try {
-    const { getCurrentWindow } = await import('@tauri-apps/api/window');
-    visible = await getCurrentWindow().isVisible();
-  } catch {
-    visible = true;
-  }
-  if (visible) return false;
+  if (await isWindowVisible()) return false;
   return notify(title, body);
 }
