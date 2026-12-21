@@ -69,6 +69,7 @@
 | [`2026-12-15-desktop-overlay-shadow-scrollbar.md`](2026-12-15-desktop-overlay-shadow-scrollbar.md) | ✅ **当天有效**：桌面端浮层全量清单（含阴影来源／滚动条来源／文件:行）＋ 三套组件库的**实读**选型论证（Radix vs astryx vs @shadcn/react）＋ 「之前为什么没做对、这次靠什么结构性改动才一次做对」＋ 明暗两套真机读数 · ⚠️ **清单与行号会随代码漂** ⇒ ⇒ 现状以 `AGENTS.md` ＋ 新闸 `scripts/check-desktop-overlay-surface.mjs` 为准 · ⚠️ 真机截图来自 **Playwright ＋ 本机 Chrome**（内置 Browser 面板当次不可用） |
 | [`2026-09-25-shadow-desktop-test-bugfix.md`](2026-09-25-shadow-desktop-test-bugfix.md) | ❌ 一次性读数型报告（测试规模、`prefrontalUrl` 端口都变了） |
 | [`2026-12-21-leaf-wasm-pilot-recheck.md`](2026-12-21-leaf-wasm-pilot-recheck.md) | ✅ **当天有效**：12-11 那篇「叶区要能独立升级」决策的**复核件**（触发条件逐条核对 ＋ 五阶段今天的状态 ＋ 「低频」能不能机判 ＋ 人日量级推导 ＋ 今天可拍板的三个选项）｜⚠️ 12-11 那篇（`2026-12-11-lobe-wasm-and-telencephalon-keep-or-kill.md`）是**史证**，本件**不改写**它 ｜ ⚠️ 本件的文件:行号读数会随代码漂 |
+| [`2026-12-22-leaf-wasm-mobile-support.md`](2026-12-22-leaf-wasm-mobile-support.md) | ✅ **当天有效**：「移动端也要 wasm」这一格的落地决策与成本（用户 2026-12-22 逐字拍板）—— 事实底座**逐条 file:line** ＋ 逐端能不能装/能不能跑 ＋ 移动端真实缺的三格 ＋ 成本推导（Android arm64 接线 1–2 人日 ＋ 真机 1 人日；iOS **未测到＋缺 macOS 机器**）＋ **据实更正复核件两条已过期的前提**（出厂档位带海马体／ABI 握手已合入远端默认分支）｜⚠️ 12-21／12-11 那两篇是**史证**，本件**不改写** ｜ ⚠️ 行号读数会随代码漂 |
 
 ## 📐 设计稿（**尚未实现** —— 不得当「现状」读）
 

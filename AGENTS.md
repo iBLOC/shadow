@@ -1,3 +1,28 @@
+**Updated**: 2026-12-22 (㵗 **「移动端也要 wasm」—— 而这一刀真正的收获:**「**wasm 叶区在手机上不是『能不能』的问题，是『接线』的问题** —— 运行时**已经在出厂 .so 里**（⇒ 不增体积）、ABI 握手**已经合进远端默认分支**、组件清单形状**已存在** ⇒ ⇒ 真实缺口只有三格接线；而 **armv7 不可能**（cranelift 没有 arm32 后端）、**iOS 是从零**」**」** —— 本条记**用户逐字拍板**、**今天的事实底座（逐条 file:line）**、**逐端能不能装/能不能跑**、**缺的三格**、**成本推导**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-22 | authority=user | scope=project | source=用户逐字「移动端也要wasm」 | 改动=**零产品代码**（本条只落决策文档 ＋ 架构索引一行 ＋ 本条台账）｜**未推远端、未合主线** ｜ 各仓主检出的在飞面一字未动 | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D57（㵗）。复核件（`2026-12-21-leaf-wasm-pilot-recheck.md`）里「移动端要不要支持 wasm 组件」那一格**已由用户拍板：要** ⇒ ⇒ 本条把那一格从「待拍板」变成「有落点」。
+　❶ **一句话结论** —— Android arm64 **能做且运行时已在产物里**（不增体积）｜Android armv7 **不可能**（cranelift-codegen 0.137.3 无 arm32 后端，2026-10-29 已定不做）｜iOS **从零新建整条 Rust 链**（家族无 iOS 脑仓构建档、无 Podfile）⇒ ⇒ 建议拆两笔：Android arm64 先行 ＋ iOS 另立项。
+　❷ **⚠️ 据实更正复核件的两条前提**（**不改史证**，更正只写本条与新决策件 `2026-12-22-leaf-wasm-mobile-support.md`）：① 「移动端不开 hippocampus ⇒ ⇒ 没有组件落盘通道」**已被发布链事实推翻**（出厂档位＝`mobile-memory`：`shadow/scripts/build-android-ci.sh:50-51`、`shadow/.github/workflows/release.yml:679`、`encephalon/Cargo.toml` 的 `mobile-memory` 段 ⇒ 组件字节的真相源海马体 blob 在移动端**可达**）；② 「ABI 版本握手仍未做」**已过期**（`synapse/src/wasm/abi.rs:28/31`、`synapse/src/wasm/runtime.rs:64/471`；synapse 侧 `b32f7c0` 已在 `refs/remotes/origin/master` ⇒ 祖先判定 **EXIT=0**）。
+　❸ **⚠️ 移动端源码里没有平台分叉** ⇒ ⇒ `encephalon/src` 全树搜 `target_os = "android"`／`target_arch = "aarch64"`／`target_arch = "arm"` **零命中**；`encephalon/src/wasm` 内 `cfg(target_*)` **零命中** ⇒ ⇒ 移动端跑的是**同一套 Rust 代码**（靠 feature 档裁依赖）⇒ ⇒ 「移动端要 wasm」**不需要新写平台分支**，缺的是接线。
+② **移动端真实缺的三格**（逐格：现象 → 证据 → 缺什么 → 最小修法 → 补完能判什么）
+　❶ **组件字节怎么进到运行时** —— Rust 侧只有两条读路径（海马体 blob `encephalon/src/wasm/store.rs:96-104`／fs 镜像 `encephalon/src/wasm/fs_mirror.rs:20-53`），而 fs 镜像默认目录落在 `current_exe()` 同级（Android 上不可写）、`ENCEPHALON_WASM_DIR` 覆盖在 Android 上没法从 Dart/Kotlin 侧塞进 Rust 进程 ⇒ ⇒ 缺**「装在哪」的显式通道**。
+　❷ **移动端能装组件吗** —— Dart 侧**零** install 调用（`shadow-mobile/lib/services/encephalon/encephalon_client.dart:2007-2112` 只有 `listInstalledWasm`／`deleteWasm`／三元组上报；`/api/encephalon/admin/agents/install` 在 `shadow-mobile/lib` **零命中**）⇒ ⇒ 缺 Dart 侧调用 ＋ 移动端可达的来源地址（Rust 侧安装面已存在：`encephalon/src/api/wasm_install.rs:50-69/83/255-264`）。
+　❸ **组件目录从哪来** —— 只有「已装清单」（`/agents/installed`），没有「可安装目录」⇒ ⇒ 缺一格目录服务面（`InstalledWasmEntry` 已有 name/version/sha256/source_url/size_bytes 形状：`encephalon/src/api/wasm_install.rs:19-26`）⇒ ⇒ ⚠️ 桌面端是否已有现成目录面**本轮未查证** ⇒ ⇒ 该格**未测到**。
+③ **逐端矩阵（能不能装／能不能跑／依据／缺口）**
+　❶ **Android arm64-v8a**：✅ 装（今天就在装）｜⚠️ **跑未测到**（运行时在 `.so` 里、依赖图 26 包）｜依据 `shadow-mobile/android/app/build.gradle.kts:280`、`shadow/scripts/build-android-ci.sh:37-39`｜缺口＝上面三格 ＋ 真机验证。
+　❷ **Android armeabi-v7a**：❌ 装 ❌ 跑｜依据 `build.gradle.kts:264-266`（2026-10-29 决定）＋ cranelift-codegen-0.137.3 的 `src/isa/` 只有 aarch64／pulley_shared／riscv64／s390x／unwind／x64（**无 arm32**）｜不做（要 arm32 引擎＝换运行时）。
+　❸ **Android x86_64**：❌ 装 ❌ 跑（APK 不声明）｜依据 `build.gradle.kts:280` ＋ 同文件上方注释｜不做。
+　❹ **iOS**：⚠️ 连脑仓运行时都还没有（无 Podfile、无 iOS 脑仓构建档）｜依据 `shadow-mobile/ios` 无 Podfile、`encephalon/scripts` 只出 Android `.so`｜缺口＝整条链从零。
+④ **成本推导（逐项给依据）**
+　❶ **Android arm64 三格接线 ＝ 1–2 人日**（复核件估的「组件分发通道 +2–3 人日」**要下调**）—— 依据：协议面不用新造（安装面／清单形状／sha256 真判／ABI 握手都已存在）⇒ ⇒ 只剩三处接线；每处 0.5 人日的依据＝① Dart 一个 HTTP 调用 ＋ 三字段映射（同族调用范式已在 `encephalon_client.dart:2007-2112`）② 目录参数通道（JNI 多一个参数 ＋ Kotlin 传 Dart 目录）③ 组件目录面（**未测到**是否已有现成实现 ⇒ 若要新起，上界 +1 人日）。
+　❷ **Android arm64 真机验证 ＝ 1 人日**（一枚符合 ABI v1 的真组件 ＋ 一台 arm64 真机 ＋ 一次「装得上」与一次「不兼容被拒」）｜⚠️ **未测到 ＋ 缺一枚真组件**。
+　❸ **iOS ＝ 未测到 ＋ 缺什么数据**（本机**没有 macOS/iOS 机器** ⇒ 装/跑两格都判不了；结构上要三笔：iOS 脑仓构建档 ｜ Flutter 侧 iOS 原生库接入（今天连 Podfile 都没有）｜ 真机验证 ⇒ ⇒ **不给数字**）。
+　❹ **零新增体积**：wasmtime 50 已在 `.so` 里 ⇒ ⇒ 上面几笔**不含体积代价**；**不含**改 Rust 侧后重编 `.so` ＋ 重出 APK 的排期（要跟整包出包那一刀串起来）。
+⑤ **⚠️ 仍然欠着的（如实记）** —— ① 真机 arm64 跑一枚真组件（缺真组件 ＋ 真机）｜② iOS 一切（缺 macOS 机器 ＋ iOS 脑仓构建档）｜③ 组件目录面是否已有现成实现（未查证）｜④ 移动端装载真组件的内存/体积开销（未测到）｜⑤ 编译级/单测级（本轮**零代码改动** ⇒ 无需编译；但本条与决策件的行号读数会随代码漂）。
+⑥ **⚠️ 这一格不替别两格拍板** —— **试点走 A／B／C**、**「独立升级」指哪一层** 仍待用户拍板；本条只把「移动端也要 wasm」这一格落成有依据的方案（成本是**外加**一笔，不改那三格的选项成本）。
+
 **Updated**: 2026-12-22 (㵏 **「闸的读数得先说清『读的是哪一份内容』—— 而这一刀真正的收获:**「**同一道闸、同一份代码，『工作树直跑』与『按 ref 干净导出跑』能给出两个完全相反的结论 ⇒ ⇒ 那不是闸不稳，是**读的对象没交代**」**」** —— 本条记**补了哪一格**、**判据本体一个字没动**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=主对话 2026-12-21 23:0x 实测「shadow 工作树直跑端脑闸 ⇒ EXIT=1／判据 6/7／违规 8634 条，129 个违规文件里 0 个是 master 跟踪文件，全在 .scratch/、.zcode/、artifacts/」＋ 事项「叶区 WASM 化与端脑去留」完成标准「既有闸的扫描面已扩到能覆盖原先的盲区」 | 改动=**父仓**（新 `scripts/check-endbrain-residue-at-ref.mjs`＝**按 ref 干净导出跑法**的工具 ＋ 本台账条）—— **判据本体一个字未动**（判据族／规则 id／允许清单／负控夹具全未改）｜各仓主检出的在飞面一字未动｜未合 master、未推远端（合线与推送按约定交回主对话） | 读数=见 ④ | status=active | supersedes=none
