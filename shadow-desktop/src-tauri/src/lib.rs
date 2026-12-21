@@ -194,22 +194,19 @@ fn setup_tray<R: Runtime>(app: &tauri::App<R>) -> Result<(), Box<dyn std::error:
     let _tray = tray
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
-                // ⚠️ **进「应用内」那态** —— 主窗口出来，桌宠（如果在场）收掉。
-                pet_window::enter_app_mode(app);
+                // ⚠️ **显示主窗口** —— 只管主窗口，桌宠**不受影响**
+                //    （形象恒在 ⇒ 它仍然在桌面最上层）。
+                pet_window::show_main(app);
             }
             "hide" => {
-                // ⚠️ **进「桌面上」那态** —— 主窗口收起来，形象变成透明桌宠。
-                if let Err(e) = pet_window::enter_pet_mode(app) {
-                    tracing::error!("切到桌宠态失败：{e}");
-                }
+                // ⚠️ **隐藏主窗口** —— 只管主窗口 ⇒ ⇒ 形象**还在**。
+                pet_window::hide_main(app);
             }
             "pet" => {
-                // ⚠️ **切陪伴形态** —— 现在是桌宠 ⇒ ⇒ 回应用；否则 ⇒ ⇒ 上桌宠。
-                //    出错也要**说出来**（不许静默失败）。
-                if pet_window::pet_visible(app) {
-                    pet_window::enter_app_mode(app);
-                } else if let Err(e) = pet_window::enter_pet_mode(app) {
-                    tracing::error!("切到桌宠态失败：{e}");
+                // ⚠️ **显隐桌宠自己** —— 不是「切两态」了（形象恒在那只小窗里）
+                //    ⇒ ⇒ 出错也要**说出来**（不许静默失败）。
+                if let Err(e) = pet_window::toggle_pet(app) {
+                    tracing::error!("显隐桌宠失败：{e}");
                 }
             }
             "quit" => {
@@ -489,9 +486,12 @@ pub fn run() {
                 tracing::error!("Failed to setup tray: {}", e);
             }
 
-            // ⚠️ **启动时是「应用内」那态** —— 陪伴形态是两态互斥：
-            //    主窗口开着 ⇒ ⇒ 形象在**应用里** ⇒ ⇒ **不开桌宠窗**。
-            //    （桌宠是**主窗口关掉之后**才顶上来的那一只。）
+            // ⚠️ **启动就把形象叫出来** —— 形象**恒在**那只小窗里
+            //    ⇒ ⇒ 主窗口开着时它也**在**（在桌面最上层、压在应用窗之上）
+            //    ⇒ ⇒ 不再是「主窗口关掉之后才顶上来的那一只」。
+            if let Err(e) = pet_window::open_pet(app.handle()) {
+                tracing::error!("启动叫起床宠失败：{e}");
+            }
 
             // Low-level keyboard hook for global shortcuts + Bluetooth
             // remote buttons (Windows). Runs after the AppHandle exists
@@ -501,16 +501,12 @@ pub fn run() {
             let main_window = app.get_webview_window("main");
             if let Some(window) = main_window {
                 let window_clone = window.clone();
-                let companion_handle = app.handle().clone();
                 window.on_window_event(move |event| {
                     if let WindowEvent::CloseRequested { api, .. } = event {
                         api.prevent_close();
+                        // ⚠️ **形象恒在** —— 主窗口一关 ⇒ ⇒ **只**是主窗口
+                        //    不在场了 ⇒ ⇒ 桌宠**照旧**在那只小窗里（桌面最上层）。
                         let _ = window_clone.hide();
-                        // ⚠️ **陪伴形态（两态互斥）** —— 主窗口一关 ⇒ ⇒ 形象
-                        //    变成**桌面上那只透明桌宠**（应用窗口不再在场）。
-                        if let Err(e) = pet_window::enter_pet_mode(&companion_handle) {
-                            tracing::error!("切到桌宠态失败：{e}");
-                        }
                     }
                 });
             }
@@ -580,6 +576,12 @@ pub fn run() {
             pet_window::pet_window_open,
             pet_window::pet_window_close,
             pet_window::pet_window_toggle,
+            // ⚠️ **桌宠现在看得见吗** —— 应用里那一格靠它判断
+            //    「是不是已经有第二份形象了」（形象恒在 ⇒ 只有一份）。
+            pet_window::pet_window_visible,
+            // ⚠️ **桌宠窗那几项状态**（可见／置顶／占不占焦点／主窗在场）
+            //    ⇒ ⇒ 装机机器判据从这里取**真值**（不是前端猜的）。
+            pet_window::pet_window_state,
             // ── 自然动作层（2026-12-18）—— 会挑动作 ＋ 「现在在播哪条」 ──
             mirage_avatar::mirage_avatar_natural_enabled,
             mirage_avatar::mirage_avatar_natural_speaking,
@@ -804,17 +806,18 @@ fn restart_app(app: tauri::AppHandle) {
     app.restart();
 }
 
-/// 把主窗口叫回来 —— **进「应用内」那态**（桌宠同时收掉，两态互斥）。
+/// 把主窗口叫回来 —— **只**管主窗口（形象恒在那只小窗里 ⇒ 不受影响）。
 #[tauri::command]
 fn show_window(app: tauri::AppHandle) -> Result<(), String> {
-    pet_window::enter_app_mode(&app);
+    pet_window::show_main(&app);
     Ok(())
 }
 
-/// 把主窗口收起来 —— **进「桌面上」那态**（形象变成透明桌宠）。
+/// 把主窗口收起来 —— **只**管主窗口（形象**还在**桌面最上层）。
 #[tauri::command]
 fn hide_window(app: tauri::AppHandle) -> Result<(), String> {
-    pet_window::enter_pet_mode(&app).map_err(|e| e.to_string())
+    pet_window::hide_main(&app);
+    Ok(())
 }
 /// Tauri command: dry-run a JDM graph against an input snapshot
 /// without going through the hot path. The JDM editor page

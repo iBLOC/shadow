@@ -589,6 +589,21 @@ jobs:
       - name: Desktop pet window check (self-test)
         run: node scripts/check-desktop-pet-window.mjs --self-test
 
+      # ⚠️ **陪伴形态策略**那一格 —— 「形象恒在桌面最上层、不再侵入应用」
+      #   （2026-12-20 用户逐字：「不管窗口是否关闭 数字形象始终位于桌面
+      #   最上层而不再侵入应用」）⇒ ⇒ 老口径是「**两态互斥**」（应用内 ⇄
+      #   桌面上 ⇒ ⇒ 切态必须收掉另一态）⇒ ⇒ 新口径是「**形象恒在**那只
+      #   透明小窗里」（单态）⇒ ⇒ 这一道钉**新口径**：
+      #   · 形象**只有一份**（应用里不许再有常驻那一份）、
+      #   · 桌宠窗**始终置顶**（主窗口开着也压在它上面）、
+      #   · **不抢键盘焦点**（focusable=false ⇒ 点它也不抢）、
+      #   · 主窗口开合**不影响**形象、可见性事件契约**没破**。
+      - name: Desktop pet policy check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-desktop-pet-policy.mjs
+
+      - name: Desktop pet policy check (self-test)
+        run: node scripts/check-desktop-pet-policy.mjs --self-test
+
       # 桌宠小窗**装机验收**判据 —— 出包那道 CELL1（桌宠窗里 `#boot-splash` 必须 GONE）
       # 的**可执行版本**：真机 · 真 WebView2 · 真那个包 ⇒ ⇒ 输出 `KEY=VALUE` ＋ 退出码
       # ⇒ ⇒ **旧件红、新件绿**（旧装包实测：BOOT_SPLASH=PRESENT ⇒ VERDICT=FAIL ⇒ 退出码 1）。

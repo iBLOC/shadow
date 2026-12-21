@@ -13,9 +13,10 @@
  *    ⚠️ 事件名与载荷与 Rust 侧 `PET_VISIBILITY_EVENT` / `PetVisibility`
  *    **一一对应**（改了就是断链）。
  */
+import { useEffect, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauri } from './platform';
-import { safeEventListen } from './tauriSafe';
+import { safeEventListen, safeInvoke } from './tauriSafe';
 
 /** 桌宠窗口的 label —— 与 Rust 侧 `PET_LABEL` 一一对应。 */
 export const PET_WINDOW_LABEL = 'pet';
@@ -76,4 +77,56 @@ export function subscribePetVisibility(
     unlisten?.();
     unlisten = null;
   };
+}
+
+/**
+ * 桌宠**现在在不在屏幕上** —— **应用里**那一格靠它判断
+ * 「是不是已经有第二份形象了」。
+ *
+ * ⚠️ **为什么问 Rust 而不是问前端** —— 桌宠的显隐是**Rust 做的**
+ *    ⇒ ⇒ 它**本来就知道** ⇒ ⇒ 别在应用里另猜一份真相。
+ *
+ * ⚠️ **问不到就返回 `null`（不是 false）** —— 「问不到」与「真没有」
+ *    是**两件事** ⇒ ⇒ 判据那一格必须能分清。
+ *
+ * @returns `true` 在屏幕上 ／ `false` 不在 ／ `null` **问不到**。
+ */
+export async function fetchPetVisible(): Promise<boolean | null> {
+  const r = await safeInvoke<boolean>('pet_window_visible', undefined, null);
+  return typeof r === 'boolean' ? r : null;
+}
+
+/**
+ * 订阅「桌宠在不在屏幕上」。
+ *
+ * ⚠️ **形象只有一份（2026-12-20 那一刀）** —— 形象**恒在**桌面最上层
+ *    那只小窗里 ⇒ ⇒ 应用里**不许**再画第二份
+ *    ⇒ ⇒ 应用里那一格（控制面板）得知道桌宠**在不在**
+ *    ⇒ ⇒ 在 ⇒ ⇒ 应用里**不画**；不在 ⇒ ⇒ 画（桌宠被用户请下屏幕了）。
+ *
+ * ⚠️ **事件是主路，问一次是兜底** —— 桌宠显隐是 Rust 主动发的事件
+ *    ⇒ ⇒ 应用里那一面订阅它就能立刻跟上。
+ *
+ * @returns `true` 在屏幕上 ／ `false` 不在 ／ `null` **还没问出来**。
+ */
+export function usePetOnScreen(): boolean | null {
+  const [onScreen, setOnScreen] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    // ❶ **先问一次** —— 订阅之前桌宠可能早就在屏幕上了。
+    void fetchPetVisible().then((v) => {
+      if (alive) setOnScreen(v);
+    });
+    // ❷ **再订阅** —— 之后桌宠显隐都会主动说。
+    const off = subscribePetVisibility((visible) => {
+      if (alive) setOnScreen(visible);
+    });
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
+
+  return onScreen;
 }

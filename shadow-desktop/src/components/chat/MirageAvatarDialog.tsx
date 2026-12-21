@@ -16,6 +16,7 @@ import {
   type AvatarStatus,
 } from '../../lib/mirageAvatar';
 import { useAvatarFrames } from '../../lib/useAvatarFrames';
+import { usePetOnScreen } from '../../lib/petWindow';
 
 /** 读自然动作状态的间隔（毫秒）—— 读数面不必跟帧一样快。 */
 const NATURAL_POLL_MS = 400;
@@ -42,6 +43,15 @@ export function MirageAvatarDialog({
   const [reason, setReason] = useState<string | null>(null);
   const [natural, setNatural] = useState<AvatarNaturalState | null>(null);
 
+  // ⚠️ **形象只有一份（2026-12-20 那一刀）** —— 形象**恒在**桌面最上层
+  //    那只透明小窗里 ⇒ ⇒ 应用里**不许**再画第二份
+  //    ⇒ ⇒ 桌宠**在场**时，这一格**不画**（预览让给桌面那只）
+  //    ⇒ ⇒ 桌宠被用户请下屏幕（不在场）时，才由这一格顶上。
+  //    ⚠️ **问不到（null）就照旧画** —— 「问不到」不等于「桌宠不在」
+  //    ⇒ ⇒ 宁可多画一次，也不留一块空白。
+  const petOnScreen = usePetOnScreen();
+  const showVisualHere = petOnScreen !== true;
+
   // ❶ **问一次状态** —— 数字人在不在、为什么不在。
   useEffect(() => {
     if (!isOpen) return;
@@ -64,9 +74,15 @@ export function MirageAvatarDialog({
 
   // ❷ **帧** —— 订阅**共用**的那个泵。
   //
-  // ⚠️ **为什么不自己拉帧** —— 渲染器只有一份 ⇒ ⇒ 应用里**常驻**那一块
-  //    与这里共用一个泵 ⇒ ⇒ 谁都不掉帧（各拉各的会互相抢锁）。
-  useAvatarFrames(canvasRef, isOpen && status?.ready === true, setReason);
+  // ⚠️ **为什么不自己拉帧** —— 渲染器只有一份 ⇒ ⇒ 桌面那只小窗与这里
+  //    共用一个泵 ⇒ ⇒ 谁都不掉帧（各拉各的会互相抢锁）。
+  //    ⚠️ **桌宠在场 ⇒ ⇒ 这一格不拉** —— 桌面那只正需要满帧率
+  //    ⇒ ⇒ 不跟它抢。
+  useAvatarFrames(
+    canvasRef,
+    isOpen && status?.ready === true && showVisualHere,
+    setReason,
+  );
 
   // ❸ **自然动作层** —— 形象待机时也要有活气（不是只循环一个写死的动作）。
   //
@@ -118,7 +134,7 @@ export function MirageAvatarDialog({
       description={t('mirage.description')}
     >
       <div className="flex flex-col items-center gap-3">
-        {ready ? (
+        {!showVisualHere ? null : ready ? (
           <canvas
             ref={canvasRef}
             width={status.width}

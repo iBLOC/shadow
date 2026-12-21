@@ -176,9 +176,23 @@ export function judgeWiring(sources) {
   const mainTs = sources.mainTs || '';
   const capPet = sources.capPet || '';
   const tauriConf = sources.tauriConf || '';
-  const widgetTs = sources.widgetTs || '';
   const layoutTs = sources.layoutTs || '';
   const hookTs = sources.hookTs || '';
+
+  /**
+   * 取 Rust 里某个函数**函数体**那一段（从 `pub fn <name>` 到下一个 `pub fn`）。
+   *
+   * ⚠️ **为什么要有它** —— 「进应用那态不许收桌宠」那一格要判的是
+   *    **函数体里**有没有收桌宠 ⇒ ⇒ 光看文件里有没有那个词不算数
+   *    （别处有个同名词就会假红）。
+   */
+  function showMainBody(src) {
+    const i = (src || '').indexOf('pub fn show_main');
+    if (i < 0) return '';
+    const j = (src || '').indexOf('pub fn ', i + 10);
+    return (src || '').slice(i, j < 0 ? undefined : j);
+  }
+
   // ⚠️ **用户事件那两处**（发消息／说话）—— 接线在不在就钉这两处。
   const convoTs = sources.convoTs || '';
   const transcribeTs = sources.transcribeTs || '';
@@ -485,33 +499,39 @@ export function judgeWiring(sources) {
     petRust.includes('show()') && petRust.includes('hide()'),
     'pet_window.rs 里没有显隐 ⇒ ⇒ 每次切形态都在重建 webview ⇒ ⇒ 走到那条不通的路上',
   );
+  // ⚠️ **陪伴形态的口径改了（2026-12-20 那一刀）** —— 老口径是
+  //    「**两态互斥**」（❶ 应用内 ⇄ ❷ 桌面上 ⇒ ⇒ 切态必须收掉另一态）
+  //    ⇒ ⇒ 新口径是「**形象恒在那只桌宠小窗里**」（单态）
+  //    ⇒ ⇒ **条数不变、口径换新** —— 下面五条一条不少地钉住新契约。
   check(
-    '❽ 托盘能**切陪伴形态**',
-    libRs.includes('"pet"') &&
-      (libRs.includes('pet_window::enter_pet_mode') ||
-        libRs.includes('pet_window::toggle_pet')),
-    'lib.rs 的托盘菜单里没有桌宠那一项 ⇒ ⇒ 用户没法切陪伴形态',
+    '❽ 托盘能**显隐桌宠**（切陪伴形态）',
+    libRs.includes('"pet"') && libRs.includes('pet_window::toggle_pet'),
+    'lib.rs 的托盘菜单里没有桌宠那一项 ⇒ ⇒ 用户没法切陪伴形态（把桌宠请下屏幕／请回来）',
   );
   check(
-    '❽ 陪伴形态**两态互斥**（应用内 ⇄ 桌面上）',
-    petRust.includes('enter_app_mode') && petRust.includes('enter_pet_mode'),
-    'pet_window.rs 里没有那两个切态函数 ⇒ ⇒ 两个形态会同时在场（两只形象）',
+    '❽ 形象**只**在那只桌宠小窗里（老的两态函数不许回来）',
+    petRust.includes('show_main') &&
+      petRust.includes('hide_main') &&
+      !petRust.includes('enter_app_mode') &&
+      !petRust.includes('enter_pet_mode'),
+    'pet_window.rs 里没有「主窗口那一扇窗自己管自己」那两格（或两态函数又回来了）⇒ ⇒ 「形象只有一份」这一格没人守',
   );
   check(
-    '❽ **主窗口一关 ⇒ ⇒ 形象变成桌宠**',
-    libRs.includes('pet_window::enter_pet_mode') &&
-      libRs.includes('CloseRequested'),
-    'lib.rs 没有在主窗口关闭时切到桌宠态 ⇒ ⇒ 「关掉应用变成透明桌宠」不成立',
+    '❽ **主窗口一关 ⇒ ⇒ 形象恒在**（不许随主窗口消失）',
+    libRs.includes('pet_window::hide_main') &&
+      libRs.includes('CloseRequested') &&
+      !libRs.includes('pet_window::close_pet'),
+    'lib.rs 里主窗口一关那一格没有走 hide_main（或它顺手把桌宠收掉了）⇒ ⇒ 形象会随主窗口一起消失 ⇒ ⇒ 「形象恒在」破了',
   );
   check(
-    '❽ **回应用内那态**会把桌宠收掉（两态互斥）',
-    petRust.includes('close_pet') && petRust.includes('enter_app_mode'),
-    '进应用内那态时没收掉桌宠 ⇒ ⇒ 两个形态同时在场',
+    '❽ **进应用那态不许收桌宠**（形象恒在）',
+    showMainBody(petRust) !== '' && !showMainBody(petRust).includes('close_pet'),
+    '进应用那态时把桌宠收掉了 ⇒ ⇒ 主窗口一开，形象就消失 ⇒ ⇒ 「形象恒在」破了',
   );
   check(
-    '❽ 应用里**常驻**那一份形象',
-    layoutTs.includes('CompanionWidget') && widgetTs.includes('companion-canvas'),
-    'Layout 里没挂常驻那一块 ⇒ ⇒ 应用开着时看不到形象（只能点开面板才见）',
+    '❽ 应用里**不许**有常驻那一份形象',
+    !layoutTs.includes('CompanionWidget'),
+    'Layout 里还挂着 CompanionWidget ⇒ ⇒ 应用里又有**常驻**那一份形象 ⇒ ⇒ 又是两只形象',
   );
   check(
     '❽ 前端**分流**出桌宠那一面',
@@ -861,7 +881,7 @@ function fixture() {
       COMMANDS.concat(NATURAL_COMMANDS).concat(USER_EVENT_COMMANDS).map((c) => 'mirage_avatar::' + c + ',').join('\n') +
       '\nmirage_avatar::mirage_avatar_play_motion_id,' +
       '\n' + MOTION_LIBRARY_COMMANDS.map((c) => 'mirage_motion_library::' + c + ',').join('\n') +
-      '\npet_window::enter_pet_mode\npet_window::enter_app_mode\n"pet"\nCloseRequested\n',
+      '\npet_window::toggle_pet\npet_window::show_main\npet_window::hide_main\n"pet"\nCloseRequested\n',
     ts: COMMANDS.concat(NATURAL_COMMANDS).concat(USER_EVENT_COMMANDS).concat(NATURAL_FNS).concat(USER_EVENT_FNS).join(' ') +
       'playAvatarMotionById' +
       '\nputImageData\nArrayBuffer\nFRAME_HEADER_BYTES\n',
@@ -898,7 +918,7 @@ function fixture() {
       'pub const PET_LABEL: &str = "pet";\n' +
       'pub fn open_pet\npub fn close_pet\n' +
       'w.show();\nw.hide();\n' +
-      'pub fn enter_app_mode\npub fn enter_pet_mode\nclose_pet(app)\n',
+      'pub fn show_main\npub fn hide_main\n',
     tauriConf:
       '{\n' +
       '  "app": {\n' +
@@ -912,8 +932,7 @@ function fixture() {
       "style.textContent = 'html, body, #root { background: transparent !important; }';\n" +
       'await getCurrentWindow().startDragging();\n',
     mainTs: 'isPetWindow()\n<PetSurface />\n',
-    widgetTs: 'data-testid="companion-canvas"\n',
-    layoutTs: '<CompanionWidget />\n',
+    layoutTs: 'export function Layout() { return <div/>; }\n',
     hookTs: 'drawAvatarFrame(canvasRef.current, frame)\n',
     convoTs: "notifyAvatarUserEvent('message')\n",
     transcribeTs: "notifyAvatarUserEvent('speech')\n",
@@ -1119,13 +1138,22 @@ function selfTest() {
     const v = with_({ libRs: good.libRs.replace('"pet"', '') });
     return v.errors.some((e) => e.includes('陪伴形态'));
   });
-  add('主窗口关了不切桌宠 ⇒ ⇒ 红', () => {
-    const v = with_({ libRs: good.libRs.replace('pet_window::enter_pet_mode', '') });
+  add('主窗口一关不保形象恒在 ⇒ ⇒ 红', () => {
+    const v = with_({ libRs: good.libRs.replace('pet_window::hide_main', '') });
     return v.errors.some((e) => e.includes('主窗口一关'));
   });
-  add('应用里没有常驻那一份 ⇒ ⇒ 红', () => {
-    const v = with_({ layoutTs: '' });
+  add('应用里又有常驻那一份 ⇒ ⇒ 红', () => {
+    const v = with_({ layoutTs: '<CompanionWidget />' });
     return v.errors.some((e) => e.includes('常驻'));
+  });
+  add('进应用那态把桌宠收掉了 ⇒ ⇒ 红', () => {
+    const v = with_({
+      petRust: good.petRust.replace(
+        'pub fn show_main\npub fn hide_main\n',
+        'pub fn show_main\nclose_pet(app)\npub fn hide_main\n',
+      ),
+    });
+    return v.errors.some((e) => e.includes('形象恒在'));
   });
   add('桌宠那一面底色不透明 ⇒ ⇒ 红', () => {
     const v = with_({ petTs: good.petTs.replace('background: transparent', 'background: #222') });
@@ -1295,7 +1323,6 @@ const FILES = {
   mainTs: 'shadow-desktop/src/main.tsx',
   capPet: 'shadow-desktop/src-tauri/capabilities/pet.json',
   tauriConf: 'shadow-desktop/src-tauri/tauri.conf.json',
-  widgetTs: 'shadow-desktop/src/components/pet/CompanionWidget.tsx',
   layoutTs: 'shadow-desktop/src/components/Layout.tsx',
   hookTs: 'shadow-desktop/src/lib/useAvatarFrames.ts',
   convoTs: 'shadow-desktop/src/pages/ConversationPage.tsx',

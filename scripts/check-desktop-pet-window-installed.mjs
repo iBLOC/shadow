@@ -37,6 +37,10 @@
  * | `PET_WINDOW_AVATAR_READY` | 数字人状态 ready（`true` ／ `false`） |
  * | `PET_WINDOW_LABEL` | 那一面的窗口 label（必须是 `pet`） |
  * | `PET_WINDOW_AVATAR_FALLBACK` | **第二枚居中物**：96px 的 2D 回退脸在不在场（必须是 `N`） |
+ * | `PET_WINDOW_VISIBLE_WITH_MAIN` | **新策略那一格**：主窗口开着时桌宠窗**仍可见**（必须是 `Y`） |
+ * | `PET_WINDOW_ALWAYS_ON_TOP` | 桌宠窗**置顶**吗（形象恒在桌面最上层 ⇒ 必须是 `true`） |
+ * | `PET_WINDOW_FOCUSED` | 桌宠窗**占着键盘焦点**吗（不许占 ⇒ 必须是 `false`） |
+ * | `MAIN_WINDOW_FOCUSED` | 主窗口**占着键盘焦点**吗（点应用窗后焦点仍在应用 ⇒ 必须是 `true`） |
  *
  * 退出码：**0 绿 / 1 红 / 2 判不了**（包起不来／CDP 连不上／没有那个窗
  * ⇒ ⇒ 那是「这一格没验成」，**不是**「没问题」）。
@@ -55,7 +59,7 @@ import { homedir } from 'node:os';
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 6;
+export const RULE_COUNT = 10;
 
 /** 默认的装机路径（NSIS 的 currentUser 安装位）。 */
 export const DEFAULT_APP_PATH = join(
@@ -220,6 +224,13 @@ export const PET_PROBE_EXPR = `(async () => {
     ready = Boolean(s && s.ready);
     model = (s && s.model) || null;
   } catch (e) { /* 问不到 ⇒ ready=false */ }
+  // ⚠️ **新策略那几格** —— 可见？置顶？占不占焦点？主窗在场？
+  //    ⇒ ⇒ 只有**宿主**知道 ⇒ ⇒ 从 Rust 那条真命令取。
+  let state = null;
+  try {
+    const s2 = await I.invoke('pet_window_state');
+    state = s2 && typeof s2 === 'object' ? s2 : null;
+  } catch (e) { state = null; }
   return JSON.stringify({
     label: I.metadata.currentWindow.label,
     bootSplash: bs ? 'PRESENT' : 'GONE',
@@ -229,6 +240,7 @@ export const PET_PROBE_EXPR = `(async () => {
     px,
     ready,
     model,
+    state,
   });
 })()`;
 
@@ -266,6 +278,20 @@ export function judge(r) {
   push('PET_WINDOW_AVATAR_READY', r.ready ? 'true' : 'false');
   if (r.model) push('PET_WINDOW_AVATAR_MODEL', r.model);
 
+  // ⚠️ **新策略那四格** —— 「主窗口开着时桌宠还在不在」「置顶吗」
+  //    「占不占键盘焦点」⇒ ⇒ 读数来自 Rust 那条真命令（宿主才知道）。
+  const st = r.state || null;
+  const stMain = r.stateWithMain || null;
+  const hasState = !!st;
+  const hasStateMain = !!stMain;
+  const visibleWithMain = hasStateMain
+    && stMain.visible === true
+    && stMain.mainVisible === true;
+  push('PET_WINDOW_VISIBLE_WITH_MAIN', visibleWithMain ? 'Y' : (hasStateMain ? 'N' : '?'));
+  push('PET_WINDOW_ALWAYS_ON_TOP', !hasState ? '?' : (st.alwaysOnTop === true ? 'true' : 'false'));
+  push('PET_WINDOW_FOCUSED', !hasState ? '?' : (st.focused === true ? 'true' : 'false'));
+  push('MAIN_WINDOW_FOCUSED', !hasState ? '?' : (st.mainFocused === true ? 'true' : 'false'));
+
   // C1 —— CELL1：那一枚启动画片不在 DOM 里
   if (r.bootSplash !== 'GONE') {
     failed.push('C1 桌宠窗里 #boot-splash 还在（' + (r.bootSplash ?? '?') + '）⇒ ⇒ 小窗正中那枚蚀标还在');
@@ -298,7 +324,34 @@ export function judge(r) {
     failed.push('C6 桌宠窗正中压着那张 96px 的 2D 回退脸（数字人没 ready）⇒ ⇒ 正中那一枚仍不是人偶');
   }
 
+  // C7 —— **主窗口开着时，桌宠窗仍可见**（新策略的核心那一格）
+  //
+  // ⚠️ **这一格在「叫主窗口」之后立刻读** —— 读的是「用户点应用窗
+  //    那一刻」的状态 ⇒ ⇒ 老策略（两态互斥）会把桌宠收掉 ⇒ ⇒ 这里必红
+  //    ⇒ ⇒ 「旧件红／新件绿」不是一句空话。
+  if (visibleWithMain !== true) {
+    failed.push('C7 主窗口开着时桌宠窗不在了（' + (r.stateWithMain ? 'visible=' + r.stateWithMain.visible + ' mainVisible=' + r.stateWithMain.mainVisible : '读数没拿到') + '）⇒ ⇒ 形象随主窗口消失了 ⇒ ⇒ 「形象恒在」破了');
+  }
+
+  // C8 —— **桌宠窗置顶**（形象恒在桌面最上层 ⇒ 压在应用窗之上）
+  if (!hasState || st.alwaysOnTop !== true) {
+    failed.push('C8 桌宠窗不是置顶（alwaysOnTop=' + (hasState ? String(st.alwaysOnTop) : '?') + '）⇒ ⇒ 主窗口开着时它会被压在下面');
+  }
+
+  // C9 —— **桌宠窗不许占着键盘焦点**（「不再侵入应用」）
+  if (!hasState || st.focused !== false) {
+    failed.push('C9 桌宠窗占着键盘焦点（focused=' + (hasState ? String(st.focused) : '?') + '）⇒ ⇒ 它抢走了用户正在用的那个窗口的焦点');
+  }
+
+  // C10 —— **点应用窗后焦点仍在应用**（主窗口占着焦点）
+  if (!hasState || st.mainFocused !== true) {
+    failed.push('C10 主窗口没占着键盘焦点（mainFocused=' + (hasState ? String(st.mainFocused) : '?') + '）⇒ ⇒ 点应用窗后焦点不在应用上');
+  }
+
   lines.push('CELL1_BOOT_SPLASH=' + (r.bootSplash === 'GONE' ? 'PASS' : 'FAIL'));
+  lines.push('CELL2_PET_WITH_MAIN=' + (visibleWithMain ? 'PASS' : 'FAIL'));
+  lines.push('CELL3_PET_ALWAYS_ON_TOP=' + (hasState && st.alwaysOnTop === true ? 'PASS' : 'FAIL'));
+  lines.push('CELL4_NO_FOCUS_STEAL=' + (hasState && st.focused === false ? 'PASS' : 'FAIL'));
   lines.push('VERDICT=' + (failed.length === 0 ? 'PASS' : 'FAIL'));
   return { ok: failed.length === 0, lines, failed };
 }
@@ -417,9 +470,19 @@ async function main() {
 
     // ❷ 先读一次（窗还藏着时的状态也算）
     const before = await probePetWindow(pet);
-    // ❸ 走**真的 Rust 命令**让桌宠露面（与托盘那一项同一条路）
+    // ❸ **先把主窗口叫到前面来**（＝「点应用窗」那一动作）
+    //
+    // ⚠️ **为什么先叫主窗口** —— 新策略那一格要问的是
+    //    「**主窗口开着的时候**桌宠还在不在」⇒ ⇒ 得先把主窗口叫出来
+    //    ⇒ ⇒ 然后**立刻**读一次状态（这时桌宠该**仍在**）。
+    //    ⚠️ 老策略（两态互斥）在这一格会把桌宠收掉 ⇒ ⇒ 旧件必红。
     const main = await findTargetByLabel(opts.port, 'main');
     const invoker = main || pet;
+    await cdpEval(invoker, "window.__TAURI_INTERNALS__.invoke('show_window').then(()=>'OK').catch(()=>'ERR')");
+    await sleep(1500);
+    const withMain = await probePetWindow(pet);
+    const stateWithMain = withMain ? withMain.state : null;
+    // ❹ 走**真的 Rust 命令**让桌宠露面（与托盘那一项同一条路）
     await cdpEval(invoker, "window.__TAURI_INTERNALS__.invoke('pet_window_open').then(()=>'OK').catch(()=>'ERR')");
     // ❹ 等帧到（人偶画上去）
     let after = before;
@@ -428,7 +491,7 @@ async function main() {
       after = await probePetWindow(pet);
       if (after && typeof after.px === 'number' && after.px > 0) break;
     }
-    const verdict = judge(after || before);
+    const verdict = judge({ ...(after || before), stateWithMain });
     if (opts.json) {
       console.log(JSON.stringify({ readings: after || before, verdict: verdict.lines, ok: verdict.ok }, null, 2));
     } else {
@@ -455,6 +518,9 @@ function selfTest() {
     px: 23488,
     ready: true,
     model: 'anna.vrm',
+    // ⚠️ **新策略那几格** —— 读数来自 Rust 那条真命令（宿主才知道）。
+    state: { visible: true, alwaysOnTop: true, focused: false, mainVisible: true, mainFocused: true },
+    stateWithMain: { visible: true, alwaysOnTop: true, focused: false, mainVisible: true, mainFocused: true },
   };
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const mutate = (base, fn) => { const c = clone(base); fn(c); return c; };
@@ -466,6 +532,10 @@ function selfTest() {
     ['C4', '数字人没 ready', mutate(good, (c) => { c.ready = false; })],
     ['C5', '认错窗了', mutate(good, (c) => { c.label = 'main'; })],
     ['C6', '正中压着 96px 回退脸', mutate(good, (c) => { c.fallback = 'Y'; })],
+    ['C7', '主窗口开着时桌宠不见了', mutate(good, (c) => { c.stateWithMain.visible = false; })],
+    ['C8', '桌宠窗不置顶', mutate(good, (c) => { c.state.alwaysOnTop = false; })],
+    ['C9', '桌宠窗抢走了键盘焦点', mutate(good, (c) => { c.state.focused = true; })],
+    ['C10', '点应用窗后焦点不在应用上', mutate(good, (c) => { c.state.mainFocused = false; })],
   ];
 
   let total = 0;
@@ -480,6 +550,13 @@ function selfTest() {
   check('合规读数 ⇒ 绿', ok.ok === true);
   check('合规读数 ⇒ CELL1=PASS', ok.lines.includes('CELL1_BOOT_SPLASH=PASS'));
   check('合规读数 ⇒ 输出机器可读行', ok.lines.includes('PET_WINDOW_BOOT_SPLASH=GONE'));
+  check('合规读数 ⇒ 输出新策略那几行', ok.lines.includes('PET_WINDOW_VISIBLE_WITH_MAIN=Y')
+    && ok.lines.includes('PET_WINDOW_ALWAYS_ON_TOP=true')
+    && ok.lines.includes('PET_WINDOW_FOCUSED=false')
+    && ok.lines.includes('MAIN_WINDOW_FOCUSED=true'));
+  check('合规读数 ⇒ 新策略那几格 PASS', ok.lines.includes('CELL2_PET_WITH_MAIN=PASS')
+    && ok.lines.includes('CELL3_PET_ALWAYS_ON_TOP=PASS')
+    && ok.lines.includes('CELL4_NO_FOCUS_STEAL=PASS'));
 
   for (const [rule, name, bad] of broken) {
     const v = judge(bad);

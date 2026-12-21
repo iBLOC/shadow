@@ -1,13 +1,26 @@
-//! 桌宠窗口 —— **透明背景的桌面宠物** ＋ **陪伴形态**（两态互斥）。
+//! 桌宠窗口 —— **透明背景的桌面宠物** ＋ **形象恒在**（**单态**，不是两态互斥）。
 //!
 //! ⚠️ **为什么不是一个 Modal** —— 数字人在桌面端的形态是**贴在桌面上**的
 //!    小宠物 ⇒ ⇒ 它得是一个**独立的、无边框的、置顶的**小窗
 //!    ⇒ ⇒ 不是聊天界面里的一块方块。
 //!
-//! ⚠️ **陪伴形态是两态** ——
-//!    ❶ **应用内** —— 主窗口开着 ⇒ ⇒ 形象在**应用里**（桌宠窗**不在**）。
-//!    ❷ **桌面上** —— 主窗口关了 ⇒ ⇒ 形象变成**透明桌宠**（主窗口**不在**）。
-//!    ⇒ ⇒ **两态互斥** —— 同时开着就是「两只形象」⇒ ⇒ 切态必须收掉另一态。
+//! ⚠️⚠️⚠️ **陪伴形态是**单态**（2026-12-20 用户逐字：「不管窗口是否关闭
+//!    数字形象始终位于桌面最上层而不再侵入应用」）——
+//!    ❶ **形象恒在** —— 数字形象**只**存在**那只透明小窗**里
+//!       ⇒ ⇒ 主窗口开着**还是**关着，它**都在**
+//!       ⇒ ⇒ 「应用内那一份形象」这态**收掉**（否则又是两只形象）。
+//!    ❷ **始终在桌面最上层** —— 桌宠窗**永远**置顶
+//!       ⇒ ⇒ 主窗口开着时它仍然**压在应用窗之上**、看得见。
+//!    ❸ **不再侵入应用** —— 不许抢走用户的键盘焦点、不进任务栏、
+//!       不在用户打字时吞按键、不抢剪贴板
+//!       ⇒ ⇒ 交互（点一下／拖走）仍然可用。
+//!    ⇒ ⇒ **主窗口与桌宠窗不再互斥** —— 两件事各管各的。
+//!
+//! ⚠️ **「两态互斥」是怎么没的（别把它长回来）** ——
+//!    老策略是「❶ 应用内（主窗开着 ⇒ ⇒ 形象在**应用里**）⇄ ❷ 桌面上
+//!    （主窗关了 ⇒ ⇒ 形象变成透明桌宠）」⇒ ⇒ 切态必须收掉另一态。
+//!    ⇒ ⇒ **那是因为形象住在应用里** —— 现在形象**不住在应用里**
+//!    ⇒ ⇒ 互斥的前提没了 ⇒ ⇒ 两扇窗**各管各的**。
 //!
 //! ⚠️ **透明是哪来的** —— **三层都得对**，缺一层就不是桌宠：
 //!    ❶ **渲染侧**：离屏相机的清屏色 alpha=0（mirage 仓 `offscreen.rs`）
@@ -52,7 +65,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 /// 桌宠窗口的 label —— 前端按它认出「**我是桌宠那一面**」（不是主界面）。
 pub const PET_LABEL: &str = "pet";
 
-/// 主窗口的 label —— **应用内**那一份。
+/// 主窗口的 label —— 应用**自己**那扇窗（**不装形象**）。
 const MAIN_LABEL: &str = "main";
 
 /// **桌宠可见性**事件名 —— Rust 侧露出来／收起来时**主动**告诉桌宠那一面。
@@ -129,6 +142,11 @@ fn tell_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
 
 /// 打开（或叫醒）桌宠窗口 —— **窗是配置里声明的** ⇒ ⇒ 这里只管
 /// **显** ＋ 摆位置（不建窗）。
+///
+/// ⚠️⚠️ **不抢键盘焦点** —— 这是「不再侵入应用」的**核心**那一格：
+///   ❶ **不许** `set_focus()` —— 抢焦点 ＝ 用户在应用里打字时键被吞；
+///   ❷ **焦点根本不许落在它身上** —— `set_focusable(false)`
+///      （Windows 上是 `WS_EX_NOACTIVATE`）⇒ ⇒ **点它也不会**把焦点抢走。
 pub fn open_pet<R: Runtime>(app: &AppHandle<R>) -> Result<(), PetWindowError> {
     let Some(w) = app.get_webview_window(PET_LABEL) else {
         return Err(PetWindowError::NotFound(PET_LABEL));
@@ -141,8 +159,14 @@ pub fn open_pet<R: Runtime>(app: &AppHandle<R>) -> Result<(), PetWindowError> {
         None => default_position(app),
     };
     let _ = w.set_position(tauri::PhysicalPosition::new(pos_x, pos_y));
+    // ⚠️ **始终置顶** —— 形象恒在**桌面最上层** ⇒ ⇒ 主窗口开着时它仍然
+    //    **压在应用窗之上**（配置里那一项是**创建时**的；这一行是**每次
+    //    露面**都再钉一次）。
+    let _ = w.set_always_on_top(true);
+    // ⚠️ **焦点不许落在它身上** ⇒ ⇒ 它**抢不走**用户的键盘焦点
+    //    （Windows 上 `WS_EX_NOACTIVATE`）⇒ ⇒ 点它也不会。
+    let _ = w.set_focusable(false);
     let _ = w.show();
-    let _ = w.set_focus();
     // ⚠️⚠️ **露出来了 ⇒ ⇒ 立刻告诉那一面**（不等它轮询）
     //    ⇒ ⇒ 那一面当帧就订阅帧泵 ⇒ ⇒ 人偶当帧就开始出现。
     tell_visibility(app, true);
@@ -150,6 +174,9 @@ pub fn open_pet<R: Runtime>(app: &AppHandle<R>) -> Result<(), PetWindowError> {
 }
 
 /// 收掉桌宠窗口（**藏起来**，不是关掉）。
+///
+/// ⚠️ **这是用户**明确**请它下屏幕时走的那一格**（托盘「桌宠」那一项）
+///    —— **不是**「主窗口关了」的副作用（形象恒在）。
 ///
 /// ⚠️ **为什么是「藏」不是「关」** —— 关掉＝webview 没了 ⇒ ⇒ 下次开又得
 ///    **重建**（而运行时建窗这条路**实测不通**：webview 起不来）⇒ ⇒ 只藏。
@@ -172,7 +199,7 @@ pub fn close_pet<R: Runtime>(app: &AppHandle<R>) -> Result<bool, PetWindowError>
     }
 }
 
-/// 开关桌宠。
+/// 开关桌宠（托盘「桌宠」那一项走的就是它 —— 显隐**桌宠自己**）。
 pub fn toggle_pet<R: Runtime>(app: &AppHandle<R>) -> Result<bool, PetWindowError> {
     if pet_visible(app) {
         close_pet(app)?;
@@ -183,26 +210,27 @@ pub fn toggle_pet<R: Runtime>(app: &AppHandle<R>) -> Result<bool, PetWindowError
     }
 }
 
-/// **进「应用内」那态** —— 主窗口出来，桌宠收起来。
+/// **显示主窗口** —— 只管主窗口，**一根手指都不碰桌宠**。
 ///
-/// ⚠️ **桌宠必须收掉** —— 两态互斥 ⇒ ⇒ 同时开着就是「两只形象」。
-pub fn enter_app_mode<R: Runtime>(app: &AppHandle<R>) {
-    // 先收桌宠（它会把位置记下来 ⇒ ⇒ 下次回原位）。
-    let _ = close_pet(app);
+/// ⚠️ **为什么不再收桌宠** —— 老策略是「两态互斥」⇒ ⇒ 进应用内那态就把
+///    桌宠收掉 ⇒ ⇒ **现在不收了** —— 形象**恒在**那只小窗里
+///    ⇒ ⇒ 主窗口开着时它仍然**在桌面最上层**。
+pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
     if let Some(w) = app.get_webview_window(MAIN_LABEL) {
         let _ = w.show();
+        // ⚠️ 焦点给**主窗口**是应该的（用户自己要的是它）⇒ ⇒ 桌宠不抢。
         let _ = w.set_focus();
     }
 }
 
-/// **进「桌面上」那态** —— 主窗口收起来，形象变成桌面上那只透明桌宠。
+/// **隐藏主窗口** —— 只管主窗口，**不碰桌宠**。
 ///
-/// ⚠️ **主窗口必须收起来** —— 两态互斥。
-pub fn enter_pet_mode<R: Runtime>(app: &AppHandle<R>) -> Result<(), PetWindowError> {
+/// ⚠️ **主窗口关了 ⇒ ⇒ 形象还在**（恒在那只小窗里）⇒ ⇒ 这一格**不许**
+///    去动桌宠的显隐。
+pub fn hide_main<R: Runtime>(app: &AppHandle<R>) {
     if let Some(w) = app.get_webview_window(MAIN_LABEL) {
         let _ = w.hide();
     }
-    open_pet(app)
 }
 
 // -- Tauri commands ----------------------------------------------------
@@ -219,19 +247,112 @@ pub async fn pet_window_close(app: AppHandle) -> Result<bool, String> {
     close_pet(&app).map_err(|e| e.to_string())
 }
 
-/// 开关桌宠（托盘那一项走的就是它 —— 切**陪伴形态**）。
+/// 开关桌宠（托盘那一项走的就是它 —— 显隐**桌宠自己**）。
 #[tauri::command]
 pub async fn pet_window_toggle(app: AppHandle) -> Result<bool, String> {
     toggle_pet(&app).map_err(|e| e.to_string())
+}
+
+/// **桌宠窗现在那几项状态** —— 装机机器判据要读的就是它们。
+///
+/// ⚠️ **为什么在 Rust 侧读** —— 「置顶」「占着焦点吗」「主窗口在场吗」
+///    这几格**只有宿主知道** ⇒ ⇒ 前端猜不得 ⇒ ⇒ 机器判据从这里取真值。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PetWindowState {
+    /// 桌宠窗现在**看得见**吗。
+    pub visible: bool,
+    /// 桌宠窗现在**置顶**吗（形象恒在**桌面最上层**）。
+    pub always_on_top: bool,
+    /// 桌宠窗现在**占着键盘焦点**吗 —— **不许**占（「不侵入应用」）。
+    pub focused: bool,
+    /// 主窗口现在**看得见**吗。
+    pub main_visible: bool,
+    /// 主窗口现在**占着键盘焦点**吗。
+    pub main_focused: bool,
+}
+
+/// 读桌宠窗与主窗那几项状态（装机机器判据的入口）。
+#[tauri::command]
+pub async fn pet_window_state(app: AppHandle) -> Result<PetWindowState, String> {
+    let pet = app.get_webview_window(PET_LABEL);
+    let main = app.get_webview_window(MAIN_LABEL);
+    Ok(PetWindowState {
+        visible: pet
+            .as_ref()
+            .and_then(|w| w.is_visible().ok())
+            .unwrap_or(false),
+        always_on_top: pet
+            .as_ref()
+            .and_then(|w| w.is_always_on_top().ok())
+            .unwrap_or(false),
+        focused: pet
+            .as_ref()
+            .and_then(|w| w.is_focused().ok())
+            .unwrap_or(false),
+        main_visible: main
+            .as_ref()
+            .and_then(|w| w.is_visible().ok())
+            .unwrap_or(false),
+        main_focused: main
+            .as_ref()
+            .and_then(|w| w.is_focused().ok())
+            .unwrap_or(false),
+    })
+}
+
+/// **桌宠现在看得见吗** —— 给**应用里**那一面问的。
+///
+/// ⚠️ **为什么需要这一格** —— 「形象只有一份」这件事，应用里那一格也得知道：
+///    桌宠**在场**时 ⇒ ⇒ 应用里**不许**再画第二份形象
+///    ⇒ ⇒ 控制面板那一格要靠它决定「还画不画预览」。
+#[tauri::command]
+pub async fn pet_window_visible(app: AppHandle) -> Result<bool, String> {
+    Ok(pet_visible(&app))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// 这一刀的**源码面**真相源 —— 自己读自己的源码（`include_str!`）。
+    ///
+    /// ⚠️ **为什么需要它** —— 「桌宠不许抢焦点」「形象恒在」这两条是
+    ///    **行为契约** ⇒ ⇒ 行为**只在源码里看得见**（真机那一格由
+    ///    `scripts/check-desktop-pet-window-installed.mjs` 负责）。
+    const SRC: &str = include_str!("pet_window.rs");
+
+    /// 只留**代码行**（把注释整行去掉）—— 免得注释里提到一个函数名
+    /// 就把判据带歪（判据要判的是**行为**，不是**说法**）。
+    fn code_only(src: &str) -> String {
+        src.lines()
+            .map(|l| match l.find("//") {
+                Some(i) => &l[..i],
+                None => l,
+            })
+            .filter(|l| !l.trim().is_empty())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// 取某个函数**函数体**那一段（从 `pub fn <name>` 到下一个 `pub fn`）。
+    fn fn_body(src: &str, name: &str) -> String {
+        let needle = format!("pub fn {name}");
+        let start = match src.find(&needle) {
+            Some(i) => i,
+            None => return String::new(),
+        };
+        let rest = &src[start..];
+        let end = rest[1..]
+            .find("\npub fn ")
+            .map(|i| i + 1)
+            .unwrap_or(rest.len());
+        code_only(&rest[..end])
+    }
+
     #[test]
     fn the_pet_label_is_a_tauri_safe_label() {
-        // Tauri 的 label 只许 `[A-Za-z0-9_-]`。
+        // Tauri's label 只许 `[A-Za-z0-9_-]`。
         assert!(PET_LABEL
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'));
@@ -249,10 +370,69 @@ mod tests {
     }
 
     #[test]
-    fn the_two_companion_forms_use_two_different_windows() {
-        // 两态互斥 ⇒ ⇒ 两态**必须**是两个不同的窗口 ⇒ ⇒ 不许是同一个窗口
-        // 换皮（那就不是「桌宠」了）。
+    fn the_avatar_lives_only_in_the_pet_window() {
+        // ⚠️ **新策略的根** —— 形象**只**在那只小窗里 ⇒ ⇒ 主窗那扇窗
+        //    **不许**再画一份 ⇒ ⇒ 「应用内那一份形象」这态**收掉**了。
         assert_ne!(PET_LABEL, MAIN_LABEL);
+    }
+
+    #[test]
+    fn the_main_window_never_hides_the_avatar() {
+        // ⚠️ **「形象恒在」的机器判据** —— 主窗口开合**不许**让形象消失
+        //    ⇒ ⇒ 那两个函数里**不许**出现收桌宠那一格。
+        for f in ["show_main", "hide_main"] {
+            let body = fn_body(SRC, f);
+            assert!(!body.is_empty(), "{f} 读不出来");
+            assert!(
+                !body.contains("close_pet"),
+                "{f} 里出现了收桌宠 ⇒ ⇒ 形象会随主窗口一起消失"
+            );
+        }
+    }
+
+    #[test]
+    fn the_pet_window_never_steals_the_keyboard_focus() {
+        // ⚠️ **「不再侵入应用」的核心那一格** —— 桌宠**不许**抢焦点：
+        //   ❶ **不许** set_focus（抢焦点＝用户在应用里打字时键被吞）；
+        //   ❷ **焦点根本不许落在它身上**（focusable=false ⇒ Windows 上
+        //      是 WS_EX_NOACTIVATE ⇒ 点它也不会把焦点抢走）。
+        let open = fn_body(SRC, "open_pet");
+        assert!(!open.is_empty(), "open_pet 读不出来");
+        assert!(
+            !open.contains("set_focus"),
+            "open_pet 里出现了 set_focus ⇒ ⇒ 桌宠会抢走用户的键盘焦点"
+        );
+        assert!(
+            open.contains("set_focusable(false)"),
+            "open_pet 里没有 set_focusable(false) ⇒ ⇒ 桌宠仍可能拿到焦点"
+        );
+    }
+
+    #[test]
+    fn the_pet_window_is_always_on_top() {
+        // ⚠️ **「始终在桌面最上层」的机器判据** —— 主窗口开着时它也得
+        //    **压在应用窗之上** ⇒ ⇒ 每次露面都要再钉一次置顶。
+        let open = fn_body(SRC, "open_pet");
+        assert!(
+            open.contains("set_always_on_top(true)"),
+            "open_pet 里没有把桌宠钉成置顶 ⇒ ⇒ 主窗口开着时它会被压在下面"
+        );
+    }
+
+    #[test]
+    fn the_window_state_carries_every_reading() {
+        // ⚠️ **载荷形状是契约** —— 装机机器判据按这几个键读 ⇒ ⇒ 改名就是断链。
+        let json = serde_json::to_string(&PetWindowState {
+            visible: true,
+            always_on_top: true,
+            focused: false,
+            main_visible: true,
+            main_focused: true,
+        })
+        .expect("状态载荷要能序列化");
+        for key in ["visible", "alwaysOnTop", "focused", "mainVisible", "mainFocused"] {
+            assert!(json.contains(&format!("\"{key}\":")), "{json}");
+        }
     }
 
     #[test]

@@ -8,7 +8,6 @@ import {
   SideNavSection,
 } from '@astryxdesign/core/SideNav';
 import { ShadowMark } from './brand/ShadowMark';
-import { CompanionWidget } from './pet/CompanionWidget';
 import { useEncephalonStore } from '../stores/encephalonStore';
 import { desktopNav, type NavItem, type NavSection } from '../navigation/nav.g';
 import { cn } from '../lib/utils';
@@ -207,9 +206,9 @@ export function Layout() {
         <Outlet />
       </main>
 
-      {/* ⚠️ **陪伴形态：应用内**那一份（**常驻**）—— 形象一直看得见。
-          应用关掉之后 ⇒ ⇒ 换成桌面上那只透明桌宠（见 PetSurface）。 */}
-      <CompanionWidget />
+      {/* ⚠️ **应用里没有形象**（2026-12-20 那一刀）—— 形象**只有一份**，
+          恒在**桌面最上层**那只透明小窗里（见 `PetSurface`）
+          ⇒ ⇒ 这里**不许**再挂一份 ⇒ ⇒ 否则又是两只形象。 */}
     </div>
   );
 }
