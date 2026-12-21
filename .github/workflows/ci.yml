@@ -585,47 +585,13 @@ jobs:
       - name: Desktop camera check (self-test)
         run: node scripts/check-desktop-camera.mjs --self-test
 
-      # 桌宠小窗**正中那枚标志**闸 —— 「**桌宠那一面自己把启动画片摘掉**」这句话的守门人。
-      # ⚠️ 2026-12-20 那一刀：用户逐字「为什么桌宠中间还有个大logo 能不能去掉」⇒ ⇒
-      # 真因＝**`index.html` 里那张第一帧启动画片**（`#boot-splash` ＝ 80×80 蚀标）
-      # —— 它是**文档级**的 ⇒ ⇒ 平时摘它的是 `StartupScreen`（主界面那一面）
-      # ⇒ ⇒ **桌宠那一面永远没有 StartupScreen** ⇒ ⇒ 没人摘 ⇒ ⇒ 它压在小窗正中。
-      # ⚠️ 判据**单仓可判**（只读桌面端自己）⇒ ⇒ **能进 CI**。
-      # ⚠️ 十四条里五条是**负控**（不许删主窗那张／不许 CSS 藏它／不许复制第二份／
-      #   不许自己再写一份 remove／不许把主界面那一套塞进小窗）⇒ ⇒
-      #   「糊弄过去」的几条路都不许悄悄长回来。
-      # ⚠️ **不许把 `#boot-splash` 从 index.html 里删掉** —— 那是主窗第一帧
-      #   （删了主窗第一帧就是白的）⇒ ⇒ **正解是桌宠窗自己摘**（R1／R2 钉着）。
-      - name: Desktop pet window check
-        run: node scripts/run-gate-once.mjs --strict scripts/check-desktop-pet-window.mjs
-
-      - name: Desktop pet window check (self-test)
-        run: node scripts/check-desktop-pet-window.mjs --self-test
-
-      # 桌面端**关键词唤醒（叫名字）**闸 —— 「**数字形象存在 ⇒ 始终开启**」这句话的守门人。
-      # ⚠️ 2026-12-20 那一刀：用户逐字「桌面端数字形象存在意味着始终开启关键词唤醒模式，
-      # 用户可以使用自定义的命名唤醒并开始对话」⇒ ⇒ **没有第二个开关**（形象在就在听）。
-      # ⚠️ 判据**单仓可判**（只读桌面端自己）⇒ ⇒ **能进 CI**。
-      # ⚠️ 十六条钉的是六条口径：始终开启（唯一开关是形象在不在）／原生采集（WASAPI，
-      #   零 getUserMedia）／离线判定（零网络调用）／设备对齐（shadow.devices.v1／
-      #   wasapi_in_／default 哨兵）／命中进对话（走对话页那一条发送路）／三态可判
-      #   （命中／未命中／超时各有一次**真跑**的读数：rustc --test 跑原生核心）。
-      - name: Desktop keyword wake check
-        run: node scripts/run-gate-once.mjs --strict scripts/check-desktop-keyword-wake.mjs
-
-      - name: Desktop keyword wake check (self-test)
-        run: node scripts/check-desktop-keyword-wake.mjs --self-test
-
-      # 桌宠小窗**装机验收**判据 —— 出包那道 CELL1（桌宠窗里 `#boot-splash` 必须 GONE）
-      # 的**可执行版本**：真机 · 真 WebView2 · 真那个包 ⇒ ⇒ 输出 `KEY=VALUE` ＋ 退出码
-      # ⇒ ⇒ **旧件红、新件绿**（旧装包实测：BOOT_SPLASH=PRESENT ⇒ VERDICT=FAIL ⇒ 退出码 1）。
-      # ⚠️ **CI 上没有装好的桌面端** ⇒ ⇒ 退出码 2（判不了）⇒ ⇒ 走**默认档**
-      #   （退出码 2 ＝ 显眼但不阻断）⇒ ⇒ 环境问题不会伪装成「产品有问题」。
-      - name: Desktop pet window installed check
-        run: node scripts/run-gate-once.mjs scripts/check-desktop-pet-window-installed.mjs
-
-      - name: Desktop pet window installed check (self-test)
-        run: node scripts/check-desktop-pet-window-installed.mjs --self-test
+      # ⚠️ **桌宠那两道闸与关键词唤醒那道闸都不在这里** —— 它们各自**独立成文件**：
+      #   · `.github/workflows/desktop-pet-window.yml`（源码级 ＋ 装机级 CELL1）
+      #   · `.github/workflows/desktop-keyword-wake.yml`（源码级 17 条 ＋ 三态真跑）
+      #   ⇒ ⇒ 理由：**`ci.yml` 是共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面零共享。
+      #   ⚠️ 2026-12-21 真读：桌宠那四步接在 `ci.yml` 里被**并发会话**冲掉过
+      #     ⇒ ⇒ 两道闸脚本还在仓里、**却没人跑** ⇒ ⇒ 「有闸但没人跑」复发。
+      #   ⇒ ⇒ **每道闸只接一次**（不许两道 workflow 各接一遍 ⇒ ⇒ 分母会多算）。
 
       # 「一轮对话的控制面」闸 —— **等待回复期间**两端能做什么，钉在同一份口径上。
       # ⚠️ 2026-11-26 那一刀：用户逐字提的「撤销没用／没有终止按钮／发不了下一条／

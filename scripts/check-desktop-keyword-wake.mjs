@@ -27,11 +27,16 @@
  *
  * 退出码：**0 绿 / 1 红 / 2 判不了**（源没读全 ⇒ ≠ 没问题）。
  *
+ * ⚠️ **CI 接线在 `.github/workflows/desktop-keyword-wake.yml`**（**不在 `ci.yml`**）——
+ *   理由与 `desktop-pet-window.yml` 同款：**`ci.yml` 是共享文件**（并行会话在飞）
+ *   ⇒ ⇒ 独立成文件 ⇒ ⇒ **接线面零共享**（2026-12-21 真读：桌宠那四步被冲掉过）。
+ *   ⇒ ⇒ 本闸的 **R16** 因此按「接进**任何一个** workflow 就算」判（与纪律闸 D4 同口径）。
+ *
  * ⚠️ **这一道只钉「源码面 ＋ 三态真跑」** —— 「真麦克风说一次名字命中」
  *    是**装机级**（要整包 ＋ 真设备）⇒ ⇒ 那一格不在这里。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -74,7 +79,23 @@ export function collectSources(root = REPO_ROOT) {
     const abs = join(root, rel);
     out[key] = existsSync(abs) ? readFileSync(abs, 'utf8') : null;
   }
+  // ⚠️ **读全部 workflow 的正文**（**不止 ci.yml**）—— 「闸接进 CI」＝接进
+  //   **任何一个** workflow（纪律闸 D4 也是这个口径）⇒ ⇒ 本闸自己那一条
+  //   R16 也得是同一个口径 ⇒ ⇒ 否则接线挪了文件就判成「没接」。
+  out.workflows = readWorkflowTexts(root);
   return out;
+}
+
+/** 读 `.github/workflows/` 下**全部** workflow 的正文（读不到目录 ⇒ `null`）。 */
+function readWorkflowTexts(root) {
+  const dir = join(root, '.github', 'workflows');
+  if (!existsSync(dir)) return null;
+  const out = [];
+  for (const f of readdirSync(dir).sort()) {
+    if (!f.endsWith('.yml') && !f.endsWith('.yaml')) continue;
+    out.push(readFileSync(join(dir, f), 'utf8'));
+  }
+  return out.join('\n');
 }
 
 /** 改**全部**出现处（第一处常常在注释里 ⇒ ⇒ 只改第一处会漏）。 */
@@ -371,13 +392,15 @@ export function evaluate(src) {
     add('R15', PATHS.app, 'App 根没起唤醒桥 ⇒ ⇒ 前端从不把配置推给原生侧 ⇒ ⇒ 原生侧拿默认名在跑');
   }
 
-  // —— R16 —— CI 接线（普通跑 ＋ 自检两步）
-  if (src.ci !== null) {
-    if (hits(src.ci, 'check-desktop-keyword-wake.mjs') === 0) {
-      add('R16', PATHS.ci, '这道闸没接进 CI ⇒ ⇒ 判据没人跑');
+  // —— R16 —— CI 接线（普通跑 ＋ 自检两步；接进**任何一个** workflow 就算）
+  if (src.workflows === null) {
+    add('R16', '.github/workflows/', '读不到 workflow 目录 ⇒ ⇒ 判不了这一格（闸可能根本没接进 CI）');
+  } else {
+    if (hits(src.workflows, 'check-desktop-keyword-wake.mjs') === 0) {
+      add('R16', '.github/workflows/', '这道闸没接进任何一个 workflow ⇒ ⇒ 判据没人跑');
     }
-    if (hits(src.ci, 'check-desktop-keyword-wake.mjs --self-test') === 0) {
-      add('R16', PATHS.ci, '自检那一步没接进 CI ⇒ ⇒ 判据自己坏掉时没人知道');
+    if (hits(src.workflows, 'check-desktop-keyword-wake.mjs --self-test') === 0) {
+      add('R16', '.github/workflows/', '自检那一步没接进任何一个 workflow ⇒ ⇒ 判据自己坏掉时没人知道');
     }
   }
 
@@ -554,7 +577,7 @@ function selfTest() {
     {
       name: '不接进 CI',
       rule: 'R16',
-      mutate: (s) => ({ ...s, ci: replaceAll(s.ci, 'check-desktop-keyword-wake.mjs', 'check-desktop-keyword-wake-disabled.mjs') }),
+      mutate: (s) => ({ ...s, workflows: replaceAll(s.workflows, 'check-desktop-keyword-wake.mjs', 'check-desktop-keyword-wake-disabled.mjs') }),
     },
     {
       name: '唤醒侧又写了一份设备 id 派生（第二把尺）',
