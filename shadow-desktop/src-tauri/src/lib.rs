@@ -49,6 +49,11 @@ mod result_manager;
 mod task_path;
 mod encephalon_http;
 mod video_source;
+/// **关键词唤醒**（2026-12-20）—— 原生侧：WASAPI 采集 ＋ 本地离线判定。
+///
+/// ⚠️ **没有第二个开关** —— 「数字形象存在 ⇒ 唤醒始终开着」
+/// （口径与判据见 `docs/superpowers/architecture/2026-12-20-desktop-keyword-wake-contract.md`）。
+mod wake;
 mod worktree_manager;
 mod ws_client;
 mod ziti_client_config;
@@ -515,6 +520,10 @@ pub fn run() {
                 });
             }
 
+            // ⚠️ **关键词唤醒的监督**（2026-12-20）—— 「形象在不在」
+            //    ⇒ ⇒ 「引擎该不该在跑」⇒ ⇒ 形象没了就收麦（不许白占麦）。
+            wake::spawn_supervisor(app.handle().clone());
+
             let app_handle = app.handle().clone();
             // In-process encephalon is already initialised; nothing
             // async to spawn here. (The old sidecar spawn is
@@ -580,6 +589,14 @@ pub fn run() {
             pet_window::pet_window_open,
             pet_window::pet_window_close,
             pet_window::pet_window_toggle,
+            // ── 关键词唤醒（2026-12-20）────────────────────────────────
+            // ⚠️ **状态读数／推配置／显式收／取待发的话** —— 四个命令。
+            //    「始终开启」那把钥匙在原生侧（形象在不在）⇒ ⇒
+            //    前端**没有**开关可拨（也不该有）。
+            wake::wake_status,
+            wake::wake_configure,
+            wake::wake_stop,
+            wake::wake_pending,
             // ── 自然动作层（2026-12-18）—— 会挑动作 ＋ 「现在在播哪条」 ──
             mirage_avatar::mirage_avatar_natural_enabled,
             mirage_avatar::mirage_avatar_natural_speaking,

@@ -589,6 +589,20 @@ jobs:
       - name: Desktop pet window check (self-test)
         run: node scripts/check-desktop-pet-window.mjs --self-test
 
+      # 桌面端**关键词唤醒（叫名字）**闸 —— 「**数字形象存在 ⇒ 始终开启**」这句话的守门人。
+      # ⚠️ 2026-12-20 那一刀：用户逐字「桌面端数字形象存在意味着始终开启关键词唤醒模式，
+      # 用户可以使用自定义的命名唤醒并开始对话」⇒ ⇒ **没有第二个开关**（形象在就在听）。
+      # ⚠️ 判据**单仓可判**（只读桌面端自己）⇒ ⇒ **能进 CI**。
+      # ⚠️ 十六条钉的是六条口径：始终开启（唯一开关是形象在不在）／原生采集（WASAPI，
+      #   零 getUserMedia）／离线判定（零网络调用）／设备对齐（shadow.devices.v1／
+      #   wasapi_in_／default 哨兵）／命中进对话（走对话页那一条发送路）／三态可判
+      #   （命中／未命中／超时各有一次**真跑**的读数：rustc --test 跑原生核心）。
+      - name: Desktop keyword wake check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-desktop-keyword-wake.mjs
+
+      - name: Desktop keyword wake check (self-test)
+        run: node scripts/check-desktop-keyword-wake.mjs --self-test
+
       # 桌宠小窗**装机验收**判据 —— 出包那道 CELL1（桌宠窗里 `#boot-splash` 必须 GONE）
       # 的**可执行版本**：真机 · 真 WebView2 · 真那个包 ⇒ ⇒ 输出 `KEY=VALUE` ＋ 退出码
       # ⇒ ⇒ **旧件红、新件绿**（旧装包实测：BOOT_SPLASH=PRESENT ⇒ VERDICT=FAIL ⇒ 退出码 1）。

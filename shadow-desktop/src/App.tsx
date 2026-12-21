@@ -8,6 +8,9 @@ import { ShortcutManager } from './components/ShortcutManager';
 import { installGlobalErrorHandlers } from './lib/errorTriggers';
 import { migrateFromLocalStorage } from './lib/migrateSettings';
 import { migrateLegacyTenant } from './lib/tenantMigration';
+// ⚠️ **唤醒桥**（2026-12-20）—— 把「用户给的名字」推给原生侧 ＋ 接住命中。
+import { startWakeBridge, pushWakeConfig } from './lib/wakeListener';
+import { useWakeStore } from './stores/wakeStore';
 import { isTauri } from './lib/platform';
 import { safeEventListen } from './lib/tauriSafe';
 import { notify, notifyIfWindowHidden } from './lib/notify';
@@ -89,6 +92,29 @@ function App() {
       // 恢复回来。读不到（大脑没起 / 离线）就继续用本地那一份，不报错。
       void useThemeStore.getState().hydrateFromMemory();
     })();
+  }, []);
+
+  // ⚠️ **唤醒桥**（2026-12-20）—— 「用户给的名字」推给原生侧 ＋ 接住命中。
+  //
+  // ⚠️ **主窗口收起来（进桌宠态）时这一段仍在跑** —— 桌宠形态只是**藏**主窗口
+  // （webview 还活着）⇒ ⇒ 命中照样收得到 ⇒ ⇒ 原生侧再把主窗口叫出来。
+  useEffect(() => {
+    if (!isTauri()) return;
+    let stop: (() => void) | null = null;
+    void startWakeBridge().then((fn) => {
+      stop = fn;
+    });
+    // ⚠️ **改了名字要立刻推上去** —— 否则原生侧还拿旧名字去匹配
+    // ⇒ ⇒ 那是「配了不生效」。
+    const unsubscribe = useWakeStore.subscribe((state, prev) => {
+      if (state.name !== prev.name || state.aliases !== prev.aliases) {
+        void pushWakeConfig();
+      }
+    });
+    return () => {
+      unsubscribe();
+      stop?.();
+    };
   }, []);
 
   // v2.9 — 后台通知：mTLS 连接**断在后台**（窗口藏在托盘）时给用户一个出口。

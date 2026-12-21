@@ -1,3 +1,34 @@
+**Updated**: 2026-12-20 (㳇 **「桌面端关键词唤醒（叫名字）—— 而这一刀真正的收获:**「**『始终开启』是**少一个开关**,不是多一个开关 —— 而『用户给的名字』是**一个**名字,不是两套**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=事项简报「shadow 陪伴模式语音链路」＋ 用户逐字「桌面端数字形象存在意味着始终开启关键词唤醒模式, 用户可以使用自定义的命名唤醒并开始对话」 | 改动=**shadow-desktop**〔**新** `src-tauri/src/wake/{mod,core,capture,asr}.rs`（原生侧：WASAPI 采集 ＋ 本地离线判定 ＋ 「形象在不在 ⇒ 起停」的监督）｜改 `src-tauri/src/lib.rs`（注册 `wake_status`／`wake_configure`／`wake_stop`／`wake_pending` ＋ 起监督）｜**新** `src/lib/wakeName.ts`（与 Rust 侧**逐条同源**的名字口径）｜**新** `src/stores/wakeStore.ts`（持久化键 `shadow.wake.v1`）｜**新** `src/lib/wakeListener.ts`（推配置 ＋ 接命中 ＋ 对齐 `shadow.devices.v1` 的麦克风选择）｜**新** `src/components/settings/WakeWordCard.tsx`（设置页那一格 ＋ 麦克风那一格）｜改 `src/pages/SettingsPage.tsx`（把「推后」的那一格**加回来**）｜改 `src/pages/ConversationPage.tsx`（命中 ⇒ 走**对话页那一条**发送路径）｜改 `src/App.tsx`（起唤醒桥）｜i18n 两份｜**新** 三个单测（`wakeName`／`wakeStore`／`WakeWordCard`）〕＋**父仓**〔**新** `docs/superpowers/architecture/2026-12-20-desktop-keyword-wake-contract.md`（契约成文）｜**新** `scripts/check-desktop-keyword-wake.mjs`（16 条判据 ＋ 16 枚变异自检 ＋ **三态真跑**）｜改 `.github/workflows/ci.yml`（新接两步）〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**未起 Rust 重编译**（本机 12–14 个 cargo／rustc 在跑全量冷编、可用内存不足 ⇒ ⇒ 不抢别人的 target 锁）｜主检出的在飞面一件未碰 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面端这一半）** —— 本条占 U+3CC7（㳇）。
+　❶ **原生侧那一侧** —— **新** `src-tauri/src/wake/`：`core.rs`（**零依赖**纯逻辑：名字归一、候选词、三态、`engine_action`（形象在不在 ⇒ 起停）、七个稳定错误码；⚠️ 可 `rustc --test` 单独编单独跑）｜`capture.rs`（**WASAPI**：共享模式 ＋ `AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM` 让引擎做重采样；按 `wasapi_in_*` 点名，哨兵 `default` ＝ 系统默认）｜`asr.rs`（**本地离线**：sherpa silero VAD 切句 ＋ SenseVoice 离线识别；权重从本地模型库取，**不许**打包进安装包）｜`mod.rs`（四个 Tauri 命令 ＋ 监督 ＋ `wake://hit`／`wake://state` 两个事件 ＋ 待发队列）。
+　❷ **前端那一侧** —— **新** `src/lib/wakeName.ts`（归一 ＋ 候选词 ＋ 匹配；与 Rust 侧**逐条同源** ⇒ ⇒ 两边判得一样）｜**新** `src/stores/wakeStore.ts`（`shadow.wake.v1`；**只落名字与别名**，待发的话**不落盘**）｜**新** `src/lib/wakeListener.ts`（推配置 ＋ 接命中 ＋ 读 `shadow.devices.v1` 的麦克风选择）｜**新** `src/components/settings/WakeWordCard.tsx`｜`SettingsPage.tsx`（当年注释里写下的**恢复路径**今天兑现了：那一格 ＋ 两段词表 ⇒ 今天**一个名字设置**顶两段）｜`ConversationPage.tsx`（命中 ⇒ **它自己那一条** `handleSendMessage`；没有会话就**先建一个并激活**）｜`App.tsx`（起桥：推配置 ＋ 接命中；主窗收起来时**仍在跑**）。
+　❸ **设置页那一格与麦克风那一格一起加回来** —— 内容：名字（≤ 8 字）＋ 别名 ＋ **会认的叫法**（候选词，机器可读）＋ **麦克风那一格**（当前选择／系统默认）＋ 状态 ＋ **上一轮结局（命中／未命中／超时）** ＋ **错误人话** ＋「这里没有开关」那句话；中英文案**齐**（`settings.wakeWord.*`）。
+
+② **⚠ 真撞（这一刀在桌面端踩到的）** ——
+　❶ **「恢复路径」那一行注释要当真** —— 2026-11-23 把「唤醒词」与「Agent 名称」**两格一起**推后，注释写明「将来做唤醒词时**一起**加回来（恢复路径＝这一格 ＋ wakeWordDetector.ts ＋ 两段词表）」⇒ ⇒ 今天**兑现**：那一格加回来了；`wakeWordDetector.ts` 那一份（浏览器 `SpeechRecognition`）**不复活**（它既不离线也不可靠）⇒ ⇒ 换成原生那一侧；「两段词表」合成**一个名字设置**（名字 ＋ 别名）⇒ ⇒ 与会议那条线共用同一个名字。
+　❷ **判据自己咬自己** —— 「不许出现 `getUserMedia`」那条判据把**模块头那段说明**判成了违规 ⇒ ⇒ 改成**剥注释**后判；而剥注释**不能用正则**（正则会把字符串里的 `//`，比如 `'wake://hit'`，也当注释削掉）⇒ ⇒ 写成**小扫描器**。
+　❸ **变异演练只改第一处 ⇒ 漏** —— 第一处常在**注释**里 ⇒ ⇒ 演练改成**改全部**出现处。
+　❹ **设备卡那一把尚未进 master**（`9fe63807`）⇒ ⇒ 唤醒这一侧**按契约对齐**（`shadow.devices.v1` ／ `wasapi_in_*` ／ 哨兵 `default`）⇒ ⇒ 原生侧用**同一把尺**（FNV-1a64）把落盘的 id 算回 endpoint ⇒ ⇒ 两处 `fnv1a64` 是**已知重复**，合并时应收成一处（已在源码注释里点明）。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级（真跑）** —— **新** `scripts/check-desktop-keyword-wake.mjs`：普通跑 **16/16 全过**（EXIT=0）＋ 印 `WAKE_TRISTATE hit=hit miss=miss timeout=timeout`（**三态是 `rustc --test` 真跑的读数**）；`--self-test` **16/16**（EXIT=0）｜已接进 `.github/workflows/ci.yml`。
+　❷ **单测级（真跑）** —— 原生核心 `rustc --edition 2021 --test src-tauri/src/wake/core.rs` ⇒ **10 条 ／ 10 passed ／ EXIT=0**（0.32 s）｜前端 `pnpm exec vitest run`（三个新文件）⇒ **3 个文件 ／ 16 用例 ／ 16 passed ／ EXIT=0**（17.99 s）。
+　❸ **编译级** —— 前端 `pnpm exec tsc --noEmit` ⇒ **EXIT=0，零错误输出**。
+　❹ **既有闸（相对基线零新增红）** —— i18n 键完备性 **EXIT=0**（1433/1433）｜语种跨仓一致 **EXIT=0**｜移动端 l10n **EXIT=0**｜ASR 基线逐词全等 **EXIT=0**｜闸分母覆盖 **EXIT=0**｜台账三闸（圈码 **EXIT=0** ／ 可读性 **EXIT=0** ／ 替换字符 **EXIT=1 ＝ 基线同 3 处**）｜⚠️ `check-failure-masking` **EXIT=1** 与 `check-desktop-test-assertions` **EXIT=1** 的红**全在别的文件** ⇒ ⇒ **本刀零新增红** ✔。
+　❺ **原生 crate 整体未编译** —— 本机 12–14 个 cargo／rustc 在跑全量冷编、可用内存不足 ⇒ ⇒ 不抢内存、不抢 target 锁 ⇒ ⇒ 本条 Rust 侧读数是**核心那一块**（零依赖那一块）的读数，**不是**整 crate 的编译级读数（**机器级**，不是代码红）。
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ **装机级「对着麦克风说一次名字命中」没有读数** —— 要整包 ＋ 真麦克风 ⇒ ⇒ 本条只到编译级＋判据级＋单测级 ⇒ ⇒ 真机那一格留给出包那一刀（可复用 `scripts/check-desktop-pet-window-installed.mjs` 那种「装机可跑的机器判据」的形状）。
+　❷ **原生 crate 编译级未取**（机器级）。
+　❸ **合线与推远端** —— 本条**未合 master、未推远端**（要先回报）。
+
+⑤ **⚠ 取号** —— 本条占 **U+3CC7（㳇）**（桌面端）｜父仓那一条占 **U+3D18（㴘）**（另本）⇒ ⇒ 两枚**互不相同**，且都取自**各自 space 的水位之上**（落笔时 master 的桌面端水位＝**U+3CBF**、父仓水位＝**U+3D10** —— 设备卡那把占的）⇒ ⇒ 落笔前逐枚双查（窗口＝水位之上的 8 枚，自上而下取第一枚双零）：U+3CC7 字形 **0** ／ 串 **0**；U+3D18 字形 **0** ／ 串 **0**；负控 U+3D01 字形 **78** ／ 串 **157** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔。
+　⚠️ **换号那两次（如实记）** —— ❶ **第一遍**取的是 U+3CAE（桌面端）／U+3D09（父仓），落笔前双查**双零**；⇒ ⇒ **写台账的那一段工夫里**，两个空间各被**别的会话**抢走（占用即占号，预留也算）⇒ ⇒ 落笔后 `--verify` 判「已被占用」⇒ ⇒ **按纪律改号**（改到当时水位之上的最高双零）⇒ ⇒ **不是**「先占住再说」——那是抢号。
+　❷ **第二遍**取的是 U+3CB7（桌面端）／U+3D11（父仓）；**随后**设备卡那把合进 master，占了 **U+3CBF／U+3D10** ⇒ ⇒ 桌面端那一枚（U+3CB7）**落到了新水位之下** ⇒ ⇒ 那是「回填历史空洞」，不许用 ⇒ ⇒ 于是**再改一次**（U+3CC7／U+3D18，都取自 master 当前水位之上的窗口里的**最高双零**）。
+
 **Updated**: 2026-12-20 (㲚 **「视频源卡的 Map 字段持久化往返归一 —— 而这一刀真正的收获:**「**『存要摊平、读要还原、调用点要容错』—— 三头缺一头，重启后就是崩**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=事项简报「崩溃修复合线与推远端」＋ 用户逐字「所有的修改都可以合并到master」 | 改动=**shadow-desktop**〔**新** `src/stores/persistMap.ts`（共享归一 `toMap`／`toSet`）｜改 `src/stores/videoSourceStore.ts`（persist：getItem 侧还原 ＋ 落盘侧摊成 entries）｜改 `src/components/business/VideoSourcesCard/VideoSourcesCard.tsx`（裸 `.values()` ⇒ 容错读法）｜改 i18n 两份｜**新** `tests/stores/videoSourceStore.persist.test.tsx`〕＋**父仓**〔**新** `scripts/check-desktop-persist-map-state.mjs` ＋ `scripts/lib/desktop-persist-map-state.mjs`，已接进 `.github/workflows/unwired-gates.yml`〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜**未起 Rust 重编译**（本刀前端侧为主，不抢别人的 target 锁）｜主检出的在飞面一件未碰 | 读数=见 ④ | status=active | supersedes=none

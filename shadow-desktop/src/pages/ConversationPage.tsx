@@ -39,6 +39,8 @@ import {
   type ToolTrajectoryStep,
 } from '../lib/toolTrajectory';
 import { useConversationStore } from '../stores/conversationStore';
+// ⚠️ **唤醒（叫名字）** —— 命中后那句话走**这一页那一条**发送路径（2026-12-20）。
+import { useWakeStore } from '../stores/wakeStore';
 import { useThemeStore } from '../stores/themeStore';
 import { isChatBackgroundDataUrl } from '../lib/chatBackground';
 import { usePromptStore } from '../stores/promptStore';
@@ -477,6 +479,10 @@ export function ConversationPage() {
       updatedAt: new Date(),
     };
     addConversation(conversation);
+    // ⚠️ **把建好的那一个交回去** —— 唤醒那一路要**激活**它
+    // ⇒ ⇒ 「叫到名字就开始对话」得有一场对话可发。
+    // ⚠️ 既有调用方**不受影响**（返回值给不给都一样）。
+    return conversation;
   };
 
   /** + 三选一弹层中语音/视频的回调。直接调 `recording_start` 写入后端，
@@ -794,6 +800,32 @@ export function ConversationPage() {
         break;
     }
   };
+
+  /**
+   * **唤醒命中 ⇒ 把那句话当用户说的第一句发出去**（2026-12-20）。
+   *
+   * ⚠️ **只有这一条路能发消息**（`handleSendMessage`）⇒ ⇒ 唤醒**不另开一条**
+   * ⇒ ⇒ 命中与手打在这一格是**同一条**（排队／打断那些语义也就一致了）。
+   *
+   * ⚠️ **命中时还没有会话 ⇒ 先建一个并激活它** —— 「叫到名字就开始对话」
+   * 就是这一句；建完 `activeConversationId` 变 ⇒ ⇒ 这个 effect 再跑一次
+   * ⇒ ⇒ 那句话随后就发出去了。
+   *
+   * ⚠️ **取走才发**（取走即清空）⇒ ⇒ 不会发两遍；没取走就继续等
+   * ⇒ ⇒ 「叫到了但没反应」不会发生（那句话**不会丢**）。
+   */
+  useEffect(() => {
+    const pending = useWakeStore.getState().pendingUtterance;
+    if (!pending) return;
+    if (!activeConversationId) {
+      const conversation = handleNewConversation();
+      useConversationStore.getState().setActiveConversation(conversation.id);
+      return;
+    }
+    useWakeStore.getState().takePendingUtterance();
+    void handleSendMessage(pending);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeConversationId]);
 
   /**
    * **跑一轮**（AG-UI）—— 真话都从这里出。
