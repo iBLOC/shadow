@@ -1,0 +1,85 @@
+name: WASM ABI Handshake
+
+# ⚠️ **它守的是什么** —— 「**wasm 运行时迁入大脑 ＋ 多端兼容**」那一族。
+#
+#   · `scripts/check-wasm-abi-handshake.mjs`（**11 条判据 ＋ 11 枚对抗式变异自检**）——
+#     钉的是用户逐字那句「**wasm 运行时迁入大脑需要多端兼容**」＋「**不兼容组件要
+#     明确拒绝，而不是静默少一个叶区**」：
+#     · **握手实现在仓里** —— 大脑库有 `src/wasm/abi.rs`（不是只在文档里）；
+#     · **缺导出符号 ⇒ 判不兼容** —— 镜像不导出 `synapse_abi_version` 当场被拒；
+#     · **版本不符 ⇒ 判不兼容** —— 错里带 found／supported 两个数；
+#     · **装载前接线** —— 装载路径真的调了校验（不许「有定义没接线」）；
+#     · **按 target 裁剪** —— wasmtime 声明在排除 wasm32／arm／x86 的 target 表里；
+#     · **各端开关可判** —— feature `wasm-runtime` 在 default；
+#     · **不支持端是桩** —— 显式报错，不是「编译期消失」；
+#     · **先握手后注册叶区** —— 安装面在注册 `LobeKind::Wasm` **之前**校验。
+#
+# ⚠️ **为什么单独成文件**（与 `proactive-push.yml` 同理）——
+#   `ci.yml` 是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ **接线面零共享**。
+#   纪律闸 D4「闸必须接进 CI」认的是**任何一个** workflow ⇒ ⇒ 这一格照样成立。
+#
+# ⚠️ **它是跨仓闸** —— 大脑库（synapse）／客侧（mcp-wasm）／脑仓（encephalon）
+#   都在**兄弟仓**里 ⇒ ⇒ CI 上要把那三个仓也 checkout 出来 ⇒ ⇒ 否则
+#   **判不了**（退出码 2）⇒ ⇒ 不许把「读不到」当成「没问题」。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  wasm-abi-handshake:
+    name: WASM ABI Handshake
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖**所有**真跑的闸。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      # ⚠️ **三个兄弟仓** —— 这一族跨仓判 ⇒ ⇒ 少一个就**判不了**。
+      - name: Checkout synapse
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/synapse
+          path: synapse
+
+      - name: Checkout mcp-wasm
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/mcp-wasm
+          path: mcp-wasm
+
+      - name: Checkout encephalon
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/encephalon
+          path: encephalon
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ `--strict`：退出码**原样透传** ⇒ ⇒ 「判不了」（退出码 2）也阻断。
+      - name: WASM ABI handshake check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-wasm-abi-handshake.mjs
+
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）。
+      - name: WASM ABI handshake check (self-test)
+        run: node scripts/check-wasm-abi-handshake.mjs --self-test
+
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report
