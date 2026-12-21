@@ -54,6 +54,7 @@ import {
   REGISTRY,
   RETIRED_REPOS,
   SELF_OWNED,
+  ENGINE_CARRIERS,
   SHADOW_ROOT,
   discoverRepos,
   repoSearchRoots,
@@ -211,6 +212,24 @@ function ciListProblems(list) {
   };
 }
 
+/**
+ * **判据 ④ⓒ（2026-12-21 收口）**：ci.yml 的 legacy-residue-stack 检出清单里
+ * **必须包含全部副本仓**（ENGINE_CARRIERS）。
+ *
+ * ⚠️ 为什么要这一格：判据 ④ 在 CI 上跑不跑，取决于那个 job **有没有检出副本仓**。
+ *    旧对账把「另检出 SELF_OWNED 的仓」当成纯信息 ⇒ ⇒ 哪天 ci.yml 把 encephalon
+ *    那条 checkout 删了 ⇒ ⇒ 对账照旧「对得上」（CI_CHECKOUT 本来就不含 SELF_OWNED）
+ *    ⇒ ⇒ 判据 ④ 在 CI 上**永远没判到**还没人知道 ⇒ ⇒ 「未检出不阻断」的 CI 版形状。
+ * ⇒ ⇒ 故做成纯函数（可喂合成夹具做负控）。
+ *
+ * @param {string[]|null} list 仓名列表（ci.yml 的检出清单）
+ * @returns {{carrierMissing: string[]}}
+ */
+function ciCarrierProblems(list) {
+  const names = list || [];
+  return { carrierMissing: ENGINE_CARRIERS.filter((n) => !names.includes(n)) };
+}
+
 let ciList = null;
 let ciMissing = [];
 let ciExtra = [];
@@ -218,6 +237,8 @@ let ciSelfOwned = [];
 // ⚠️ 2026-12-16（**判据 ⑤**）：清单里混进的**两类坏仓**。
 let ciLocalOnly = [];
 let ciUnregistered = [];
+// ⚠️ 2026-12-21（**判据 ④ⓒ**）：副本仓不在清单里 ⇒ 那个 job 不检出它 ⇒ CI 上判据 ④ 永远没判到。
+let ciCarrierMissing = [];
 {
   ciList = readCiCheckoutList();
   const want = new Set(CI_CHECKOUT);
@@ -235,6 +256,8 @@ let ciUnregistered = [];
   const problems = ciListProblems(ciList);
   ciLocalOnly = problems.localOnly;
   ciUnregistered = problems.unregistered;
+  // ⚠️ 2026-12-21（**判据 ④ⓒ**）：副本仓必须在清单里 ⇒ ⇒ 判据 ④ 在 CI 上才真的跑。
+  ciCarrierMissing = ciCarrierProblems(ciList).carrierMissing;
   console.log('');
   console.log('▶ CI 清单对账（ci.yml 的 legacy-residue-stack job ↔ 注册表）');
   if (ciList === null) {
@@ -269,21 +292,27 @@ let ciUnregistered = [];
       console.log('    ⇒ 它们**不在注册表里** ⇒ ⇒ 它们的残留**没有闸在看** ⇒ ⇒ 阻断。');
       console.log('    ⇒ ⇒ 修法：登记进 lib/legacy-registry.mjs（写清扫哪些目录）⇒ ⇒ 或者从清单里去掉。');
     }
+    // ⚠️ 2026-12-21（**判据 ④ⓒ**）：清单里必须有副本仓（与判据 ⑤ 反向：⑤ 抓多进来的，④ⓒ 抓漏掉的）。
+    if (ciCarrierMissing.length > 0) {
+      console.log('  ✗ ci.yml 清单里**没有副本仓**（判据 ④ 要比对引擎的仓）：' + ciCarrierMissing.join(', '));
+      console.log('    ⇒ 清单里没有它 ⇒ 那个 job 不检出它 ⇒ ⇒ 判据 ④ 在 CI 上**永远没判到** ⇒ ⇒ 阻断。');
+      console.log('    ⇒ ⇒ 修法：在 ci.yml 的 legacy-residue-stack job 里给它补 checkout 步骤。');
+    }
   }
 }
 
 // ⚠️ 2026-12-16：**只对清单**这一档（CI 的前置自检）⇒ ⇒ 不扫任何仓 ⇒ ⇒
 //    它的作用是「**在任何检出之前**就说清楚清单坏在哪」。
 if (CI_MANIFEST_ONLY) {
-  const bad = ciMissing.length > 0 || ciLocalOnly.length > 0 || ciUnregistered.length > 0;
+  const bad = ciMissing.length > 0 || ciLocalOnly.length > 0 || ciUnregistered.length > 0 || ciCarrierMissing.length > 0;
   console.log('');
   console.log(bad
     ? '✗ CI 检出清单**对不上**（见上面）⇒ ⇒ 修好再检出（这一步不扫仓）。'
-    : '✓ CI 检出清单对得上（判据 ③ 逐字一致 ＋ 判据 ⑤ 零坏仓）⇒ ⇒ 可以检出。');
+    : '✓ CI 检出清单对得上（判据 ③ 逐字一致 ＋ 判据 ⑤ 零坏仓 ＋ 判据 ④ⓒ 副本仓都在）⇒ ⇒ 可以检出。');
   process.exit(bad ? 1 : 0);
 }
 
-// ── 判据 ④：引擎副本一致性（两份必须**内容一致**）────────────────────
+// ── 判据 ④：引擎副本一致性（全家族任何一份副本都必须与 shadow 一致）────────
 // ⚠️ 这份引擎在 shadow 与脑仓**各有一份**（独立 git 仓 ⇒ 没法 import 同一份
 //    ⇒ ⇒ 只能复制 ⇒ ⇒ 复制品的一致性只能靠**闸**来守）。
 //    2026-11-06 改名刀：本仓那份改姓 scripts/lib/legacy-residue.mjs；
@@ -295,12 +324,50 @@ if (CI_MANIFEST_ONLY) {
 //    ⚠️ 比之前**归一行尾**（行尾无关）—— 仓里 blob 全 LF，Windows 工作树
 //    core.autocrlf 检出成 CRLF ⇒ ⇒ 直接比字节 = 平台相关（本地红 / CI 绿）
 //    ⇒ ⇒ 那不是判据，是运气 ⇒ ⇒ 只归一行尾，内容差异仍然判漂移。
+//    ⚠️ 2026-12-21 **收口**（台账 P2 ④❸ ＋ context.md 待定⑩）三腿：④ⓐ 比对面从
+//    SELF_OWNED 扩到**全家族**（任何已检出仓里出现任一名字的副本都必须逐字一致）；
+//    ④ⓑ 副本仓**已检出**而副本两名字都不在 ⇒ **阻断**（原来只打印「不判」）；
+//    ④ⓒ ci.yml 的 legacy-residue-stack 检出清单**必须含全部副本仓**（见上面）。
+
+/**
+ * **判据 ④ⓐ／④ⓑ（2026-12-21 收口）的判读纯函数**：给「各仓副本」的**事实表**，
+ * 判出「漂移」与「缺失」⇒ ⇒ 主流程与自检**用同一份**（自检测的就是主流程用的那一份）：
+ * 负控喂合成夹具 ⇒ 正控喂本轮真实读数。
+ *
+ * @param {string|null} mineText 本仓引擎归一行尾后的文本（null = 本仓那份读不到 ⇒ 没法判漂移）
+ * @param {Array<{name: string, present: boolean, text?: string}>} entries
+ *   **已检出仓**的副本事实表：present=true ⇒ text = 副本归一行尾后的文本；
+ *   present=false = 仓已检出而两名字都不在。整仓未检出的对象**不进表** ⇒ 不判 ⇒ 不误伤
+ *   （desktop subscope 的既有口径；CI 那一格由判据 ④ⓒ 保证检出清单含副本仓）。
+ * @param {string[]} carriers 应当带副本的仓名（ENGINE_CARRIERS）
+ * @returns {{drifted: string[], missing: string[]}} drifted = 内容不一致（④ⓐ ⇒ 阻断）；
+ *   missing = 应当带副本的仓已检出而副本不在（④ⓑ ⇒ 阻断）。
+ */
+function engineParityProblems(mineText, entries, carriers) {
+  const drifted = [];
+  const missing = [];
+  for (const e of entries) {
+    if (!e.present) {
+      if (carriers.includes(e.name)) missing.push(e.name);
+      continue;
+    }
+    if (mineText !== null && e.text !== mineText) drifted.push(e.name);
+  }
+  return { drifted, missing };
+}
+
 let cannotJudge = 0;
 const parityGaps = [];
 let parityChecked = 0;
+// ⚠️ 2026-12-21（**判据 ④ⓑ 收口**）：副本仓**已检出**而副本两名字都不在 ⇒ **阻断**
+//    （原写法只打印「仓里没有这份引擎 ⇒ 不判」就 continue —— 2026-12-15 断链的形状；
+//    那次靠退出码 2 兜底 ⇒ ⇒ ⓑ 把它变成判据 ④ 自己的红）。
+const engineMissing = [];
+// ⚠️ 比对事实表：自检的**副本正控**从这里取本轮真实读数 ⇒ 自检测的就是这一轮的主流程。
+const parityEntries = [];
 {
   const ENGINE_REL = join('scripts', 'lib', 'legacy-residue.mjs');
-  // ⚠️ 2026-11-06 改名刀前的旧名（encephalon 副本仍在用 ⇒ 见下面的三路分支）
+  // ⚠️ 2026-11-06 改名刀前的旧名（encephalon 副本仍在用 ⇒ 见下面的回退分支）
   const OTHER_LEGACY_REL = join('scripts', 'lib', 'cortex-residue.mjs');
   const mine = join(SHADOW_ROOT, ENGINE_REL);
   let mineBuf = null;
@@ -308,16 +375,29 @@ let parityChecked = 0;
   // ⚠️ **本仓那份（单一真源）归一行尾后的文本** —— 比对时用它 ⇒ ⇒ 平台无关。
   const mineText = mineBuf ? normalizeEol(mineBuf.toString('utf8')) : '';
   console.log('');
-  console.log('▶ 判据 ④：引擎副本一致性（shadow 的 scripts/lib/legacy-residue.mjs ↔ 各兄弟仓同名副本）');
+  console.log('▶ 判据 ④：引擎副本一致性（shadow 的 scripts/lib/legacy-residue.mjs ↔ 全家族任何仓的任一名字副本）');
   if (!mineBuf) {
     console.error('  ✗ 本仓的引擎副本读不到 ⇒ ⇒ 判不了');
     cannotJudge++;
   } else {
-    for (const name of SELF_OWNED) {
+    // ⚠️ 2026-12-21（**判据 ④ⓐ 收口**）：比对面从 SELF_OWNED 扩到**全部比对对象** ——
+    //    任何**已检出**的仓里出现任一名字的副本 ⇒ 都必须与本仓逐字一致（行尾归一后）。
+    //    旧写法只比 SELF_OWNED ⇒ ⇒ 普通仓里混进一份漂了的副本，闸看不见它。
+    //    ⚠️ shadow 自己不比（它是单一真源）；退役仓连「有无副本」也不判（端脑层已废除）。
+    //    ⚠️ 副本仓即使整仓未检出也要打印一行「没判到」⇒ 看得见的缺口（不阻断；
+    //       CI 那一格由判据 ④ⓒ 保证检出清单含副本仓）。
+    const parityTargets = repos.map((r) => r.name);
+    for (const c of ENGINE_CARRIERS) {
+      if (!parityTargets.includes(c)) parityTargets.push(c);
+    }
+    parityTargets.sort((a, b) => a.localeCompare(b));
+    for (const name of parityTargets) {
       if (name === 'shadow') continue;
+      if (RETIRED_REPOS[name]) continue;
+      const carrier = ENGINE_CARRIERS.includes(name);
       const p = found.get(name);
       if (!p) {
-        console.log('  · ' + name.padEnd(24) + '未检出 ⇒ ⇒ 本轮没判到（这一格在 CI 上是空的）');
+        console.log('  · ' + name.padEnd(24) + (carrier ? '（副本仓）' : '') + '未检出 ⇒ ⇒ 本轮没判到' + (carrier ? '（CI 上由判据 ④ⓒ 保证检出）' : ''));
         continue;
       }
       let other = null;
@@ -326,35 +406,48 @@ let parityChecked = 0;
       if (!other) {
         // ⚠️ 2026-11-06 改名刀：本仓引擎已改姓 legacy-residue.mjs；encephalon
         //    的副本保持旧名 cortex-residue.mjs（本刀不动那个独立仓）⇒
-        //    新名读不到时试旧名：有 ⇒ 打印注记（不比对、不阻断）；
-        //    旧名也没有 ⇒ 它真的没有这份引擎。
+        //    新名读不到时试旧名；两个名字都没有 ⇒ 它没有这份引擎。
         try { other = readFileSync(join(p, OTHER_LEGACY_REL)); otherIsOldName = true; } catch { other = null; }
       }
       if (!other) {
-        console.log('  · ' + name.padEnd(24) + '仓里没有这份引擎 ⇒ ⇒ 它不跑这道闸（不判）');
+        if (carrier) {
+          // ⚠️ 2026-12-21（**判据 ④ⓑ 收口**）：已检出而副本不在 ⇒ **阻断**（ⓑ 这一格的红）。
+          console.error('  ✗ ' + name.padEnd(24) + '（副本仓）已检出而 scripts/lib/legacy-residue.mjs 与旧名 cortex-residue.mjs **都不在** ⇒ ⇒ 判据 ④ 没得比 ⇒ ⇒ **阻断**');
+        } else {
+          console.log('  · ' + name.padEnd(24) + '无副本（它本就不该带 ⇒ 不判）');
+        }
+        parityEntries.push({ name: name, present: false });
         continue;
       }
       // ⚠️ **行尾归一后的副本文本** —— 必须在**回退读完**之后算（否则拿到的是空串）。
       const otherText = normalizeEol(other.toString('utf8'));
-      if (otherIsOldName) {
+      parityChecked++;
+      parityEntries.push({ name: name, present: true, text: otherText, bytes: other.length, oldName: otherIsOldName, same: otherText === mineText });
+    }
+    // ⚠️ 判读用**与自检同一个纯函数** ⇒ 自检测的就是主流程用的那一份判据。
+    const verdict = engineParityProblems(mineText, parityEntries, ENGINE_CARRIERS);
+    for (const e of parityEntries) {
+      if (!e.present) continue;
+      if (e.oldName) {
         // ⚠️ 2026-12-15：**旧名副本现在也要比** —— 原写法只打印注记（不比对、不阻断）
         //    ⇒ ⇒ 「存在但不被比」⇒ ⇒ 漂了没人知道 ⇒ ⇒ 断链那次就是这么漏过去的。
-        console.log('  · ' + name.padEnd(24) + '持改名前的旧名副本 scripts/lib/cortex-residue.mjs ⇒ 名字是旧名，**内容照样逐字节比**');
+        console.log('  · ' + e.name.padEnd(24) + '持改名前的旧名副本 scripts/lib/cortex-residue.mjs ⇒ 名字是旧名，**内容照样逐字节比**');
       }
-      parityChecked++;
       // ⚠️ **行尾归一后再比** ⇒ ⇒ 平台无关；内容差异仍然判漂移。
-      if (otherText === mineText) {
-        console.log('  ✓ ' + name.padEnd(24) + '内容相同（行尾归一后 ' + mineText.length + ' 字符 / 磁盘 ' + other.length + ' 字节）');
+      if (!verdict.drifted.includes(e.name)) {
+        console.log('  ✓ ' + e.name.padEnd(24) + '内容相同（行尾归一后 ' + mineText.length + ' 字符 / 磁盘 ' + e.bytes + ' 字节）');
       } else {
-        console.error('  ✗ ' + name.padEnd(24) + '与本仓**内容不同**（行尾归一后：' + mineText.length + ' vs ' + otherText.length + ' 字符）⇒ ⇒ 两个仓各判各的（判据会漂）⇒ ⇒ **阻断**');
-        parityGaps.push(name);
+        console.error('  ✗ ' + e.name.padEnd(24) + '与本仓**内容不同**（行尾归一后：' + mineText.length + ' vs ' + e.text.length + ' 字符）⇒ ⇒ 两个仓各判各的（判据会漂）⇒ ⇒ **阻断**');
       }
     }
+    for (const n of verdict.drifted) parityGaps.push(n);
+    for (const n of verdict.missing) engineMissing.push(n);
     if (parityChecked === 0) {
       console.log('  · 本轮没有可比对的副本（兄弟仓未检出 ⇒ 已逐仓打印「未检出」）⇒ ⇒ 这一格没判到');
     }
   }
 }
+
 
 // ── 判据 ②：登记在册却没检出的仓 ────────────────────────────────────
 const missingRegistered = Object.keys(REGISTRY).filter((n) => !found.has(n));
@@ -409,6 +502,15 @@ if (process.argv.includes('--self-test')) {
     manifestCases.push({
       name: '负控 B：清单里混进「没人管的仓」⇒ 必被抓住',
       ok: ciListProblems([...(clean || []), 'not-a-registered-repo-xyz']).unregistered.length === 1,
+    });
+    // ⚠️ 2026-12-21（**判据 ④ⓒ**）：清单对账也要证明「副本仓漏了会被抓住」。
+    manifestCases.push({
+      name: '正控 B：现装清单含全部副本仓 ⇒ 判据 ④ⓒ 零缺失',
+      ok: ciCarrierProblems(clean).carrierMissing.length === 0,
+    });
+    manifestCases.push({
+      name: '负控 C：清单里去掉副本仓 ⇒ 必被抓住',
+      ok: ciCarrierProblems((clean || []).filter((n) => !ENGINE_CARRIERS.includes(n))).carrierMissing.length === ENGINE_CARRIERS.length,
     });
   }
   // ① shadow 仓根（它自己有闸，但这里也要证明引擎可用）
@@ -465,8 +567,53 @@ if (process.argv.includes('--self-test')) {
   } else {
     console.error('✗ 清单负控：' + (manifestCases.length - manifestFailed) + '/' + manifestCases.length + ' 项红');
   }
+  // ⚠️ 2026-12-21（**判据 ④ 收口**）：**副本负控** —— 证明 ④ⓐ（漂移）与 ④ⓑ（缺失）
+  //    两格的判读**会被抓住**、且「副本仓整仓未检出」**不误伤**；正控用本轮真实读数
+  //    （parityEntries）⇒ 自检测的就是这一轮主流程用的那一份判据。
+  //    ⚠️ 排序纪律：这一档的 N/N 排在「仓全绿」「清单负控」**之后** ⇒ ⇒ 判据纪律闸读
+  //    输出里**第一个** N/N ⇒ ⇒ 不许顶掉前面的档。
+  const parityCases = [];
+  {
+    const aRes = engineParityProblems('engine-text', [{ name: 'carrier-x', present: false }], ['carrier-x']);
+    parityCases.push({
+      name: '负控 A：副本仓已检出而副本两名字都不在 ⇒ 必被抓住（④ⓑ）',
+      ok: aRes.missing.length === 1 && aRes.drifted.length === 0,
+    });
+    const bRes = engineParityProblems('engine-text', [{ name: 'somewhere-else', present: true, text: 'drifted-text' }], ['carrier-x']);
+    parityCases.push({
+      name: '负控 B：普通仓里混进漂移副本 ⇒ 必被抓住（④ⓐ；旧写法只比 SELF_OWNED ⇒ 看不见它）',
+      ok: bRes.drifted.length === 1 && bRes.missing.length === 0,
+    });
+    const cRes = engineParityProblems('engine-text', [], ['carrier-x']);
+    parityCases.push({
+      name: '负控 C：副本仓整仓未检出（不在事实表）⇒ 不误伤',
+      ok: cRes.missing.length === 0 && cRes.drifted.length === 0,
+    });
+    // ⚠️ 正控（真实面）：本轮真实比对里副本仓的副本**确属一致**。
+    //    副本仓本轮没检出 ⇒ 这一格跳过（环境问题 ⇒ 不算分母 ⇒ 读数是 3/3 而非 4/4）。
+    const liveCarrier = parityEntries.find((e) => e.present && ENGINE_CARRIERS.includes(e.name));
+    if (liveCarrier) {
+      parityCases.push({
+        name: '正控：本轮真实比对 —— ' + liveCarrier.name + ' 的副本内容一致',
+        ok: liveCarrier.same === true,
+      });
+    } else {
+      console.log('· 副本正控 —— 本轮没有已检出的副本仓 ⇒ 跳过（环境问题，不算分母）');
+    }
+  }
+  const parityFailed = parityCases.filter((c) => !c.ok).length;
+  for (const c of parityCases) {
+    console.log((c.ok ? '✓' : '✗') + ' 副本负控 —— ' + c.name);
+  }
+  if (parityCases.length > 0) {
+    if (parityFailed === 0) {
+      console.log('✓ 副本负控：' + parityCases.length + '/' + parityCases.length + ' 通过');
+    } else {
+      console.error('✗ 副本负控：' + (parityCases.length - parityFailed) + '/' + parityCases.length + ' 项红');
+    }
+  }
   console.log(line);
-  process.exit(failed > 0 || manifestFailed > 0 ? 1 : 0);
+  process.exit(failed > 0 || manifestFailed > 0 || parityFailed > 0 ? 1 : 0);
 }
 
 /**
@@ -638,7 +785,8 @@ console.log('');
 console.log(line);
 // ⚠️ 2026-12-16：判据 ⑤ 的两格**必须**进「全绿」的条件 ⇒ ⇒ 否则会出现
 //    「一边印『✓ 全绿』，一边以退出码 1 结束」⇒ ⇒ 那是一盏自相矛盾的灯。
-if (failed === 0 && unregistered.length === 0 && ciMissing.length === 0 && (AS_SUBSCOPE || ciRequiredMissing.length === 0) && configGaps.length === 0 && parityGaps.length === 0 && cannotJudge === 0 && ciLocalOnly.length === 0 && ciUnregistered.length === 0) {
+// ⚠️ 2026-12-21（**判据 ④ 收口**）：④ⓑ（副本缺失）／④ⓒ（清单缺副本仓）两格同样**必须**进「全绿」条件。
+if (failed === 0 && unregistered.length === 0 && ciMissing.length === 0 && (AS_SUBSCOPE || ciRequiredMissing.length === 0) && configGaps.length === 0 && parityGaps.length === 0 && engineMissing.length === 0 && cannotJudge === 0 && ciLocalOnly.length === 0 && ciUnregistered.length === 0 && ciCarrierMissing.length === 0) {
   console.log(AS_SUBSCOPE && checked === 0
     ? '✓ 本轮**没覆盖跨仓**（这个 job 没检出兄弟仓 ⇒ 扫了 0 个仓）⇒ ⇒ 这一格由 legacy-residue-stack job 负责 ⇒ ⇒ **不是「全绿」，是「没判」**。'
     : '✓ 全绿（扫了 ' + checked + ' 个仓 / ' + [...scanned.values()].reduce((a, b) => a + b, 0) + ' 个文件）');
@@ -668,6 +816,12 @@ if (failed === 0 && unregistered.length === 0 && ciMissing.length === 0 && (AS_S
   if (parityGaps.length > 0) {
     console.error('✗ 另有 ' + parityGaps.length + ' 个仓的引擎副本与本仓字节不同 ⇒ 判据会漂 ⇒ 阻断。');
   }
+  if (engineMissing.length > 0) {
+    console.error('✗ 另有 ' + engineMissing.length + ' 个副本仓已检出而引擎副本两名字都不在（判据 ④ⓑ）⇒ ⇒ 判据 ④ 没得比 ⇒ 阻断。');
+  }
+  if (ciCarrierMissing.length > 0) {
+    console.error('✗ ci.yml 的 legacy-residue-stack 检出清单缺 ' + ciCarrierMissing.length + ' 个副本仓（判据 ④ⓒ）⇒ ⇒ CI 上判据 ④ 永远没判到 ⇒ 阻断。');
+  }
   if (cannotJudge > 0) {
     console.error('✗ 另有 ' + cannotJudge + ' 个仓是「判不了」（退出码 2）⇒ ⇒ 不是「有问题」。');
   }
@@ -678,7 +832,8 @@ console.log(line);
 const blocked =
   failed > 0 || unregistered.length > 0 || ciMissing.length > 0 ||
   (IS_CI && !AS_SUBSCOPE && ciRequiredMissing.length > 0) || configGaps.length > 0 ||
-  parityGaps.length > 0 || ciLocalOnly.length > 0 || ciUnregistered.length > 0;
+  parityGaps.length > 0 || engineMissing.length > 0 ||
+  ciLocalOnly.length > 0 || ciUnregistered.length > 0 || ciCarrierMissing.length > 0;
 if (blocked) process.exit(1);
 if (cannotJudge > 0) process.exit(2);
 process.exit(0);
