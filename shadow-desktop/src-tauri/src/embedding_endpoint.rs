@@ -94,15 +94,15 @@ impl EmbeddingEndpointSync {
                 response.status()
             ));
         }
-        self.last
-            .lock()
-            .map(|mut slot| {
-                *slot = Some(PushedEndpoint {
-                    base: base.to_string(),
-                    model: model.map(|m| m.to_string()),
-                });
-            })
-            .unwrap_or_else(|e| e.into_inner());
+        // ⚠️ **2026-12-22 编译修**：`map(...).unwrap_or_else(into_inner)` 的
+        //    unwrap 侧回的是 MutexGuard 而不是 `()` ⇒ 编不过（E0308）。
+        //    语义不变：锁着就写，毒化了就跳过这一次写入。
+        if let Ok(mut slot) = self.last.lock() {
+            *slot = Some(PushedEndpoint {
+                base: base.to_string(),
+                model: model.map(|m| m.to_string()),
+            });
+        }
         Ok(())
     }
 
