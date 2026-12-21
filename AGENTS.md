@@ -18,6 +18,44 @@
 
 ④ **⚠️ 仍然欠着的** —— ❶ **未合 master、未推远端** ⇒ ⇒ 代码一笔 `889d0aa0` ＋ 父仓台账 本笔（本枚）⇒ 交回主对话核对后排合线窗口｜❷ **五个 encephalon 系工作树／构建目录**（`.git` 为文件形态 ⇒ discoverRepos 本就不当仓）里的额外引擎副本**不被④覆盖** ⇒ ⇒ 观察项记录在案，不扩到「扫任意目录」（那是另一件事）｜❸ **neuron 的 MoE 在飞面归另一会话** ⇒ 本刀未碰 neuron｜❹ ci.yml 一字未改 ⇒ ④ⓒ 现装即绿；哪天有人删那条 checkout ⇒ **这一刀之后会红**（这正是④ⓒ的目的）。
 
+**补节（承 U+3D26）—— 合线收口：核对 ⇒ 排窗真合并（台账字节级人工拼）⇒ 推送与 CI 读数** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=本条 U+3D26 的收尾指令（核对两笔 ⇒ 排窗合线到 master ⇒ 推送） | 改动=**零产品代码**（AGENTS.md 只追加本节；合并提交内容＝分支两笔＋远端侧全部，冲突仅父仓台账一处按家族纪律人工拼） | 读数=见 ❶–❹ | status=active | supersedes=none
+
+　❶ **核对（两笔逐行核过）** —— 代码一笔 `889d0aa0`（闸 `scripts/check-legacy-residue-all.mjs` ＋ 注册表 `scripts/lib/legacy-registry.mjs`，2 文件 **189 增 20 删**：注册表新增 `ENGINE_CARRIERS`，闸新增 `ciCarrierProblems` 纯函数与阻断接线）＋ 台账一笔 `c871ba6a`（提交树顶部即上条本枚条目）⇒ ⇒ 两笔核对通过；祖先 sanity 全过（基点 `d8be115f`）。
+　❷ **排窗真合并（远端在飞 ⇒ 不是快进）** —— 冲突**仅父仓台账一处**（双侧都在文件顶部 prepend 各自条目 ⇒ 线级合不上；其余 49 个文件＝远端侧桌面关键词唤醒一族 ⇒ 自动合零冲突）⇒ ⇒ 按家族纪律**字节级人工拼**：上条本枚条目 20 行在上 ＋ master 版全量（远端尖 blob 10088597 字节／22899 行）在下 ⇒ ⇒ 拼合 10095061 字节／22919 行（行数术 22919＝20＋22899 成立）。三重断言全过：① 上条条目恰 20 行且第 20 行空行；② **本分支改动面恰为头部 20 行**——「分支版减头部 ＝ 基点 `d8be115f` 全量」逐字节成立 ⇒ 其余全取 master ⇒ **零丢失**（远端侧相对基点 +133 行／+55178 字节、含对台账中下部的就地修订 ⇒ 恰因如此不能用「两侧都留」的朴素拼法：master 版全量就是唯一正确下文）；③ 已提交 blob 与拼合结果同长（10095061 字节）。⇒ ⇒ 合并提交 **`7a1d6f66`**＝双亲（`c871ba6a` ＋ `7b914548`）。
+　❸ **推送读数（三处 sha 读回）** —— push **EXIT=0**（`7b914548..7a1d6f66 → master`）；`ls-remote` 读回 `refs/heads/master` ＝ **`7a1d6f66`**（＝合并提交＝本地分支工作树 HEAD，三处同枚）；**本地 `master` 未动**（仍＝基点 `d8be115f`，主检出在飞面零写入 ⇒ 快进留给主检出会话自己）。本节自身提交的推送读回在推送后由会话回报（写笔时它还不存在）。
+　❹ **CI 级读数（合并提交 `7a1d6f66` 真跑）** —— `api.github.com` Actions runs 只读接口（直连、无凭据、`head_sha=7a1d6f66`）⇒ ⇒ 本提交共 46 笔、列 30 笔（超出按结论不全列）：含非 success ⇒ 逐条如实列上（success 24/30）
+　　· **Device Benchmark Contract (本机模型评估 · 大脑档契约闸)** ⇒ success（push，run #153，.github/workflows/device-benchmark-contract.yml）
+　　· **Mobile Test Assertions** ⇒ success（push，run #564，.github/workflows/mobile-test-assertions.yml）
+　　· **Precommit Hook** ⇒ success（push，run #518，.github/workflows/precommit-hook.yml）
+　　· **Door Policy** ⇒ success（push，run #632，.github/workflows/door-policy.yml）
+　　· **Brain Route Surface** ⇒ success（push，run #511，.github/workflows/brain-route-surface.yml）
+　　· **Unwired Gates** ⇒ failure（push，run #480，.github/workflows/unwired-gates.yml）
+　　· **L10N Generated Sync** ⇒ success（push，run #172，.github/workflows/l10n-generated-sync.yml）
+　　· **Desktop E2E Coverage** ⇒ success（push，run #574，.github/workflows/desktop-e2e-coverage.yml）
+　　· **Capability Wording Cross Repo** ⇒ success（push，run #150，.github/workflows/capability-wording-cross-repo.yml）
+　　· **Mobile Use Parsers Self-Check (移动端解析判据自检)** ⇒ success（push，run #267，.github/workflows/mobile-use-parsers.yml）
+　　· **Dead Env Vars Commit Tree** ⇒ failure（push，run #483，.github/workflows/dead-env-vars-commit-tree.yml）
+　　· **MSRV Floor Probe** ⇒ success（push，run #408，.github/workflows/msrv-floor-probe.yml）
+　　· **APK Voiceprint Surface** ⇒ success（push，run #172，.github/workflows/apk-voiceprint.yml）
+　　· **APK Hippocampus Surface** ⇒ success（push，run #172，.github/workflows/apk-hippocampus.yml）
+　　· **E2E Typecheck** ⇒ failure（push，run #606，.github/workflows/e2e-typecheck.yml）
+　　· **Secret Plaintext** ⇒ failure（push，run #615，.github/workflows/secret-plaintext.yml）
+　　· **Test Global Leaks** ⇒ success（push，run #659，.github/workflows/test-global-leaks.yml）
+　　· **Probe Model Parity Gate** ⇒ success（push，run #150，.github/workflows/probe-model-parity.yml）
+　　· **APK VAD Surface** ⇒ success（push，run #90，.github/workflows/apk-vad.yml）
+　　· **Commit Import Integrity** ⇒ success（push，run #489，.github/workflows/commit-import-integrity.yml）
+　　· **Release E2E Coverage** ⇒ failure（push，run #127，.github/workflows/release-e2e-coverage.yml）
+　　· **Release Mobile Runtime** ⇒ success（push，run #172，.github/workflows/release-mobile-runtime.yml）
+　　· **Blank Blob History** ⇒ success（push，run #512，.github/workflows/blank-blob-history.yml）
+　　· **i18n Key Completeness** ⇒ success（push，run #554，.github/workflows/i18n-key-completeness.yml）
+　　· **readme-claims** ⇒ success（push，run #123，.github/workflows/readme-claims.yml）
+　　· **MSRV Floor Drift** ⇒ success（push，run #390，.github/workflows/msrv-floor-drift.yml）
+　　· **Desktop Pet Window** ⇒ success（push，run #11，.github/workflows/desktop-pet-window.yml）
+　　· **State Surface Governance (状态面治理：信封 / 指针 / 债务)** ⇒ failure（push，run #280，.github/workflows/state-surface.yml）
+　　· **Mobile Intent Contract (移动端 Intent 快捷路径契约闸)** ⇒ success（push，run #166，.github/workflows/mobile-intent-contract.yml）
+　　· **Gate Tally Coverage** ⇒ success（push，run #419，.github/workflows/gate-tally-coverage.yml）
 **Updated**: 2026-12-20 (㴧 **「桌面端关键词唤醒（叫名字）—— 而这一刀真正的收获:**「**『始终开启』不是多一个开关,是**少一个开关** —— 形象在就在听;名字由用户给**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=事项简报「shadow 陪伴模式语音链路」＋ 用户逐字「桌面端数字形象存在意味着始终开启关键词唤醒模式, 用户可以使用自定义的命名唤醒并开始对话」 | 改动=**父仓**〔**新** `docs/superpowers/architecture/2026-12-20-desktop-keyword-wake-contract.md`（契约成文）｜**新** `scripts/check-desktop-keyword-wake.mjs`（16 条源码级判据 ＋ 16 枚对抗式变异自检 ＋ **三态真跑**：闸内 `rustc --test` 跑原生核心那一份并印 `WAKE_TRISTATE`）｜改 `.github/workflows/ci.yml`（新接两步：普通跑 ＋ 自检）〕＋**桌面端**〔**新** `src-tauri/src/wake/{mod,core,capture,asr}.rs`（原生侧：WASAPI 采集 ＋ 本地离线判定 ＋ 「形象在不在 ⇒ 起停」的监督）｜改 `src-tauri/src/lib.rs`（注册四个命令 ＋ 起监督）｜**新** `src/lib/wakeName.ts`（共享名字口径）｜**新** `src/stores/wakeStore.ts`（持久化键 `shadow.wake.v1`）｜**新** `src/lib/wakeListener.ts`（推配置 ＋ 接命中 ＋ 对齐 `shadow.devices.v1`）｜**新** `src/components/settings/WakeWordCard.tsx`（设置页那一格 ＋ 麦克风那一格）｜改 `src/pages/SettingsPage.tsx`（把「推后」的那一格**加回来**）｜改 `src/pages/ConversationPage.tsx`（命中 ⇒ 走**对话页那一条**发送路径）｜改 `src/App.tsx`（起唤醒桥）｜i18n 两份｜**新** 三个前端单测〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜**未起 Rust 重编译**（本机 12–14 个 cargo／rustc 在跑全量冷编、可用内存不足 ⇒ ⇒ 不抢别人的 target 锁）｜主检出的在飞面一件未碰 | 读数=见 ④ | status=active | supersedes=none
