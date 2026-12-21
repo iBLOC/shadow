@@ -226,7 +226,7 @@ class MainActivity : FlutterActivity() {
         return player.playWav(file, usage)
     }
 
-    /// 自测能不能跑 —— **端脑面**起来没（端口 > 0）＋ 麦克风权限在不在。
+    /// 自测能不能跑 —— **脑面**起来没（端口 > 0）＋ 麦克风权限在不在。
     private fun isAsrSelfTestAvailable(): Boolean {
         val port = EncephalonRuntime.getInstance().getAgentPort()
         val perm = pcmAudioRecorder?.hasPermission() == true

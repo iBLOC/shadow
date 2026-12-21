@@ -37,7 +37,7 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 2));
     }
     agentPort = started?['agentPort'] as int? ?? 0;
-    expect(agentPort, greaterThan(0), reason: '端脑面没起来（App 里那份）');
+    expect(agentPort, greaterThan(0), reason: '脑面没起来（App 里那份）');
     adminToken = started?['adminToken'] as String? ?? '';
     shadowKey = started?['shadowKey'] as String? ?? '';
     expect(adminToken, isNotEmpty, reason: '宿主没有把 admin token 交回来');

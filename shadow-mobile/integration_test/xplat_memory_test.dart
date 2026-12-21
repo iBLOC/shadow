@@ -26,7 +26,7 @@ import 'shadow_key.dart';
 /// ## 这一跳怎么跨过去
 ///
 /// 手机的记忆读写走 `PrefrontalClient` —— 打在**宿主那台端脑**的
-/// `/hippocampus/api/*` 上（**不是**进程内那张端脑面：嵌在 `.so` 里的
+/// `/hippocampus/api/*` 上（**不是**进程内那张脑面：嵌在 `.so` 里的
 /// 端脑**没有**海马体，指向它只会把「连接被拒」换成「404」）。
 ///
 /// 宿主机上跑一台端脑（端脑 + 海马体合成一台服务，`/hippocampus` 是它
@@ -97,7 +97,7 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 2));
     }
     final agentPort = started?['agentPort'] as int?;
-    expect(agentPort ?? 0, greaterThan(0), reason: '端脑面没起来');
+    expect(agentPort ?? 0, greaterThan(0), reason: '脑面没起来');
 
     final key = await readShadowKey();
 
@@ -192,7 +192,7 @@ void main() {
     // ---------------------------------------------------------------------
     final probe = 'xplat-probe-$stamp';
     final register = await http.post(
-      // ⚠️ **没有 `/api` 前缀** —— 叶区注册是端脑面里**唯一**一个不挂 `/api`
+      // ⚠️ **没有 `/api` 前缀** —— 叶区注册是脑面里**唯一**一个不挂 `/api`
       // 的路由（`encephalon/src/api/lobe_register.rs`：
       // `.route("/encephalon/lobes/{name}", post(register_handler))`），
       // 而它的兄弟路由全是 `/api/encephalon/lobes/...`。

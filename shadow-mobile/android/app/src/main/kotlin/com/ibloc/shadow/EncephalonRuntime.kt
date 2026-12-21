@@ -152,7 +152,7 @@ class EncephalonRuntime {
      * 移动端不再依赖外部 encephalon 进程 —— 同一套端脑就跑在 App
      * 进程里，这个端口就是它。
      *
-     * 0 = 端脑面没起来（但大脑本体在跑，neuron 面照常用）；
+     * 0 = 脑面没起来（但大脑本体在跑，neuron 面照常用）；
      * -2 = 大脑整个没在跑。
      */
     fun getAgentPort(): Int = currentAgentPort
@@ -207,7 +207,7 @@ class EncephalonRuntime {
     }
 
     /**
-     * 设置 **shadow key**（端脑面那道门的钥匙）。**必须在 [start] 之前调用。**
+     * 设置 **shadow key**（脑面那道门的钥匙）。**必须在 [start] 之前调用。**
      *
      * ## 它解决的是什么
      *
@@ -216,7 +216,7 @@ class EncephalonRuntime {
      * 整张 `/shadow/v1/` 面 **全部放行** ⇒ 同一台设备上**任何别的 App** 都能打它，
      * 包括 `POST /shadow/v1/identity`（导入账号 ⇒ **换掉「这台机器是谁」**）。
      *
-     * 给了这把钥匙，端脑面就要求每个请求带 `X-Shadow-Key` ⇒ 别的 App
+     * 给了这把钥匙，脑面就要求每个请求带 `X-Shadow-Key` ⇒ 别的 App
      * 打不动它。
      *
      * ## 为什么是「单独一个入口」而不是 `start` 的参数
@@ -224,7 +224,7 @@ class EncephalonRuntime {
      * JNI 的 `nativeStart` 签名已经被 Kotlin 侧固定住了
      * （`nativeStart(preferredPort, dataDir)`），再加参数要动 ABI ⇒ 走
      * **纯增量**的入口：老版本 Kotlin 调不到就调不到，行为不变（没有 key
-     * ⇒ 端脑面敞开，和今天一模一样）。
+     * ⇒ 脑面敞开，和今天一模一样）。
      *
      * ⚠️ **绝不把 key 打进日志** —— 它是门闩。
      */
@@ -233,7 +233,7 @@ class EncephalonRuntime {
             val rc = nativeSetShadowApiKey(key)
             if (rc >= 0) {
                 // ⚠️ 只说「设好了」，不说是什么。
-                AppLog.i(TAG, "✅ shadow key set (端脑面将要求 X-Shadow-Key)")
+                AppLog.i(TAG, "✅ shadow key set (脑面将要求 X-Shadow-Key)")
                 true
             } else {
                 AppLog.e(TAG, "❌ nativeSetShadowApiKey returned: $rc")

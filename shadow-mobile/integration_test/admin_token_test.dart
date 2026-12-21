@@ -34,7 +34,7 @@ Future<String?> readAdminKey() async {
 /// `verify_admin_token` 在 expected 为空串时只要求「请求里带 `X-Admin-Token`
 /// 头」⇒ **空值**的头与空串 `ct_eq` 相等 ⇒ **过**。
 ///
-/// ⇒ 实测（端脑面 40579，原始 socket）：**不带任何头 ⇒ 401**，
+/// ⇒ 实测（脑面 40579，原始 socket）：**不带任何头 ⇒ 401**，
 /// **空 `X-Admin-Token:` 头 ⇒ 200**（已装 agent 列表直接被列出来）。
 ///
 /// ## 现在要钉的是两件事
@@ -68,7 +68,7 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 2));
     }
     agentPort = started?['agentPort'] as int? ?? 0;
-    expect(agentPort, greaterThan(0), reason: '端脑面没起来');
+    expect(agentPort, greaterThan(0), reason: '脑面没起来');
 
     // 宿主生成的两把钥匙：**不同的**两把（门闩 / 凭据）。
     adminToken = started?['adminToken'] as String? ?? '';
