@@ -1,6 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Loader2, RefreshCw, XOctagon } from 'lucide-react';
 import { Button, Progress } from '../ui';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '../ui/dialog';
 import type { StorageMigrationStatus } from '../../lib/encephalonClient';
 
 /**
@@ -48,26 +55,36 @@ export function StorageMigrationDialog({
   const failed = phase === 'failed' || phase === 'aborted';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="storage-migration-title"
-      // ⚠️ 点遮罩**不关**、Esc **不关** —— 见文件头（维护状态不是故障，
-      // 但也不能让用户关掉一个还没结束的迁移）。
-      onKeyDown={(e) => e.stopPropagation()}
-    >
-      <div className="w-[min(480px,92vw)] rounded-lg bg-background p-5 shadow-overlay">
-        <h2 id="storage-migration-title" className="text-base font-semibold">
-          {t('settings.memoryStorage.migration.title')}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+    /**
+     * ⚠️ **2026-12-20 组件库统一那一刀**：外壳换成**组件库的对话框原语**
+     *   （astryx Dialog）⇒ ⇒ 遮罩／居中／Esc／焦点归还／背景 inert 全归它管。
+     *   ⚠️ **不可关**这一条用本仓适配层的 `purpose="blocking"` 表达
+     *   （Esc 不关、点遮罩不关）⇒ ⇒ 不再需要手写 onKeyDown 拦 Esc。
+     *   ⚠️ **为什么不是组件库那个 `purpose="required"`** —— 实测：组件库在
+     *   `required` 档会**强制**把 role 写成 `alertdialog`
+     *   （它的 `<dialog>` 上那行 role 覆盖排在 `{...safeProps}` **之后**）
+     *   ⇒ ⇒ 这一格会被**悄悄**从 `dialog` 变成 `alertdialog`
+     *   ⇒ ⇒ 产品既有契约（`MemoryStorageCard` 那条用例断言
+     *   `findByRole('dialog')`）就红了 ⇒ ⇒ 用 `blocking` 档：
+     *   组件库走 `form`（点遮罩不关）＋ 关闭请求由我们吞掉（Esc 无效）
+     *   ⇒ ⇒ role 仍是 `dialog`，净行为与旧版一致。
+     *   ⚠️ 宽度改写成 `max-w-*`（组件库的对话框按内容盒 ＋ 上限排版；
+     *   旧版那个 `w-[min(480px,92vw)]` 写的是「宽」，不是「上限」）。
+     */
+    <Dialog open purpose="blocking">
+      <DialogContent className="max-w-[min(480px,92vw)] shadow-overlay">
+        <DialogHeader>
+          <DialogTitle className="text-base font-semibold">
+            {t('settings.memoryStorage.migration.title')}
+          </DialogTitle>
+        </DialogHeader>
+        <DialogDescription className="mt-1 text-sm text-muted-foreground">
           {phase === 'done'
             ? t('settings.memoryStorage.migration.doneHint')
             : failed
               ? t('settings.memoryStorage.migration.failedHint')
               : t('settings.memoryStorage.migration.runningHint')}
-        </p>
+        </DialogDescription>
 
         {running && (
           <div className="mt-4 flex flex-col gap-2">
@@ -139,7 +156,7 @@ export function StorageMigrationDialog({
             </span>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -433,7 +433,49 @@ mod tests {
         // ⚠️ **状态里写的是实际那个口** ⇒ ⇒ 前端拿到的就是它
         assert_eq!(face_a.status().addr, addr_a.to_string());
         assert_eq!(face_b.status().addr, addr_b.to_string());
-        assert!(face_a.status().owned && face_b.status().owned);
+
+        // ⚠️⚠️ **2026-12-20 语义变更的连带订正** —— 这一格**以前是绿的**，
+        //    本刀（新增 `STATE_BOUND`）之后**故意**是红的 ⇒ ⇒ 原因要说清：
+        //    「占住口」≠「在服务」⇒ ⇒ bind 成功那一刻的状态是 `bound`、
+        //    **不是**自己的大脑 ⇒ ⇒ 旧断言「bind 完就 owned」编码的正是
+        //    **本刀要消灭的那个说谎行为**（bind 成功就写 `listening`／
+        //    `owned=true` ⇒ 状态字段说谎 ⇒ 中间死了界面还显示在线）
+        //    ⇒ ⇒ **不许把这条删掉**（那等于把新契约钉不住）
+        //    ⇒ ⇒ 改成断言**新契约**，且**比旧断言更强**：
+        //    先「`bound` 且**不** owned」，再「`mark_serving` 后
+        //    `listening` 且 owned」。
+        assert_eq!(
+            face_a.status().state,
+            STATE_BOUND,
+            "刚占住口 ⇒ 还没开始服务 ⇒ 不许说 listening"
+        );
+        assert!(
+            !face_a.status().owned,
+            "还没服务 ⇒ 不许自称上线"
+        );
+        assert_eq!(
+            face_b.status().state,
+            STATE_BOUND,
+            "刚占住口 ⇒ 还没开始服务 ⇒ 不许说 listening"
+        );
+        assert!(
+            !face_b.status().owned,
+            "还没服务 ⇒ 不许自称上线"
+        );
+
+        // ⇒ ⇒ 真的开始服务了 ⇒ ⇒ 才轮到 listening／owned（这一格本刀新增）
+        face_a.mark_serving(addr_a);
+        face_b.mark_serving(addr_b);
+        assert_eq!(face_a.status().state, STATE_LISTENING);
+        assert!(
+            face_a.status().owned,
+            "开始服务了 ⇒ 自己的大脑上线"
+        );
+        assert_eq!(face_b.status().state, STATE_LISTENING);
+        assert!(
+            face_b.status().owned,
+            "开始服务了 ⇒ 自己的大脑上线"
+        );
 
         // ⚠️ **那个口上坐的是我们自己**（不是「碰巧没人听的空口」）
         tokio::net::TcpStream::connect(addr_a)

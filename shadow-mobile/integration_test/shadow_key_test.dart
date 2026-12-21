@@ -8,7 +8,7 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'shadow_key.dart';
 
-/// 「手机上的端脑面到底关上了没有」—— 这一条只测**门**。
+/// 「手机上的脑面到底关上了没有」—— 这一条只测**门**。
 ///
 /// ## 要证明的是什么
 ///
@@ -50,13 +50,13 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 2));
     }
     agentPort = started?['agentPort'] as int? ?? 0;
-    expect(agentPort, greaterThan(0), reason: '端脑面没起来');
+    expect(agentPort, greaterThan(0), reason: '脑面没起来');
 
     key = started?['shadowKey'] as String? ?? '';
     expect(
       key,
       isNotEmpty,
-      reason: '宿主没有把 shadow key 交回来 ⇒ 端脑面仍然是敞开的',
+      reason: '宿主没有把 shadow key 交回来 ⇒ 脑面仍然是敞开的',
     );
 
     // 钥匙必须**落盘**（重启后不变）—— 端脑与 App 的生命周期不完全重合。
@@ -75,7 +75,7 @@ void main() {
     expect(
       response.statusCode,
       401,
-      reason: '端脑面没上锁：不带 key 也放行了 ⇒ 同一台设备上任何别的 App '
+      reason: '脑面没上锁：不带 key 也放行了 ⇒ 同一台设备上任何别的 App '
           '都能读这台机器是谁',
     );
   });

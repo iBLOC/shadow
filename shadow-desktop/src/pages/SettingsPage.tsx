@@ -6,7 +6,7 @@ import {
   HardDrive, Shield, Bell, Keyboard, ChevronRight,
   Trash2, Plus, Brain, ChevronDown,
   AlertCircle, Boxes, Search, ScanLine, Link2, Unlink, Wand2,
-  Sparkles, Settings, Play, Camera, PlugZap, Bluetooth, Pipette,
+  Sparkles, Settings, Play, Camera, PlugZap, Bluetooth, Pipette, MonitorSpeaker,
   AudioWaveform,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -53,9 +53,14 @@ import { serializeRequiredCapabilities } from '../lib/agentCapabilities';
 import { IdentityPanel } from '../components/business/IdentityPanel';
 import { UpdateChecker } from '../components/business/UpdateChecker';
 import { VideoSourcesCard } from '../components/business/VideoSourcesCard';
+// ⚠️ **「设备」那一节**（2026-12-20 设备选择刀）—— 摄像头／麦克风／扬声器
+//    三类各一行（系统默认／手动指定 ＋ 试听或测试）。
+import { DevicesCard } from '../components/settings/DevicesCard';
 import { ZitiClientCard } from '../components/settings/ZitiClientCard';
 import { LanSharedCard } from '../components/settings/LanSharedCard';
 import { BackgroundRunCard } from '../components/settings/BackgroundRunCard';
+// ⚠️ **唤醒（叫名字）那一格** —— 2026-12-20 加回来的那一格（原生侧在跑）。
+import { WakeWordCard } from '../components/settings/WakeWordCard';
 // ⚠️ **设置页只有一张卡皮** —— 共享组件（2026-12-04 从页内私有抽出来的）。
 import { SettingsCard, SettingRow } from '../components/settings/SettingsCard';
 import { SubsystemPanel } from '../components/business/SubsystemPanel/SubsystemPanel';
@@ -64,7 +69,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Input } from '../components/ui/input';
 import { cn } from '../lib/utils';
 
-type SettingsSection = 'service' | 'video' | 'ui' | 'shortcuts' | 'data' | 'system' | 'subsystem' | 'integrations' | 'digitalHuman';
+type SettingsSection = 'service' | 'video' | 'devices' | 'ui' | 'shortcuts' | 'data' | 'system' | 'subsystem' | 'integrations' | 'digitalHuman';
 type AgentSection = 'internal' | 'custom' | 'wasm' | 'external';
 
 const SECTIONS: { id: SettingsSection; icon: typeof Server; labelKey: string }[] = [
@@ -73,6 +78,8 @@ const SECTIONS: { id: SettingsSection; icon: typeof Server; labelKey: string }[]
   //    ⇒ ⇒ 「独立成页 ＋ 导航可达」（与「模型那三页」同一口径）。
   { id: 'digitalHuman', icon: AudioWaveform, labelKey: 'settings.section.digitalHuman' },
   { id: 'video', icon: Camera, labelKey: 'settings.section.video' },
+  // ⚠️ **设备那一节** —— 摄像头／麦克风／扬声器三类各一行。
+  { id: 'devices', icon: MonitorSpeaker, labelKey: 'settings.section.devices' },
   { id: 'shortcuts', icon: Keyboard, labelKey: 'settings.section.shortcuts' },
   { id: 'subsystem', icon: Server, labelKey: 'settings.section.subsystem' },
   { id: 'integrations', icon: PlugZap, labelKey: 'settings.section.integrations' },
@@ -108,6 +115,7 @@ export function SettingsPage({
         {activeSection === 'service' && <ServiceAndAgentsSection />}
         {activeSection === 'digitalHuman' && <DigitalHumanSection />}
         {activeSection === 'video' && <VideoSourcesCard />}
+        {activeSection === 'devices' && <DevicesCard />}
         {activeSection === 'shortcuts' && <ShortcutsSection />}
         {activeSection === 'subsystem' && <SubsystemPanel />}
         {activeSection === 'integrations' && <IntegrationsSection />}
@@ -500,13 +508,13 @@ function ServiceAndAgentsSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* ⚠️ **唤醒词那一格推后了**（2026-11-23）—— 用户逐字：「唤醒这个功能后续再尝试添加
-          和优化，暂时先只做 vad」）⇒ ⇒ 它原来配的词，**唯一消费者**是那一页的
-          wakeWordDetector.ts（本刀随 WebRTC 死腿一起回收了）⇒ ⇒ 留着这一格就是
-          **「配了不生效」** ⇒ ⇒ **失败长得像成功** ⇒ ⇒ 整格收掉。
-          ⚠️ 「Agent 名称」那一格同理 —— 它的提示明写「Wake word will use this name」
-          ⇒ ⇒ 它今天也**只**服务唤醒词 ⇒ ⇒ 两格**一起**推后 ⇒ ⇒ 将来做唤醒词时
-          **一起**加回来（恢复路径＝这一格 ＋ wakeWordDetector.ts ＋ 两段词表）。 */}
+      {/* ✅ **唤醒词那一格加回来了**（2026-12-20）—— 按当年注释里写下的恢复路径走：
+          这一格 ＋ wakeWordDetector.ts ＋ 两段词表 ⇒ ⇒ 今天**三样都换了实现**：
+          · **词表** → `shadow.wake.v1`（一个名字 ＋ 若干别名；与会议那条线共用同一个名字）；
+          · **采集** → **原生**（WASAPI；浏览器 `getUserMedia` 那一路在打包桌面端里恒被拒）；
+          · **判定** → **本地离线**（sherpa-onnx 进程内，不上云、不上传持续录音）。
+          ⚠️ **这一格没有「开关」** —— 「数字形象存在 ⇒ 始终开启」；要停就收形象。 */}
+      <WakeWordCard />
 
       {/* 「切到远端大脑」的开关（零信任客户端模式，重启后生效） */}
       <ZitiClientCard />

@@ -68,14 +68,14 @@ void main() {
     expect(
       agentPort ?? 0,
       greaterThan(0),
-      reason: '端脑面没起来 —— 进程级账号也就没就位',
+      reason: '脑面没起来 —— 进程级账号也就没就位',
     );
 
     // 2) 问端脑「你是谁」—— 它**自己**的答案。
     //
-    // ⚠️ 端脑面**可能**要求 shadow key（`<filesDir>/shadow.key` 存在时）⇒
-    // 不带 key 必须被拒，带 key 才通过 —— 这一段在端脑面上锁之前是空的
-    // （那时端脑面是敞开的），上锁之后它自动变成一条真的断言。
+    // ⚠️ 脑面**可能**要求 shadow key（`<filesDir>/shadow.key` 存在时）⇒
+    // 不带 key 必须被拒，带 key 才通过 —— 这一段在脑面上锁之前是空的
+    // （那时脑面是敞开的），上锁之后它自动变成一条真的断言。
     final shadowKey = await readShadowKey();
     final identityUrl = 'http://127.0.0.1:$agentPort/shadow/v1/identity';
     if (shadowKey != null) {
@@ -83,7 +83,7 @@ void main() {
       expect(
         unkeyed.statusCode,
         anyOf(401, 403),
-        reason: '端脑面要求 shadow key ⇒ 不带 key 必须被拒',
+        reason: '脑面要求 shadow key ⇒ 不带 key 必须被拒',
       );
     }
 

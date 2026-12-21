@@ -1,0 +1,113 @@
+name: Desktop Pet Window
+
+# ⚠️ **它守的是什么** —— 桌宠小窗**正中那枚标志**那一格。
+#
+#   · `scripts/check-desktop-pet-window.mjs`（**源码级 14 条**）——
+#     钉的是「**桌宠那一面自己把启动画片摘掉**」这句话：
+#     · 主窗第一帧那张 `#boot-splash`（80×80 蚀标）**必须还在**
+#       ⇒ ⇒ 删了它，主窗第一帧就是白的 ⇒ ⇒ **不许删**；
+#     · 桌宠那一面**必须自己摘**（`PetSurface` 挂载即调 `retireBootSplash()`）
+#       ⇒ ⇒ **不许**用 CSS 藏、**不许**复制第二份蚀标、**不许**自己再写一份 remove、
+#       **不许**把主界面那一套塞进小窗 ⇒ ⇒ 「糊弄过去」的几条路都不许悄悄长回来。
+#   · `scripts/check-desktop-pet-policy.mjs`（**源码级 22 条**）——
+#     钉的是「**形象恒在**」这一格（2026-12-20 用户逐字：「不管窗口是否关闭
+#     数字形象始终位于桌面最上层而不再侵入应用」）⇒ ⇒ 老口径是「**两态互斥**」
+#     ⇒ ⇒ 新口径是「**形象恒在**那只透明小窗里」（单态）⇒ ⇒ 这一道钉**新口径**：
+#     形象**只有一份**、桌宠窗**始终置顶**、**不抢键盘焦点**、主窗口开合
+#     **不影响**形象、可见性事件契约**没破**，外加**唤醒侧只问桌宠那一把尺**
+#     （R20–R22：「形象收掉 ⇒ ⇒ 唤醒跟着停」那一格不许再拿「窗口对象在不在」
+#     当口径 ⇒ ⇒ 唤醒那一侧必须跟着「形象恒在」改）。
+#   · `scripts/check-desktop-pet-window-installed.mjs`（**装机级 CELL1**）——
+#     真机 · 真 WebView2 · 真那个包 ⇒ ⇒ 桌宠窗正中那枚蚀标必须 **GONE**
+#     ⇒ ⇒ 输出 `KEY=VALUE` ＋ 退出码（0 绿／1 红／2 判不了）
+#     ⇒ ⇒ **出包那道 CELL1 的可执行版本**。
+#
+# ⚠️ **为什么单独成文件**（与 `ledger-take-discipline.yml` 同理）——
+#
+#   · `ci.yml` 是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ **接线面零共享**。
+#   · ⚠️ **这一格有过前车之鉴**（2026-12-21 真读）：本刀 2026-12-20 接进 `ci.yml`
+#     的**那四步**，被**并发会话**（相机刀 `87def0d3`）改 `ci.yml` 时**冲掉了**
+#     ⇒ ⇒ 两道闸脚本还在仓里，**却没人跑** ⇒ ⇒ 「**有闸但没人跑**」复发
+#     ⇒ ⇒ 仓里既有做法（同 `tts-voice-surface` 那条注释）：
+#     **两个刀碰同一文件 ⇒ ⇒ 互相覆盖** ⇒ ⇒ ⇒ 独立成文件。
+#   · 纪律闸 D4「闸必须接进 CI」认的是**任何一个** workflow ⇒ ⇒ 这一格照样成立。
+#   · 纪律闸 D3（接进 CI 的闸，自检必须印**可数读数** N/N）⇒ ⇒ 两道闸都印
+#     （16/16 ＋ 10/10）⇒ ⇒ 读数可比。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-pet-window:
+    name: Desktop Pet Window
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖**所有**真跑的闸 ⇒ ⇒ 每道闸的结论都落到同一份记录里。
+      # ⚠️ 落在仓根会污染被测面 ⇒ ⇒ 用 RUNNER_TEMP。
+      # ⚠️ 落盘路径**不能**用表达式上下文（job 级 env 里不可用 ⇒ ⇒ 整个 workflow 文件会被拒绝加载）。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **源码级 14 条** —— 这一格**单仓可判**（只读桌面端自己）⇒ ⇒ CI 上必真判。
+      # ⚠️ `--strict`：退出码**原样透传** ⇒ ⇒ 「源没读全」（退出码 2）也阻断
+      #   ⇒ ⇒ 因为源码级这一格**本来就该判得了** ⇒ ⇒ 判不了＝接线或树出了问题。
+      - name: Desktop pet window check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-desktop-pet-window.mjs
+
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
+      # ⚠️ `--self-test` **不算闸步**（gate-coverage 的 NON_GATE_FLAGS）⇒ ⇒ **不动分母**。
+      - name: Desktop pet window check (self-test)
+        run: node scripts/check-desktop-pet-window.mjs --self-test
+
+      # ⚠️ **装机级 CELL1** —— CI 上**没有装好的桌面端** ⇒ ⇒ 退出码 2（判不了）
+      #   ⇒ ⇒ 走**默认档**（退出码 2 ＝ 显眼但**不阻断**）
+      #   ⇒ ⇒ 环境问题不会伪装成「产品有问题」，也不会伪装成「绿」。
+      - name: Desktop pet window installed check
+        run: node scripts/run-gate-once.mjs scripts/check-desktop-pet-window-installed.mjs
+
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
+      - name: Desktop pet window installed check (self-test)
+        run: node scripts/check-desktop-pet-window-installed.mjs --self-test
+
+      # ⚠️ **陪伴形态策略**那一格 —— 「形象恒在桌面最上层、不再侵入应用」
+      #   ⇒ ⇒ 老口径是「**两态互斥**」（应用内 ⇄ 桌面上 ⇒ ⇒ 切态必须收掉
+      #   另一态）⇒ ⇒ 新口径是「**形象恒在**那只透明小窗里」（单态）
+      #   ⇒ ⇒ 这一道钉**新口径**：形象**只有一份**、桌宠窗**始终置顶**、
+      #   **不抢键盘焦点**、主窗口开合**不影响**形象、可见性事件契约**没破**，
+      #   外加**唤醒侧只问桌宠那一把尺**（R20–R22）。
+      # ⚠️ `--strict`：退出码**原样透传** ⇒ ⇒ 「源没读全」（退出码 2）也阻断
+      #   ⇒ ⇒ 源码级这一格**本来就该判得了**。
+      - name: Desktop pet policy check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-desktop-pet-policy.mjs
+
+      # ⚠️ D3（自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
+      - name: Desktop pet policy check (self-test)
+        run: node scripts/check-desktop-pet-policy.mjs --self-test
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 带分母的读数
+      #   （真判 N ｜ 判不了 K ｜ 红 M）⇒ ⇒ 「判不了」不当红（它不是「有问题」）
+      #   ⇒ ⇒ 但也不当绿（它不是「没问题」）⇒ ⇒ 缺口留在视野里。
+      # ⚠️ `if: always()` ⇒ ⇒ 闸红的时候分母照样在 ⇒ ⇒ 不然「红」的那一格
+      #   恰好是唯一没有分母的那一格。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

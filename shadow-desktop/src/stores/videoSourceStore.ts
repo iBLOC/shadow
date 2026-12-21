@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { invoke } from '@tauri-apps/api/core';
 import { encephalonClient, type EncephalonVideoSourcesSnapshot, type VideoSource } from '../lib/encephalonClient';
 // ⚠️ Map 字段的持久化往返 —— JSON.stringify(Map) ＝「{}」⇒ ⇒ 重启后那个字段
 //   变成普通对象 ⇒ ⇒ .values() 抛 TypeError（真机 2026-12-20 的那份崩溃）。
@@ -23,8 +24,13 @@ interface VideoSourceState {
   lastSyncAt?: number;
   /** ⚠️ 最近一次**推送失败**的原因（原文）⇒ ⇒ 「读不到/写不进」的现场证据。 */
   syncError?: string;
+  /** ⚠️ 最近一次**本机枚举失败**的原因（原文；非 Windows 平台会报
+   *  CAMERA_UNSUPPORTED_PLATFORM）⇒ 「识别不了」要说真话，不许吞成「没有设备」。 */
+  localError?: string;
 
   refreshFromEncephalon: () => Promise<void>;
+  /** 本机设备枚举（Rust 原生，`enumerate_uvc`）⇒ 填 `available`。 */
+  enumerateLocal: () => Promise<void>;
   addFromAvailable: (deviceId: string) => Promise<void>;
   setActive: (id: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -105,6 +111,30 @@ export const useVideoSourceStore = create<VideoSourceState>()(
           });
         } catch {
           set({ sync: 'stale' });
+        }
+      },
+
+      /** 本机设备枚举 —— `available` 段终于有生产者（2026-12-20 相机刀）。
+       *  ⚠️ 失败**写进 `localError`**（说真话），不许把失败吞成「没有设备」。 */
+      enumerateLocal: async () => {
+        try {
+          const devs = await invoke<
+            { deviceId: string; label: string; serial?: string | null; platformPath?: string | null }[]
+          >('enumerate_uvc');
+          const next = new Map<string, RawDevice>();
+          for (const d of devs ?? []) {
+            next.set(d.deviceId, {
+              deviceId: d.deviceId,
+              label: d.label,
+              serial: d.serial ?? undefined,
+            });
+          }
+          set({ available: next, localError: undefined });
+        } catch (e) {
+          set({
+            available: new Map(),
+            localError: e instanceof Error ? e.message : String(e),
+          });
         }
       },
 

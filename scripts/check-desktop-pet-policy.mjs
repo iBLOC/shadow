@@ -32,9 +32,9 @@
  *    后焦点仍在应用」是**另一道**（`scripts/check-desktop-pet-window-installed.mjs`
  *    ⇒ ⇒ 装机可跑、输出 `KEY=VALUE` ＋ 退出码）。
  *
- * ## 十九条判据
+ * ## 二十二条判据
  *
- * 正控十四：
+ * 正控十七：
  *   应用里不许有常驻形象（R1）＋ 形象那一面还在（R2）
  *   ＋ `open_pet` 不许 `set_focus`（R3）＋ 必须 `set_focusable(false)`（R4）
  *   ＋ 必须 `set_always_on_top(true)`（R5）
@@ -42,7 +42,10 @@
  *   ＋ 托盘「桌宠」走 `toggle_pet`（R8）＋ 托盘「显示/隐藏窗口」只动主窗口（R9）
  *   ＋ 启动就叫起床宠（R10）＋ 关主窗不许藏桌宠（R11）
  *   ＋ 可见性事件契约还在（R12）＋ 隐藏时停帧泵（R13）
- *   ＋ 控制面板不许在桌宠在场时画第二份（R14）；
+ *   ＋ 控制面板不许在桌宠在场时画第二份（R14）
+ *   ＋ **唤醒侧「形象在不在」必须问桌宠那一把尺**（R20）
+ *   ＋ **唤醒命中只把主窗叫出来，不许切两态**（R21）
+ *   ＋ **唤醒侧不许自己判可见性**（R22）；
  * 负控五：桌宠窗透明（R15）＋ 无边框（R16）＋ 始终置顶（R17）
  *   ＋ 不进任务栏（R18）＋ 桌宠那一面不许碰剪贴板（R19）。
  *
@@ -62,7 +65,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 19;
+export const RULE_COUNT = 22;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 export function hits(src, needle) {
@@ -171,6 +174,8 @@ export function evaluate(sources) {
   const dialogTs = sources.dialogTs || '';
   const installedGate = sources.installedGate || '';
   const companionWidgetExists = sources.companionWidgetExists === true;
+  const wakeMod = sources.wakeMod || '';
+  const WAKE_FILE = 'shadow-desktop/src-tauri/src/wake/mod.rs';
 
   const openPet = fnBody(petRust, 'open_pet');
   const showMain = fnBody(petRust, 'show_main');
@@ -350,6 +355,60 @@ export function evaluate(sources) {
       '桌宠那一面碰剪贴板了 ⇒ ⇒ 它会抢用户的剪贴板 ⇒ ⇒ 「不侵入应用」破了');
   }
 
+  // —— R20 —— 唤醒侧「形象在不在」必须问**桌宠那一把尺**（可见性口径）
+  //
+  // ⚠️ **为什么这一条是这一刀的一部分** —— 唤醒契约（docs/…-desktop-keyword-wake-contract.md）
+  //    把「唤醒的唯一开关」定义成原生侧的 `presence(app)` ⇒ ⇒ 「形象在不在」
+  //    ⇒ ⇒ **形象恒在**改的正是「形象在不在」的含义 ⇒ ⇒ 唤醒那一侧必须跟着改。
+  //    ⚠️ **Stop 路径那一格**：形象被用户请下屏幕 ⇒ ⇒ 唤醒要**跟着停**
+  //    ⇒ ⇒ 判据必须是**可见性**（`pet_window::pet_visible`）
+  //    ⇒ ⇒ 拿「窗口对象在不在」当口径 ⇒ ⇒ 形象恒在 ⇒ ⇒ 对象进程活着就一直在
+  //    ⇒ ⇒ **唤醒永远停不下来**（契约那条 Stop 路径破了）。
+  const wakeCode = codeOnly(wakeMod);
+  const presenceAt = wakeCode.indexOf('fn presence(');
+  if (presenceAt < 0) {
+    add('R20', WAKE_FILE,
+      '唤醒侧读不到「形象在不在」那一格 ⇒ ⇒ 「形象收掉 ⇒ ⇒ 唤醒跟着停」这一格判不了');
+  } else {
+    const presenceEnd = wakeCode.indexOf(NL + '}', presenceAt);
+    const presenceBody = presenceEnd > 0
+      ? wakeCode.slice(presenceAt, presenceEnd)
+      : wakeCode.slice(presenceAt, presenceAt + 400);
+    if (presenceBody.includes('is_some()')) {
+      add('R20', WAKE_FILE,
+        '唤醒侧拿「窗口对象在不在」当「形象在不在」⇒ ⇒ 形象恒在那只小窗里（对象进程活着就一直在）⇒ ⇒ 形象收掉了唤醒还开着 ⇒ ⇒ 契约那条 Stop 路径破了');
+    }
+    if (!presenceBody.includes('pet_visible')) {
+      add('R20', WAKE_FILE,
+        '唤醒侧没有问 pet_window::pet_visible ⇒ ⇒ 「形象在不在」有了第二把尺 ⇒ ⇒ 桌宠那一面与唤醒这一面会漂');
+    }
+  }
+
+  // —— R21 —— 唤醒命中 ⇒ 只把主窗叫出来（不许切回两态）
+  const hitAt = wakeCode.indexOf('fn handle_utterance(');
+  if (hitAt < 0) {
+    add('R21', WAKE_FILE, '唤醒侧读不到「命中那一格」⇒ ⇒ 判不了');
+  } else {
+    const hitEnd = wakeCode.indexOf(NL + '}', hitAt);
+    const hitBody = hitEnd > 0
+      ? wakeCode.slice(hitAt, hitEnd)
+      : wakeCode.slice(hitAt, hitAt + 900);
+    if (!hitBody.includes('show_main')) {
+      add('R21', WAKE_FILE,
+        '命中那一格没有把主窗口叫出来（show_main）⇒ ⇒ 叫到名字主窗不弹 ⇒ ⇒ 用户看不见「它被叫醒了」');
+    }
+    if (hitBody.includes('enter_app_mode(') || hitBody.includes('enter_pet_mode(') || hitBody.includes('close_pet(')) {
+      add('R21', WAKE_FILE,
+        '命中那一格还在切两态／收桌宠 ⇒ ⇒ 形象会随命中消失 ⇒ ⇒ 「形象恒在」破了');
+    }
+  }
+
+  // —— R22 —— 唤醒侧**不许**自己判可见性（一把尺）
+  if (wakeCode.includes('is_visible(')) {
+    add('R22', WAKE_FILE,
+      '唤醒侧自己判可见性 ⇒ ⇒ 「形象在不在」有了第二把尺 ⇒ ⇒ 桌宠那一面与唤醒这一面会漂');
+  }
+
   // —— 装机机器判据必须在（真机那一格靠它）
   if (hits(installedGate, 'PET_WINDOW_ALWAYS_ON_TOP') === 0
     || hits(installedGate, 'PET_WINDOW_VISIBLE_WITH_MAIN') === 0) {
@@ -379,6 +438,7 @@ const READS = [
   ['layoutTs', 'shadow-desktop/src/components/Layout.tsx', join(REPO_ROOT, 'shadow-desktop', 'src', 'components', 'Layout.tsx')],
   ['dialogTs', 'shadow-desktop/src/components/chat/MirageAvatarDialog.tsx', join(REPO_ROOT, 'shadow-desktop', 'src', 'components', 'chat', 'MirageAvatarDialog.tsx')],
   ['installedGate', 'scripts/check-desktop-pet-window-installed.mjs', join(REPO_ROOT, 'scripts', 'check-desktop-pet-window-installed.mjs')],
+  ['wakeMod', 'shadow-desktop/src-tauri/src/wake/mod.rs', join(REPO_ROOT, 'shadow-desktop', 'src-tauri', 'src', 'wake', 'mod.rs')],
 ];
 
 /** 「应用内那一份」那个组件 —— **必须不在**（它在 ⇒ 就是一条发现，不是判不了）。 */
@@ -408,7 +468,7 @@ function main() {
   const passed = RULE_COUNT - broken.size;
   if (findings.length === 0) {
     console.log('✅ 桌宠策略那一格：形象恒在桌面最上层、不侵入应用 —— ' + passed + '/' + RULE_COUNT + ' 条判据全过');
-    console.log('   · 正控：应用里没有常驻形象 ＋ 形象那一面还在 ＋ open_pet 不抢焦点（focusable=false）＋ 每次露面再钉置顶 ＋ 主窗口开合不收桌宠 ＋ 两态函数不许回来 ＋ 托盘只显隐各自那扇窗 ＋ 启动即在 ＋ 关主窗不藏桌宠 ＋ 可见性事件契约还在 ＋ 隐藏停帧泵 ＋ 控制面板不画第二份');
+    console.log('   · 正控：应用里没有常驻形象 ＋ 形象那一面还在 ＋ open_pet 不抢焦点（focusable=false）＋ 每次露面再钉置顶 ＋ 主窗口开合不收桌宠 ＋ 两态函数不许回来 ＋ 托盘只显隐各自那扇窗 ＋ 启动即在 ＋ 关主窗不藏桌宠 ＋ 可见性事件契约还在 ＋ 隐藏停帧泵 ＋ 控制面板不画第二份 ＋ 唤醒侧只问桌宠那一把尺（R20–R22）');
     console.log('   · 负控：透明 ＋ 无边框 ＋ 置顶 ＋ 不进任务栏 ＋ 桌宠那一面不许碰剪贴板');
     process.exit(0);
   }
@@ -507,6 +567,15 @@ function selfTest() {
       'const showVisualHere = petOnScreen !== true;',
     ].join(NL),
     installedGate: "console.log('PET_WINDOW_ALWAYS_ON_TOP=' + v);" + NL + "console.log('PET_WINDOW_VISIBLE_WITH_MAIN=' + v);",
+    wakeMod: [
+      'fn presence(app: &AppHandle) -> bool {',
+      '    crate::pet_window::pet_visible(app)',
+      '}',
+      'fn handle_utterance(app: &AppHandle, text: &str) {',
+      '    crate::pet_window::show_main(app);',
+      '    let _ = app.emit(WAKE_HIT_EVENT, hit);',
+      '}',
+    ].join(NL),
     companionWidgetExists: false,
   };
 
@@ -534,6 +603,9 @@ function selfTest() {
     ['R17', '桌宠窗不置顶', mutate(good, (c) => { c.tauriConf = c.tauriConf.replace('"alwaysOnTop":true', '"alwaysOnTop":false'); })],
     ['R18', '桌宠窗进任务栏', mutate(good, (c) => { c.tauriConf = c.tauriConf.replace('"skipTaskbar":true', '"skipTaskbar":false'); })],
     ['R19', '桌宠那一面碰剪贴板', mutate(good, (c) => { c.petSurface += NL + 'navigator.clipboard.writeText("x");'; })],
+    ['R20', '唤醒侧拿「窗口对象在不在」当形象在不在', mutate(good, (c) => { c.wakeMod = c.wakeMod.replace('crate::pet_window::pet_visible(app)', 'app.get_webview_window(crate::pet_window::PET_LABEL).is_some()'); })],
+    ['R21', '唤醒命中又切回两态', mutate(good, (c) => { c.wakeMod = c.wakeMod.replace('crate::pet_window::show_main(app);', 'crate::pet_window::enter_app_mode(app);'); })],
+    ['R22', '唤醒侧自己判可见性', mutate(good, (c) => { c.wakeMod = c.wakeMod.replace('crate::pet_window::pet_visible(app)', 'app.get_webview_window(crate::pet_window::PET_LABEL).and_then(|w| w.is_visible().ok()).unwrap_or(false)'); })],
   ];
 
   let total = 0;

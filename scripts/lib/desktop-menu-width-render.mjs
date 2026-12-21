@@ -195,6 +195,24 @@ const PROBE = () => {
     return out;
   };
 
+  // ⚠️ **2026-12-20 组件库统一那一刀：把「浮层档阴影」解析出来**
+  //   ⇒ ⇒ 真渲染里能**逐字**比较「菜单面画的那道影」与「令牌算出来的那道影」
+  //   ⇒ ⇒ 这一格是**阴影残留**的机器判据（双影／换档／裸 rgba 一律逮到）。
+  const expectedOverlayShadow = (() => {
+    try {
+      const probe = document.createElement('div');
+      probe.style.boxShadow = 'var(--shadow-overlay)';
+      probe.style.position = 'absolute';
+      probe.style.visibility = 'hidden';
+      document.body.appendChild(probe);
+      const v = getComputedStyle(probe).boxShadow;
+      probe.remove();
+      return v;
+    } catch {
+      return '';
+    }
+  })();
+
   const surfaces = [...document.querySelectorAll("[role=menu], [role=listbox]")].map((el) => {
     const r = el.getBoundingClientRect();
     const s = cs(el);
@@ -214,6 +232,20 @@ const PROBE = () => {
       maxWidth: s.maxWidth,
       width: s.width,
       padding: s.padding,
+      // ⚠️ **阴影这一族（2026-12-20）** —— 真渲染读回 computed 值。
+      boxShadow: s.boxShadow,
+      wrapperBoxShadow: ps ? ps.boxShadow : null,
+      expectedOverlayShadow,
+      shadowMatchesToken: s.boxShadow === expectedOverlayShadow,
+      wrapperShadowIsNone: ps ? ps.boxShadow === 'none' : null,
+      // ⚠️ **滚动条这一族** —— 槽位宽（offsetWidth − clientWidth）＋ 标准属性读回。
+      scrollbarGutter: el.offsetWidth - el.clientWidth,
+      scrollbarWidthProp: s.scrollbarWidth,
+      scrollbarColorProp: s.scrollbarColor,
+      // ⚠️ **令牌读回** —— 上限由侧栏令牌派生这一格。
+      capToken: s.getPropertyValue('--menu-surface-max-width').trim(),
+      sidebarToken: s.getPropertyValue('--sidebar-width').trim(),
+      scrollbarWidthToken: s.getPropertyValue('--scrollbar-width').trim(),
       inTopLayer: !!el.closest("[popover]"),
       parentCls: parent ? (parent.getAttribute("class") || "").slice(0, 160) : "",
       parentRect: pr ? { w: Math.round(pr.width), h: Math.round(pr.height) } : null,
@@ -222,7 +254,29 @@ const PROBE = () => {
     };
   });
 
-  return { sidebar, surfaces };
+  // ⚠️ **2026-12-20：滚动条真身那一格** —— 菜单面在真渲染里常常**不溢出**
+  //   ⇒ ⇒ 量不到槽位 ⇒ ⇒ 另找页面上**真的在滚**的容器量它 ⇒ ⇒
+  //   「滚动条走全局那一套」这一格才有**正读数**（不是 0 ＝ 没量到）。
+  const scrollers = [...document.querySelectorAll('*')]
+    .filter((el) => {
+      const s = getComputedStyle(el);
+      const canScroll = /auto|scroll/.test(s.overflowY);
+      return canScroll && el.scrollHeight > el.clientHeight + 2;
+    })
+    .slice(0, 5)
+    .map((el) => {
+      const s = getComputedStyle(el);
+      return {
+        tag: el.tagName.toLowerCase(),
+        cls: String(el.className || '').slice(0, 80),
+        gutterY: el.offsetWidth - el.clientWidth,
+        scrollbarWidth: s.scrollbarWidth,
+        scrollbarColor: s.scrollbarColor,
+        token: s.getPropertyValue('--scrollbar-width').trim(),
+      };
+    });
+
+  return { sidebar, surfaces, scrollers };
 };
 
 /**
@@ -420,6 +474,18 @@ export async function measureMenuWidths({ url, brainUrl, outDir, executablePath 
       parentHasPopoverAttr: target.parentHasPopoverAttr,
       parentIsPopover: target.parentIsPopover,
       widthRules: target.widthRules,
+      // ⚠️ **2026-12-20：阴影／滚动条／令牌读数**（可数）
+      boxShadow: target.boxShadow,
+      wrapperBoxShadow: target.wrapperBoxShadow,
+      expectedOverlayShadow: target.expectedOverlayShadow,
+      shadowMatchesToken: target.shadowMatchesToken,
+      wrapperShadowIsNone: target.wrapperShadowIsNone,
+      scrollbarGutter: target.scrollbarGutter,
+      scrollbarWidthProp: target.scrollbarWidthProp,
+      scrollbarColorProp: target.scrollbarColorProp,
+      capToken: target.capToken,
+      sidebarToken: target.sidebarToken,
+      scrollbarWidthToken: target.scrollbarWidthToken,
     };
     report.cases.push(rec);
     if (rec.ok === false) {

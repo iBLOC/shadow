@@ -39,6 +39,8 @@ import {
   type ToolTrajectoryStep,
 } from '../lib/toolTrajectory';
 import { useConversationStore } from '../stores/conversationStore';
+// ⚠️ **唤醒（叫名字）** —— 命中后那句话走**这一页那一条**发送路径（2026-12-20）。
+import { useWakeStore } from '../stores/wakeStore';
 import { useThemeStore } from '../stores/themeStore';
 import { isChatBackgroundDataUrl } from '../lib/chatBackground';
 import { usePromptStore } from '../stores/promptStore';
@@ -477,6 +479,10 @@ export function ConversationPage() {
       updatedAt: new Date(),
     };
     addConversation(conversation);
+    // ⚠️ **把建好的那一个交回去** —— 唤醒那一路要**激活**它
+    // ⇒ ⇒ 「叫到名字就开始对话」得有一场对话可发。
+    // ⚠️ 既有调用方**不受影响**（返回值给不给都一样）。
+    return conversation;
   };
 
   /** + 三选一弹层中语音/视频的回调。直接调 `recording_start` 写入后端，
@@ -531,21 +537,16 @@ export function ConversationPage() {
 
   // ⚠️ **拍照**（长对话那一面的附件入口之一）⇒ ⇒ 抓一帧 ⇒ ⇒ 变成图片附件
   // ⇒ ⇒ 与「相册」**同一份**暂存结构 ⇒ ⇒ 大脑收到的是**真的画面**。
+  // ⚠️ **2026-12-20 换 Rust 面**：webview 的 getUserMedia 在 wry 0.55.1 下恒被拒
+  //    （权限请求无人应答）⇒ 拍照走 `camera_capture`（原生）。
   const capturePhoto = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      const video = document.createElement('video');
-      video.srcObject = stream;
-      video.muted = true;
-      await video.play();
-      const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth || 640;
-      canvas.height = video.videoHeight || 480;
-      canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
-      stream.getTracks().forEach((track) => track.stop());
-      const dataUrl = canvas.toDataURL('image/png');
+      const f = await invoke<{ jpegB64: string; width: number; height: number; label: string }>(
+        'camera_capture',
+      );
+      const dataUrl = `data:image/jpeg;base64,${f.jpegB64}`;
       const blob = await (await fetch(dataUrl)).blob();
-      const file = new File([blob], 'camera.png', { type: 'image/png' });
+      const file = new File([blob], 'camera.jpg', { type: 'image/jpeg' });
       setStagedImages(prev => [...prev, { id: crypto.randomUUID(), dataUrl, file }]);
     } catch (e) {
       // ⚠️ **失败要说真话**（不许静悄悄变成「点了没反应」）。
@@ -570,7 +571,8 @@ export function ConversationPage() {
         void (async () => {
           try {
             const blob = await (await fetch(dataUrl)).blob();
-            const file = new File([blob], 'video-frame.png', { type: 'image/png' });
+            // ⚠️ 帧现在是 JPEG（Rust 原生采帧的编码档），MIME 跟着说真话。
+            const file = new File([blob], 'video-frame.jpg', { type: 'image/jpeg' });
             // ⚠️ **只留最近几张** ⇒ ⇒ 不然附件会塞爆。
             setStagedImages((prev) => [
               ...prev.slice(-3),
@@ -794,6 +796,32 @@ export function ConversationPage() {
         break;
     }
   };
+
+  /**
+   * **唤醒命中 ⇒ 把那句话当用户说的第一句发出去**（2026-12-20）。
+   *
+   * ⚠️ **只有这一条路能发消息**（`handleSendMessage`）⇒ ⇒ 唤醒**不另开一条**
+   * ⇒ ⇒ 命中与手打在这一格是**同一条**（排队／打断那些语义也就一致了）。
+   *
+   * ⚠️ **命中时还没有会话 ⇒ 先建一个并激活它** —— 「叫到名字就开始对话」
+   * 就是这一句；建完 `activeConversationId` 变 ⇒ ⇒ 这个 effect 再跑一次
+   * ⇒ ⇒ 那句话随后就发出去了。
+   *
+   * ⚠️ **取走才发**（取走即清空）⇒ ⇒ 不会发两遍；没取走就继续等
+   * ⇒ ⇒ 「叫到了但没反应」不会发生（那句话**不会丢**）。
+   */
+  useEffect(() => {
+    const pending = useWakeStore.getState().pendingUtterance;
+    if (!pending) return;
+    if (!activeConversationId) {
+      const conversation = handleNewConversation();
+      useConversationStore.getState().setActiveConversation(conversation.id);
+      return;
+    }
+    useWakeStore.getState().takePendingUtterance();
+    void handleSendMessage(pending);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeConversationId]);
 
   /**
    * **跑一轮**（AG-UI）—— 真话都从这里出。

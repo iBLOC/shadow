@@ -70,12 +70,16 @@ pub struct SourceCapabilities {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RawDeviceInfo {
     pub device_id: String,
     pub label: String,
     pub kind: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub serial: Option<String>,
+    /// 平台原生路径（Windows＝VIDCAP symbolic link）——`camera_capture` 点名用的钥匙。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub platform_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,10 +137,42 @@ impl serde::Serialize for CommandError {
 /// webview last reported.
 #[tauri::command]
 pub async fn enumerate_uvc() -> Result<Vec<RawDeviceInfo>, CommandError> {
-    // Per Spec #1 architecture: the webview is the side with the
-    // getUserMedia/getVideoDevices call. This stub returns empty for
-    // headless / web build. Frontend side fetches from the store.
-    Ok(vec![])
+    // ⚠️ **2026-12-20 起这一格翻真**（以前恒返 `[]`：webview 的 getUserMedia
+    // 在 wry 0.55.1 下恒被拒 ⇒ 这条路整个是死路径）。现在走 Rust 原生
+    // Media Foundation 枚举（多平台形状见 `camera/mod.rs`）——前端
+    // `VideoSourcesCard` 的「可用设备」终于有生产者。
+    // 枚举是纯元数据（不碰隐私闸）；失败照实返回错误码，不许吞。
+    crate::camera::backend()
+        .enumerate()
+        .map_err(|e| CommandError::EnumerateFailed(e.to_string()))
+        .map(|devs| {
+            devs.into_iter()
+                .map(|d| RawDeviceInfo {
+                    device_id: d.device_id,
+                    label: d.label,
+                    kind: d.kind,
+                    serial: None,
+                    platform_path: d.platform_path,
+                })
+                .collect()
+        })
+}
+
+/// 采一帧（JPEG base64）—— 相机原生取像层的命令面。
+///
+/// ⚠️ MF 一次采帧是阻塞调用（几十 ms 量级）⇒ 挪进 `spawn_blocking`，
+/// 不许堵 async 运行时。`device_id` 为空 ＝ 系统枚举序第一台；点名
+/// 则按 `enumerate_uvc` 给的 `deviceId` 匹配（匹配不到报当下可点名
+/// 清单，不猜）。
+#[tauri::command]
+pub async fn camera_capture(
+    device_id: Option<String>,
+) -> Result<crate::camera::CameraFrame, crate::camera::CameraError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::camera::backend().capture(device_id.as_deref())
+    })
+    .await
+    .map_err(|e| crate::camera::CameraError::CaptureFailed(format!("task join failed: {e}")))?
 }
 
 #[tauri::command]
