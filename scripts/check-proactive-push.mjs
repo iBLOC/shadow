@@ -170,7 +170,10 @@ export function findRepoWithMarker(repoDir, relPath, marker) {
   const explicit = process.env[
     'PROACTIVE_' + repoDir.split(/[\\/]/).pop().toUpperCase() + '_DIR'
   ];
-  if (explicit && existsSync(explicit)) candidates.push(explicit);
+  // ⚠️ **显式指定 ⇒ ⇒ 就用它**（不再回退去扫工作树）—— 那是「判别哪一面」的嘴：
+  //    「改前红」那一遍要的就是**主检出那一面**（它**故意**没有这一族）。
+  if (explicit && existsSync(explicit)) return explicit;
+  candidates.push(repoDir);
   candidates.push(repoDir);
   const worktreesDir = join(repoDir, '.worktrees');
   let names = [];
