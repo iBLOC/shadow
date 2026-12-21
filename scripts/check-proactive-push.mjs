@@ -1,0 +1,600 @@
+#!/usr/bin/env node
+/**
+ * 「主动消息（评估后发）」那一族 —— 机器判据闸。
+ * ============================================================================
+ *
+ * ## 这道闸钉的是什么
+ *
+ * 用户逐字：「**shadow 从来没有主动给我发过任何消息**」⇒ ⇒ 要的是
+ * 「**评估后发**而不是每次都发」⇒ ⇒ 这一族把「评估后发」写成**可判定的
+ * 契约**，并**盯着它不许退化**。
+ *
+ * | 口径 | 判据 |
+ * |---|---|
+ * | **有评估器** | 前额叶那仓有 `src/proactive/evaluator.rs` ＋ 一份**穷尽**的抑制面枚举 |
+ * | **抑制面穷尽** | 免打扰／时段／类型／置信／冷却／重复／每日上限／每轮上限 **八条**都在（不许「视情况而定」） |
+ * | **静默语义** | 评估器里**零**投递调用 ⇒ ⇒ `Silent` ⇒ ⇒ 零投递（对齐 `HEARTBEAT_OK`） |
+ * | **不另起定时器** | 那一族**零** `tokio::spawn`／`interval` ⇒ ⇒ 挂在**既有**的 60 秒循环上 |
+ * | **旋钮可配** | 免打扰／活跃时段／冷却三档都有 env 旋钮 |
+ * | **静默可回溯** | 轮次**落盘** ＋ 有读面（`/api/proactive/rounds`） |
+ * | **反思不入热路径** | 前额叶**定时**调 `/api/reflect` ⇒ ⇒ 海马体的 ingest 路径**不许**回调前额叶 |
+ * | **客户端只做投递** | 客户端源码里**零**评估词（置信／冷却／时段） |
+ * | **客户端必须接** | 桌面端认 `Proactive` 这一类 ⇒ ⇒ 会话内消息／系统通知两条路都在 |
+ * | **大脑有写入口** | 脑仓那张收件箱面有 `ingest` ＋ 有 `Proactive` 类型 ⇒ ⇒ 不新造通道 |
+ * | **CI 接线** | 本闸接进**任何一个** workflow（纪律闸 D4 同口径） |
+ *
+ * ## 用法
+ *
+ *   node scripts/check-proactive-push.mjs              # 判
+ *   node scripts/check-proactive-push.mjs --self-test  # 判据自检（对抗式变异）
+ *   node scripts/check-proactive-push.mjs --root <dir>  # 指定 shadow 仓根（读别处）
+ *
+ * 退出码：**0 绿 / 1 红 / 2 判不了**（源没读全 ⇒ ≠ 没问题）。
+ *
+ * ⚠️ **跨仓** —— 前额叶／海马体／脑仓都在**兄弟仓**里 ⇒ ⇒ 兄弟仓读不到
+ *    ⇒ ⇒ **判不了**（退出码 2）⇒ ⇒ 不许把「读不到」当成「没问题」。
+ */
+
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+
+/** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
+export const RULE_COUNT = 12;
+
+/** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则）。 */
+export function hits(src, needle) {
+  if (!src || !needle) return 0;
+  return src.split(needle).length - 1;
+}
+
+/**
+ * **剥掉注释** —— 「不许出现某个字面量」那条判据看的是**代码**，不是注释。
+ *
+ * ⚠️ **为什么必须剥** —— 模块头那段注释里**写着**为什么不用 `tokio::spawn`
+ * ⇒ ⇒ 不剥就会把**说明**判成**违规**⇒ ⇒ 那是「判据自己咬自己」。
+ * ⚠️ **手写小扫描器**（不是正则）—— 正则会把**字符串里**的 `//` 也当注释。
+ * ⚠️ **`'` 不当引号**（Rust 的生命周期 `'a` 会把后面全吞掉）⇒ ⇒ 只有
+ *    **像字符字面量**时（`'x'` / `'\\n'`）才算引号。
+ */
+export function stripComments(src) {
+  if (!src) return '';
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  let quote = null;
+  while (i < n) {
+    const c = src[i];
+    if (quote) {
+      out += c;
+      if (c === '\\') {
+        out += src[i + 1] ?? '';
+        i += 2;
+        continue;
+      }
+      if (c === quote) quote = null;
+      i += 1;
+      continue;
+    }
+    if (c === '"' || c === '`') {
+      quote = c;
+      out += c;
+      i += 1;
+      continue;
+    }
+    if (c === "'") {
+      const next = src[i + 1];
+      const after = src[i + 2];
+      if (next === '\\' || (next !== undefined && after === "'")) {
+        quote = "'";
+        out += c;
+        i += 1;
+        continue;
+      }
+      // 生命周期（'a）⇒ ⇒ 不当引号。
+      out += c;
+      i += 1;
+      continue;
+    }
+    if (c === '/' && src[i + 1] === '/') {
+      while (i < n && src[i] !== '\n') i += 1;
+      continue;
+    }
+    if (c === '/' && src[i + 1] === '*') {
+      i += 2;
+      while (i < n && !(src[i] === '*' && src[i + 1] === '/')) i += 1;
+      i += 2;
+      continue;
+    }
+    out += c;
+    i += 1;
+  }
+  return out;
+}
+
+/** 家族根 —— 兄弟仓都在它下面（CI 里兄弟仓在 shadow 仓根之下）。 */
+export function familyRoots(shadowRoot) {
+  const roots = [resolve(shadowRoot, '..'), shadowRoot];
+  const envRoot = process.env.LEDGER_FAMILY_ROOT;
+  if (envRoot) roots.unshift(resolve(envRoot));
+  return [...new Set(roots)];
+}
+
+/** 在家族根里找某个仓（**两种布局都认**）。 */
+export function findRepo(name, shadowRoot) {
+  for (const root of familyRoots(shadowRoot)) {
+    const candidate = join(root, name);
+    try {
+      if (statSync(candidate).isDirectory()) return candidate;
+    } catch {
+      /* 继续找下一个位置 */
+    }
+  }
+  return null;
+}
+
+/**
+ * 找某个仓里**已经落地这一族**的那份检出。
+ *
+ * ⚠️ **为什么还要看工作树** —— 改动只发生在**隔离工作树**里（纪律）⇒ ⇒
+ *    合线之前，主检出**故意**没有这一族 ⇒ ⇒ 只看主检出 ⇒ ⇒ 永远判红。
+ */
+export function findRepoWithFile(repoDir, relPath) {
+  const candidates = [];
+  const main = join(repoDir, ...relPath.split('/'));
+  if (existsSync(main)) candidates.push(repoDir);
+  const worktreesDir = join(repoDir, '.worktrees');
+  let names = [];
+  try {
+    names = readdirSync(worktreesDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name);
+  } catch {
+    names = [];
+  }
+  for (const name of names) {
+    const wt = join(worktreesDir, name);
+    if (existsSync(join(wt, ...relPath.split('/')))) candidates.push(wt);
+  }
+  return candidates[0] ?? null;
+}
+
+/**
+ * 按**落地标记**找那份检出 —— ⚠️ **为什么** —— 改动只发生在**隔离工作树**里
+ * ⇒ ⇒ 合线之前主检出**故意**没有这一族 ⇒ ⇒ 只看主检出会误判成「没落地」。
+ */
+export function findRepoWithMarker(repoDir, relPath, marker) {
+  const candidates = [];
+  const explicit = process.env[
+    'PROACTIVE_' + repoDir.split(/[\\/]/).pop().toUpperCase() + '_DIR'
+  ];
+  // ⚠️ **显式指定 ⇒ ⇒ 就用它**（不再回退去扫工作树）—— 那是「判别哪一面」的嘴：
+  //    「改前红」那一遍要的就是**主检出那一面**（它**故意**没有这一族）。
+  if (explicit && existsSync(explicit)) return explicit;
+  candidates.push(repoDir);
+  candidates.push(repoDir);
+  const worktreesDir = join(repoDir, '.worktrees');
+  let names = [];
+  try {
+    names = readdirSync(worktreesDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name);
+  } catch {
+    names = [];
+  }
+  for (const name of names) candidates.push(join(worktreesDir, name));
+  for (const candidate of candidates) {
+    const src = readIfExists(join(candidate, ...relPath.split('/')));
+    if (src && (!marker || src.includes(marker))) return candidate;
+  }
+  return repoDir;
+}
+
+function readIfExists(path) {
+  if (!path) return null;
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+/** 读所有 workflow 的正文（**不止 ci.yml** —— 纪律闸 D4 同口径）。 */
+function readWorkflowTexts(root) {
+  const dir = join(root, '.github', 'workflows');
+  if (!existsSync(dir)) return null;
+  const out = [];
+  for (const f of readdirSync(dir).sort()) {
+    if (!f.endsWith('.yml') && !f.endsWith('.yaml')) continue;
+    out.push(readFileSync(join(dir, f), 'utf8'));
+  }
+  return out.join('\n');
+}
+
+/**
+ * 收集全部判据源。
+ *
+ * ⚠️ **读不到 ＝ `null`** ⇒ ⇒ 判据会判红（「缺测判红」）⇒ ⇒ 不许
+ *    把「读不到」当成「没问题」。
+ */
+export function collectSources(root = REPO_ROOT) {
+  const out = {};
+  const local = (rel) => readIfExists(join(root, ...rel.split('/')));
+
+  // ── 桌面端（同一个仓） ───────────────────────────────
+  out.proactiveInbox = local('shadow-desktop/src/lib/proactiveInbox.ts');
+  out.app = local('shadow-desktop/src/App.tsx');
+  out.notify = local('shadow-desktop/src/lib/notify.ts');
+  out.client = local('shadow-desktop/src/lib/encephalonClient.ts');
+  out.zh = local('shadow-desktop/src/i18n/zh-CN.json');
+  out.en = local('shadow-desktop/src/i18n/en-US.json');
+  out.workflows = readWorkflowTexts(root);
+
+  // ── 前额叶（兄弟仓） ─────────────────────────────────
+  const pfDir = findRepo('prefrontal', root);
+  const pfRoot = pfDir ? findRepoWithMarker(pfDir, 'src/proactive/evaluator.rs', 'SuppressReason') : null;
+  out.prefrontalFound = pfDir ? pfRoot : null;
+  out.evaluator = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'evaluator.rs')) : null;
+  out.pfMod = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'mod.rs')) : null;
+  out.pfState = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'state.rs')) : null;
+  out.pfDelivery = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'delivery.rs')) : null;
+  out.pfReflect = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'reflect.rs')) : null;
+  out.pool = pfRoot ? readIfExists(join(pfRoot, 'src', 'reminder_pool', 'mod.rs')) : null;
+  out.pfHandler = pfRoot ? readIfExists(join(pfRoot, 'src', 'server', 'proactive_handler.rs')) : null;
+  out.pfRoutes = pfRoot ? readIfExists(join(pfRoot, 'src', 'server', 'routes.rs')) : null;
+
+  // ── 海马体（兄弟仓） ─────────────────────────────────
+  const hipDir = findRepo('hippocampus', root);
+  out.hipFound = hipDir;
+  out.hipTriggers = hipDir
+    ? readIfExists(join(hipDir, 'hippocampus-core', 'src', 'consciousness', 'triggers.rs'))
+    : null;
+
+  // ── 脑仓（兄弟仓） ───────────────────────────────────
+  const encDir = findRepo('encephalon', root);
+  out.encFound = encDir;
+  const encRoot = encDir
+    ? findRepoWithMarker(encDir, 'src/api/notifications.rs', '/api/encephalon/notifications/ingest')
+    : null;
+  out.encNotif = encRoot
+    ? readIfExists(join(encRoot, 'src', 'api', 'notifications.rs'))
+    : null;
+  out.encInbox = encRoot
+    ? readIfExists(join(encRoot, 'src', 'lobes', 'notification_inbox.rs'))
+    : null;
+
+  return out;
+}
+
+/** 八条抑制面 —— **穷尽**（少一条就判红）。 */
+export const SUPPRESS_REASONS = [
+  'Dnd',
+  'OutsideActiveHours',
+  'KindNotAllowed',
+  'LowConfidence',
+  'Cooldown',
+  'DuplicateTopic',
+  'DailyCap',
+  'RoundBudget',
+];
+
+/** 每条判据：返回 `{ id, ok, detail }`。 */
+export const RULES = [
+  {
+    id: 'R01',
+    title: '前额叶有评估器（＋ 一份穷尽的抑制面枚举）',
+    check: (s) => {
+      if (!s.evaluator) return { ok: false, detail: '读不到前额叶的 src/proactive/evaluator.rs' };
+      if (hits(s.evaluator, 'SuppressReason') === 0)
+        return { ok: false, detail: '评估器里没有 SuppressReason 枚举' };
+      return { ok: true, detail: '评估器在位' };
+    },
+  },
+  {
+    id: 'R02',
+    title: '八条抑制面都在（不许「视情况而定」）',
+    check: (s) => {
+      if (!s.evaluator) return { ok: false, detail: '读不到评估器' };
+      const missing = SUPPRESS_REASONS.filter((r) => hits(s.evaluator, r) === 0);
+      if (missing.length > 0)
+        return { ok: false, detail: '少这几条：' + missing.join(', ') };
+      return { ok: true, detail: '八条齐' };
+    },
+  },
+  {
+    id: 'R03',
+    title: '评估器里零投递（Silent ⇒ 零投递，对齐 HEARTBEAT_OK）',
+    check: (s) => {
+      if (!s.evaluator) return { ok: false, detail: '读不到评估器' };
+      if (hits(stripComments(s.evaluator), 'deliver(') > 0)
+        return { ok: false, detail: '评估器里出现了投递调用（评估与投递必须分开）' };
+      if (hits(s.evaluator, 'Silent') === 0)
+        return { ok: false, detail: '评估器里没有 Silent 分支' };
+      return { ok: true, detail: '评估与投递分开' };
+    },
+  },
+  {
+    id: 'R04',
+    title: '那一族不许自己起循环（不新起第二个定时器）',
+    check: (s) => {
+      const files = { mod: s.pfMod, delivery: s.pfDelivery, reflect: s.pfReflect, state: s.pfState };
+      const missing = Object.keys(files).filter((k) => !files[k]);
+      if (missing.length > 0) return { ok: false, detail: '读不到：' + missing.join(', ') };
+      for (const [k, src] of Object.entries(files)) {
+        const code = stripComments(src);
+        if (hits(code, 'tokio::spawn(') > 0)
+          return { ok: false, detail: k + ' 里出现了 tokio::spawn（自己起了循环）' };
+        if (hits(code, 'tokio::time::interval(') > 0)
+          return { ok: false, detail: k + ' 里出现了 tokio::time::interval（自己起了循环）' };
+      }
+      return { ok: true, detail: '零循环' };
+    },
+  },
+  {
+    id: 'R05',
+    title: '接线在既有 60 秒循环上（提醒池那一档）',
+    check: (s) => {
+      if (!s.pool) return { ok: false, detail: '读不到前额叶的 reminder_pool/mod.rs' };
+      if (hits(s.pool, 'attach_proactive') === 0)
+        return { ok: false, detail: '提醒池没有接上那一族' };
+      if (hits(s.pool, '.tick(') === 0)
+        return { ok: false, detail: '提醒池那一轮里没有调用 tick（评估不在既有循环里）' };
+      return { ok: true, detail: '接在既有循环上' };
+    },
+  },
+  {
+    id: 'R06',
+    title: '免打扰／活跃时段／冷却三档可配',
+    check: (s) => {
+      if (!s.pfMod) return { ok: false, detail: '读不到前额叶的 proactive/mod.rs' };
+      const knobs = [
+        'PREFRONTAL_PROACTIVE_DND',
+        'PREFRONTAL_PROACTIVE_ACTIVE_HOURS_START',
+        'PREFRONTAL_PROACTIVE_COOLDOWN_SECONDS',
+      ];
+      const missing = knobs.filter((k) => hits(s.pfMod, k) === 0);
+      if (missing.length > 0) return { ok: false, detail: '缺这几个旋钮：' + missing.join(', ') };
+      return { ok: true, detail: '三档齐' };
+    },
+  },
+  {
+    id: 'R07',
+    title: '静默也留读数（轮次落盘 ＋ 有读面）',
+    check: (s) => {
+      if (!s.pfState) return { ok: false, detail: '读不到前额叶的 proactive/state.rs' };
+      if (hits(s.pfState, 'rounds') === 0) return { ok: false, detail: '状态里没有轮次记录' };
+      if (!s.pfHandler) return { ok: false, detail: '没有读面 handler' };
+      if (!s.pfRoutes) return { ok: false, detail: '读不到 routes.rs' };
+      if (hits(s.pfRoutes, '/api/proactive/rounds') === 0)
+        return { ok: false, detail: '读面没有挂出来' };
+      return { ok: true, detail: '轮次落盘 ＋ 读面在位' };
+    },
+  },
+  {
+    id: 'R08',
+    title: '反思由前额叶定时触发（且不入 ingest 热路径）',
+    check: (s) => {
+      if (!s.pfReflect) return { ok: false, detail: '读不到前额叶的 proactive/reflect.rs' };
+      if (hits(s.pfReflect, '/api/reflect') === 0)
+        return { ok: false, detail: '那一族没有调 /api/reflect' };
+      if (hits(s.pfReflect, 'PREFRONTAL_PROACTIVE_REFLECT_INTERVAL_SECONDS') === 0)
+        return { ok: false, detail: '反思那一支没有间隔（会变成每轮都调）' };
+      if (!s.hipTriggers) return { ok: false, detail: '读不到海马体的 consciousness/triggers.rs' };
+      if (hits(s.hipTriggers, 'prefrontal') > 0)
+        return { ok: false, detail: '海马体的入库触发路径里出现了 prefrontal（反思被塞进热路径了）' };
+      return { ok: true, detail: '定时触发 ＋ 热路径干净' };
+    },
+  },
+  {
+    id: 'R09',
+    title: '客户端只做投递面（零评估逻辑）',
+    check: (s) => {
+      if (!s.proactiveInbox) return { ok: false, detail: '读不到桌面端的 proactiveInbox.ts' };
+      const banned = ['confidence', 'cooldown', 'activeHours', 'min_confidence', 'suppress'];
+      const found = banned.filter((b) => hits(s.proactiveInbox, b) > 0);
+      if (found.length > 0)
+        return { ok: false, detail: '客户端里出现了评估词：' + found.join(', ') };
+      return { ok: true, detail: '客户端只有投递' };
+    },
+  },
+  {
+    id: 'R10',
+    title: '客户端认 Proactive 这一类（两条投递路都在）',
+    check: (s) => {
+      if (!s.app) return { ok: false, detail: '读不到 App.tsx' };
+      if (hits(s.app, 'isProactiveNotification') === 0)
+        return { ok: false, detail: 'App.tsx 没有分支认 Proactive' };
+      if (hits(s.app, 'deliverProactiveNotification') === 0)
+        return { ok: false, detail: 'App.tsx 没有走投递面' };
+      if (!s.client) return { ok: false, detail: '读不到 encephalonClient.ts' };
+      if (hits(s.client, "'Proactive'") === 0)
+        return { ok: false, detail: "客户端那枚类型字面量里没有 'Proactive'" };
+      if (!s.notify) return { ok: false, detail: '读不到 notify.ts' };
+      if (hits(s.notify, 'isWindowVisible') === 0)
+        return { ok: false, detail: '窗口可见性没有收成一把尺' };
+      return { ok: true, detail: '两条投递路都在' };
+    },
+  },
+  {
+    id: 'R11',
+    title: '大脑那张收件箱有写入口（不新造通道）',
+    check: (s) => {
+      if (!s.encNotif) return { ok: false, detail: '读不到脑仓的 api/notifications.rs' };
+      if (hits(s.encNotif, '/api/encephalon/notifications/ingest') === 0)
+        return { ok: false, detail: '脑仓没有 ingest 写入口' };
+      if (!s.encInbox) return { ok: false, detail: '读不到脑仓的 notification_inbox.rs' };
+      if (hits(s.encInbox, 'NotificationType::Proactive') === 0)
+        return { ok: false, detail: '脑仓的通知类型里没有 Proactive' };
+      return { ok: true, detail: '写入口在位' };
+    },
+  },
+  {
+    id: 'R12',
+    title: '本闸接进 CI（任何一个 workflow 就算）',
+    check: (s) => {
+      if (!s.workflows) return { ok: false, detail: '读不到 .github/workflows/' };
+      if (hits(s.workflows, 'check-proactive-push.mjs') === 0)
+        return { ok: false, detail: '没有任何 workflow 跑这道闸' };
+      return { ok: true, detail: '接线在位' };
+    },
+  },
+];
+
+/** 跑全部判据。 */
+export function runRules(sources) {
+  return RULES.map((r) => {
+    let verdict;
+    try {
+      verdict = r.check(sources);
+    } catch (e) {
+      verdict = { ok: false, detail: '判据自己出错了：' + (e && e.message ? e.message : String(e)) };
+    }
+    return { id: r.id, title: r.title, ...verdict };
+  });
+}
+
+/**
+ * **兄弟仓读不到 ⇒ ⇒ 判不了**（退出码 2）—— 不许把「读不到」当成「没问题」。
+ */
+export function undecidable(sources) {
+  const missing = [];
+  if (!sources.prefrontalFound) missing.push('prefrontal');
+  if (!sources.hipFound) missing.push('hippocampus');
+  if (!sources.encFound) missing.push('encephalon');
+  return missing;
+}
+
+/** 对抗式变异 —— 每条判据都要**逮得住**它。 */
+export const MUTATIONS = [
+  { id: 'M01', rule: 'R01', why: '删掉评估器', apply: (s) => ({ ...s, evaluator: null }) },
+  {
+    id: 'M02',
+    rule: 'R02',
+    why: '拿掉一条抑制面',
+    apply: (s) => ({ ...s, evaluator: s.evaluator.split('Cooldown').join('Whatever') }),
+  },
+  {
+    id: 'M03',
+    rule: 'R03',
+    why: '在评估器里塞投递（= 每次都发）',
+    apply: (s) => ({ ...s, evaluator: s.evaluator + '\n        let _ = deliver(&message);\n' }),
+  },
+  {
+    id: 'M04',
+    rule: 'R04',
+    why: '自己起一个循环',
+    apply: (s) => ({ ...s, pfMod: s.pfMod + '\n        let _ = tokio::spawn(async { loop { } });\n' }),
+  },
+  {
+    id: 'M05',
+    rule: 'R05',
+    why: '把评估从既有循环里摘掉',
+    apply: (s) => ({ ...s, pool: s.pool.split('.tick(').join('.notick(') }),
+  },
+  {
+    id: 'M06',
+    rule: 'R06',
+    why: '拿掉免打扰旋钮',
+    apply: (s) => ({ ...s, pfMod: s.pfMod.split('PREFRONTAL_PROACTIVE_DND').join('PREFRONTAL_PROACTIVE_X') }),
+  },
+  {
+    id: 'M07',
+    rule: 'R07',
+    why: '把读面摘掉',
+    apply: (s) => ({ ...s, pfRoutes: s.pfRoutes.split('/api/proactive/rounds').join('/api/x/rounds') }),
+  },
+  {
+    id: 'M08',
+    rule: 'R08',
+    why: '把反思塞进海马体的入库热路径',
+    apply: (s) => ({ ...s, hipTriggers: s.hipTriggers + '\n        let _ = call_prefrontal_reflect();\n' }),
+  },
+  {
+    id: 'M09',
+    rule: 'R09',
+    why: '把评估逻辑搬进客户端',
+    apply: (s) => ({ ...s, proactiveInbox: s.proactiveInbox + '\nconst confidence = 0.9;\n' }),
+  },
+  {
+    id: 'M10',
+    rule: 'R10',
+    why: '客户端不认 Proactive',
+    apply: (s) => ({ ...s, app: s.app.split('isProactiveNotification').join('isProactiveNote') }),
+  },
+  {
+    id: 'M11',
+    rule: 'R11',
+    why: '脑仓摘掉 ingest 写入口',
+    apply: (s) => ({
+      ...s,
+      encNotif: s.encNotif.split('/api/encephalon/notifications/ingest').join('/api/encephalon/x/ingest'),
+    }),
+  },
+  {
+    id: 'M12',
+    rule: 'R12',
+    why: 'CI 摘掉这一步',
+    apply: (s) => ({ ...s, workflows: s.workflows.split('check-proactive-push.mjs').join('check-x.mjs') }),
+  },
+];
+
+function main() {
+  const args = process.argv.slice(2);
+  const selfTest = args.includes('--self-test');
+  const rootIdx = args.indexOf('--root');
+  const root = rootIdx >= 0 ? resolve(args[rootIdx + 1]) : REPO_ROOT;
+  const sources = collectSources(root);
+
+  if (selfTest) {
+    const missing = undecidable(sources);
+    if (missing.length > 0) {
+      console.error('判不了：兄弟仓读不到（' + missing.join(', ') + '）⇒ ⇒ 不许拿「读不到」当「没问题」。');
+      process.exit(2);
+    }
+    const baseline = runRules(sources);
+    const red = baseline.filter((r) => !r.ok);
+    if (red.length > 0) {
+      console.error('✗ 底面本身是红的（先修底面，再谈自检）：');
+      for (const r of red) console.error('  ✗ ' + r.id + ' ' + r.title + ' —— ' + r.detail);
+      process.exit(1);
+    }
+    let caught = 0;
+    for (const m of MUTATIONS) {
+      const rule = RULES.find((r) => r.id === m.rule);
+      const verdict = runRules(m.apply(sources)).find((r) => r.id === m.rule);
+      if (verdict && !verdict.ok) {
+        caught += 1;
+        console.log('✓ ' + m.id + ' 逮住了 ' + m.rule + '（' + m.why + '）—— ' + verdict.detail);
+      } else {
+        console.log('✗ ' + m.id + ' 没逮住 ' + m.rule + '（' + m.why + '）');
+      }
+    }
+    console.log('SELF_TEST ' + caught + '/' + MUTATIONS.length);
+    process.exit(caught === MUTATIONS.length ? 0 : 1);
+  }
+
+  const missing = undecidable(sources);
+  if (missing.length > 0) {
+    console.error('判不了：兄弟仓读不到（' + missing.join(', ') + '）⇒ ⇒ 不许拿「读不到」当「没问题」。');
+    process.exit(2);
+  }
+
+  const results = runRules(sources);
+  let failed = 0;
+  for (const r of results) {
+    if (r.ok) {
+      console.log('✓ ' + r.id + ' ' + r.title + ' —— ' + r.detail);
+    } else {
+      failed += 1;
+      console.log('✗ ' + r.id + ' ' + r.title + ' —— ' + r.detail);
+    }
+  }
+  console.log('PROACTIVE_PUSH ' + (results.length - failed) + '/' + results.length);
+  process.exit(failed === 0 ? 0 : 1);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+  main();
+}

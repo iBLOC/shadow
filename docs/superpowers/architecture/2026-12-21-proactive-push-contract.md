@@ -1,0 +1,243 @@
+# 「主动消息（评估后发）」契约 —— 第一刀
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字
+> 「**主动消息由前额叶定时扫描决定是否让颞叶/客户端给用户侧发消息是否可行**」
+> ＋「**shadow 从来没有主动给我发过任何消息**」＋「**对比其他 agent 的主动消息实现比如 openclaw**」
+> | 改动=**prefrontal 仓**（新工作树）〔评估器 ＋ 抑制面 ＋ 静默语义 ＋ 状态 ＋ 反思触发 ＋ 读面〕
+> ＋**encephalon 仓**（新工作树）〔`NotificationType::Proactive` ＋ 收件箱 `ingest` 写入口〕
+> ＋**shadow 仓**（本工作树）〔客户端投递面 ＋ 新闸 ＋ CI 接线 ＋ 本文件〕
+> | 未合 master、未推远端 | status=active | supersedes=none
+
+---
+
+## ① 结论（先说人话）
+
+**可行，而且方向对。** 但要点不在「让前额叶定时扫描」，而在**多一个「评估器」**：
+
+1. **触发源**不是新东西 —— 前额叶**已经有**两个定时器（提醒池 60 秒、调度器 30 秒）。
+   ⇒ 这一刀**不新起第二个定时器**，把评估挂在**既有的 60 秒循环**里。
+2. **评估器**才是新东西 —— 「这次扫描有没有值得打扰用户的事」必须落成
+   **可判定的规则**，而不是模型自由心证 ⇒ ⇒ 本刀给出**八条**（R1–R8），
+   每条都有**机器可读**的理由枚举（`SuppressReason`）。
+3. **投递面**不许新造 —— 桌面端**只认大脑一个地址**（2026-11-02 用户拍板：
+   「坚持嵌入式，所有的入口都在大脑」）⇒ ⇒ 前额叶把评估通过的那一条投进
+   **大脑那张收件箱**（`POST /api/encephalon/notifications/ingest`）⇒ ⇒
+   客户端**既有**的轮询就能拿到 ⇒ ⇒ **零新通道、零新地址**。
+4. **静默**要留读数 —— 「评估为无事可说」⇒ ⇒ **不吵用户**、但**留一轮记录**
+   ⇒ ⇒ 「为什么这一轮没主动发」**可回溯**（对齐 openclaw 的 `HEARTBEAT_OK`）。
+
+---
+
+## ② 对比表（先答用户点名的那件事）
+
+> ⚠️ **来源性质标注**：openclaw 的**官方文档站**是 `docs.openclaw.kr`（本刀经检索取到正文摘录，
+> 未单独 fetch 全文）；主对话先前读到的 `moltbotden.com` 那页是**第三方站点** ⇒
+> 下面以官方文档站为主，第三方页只作旁证。
+> Letta 的 `docs.letta.com/configuration/memory`（讲 dreaming）本刀**实读**了；
+> `letta.com/blog/sleep-time-compute` 取自检索正文。
+> Claude Code 的 `code.claude.com/docs/en/hooks-guide` 取自检索正文。
+
+| 对象 | 触发原语 | 有没有「**评估后发**」 | 静默语义 | 状态记账 | 免打扰 | 许可与可否借鉴 |
+|---|---|---|---|---|---|---|
+| **openclaw Heartbeat**（周期查账） | 周期（默认 `30m`；Anthropic OAuth 下 `1h`）⇒ 每次心跳开一个会话、读工作区 `HEARTBEAT.md`、按清单逐项查 | ✅ **有**：清单之外由模型判断「有没有值得注意的」；但**判据在清单里**（人类写的），不是机器规则 | ✅ **`HEARTBEAT_OK`**：无事可说就回这一句 ⇒ **不外发消息** | ✅ `memory/heartbeat-state.json` 记上次查过什么（避免重复查） | ✅ `activeHours{start,end,timezone}` 时段外直接跳过；`target:"none"` 可完全不外发 | MIT（其仓 README 已实读）⇒ ✅ **机制可借鉴**（静默口令 ＋ 状态文件 ＋ 时段窗） |
+| **openclaw Cron**（定点任务） | 定点（例：每周一 9:00 汇总 GitHub 动态） | ❌ **没有**：到点**必发**（要「不吵」就别用 Cron） | ❌ 无静默语义 | — | — | 同上 ⇒ ⚠️ **只可借鉴「不该抄」的那一格**（我们家族历史上「到点就响」的老毛病就是这一族） |
+| **openclaw Webhooks**（事件驱动） | 外部事件（PR 打开就评审） | ❌ **没有**：事件即触发 | ❌ | — | — | 同上 ⇒ **事件驱动 ≠ 评估驱动**（这一族用户举的第二个场景正落在这一格 ⇒ ⇒ 我们要补的正是「评估」那一层） |
+| **Letta dreaming / sleep-time agents**（后台反思） | 周期 ＋ 条件（做完 N 步／上下文压缩后）⇒ 后台子代理整理记忆 | ✅ **有**（后台那一份自己判断「哪些记忆要合并／作废」） | ⚠️ **半有**：后台动作**不打断**当前对话（"without interrupting your active work"）⇒ 但那是「不打断对话」，**不是**「不打扰用户」 | ✅ 记忆块本身是状态（git 背书） | — | 开源（**Apache-2.0 未核**：本刀未逐字读 LICENSE）⇒ ⚠️ **只借鉴机制**（后台跑 ＋ 可配频率 ＋ 强模型做后台活），**不抄代码** |
+| **Claude Code hooks**（生命周期钩子） | **事件驱动**（文件改完／任务结束／等输入 ⇒ 跑一条用户命令） | ❌ **没有扫描面** ⇒ ⇒ **不适用**我们这一族 | ❌ 无（钩子该响就响） | — | ✅ 钩子是**用户自己配的** ⇒ 天然是「用户可控」 | 闭源产品（文档可读）⇒ ❌ **不可借鉴实现**；只借鉴「可把外发动作交给一条用户命令」这个思路 |
+| **我们家族自己的基线**：脑仓 60 秒提醒调度器（`encephalon/src/lobes/scheduler.rs`） | 周期（60 秒）扫任务表 ⇒ 到点把提醒推进收件箱 | ❌ **没有**：到点就进收件箱（**这正是用户抱怨的「从来没有主动发过」的镜像**：有提醒，没消息） | ❌ | ❌（去重键只在收件箱那一格） | ❌ | 家族自有 ⇒ ⚠️ **这一格是我们要改的**：提醒归提醒，**主动消息是另一族**（不能混成一条通道） |
+
+### ②.1 从对比里读出来的三条结论
+
+1. **「评估后发」不是 openclaw 的默认档** —— 默认档是 Cron（**必发**）与 Webhook（**事件即发**）；
+   **只有 Heartbeat 是「扫了再决定说不说」**，而且它的「评估」是**清单 ＋ 模型判断**，
+   不是机器规则 ⇒ ⇒ 我们要抄的是**结构**（触发 ＋ 判断 ＋ 静默 ＋ 记账 ＋ 时段），
+   **不是**它的实现。
+2. **静默必须**有**一个明确的口令**（openclaw 的 `HEARTBEAT_OK`）⇒ ⇒ 我们用
+   `Decision::Silent{reason}` —— **理由是枚举**（机器可读）⇒ ⇒ 比口令更可回溯。
+3. **状态记账不可省**（openclaw 的 `heartbeat-state.json`）⇒ ⇒ 我们把
+   「已说过什么 ＋ 每轮读数」**落盘**（`~/.prefrontal/proactive/state.json`），
+   ⇒ ⇒ 重启不重复骚扰，且「为什么没发」查得到。
+
+---
+
+## ③ 我们自己的契约（每条都可被机器判读）
+
+> ⚠️ **不许出现「视情况而定」** ⇒ ⇒ 每条都有对应**闸判据**（`scripts/check-proactive-push.mjs`）
+> ＋ **可数读数**。括号里＝闸的规则号。
+
+### ❶ 触发源
+
+| 契约 | 判据 |
+|---|---|
+| 评估挂在**既有**的 60 秒提醒池循环里（`ReminderPool::run_once`） | 那一族**零** `tokio::spawn`／`interval`（R04）＋ 提醒池那一轮**必须**调 `tick`（R05） |
+| **不许**新起第二个定时器 | 同上（R04） |
+| 反思那一支是**冷却**，不是定时器：每轮问「到点没」，到点才发**一个** HTTP 请求 | `PREFRONTAL_PROACTIVE_REFLECT_INTERVAL_SECONDS` 必须在（R08） |
+
+### ❷ 评估器（**穷尽**的抑制面）
+
+| # | 规则 | 判据 |
+|---|---|---|
+| R1 | **免打扰优先** —— 开关开着 ⇒ 这一轮**一条都不许发** | `SuppressReason::Dnd` 必须存在（R02） |
+| R2 | **活跃时段** —— 不在窗口内 ⇒ 不发 | `OutsideActiveHours`（R02） |
+| R3 | **每日上限** —— 今天说得够多 ⇒ 不发 | `DailyCap`（R02） |
+| R4 | **类型白名单** —— 不在名单里的类型不发 | `KindNotAllowed`（R02） |
+| R5 | **置信阈值** —— 置信度不够不发 | `LowConfidence`（R02） |
+| R6 | **事件冷却** —— 同一事件冷却期内不发 | `Cooldown`（R02） |
+| R7 | **同主题重复** —— 同一主题最近说过就不发 | `DuplicateTopic`（R02） |
+| R8 | **每轮上限** —— 默认一轮**一句** | `RoundBudget`（R02） |
+
+> ⚠️ **八条必须齐**（少一条＝红）⇒ ⇒ 这就是「不许视情况而定」的**机器形态**。
+
+### ❸ 投递面
+
+| 契约 | 判据 |
+|---|---|
+| **投递只发生在 `Decision::Speak` 分支**；评估器里**零**投递调用 | 评估器里不得出现 `deliver(`（R03） |
+| 投递**落进大脑那张收件箱**（客户端**既有**轮询能拿到）⇒ ⇒ **不新造通道、不新造地址** | 脑仓必须有 `/api/encephalon/notifications/ingest` ＋ `NotificationType::Proactive`（R11） |
+| 客户端**只做投递**：可见 ⇒ **会话内消息**；藏着 ⇒ **系统通知** | 客户端源码里**零**评估词（R09）＋ 必须认 `Proactive` 这一类（R10） |
+| **送不出去不确认** ⇒ ⇒ 下一轮还会拿到它 | 客户端投递函数返回 `false` ⇒ ⇒ 收件箱那条**不 ack** |
+
+### ❹ 静默语义
+
+| 契约 | 判据 |
+|---|---|
+| 评估为「无事可说」⇒ ⇒ **零投递**、**零用户可见噪音** | R03 |
+| 但**必须留一轮读数**（含机器可读的理由）⇒ ⇒ 「为什么没发」可回溯 | 轮次**落盘** ＋ 读面 `/api/proactive/rounds`（R07） |
+
+### ❺ 用户可控
+
+| 旋钮 | 默认 | 作用 |
+|---|---|---|
+| `PREFRONTAL_PROACTIVE_DND` | `0` | 免打扰（一开 ⇒ 一条都不发） |
+| `PREFRONTAL_PROACTIVE_ACTIVE_HOURS_START` / `_END` | `480` / `1320`（本地 08:00–22:00） | 活跃时段（**本地**分钟数；起止相同＝全天） |
+| `PREFRONTAL_PROACTIVE_COOLDOWN_SECONDS` | `3600` | 同一事件的冷却 |
+| `PREFRONTAL_PROACTIVE_REPEAT_WINDOW_SECONDS` | `21600` | 同一主题的重复窗口 |
+| `PREFRONTAL_PROACTIVE_MAX_PER_DAY` / `_MAX_PER_ROUND` | `3` / `1` | 每日上限／每轮上限 |
+| `PREFRONTAL_PROACTIVE_MIN_CONFIDENCE` | `0.6` | 置信阈值 |
+| `PREFRONTAL_PROACTIVE_KINDS` | `task_progress,insight` | 类型白名单 |
+| `PREFRONTAL_PROACTIVE_ENABLED` | `1` | 总开关 |
+| `PREFRONTAL_PROACTIVE_REFLECT_ENABLED` / `_INTERVAL_SECONDS` | `0` / `3600` | 反思那一支（**默认关**） |
+
+> ⚠️ 三档（免打扰／时段／冷却）必须**可配**（R06）—— 这一格钉死「用户可控」不是空话。
+
+---
+
+## ④ 第一刀落点（仓 / 文件 / 读数）
+
+### ❶ prefrontal 仓（工作树 `.worktrees/proactive-eval-20261221`，分支 `feat/proactive-eval-20261221`）
+
+| 文件 | 落了什么 |
+|---|---|
+| `src/proactive/mod.rs`（新） | 引擎 ＋ 配置 ＋ 任务进度候选 ＋ 轮次读数 |
+| `src/proactive/evaluator.rs`（新） | **八条抑制面** ＋ `Decision{Speak,Silent}` ＋ 纯函数评估 |
+| `src/proactive/state.rs`（新） | 落盘状态（已投递 ＋ 主题 ＋ 每日计数 ＋ 轮次 ＋ 出箱 ＋ 任务状态快照） |
+| `src/proactive/delivery.rs`（新） | 投递 trait ＋ `Local`（只进前额叶出箱）／`Brain`（投大脑收件箱） |
+| `src/proactive/reflect.rs`（新） | 定时调 `POST {hippocampus}/api/reflect` ⇒ 洞察候选（**间隔是冷却**） |
+| `src/reminder_pool/mod.rs`（改） | **既有 60 秒循环**里加一段：扫描 → 评估 → 投递（**不新起定时器**） |
+| `src/server/state.rs`（改） | `AppState` 挂引擎 ＋ 让它跟着提醒池走 |
+| `src/server/proactive_handler.rs`（新）＋ `routes.rs`（改） | 读面：`GET /api/proactive/rounds`、`GET /api/proactive/messages` |
+| `src/lib.rs`（改） | 挂模块 |
+
+### ❷ encephalon 仓（工作树 `.worktrees/proactive-ingest-20261221`，分支 `feat/proactive-ingest-20261221`）
+
+| 文件 | 落了什么 |
+|---|---|
+| `src/lobes/notification_inbox.rs`（改） | 新增 `NotificationType::Proactive`（**没有截止时间** ⇒ 不许冒充提醒） |
+| `src/api/notifications.rs`（改） | 新增 `POST /api/encephalon/notifications/ingest`（**admin 门**，与 ack 同一把尺）＋ 去重键回退 ＋ 类型解析 |
+
+### ❸ shadow 仓（本工作树，分支 `feat/auto-20261221-57aae09e`）
+
+| 文件 | 落了什么 |
+|---|---|
+| `shadow-desktop/src/lib/proactiveInbox.ts`（新） | **投递面**：可见 ⇒ 会话内消息；藏着 ⇒ 系统通知；送不出去 ⇒ `false`（不 ack） |
+| `shadow-desktop/src/lib/notify.ts`（改） | 窗口可见性**收成一把尺**（`isWindowVisible`） |
+| `shadow-desktop/src/lib/encephalonClient.ts`（改） | 通知类型加上 `'Proactive'` |
+| `shadow-desktop/src/App.tsx`（改） | 既有那条提醒轮询里加分支：`Proactive` ⇒ 走投递面 |
+| `shadow-desktop/src/i18n/{zh-CN,en-US}.json`（改） | `proactive.title` |
+| `shadow-desktop/src/lib/__tests__/proactiveInbox.test.ts`（新） | 投递面单测 |
+| `scripts/check-proactive-push.mjs`（新） | **跨仓 12 条**判据 ＋ **12 枚**对抗式变异自检 |
+| `.github/workflows/proactive-push.yml`（新） | CI 接线（**独立成文件** ⇒ 接线面零共享） |
+
+---
+
+## ⑤ 读数
+
+### ❶ 判据级（真跑）
+
+| 读数 | 结果 |
+|---|---|
+| `node scripts/check-proactive-push.mjs` | **12/12 全过**，EXIT=0，印 `PROACTIVE_PUSH 12/12` |
+| `node scripts/check-proactive-push.mjs --self-test` | **12/12**，EXIT=0（12 枚对抗式变异逐条被逮） |
+| **改前红** | 同一道闸跑**改前那棵树**（detached 基线工作树 ＋ 兄弟仓主检出）⇒ ⇒ **0/12 全红**，EXIT=1 |
+
+### ❷ 单测级（真跑）
+
+| 读数 | 结果 |
+|---|---|
+| 前额叶 `cargo test -p prefrontal-core --lib proactive::` | **25 条 ／ 25 全过**（0 failed，EXIT=0） |
+| 桌面端 `vitest run src/lib/__tests__/proactiveInbox.test.ts` | **1 文件 ／ 5 用例 ／ 5 全过**（EXIT=0） |
+
+### ❸ 编译级
+
+| 读数 | 结果 |
+|---|---|
+| 前额叶 `cargo check -p prefrontal-core --lib` | **EXIT=0**（只余 4 条既有 warning） |
+| 桌面端 `pnpm exec tsc --noEmit` | **EXIT=0** |
+| 桌面端 `pnpm exec eslint`（四个改动文件） | **EXIT=0** |
+
+### ❹ 既有闸（相对基线零新增红）
+
+纪律闸 EXIT=1＝**148** 道闸／已接进 CI **142**／违规 **60** 条（＝基线逐条相同）；
+闸分母覆盖 EXIT=0（53 个 workflow）｜YAML 合法 EXIT=0（55 个文件）｜
+i18n 键完备 EXIT=0（1460/1460）｜台账可读性 EXIT=0（三面 6/6）｜
+替换字符 EXIT=1＝37 处／89 个（＝基线，本刀文件零命中）｜落地页措辞 EXIT=0（12/12 族）。
+
+### ❺ 权威等级（如实标）
+
+- **已取**：判据级 ＋ 单测级 ＋ 编译级（前端）＋ 编译级（前额叶）。
+- **未取**：**装机级**（「用户真的收到一条主动消息」要整包 ＋ 真机）；
+  **脑仓那一格的编译级**（机器级余量，本刀未编）。
+
+---
+
+## ⑥ 落地页候补文案（**只给文案与位置，不改编輯落地页文件**）
+
+> ⚠️ 落地页规矩：只描述**已提交代码**里存在的行为 ⇒ ⇒ 本刀**未合 master**
+> ⇒ ⇒ 未合之前若要挂上去，**必须**带「规划中」标签。
+
+**位置 A（推荐）**：`landing/index.html` 的 **「一家人的五种用法」**（`id="stories"`，
+第 459 行起）—— 加第五张用户故事卡，与其它「规划中」卡同款（`tag planned`）。
+
+> **卡标题**：它想说话的时候才说话
+>
+> **卡正文**：前额叶每分钟扫一遍待办与任务进度，**扫到值得说的才说**：
+> 任务完成了、进度有变化、反思出了新发现，才会主动来找你。
+> 没事的时候它**不出声** —— 不弹窗、不刷屏；但每一轮都留了记录，
+> 「为什么这次没找我」随时查得到。免打扰开关、活跃时段、每类事件的冷却都能配。
+>
+> **英文**：It speaks only when there is something worth saying — a finished task,
+> a real change in progress, a new insight. Otherwise it stays quiet, and every
+> round is recorded so you can check why it stayed quiet.
+
+**位置 B（备选）**：`landing/index.html` 的 **roadmap 清单**（`id="roadmap"`，第 650 行起，
+「会议接入与纪要」那一项之后）—— 加一条：
+
+> 主动消息：前额叶定时扫描、**评估后发**；免打扰、活跃时段与冷却可配。
+
+> ⚠️ **证据面**：落地页底部有「证据出处」区 ⇒ ⇒ 接线那一刀要补一条指向
+> `scripts/check-proactive-push.mjs` 与本契约的出处行（**本刀不碰落地页文件**）。
+
+---
+
+## ⑦ 仍然欠着的（如实记）
+
+1. **装机级读数未取** —— 「用户真的收到一条主动消息」要整包 ＋ 真机 ⇒ ⇒ 本刀到
+   **判据级 ＋ 编译级 ＋ 单测级**。
+2. **脑仓那一格未编译** —— 脑仓改动（ingest ＋ 新枚举）**本刀未编译**
+   （机器级：C 盘／内存余量与其它会话在飞的构建）⇒ ⇒ 脑仓侧读数 =
+   **源码级 + 闸级**，**不是**编译级。
+3. **「未回复的提问」这一类候选** —— v1 只产出「任务进度」与「反思洞察」两类
+   ⇒ ⇒ 「用户提了问题没人回」那一格**尚未产出候选**（枚举与判据已在，实现欠一刀）。
+4. **投递默认落在前额叶自己的出箱**（`Local`）⇒ ⇒ 要真的到用户侧，
+   需 `PREFRONTAL_PROACTIVE_DELIVERY=brain` ＋ 脑仓那条 ingest 入口 ＋ 桌面端那一格。
+5. **移动端**（`shadow-mobile`）**未接** —— 本刀只做桌面端投递面。
