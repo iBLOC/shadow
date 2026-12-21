@@ -211,7 +211,7 @@ android {
     // arm64-v8a/）。而 x86_64 之所以仍出现在 APK 里，是**引擎/插件/CMake**
     // 带来的那 9 个库（libflutter.so 等）**凑**出来的 ⇒ ⇒ APK 逐字声明
     // `native-code: 'arm64-v8a' 'x86_64'`，而 `lib/x86_64/` 里**没有**
-    // libencephalon.so ⇒ ⇒ **x86_64 设备装得上、端脑面却整个消失**
+    // libencephalon.so ⇒ ⇒ **x86_64 设备装得上、脑面却整个消失**
     // （Kotlin 把 UnsatisfiedLinkError catch 掉 ⇒ ⇒ **失败长得像成功**）。
     // ⇒ ⇒ 所以**只声明真正有运行时的那一个** —— x86_64 设备改走
     // `INSTALL_FAILED_NO_MATCHING_ABIS`（**失败长得像失败**）。
