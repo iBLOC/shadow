@@ -2113,6 +2113,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAdvancedRuntimeDesc => '内存占用、服务状态与后台常驻';
 
   @override
+  String get settingsAppInfo => '应用信息';
+
+  @override
+  String get settingsAppInfoDesc => '当前安装的应用版本与构建信息';
+
+  @override
+  String get settingsAppInfoVersion => '应用版本';
+
+  @override
+  String get settingsAppInfoBuildTime => '构建时间';
+
+  @override
+  String get settingsAppInfoCommit => '构建提交';
+
+  @override
+  String get settingsAppInfoPlatform => '运行平台';
+
+  @override
+  String get settingsAppInfoUnreadable => '读不到应用信息 —— 宿主桥没有应答。';
+
+  @override
   String get settingsBackendAdminTokenHint => '留空则用内嵌大脑那把（外部大脑需自行填写）';
 
   @override

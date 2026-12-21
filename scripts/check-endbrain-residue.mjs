@@ -9,7 +9,7 @@
  *   ⇒ ⇒ 「端脑清理完了」这件事**没有任何自动化证据**。
  * ⇒ ⇒ 这道闸把那盏灯补上：**六族判据，每族都带自检与变异复测**。
  *
- * ## 六族判据（判据本体在 lib/endbrain-residue.mjs）
+ * ## 七族判据（判据本体在 lib/endbrain-residue.mjs）
  *   R1  运行时代码里不许再有「端脑」标识符（代码位零容忍／注释位只许史证词形／
  *       字符串位**按登记的那一句**判 ⇒ ⇒ 新写的一句不被旧登记放行）
  *   R2  telencephalon 只许出现在兼容层 / A2A wire 契约 / 旧环境变量回退
@@ -419,8 +419,44 @@ export function selfTest() {
     return !has(r, 'cn-doc');
   });
 
+  // ── R7（英文 endbrain 标识符族 ＋ 模块路径族）──────────────────────
+  add('负控 R7：代码位的英文 endbrain 标识符 ⇒ 判红', () => {
+    const r = evaluate({ repo: 'shadow', rel: 'shadow-mobile/test/unit/probe.dart', text: 'final String endbrainTestUrl = 1;\n', rules: ['R7'] });
+    return has(r, 'endbrain-identifier');
+  });
+
+  add('负控 R7：字符串位的英文 endbrain ⇒ 判红', () => {
+    const r = evaluate({ repo: 'shadow', rel: 'shadow-mobile/test/unit/probe.dart', text: "const v = 'endbrainStatus';\n", rules: ['R7'] });
+    return has(r, 'endbrain-identifier');
+  });
+
+  add('负控 R7：Rust 测试块里的英文 endbrain 标识符 ⇒ 判红（R7 不抹测试块）', () => {
+    const r = evaluate({ repo: 'synapse', rel: 'src/tenant.rs', text: '#[cfg(test)]\nmod tests {\n    fn the_endbrains_own_principal_shape_survives_intact() {}\n}\n', rules: ['R7'] });
+    return has(r, 'endbrain-identifier');
+  });
+
+  add('负控 R7：模块路径里的 endbrain ⇒ 判红', () => {
+    const r = evaluate({ repo: 'shadow', rel: 'shadow-mobile/test/unit/endbrain_probe_test.dart', text: 'const v = 1;\n', rules: ['R7'] });
+    return has(r, 'endbrain-path');
+  });
+
+  add('正控 R7：注释里的英文史证词形（endbrain repo）⇒ 不判红', () => {
+    const r = evaluate({ repo: 'shadow', rel: 'shadow-mobile/test/unit/probe.dart', text: '// the endbrain repo was retired\n', rules: ['R7'] });
+    return !has(r, 'endbrain-identifier');
+  });
+
+  add('正控 R7：旧环境变量名的兼容回落形态 ⇒ 不判红', () => {
+    const r = evaluate({ repo: 'shadow', rel: 'shadow-mobile/integration_test/encephalon_test_endpoint.dart', text: "const v = Platform.environment['ENDBRAIN_URL'];\n", rules: ['R7'] });
+    return !has(r, 'endbrain-identifier');
+  });
+
+  add('正控 R7：telencephalon 不属 R7 ⇒ 不判红', () => {
+    const r = evaluate({ repo: 'shadow', rel: 'shadow-mobile/test/unit/probe.dart', text: 'const v = 1; // telencephalon\n', rules: ['R7'] });
+    return !has(r, 'endbrain-identifier');
+  });
+
   // ── 探针：普通跑里也会跑这一组（这里再钉一遍） ────────────────────
-  add('正控：六族探针全部咬得住自己的坏样本', () => {
+  add('正控：七族探针全部咬得住自己的坏样本', () => {
     for (const p of RULE_PROBES) {
       const r = evaluate(Object.assign({}, p.input, { rules: [p.rule] }));
       if (!r.violations.some((v) => v.rule === p.rule && v.kind === p.kind)) return false;
@@ -490,7 +526,7 @@ function main() {
   console.log(line);
   console.log('▶ 扫描面：' + res.repos.join(' / ') + ' ｜ 源文件 ' + res.files + ' 个');
   console.log('▶ 仓根：' + res.roots.join(' ｜ '));
-  console.log('▶ 判据族：R1 中文标识符 / R2 telencephalon / R3 硬编码端口 / R4 落地页架构图（判据本体在 check-landing-claims.mjs 的 P12）/ R5 用户可见文案面 / R6 文档现状真相源面');
+  console.log('▶ 判据族：R1 中文标识符 / R2 telencephalon / R3 硬编码端口 / R4 落地页架构图（判据本体在 check-landing-claims.mjs 的 P12）/ R5 用户可见文案面 / R6 文档现状真相源面 / R7 英文 endbrain 标识符族＋模块路径族');
 
   if (res.violations.length) {
     console.log('');

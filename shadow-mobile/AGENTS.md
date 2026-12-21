@@ -1,3 +1,39 @@
+**Updated**: 2026-12-21 (㯭 **「设置 → 系统与诊断多了一档『应用信息』—— 而这一刀真正的收获:**「**宿主桥只搬真值 —— BuildConfig 那两枚是 gradle 配置期打进去的，不是运行期能变的**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=mobile | source=用户逐字「移动端最好也加一下」（承同刀桌面端那半：设置 → 系统那张卡） | 改动=**shadow-mobile 9 个文件**〔**新** `android/app/src/main/kotlin/com/ibloc/shadow/device/AppInfoBridge.kt`（纯只读零权限零状态）｜**新** `lib/services/app_info_service.dart`（三态：在途/读不到/取到）｜**新** `lib/widgets/settings/app_info_section.dart`（折叠块本体）｜**新** `test/widget/app_info_section_test.dart`（3 用例）｜改 `android/app/build.gradle.kts`（`buildFeatures.buildConfig` ＋ 两枚 `buildConfigField` ＋ 顶上 `java.time` import）｜改 `MainActivity.kt`（`APP_INFO_CHANNEL` ＋ `setupAppInfoChannel`）｜改 `lib/screens/settings_screen.dart`（系统与诊断第三档，**纯新增** +10 行）｜改 `lib/l10n/app_en.arb`／`app_zh.arb`（`settingsAppInfo` 7 键 ×2）＋ gen-l10n 三份生成物｜改 `test/widget/settings_screen_test.dart`（+1 用例，**纯新增**）〕—— 未改任何产品版本号｜未动 versionCode 地板／发布地板｜未删任何闸｜未改弱任何既有闸 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3BED（㯭）。
+　❶ **四格事实（与桌面端同款）** —— 应用版本｜构建时间｜构建提交｜运行平台（`Android <sdkInt> · <首选 ABI>`）。挂**系统与诊断**第三档 —— 2026-12-04 五组 IA **不翻**（用户裁定「设置页面种类繁多」⇒ 不另起第六组）。
+　❷ **真相源各归各家（桥只搬真值，不猜）** —— 版本/versionCode = `PackageManager`（真相源 pubspec 的 `version`；⚠️ 包名读**运行期** `context.packageName` —— debug 档是 `.devicetest` 后缀的**另一个包**）；构建时间/提交 = gradle 配置期打进 `BuildConfig`（env `SHADOW_BUILD_TIME`/`SHADOW_BUILD_COMMIT` 同名可覆盖 ⇒ 可复现构建；git 取不到 ⇒ 诚实 `unknown`）；平台 = `Build.VERSION` ＋ `Build.SUPPORTED_ABIS[0]`。Dart 侧**不从** `String.fromEnvironment` 另编一份。wire 还带 `versionCode`/`packageName`（卡上暂不画，桥先给全）。
+　❸ **读不到 ≠ 没有（三态穷尽）** —— 桥不在/PlatformException ⇒ `null` ⇒ 卡上明说「读不到」，**不许**画 `0.0.0`／`unknown` 冒充数据；在途 ⇒ 什么都不画（折叠块默认收着，展开那一拍桥就答了）。
+
+② **⚠ 真撞**
+　❶ **gradle 脚本里 `java.time` 被 Android `java` 扩展遮蔽** —— 裸写 `java.time.ZonedDateTime` ⇒ 「Unresolved reference: time」（第一遍编译级**红**）⇒ **正是 `build.gradle.kts` 文件头注写明的同一个坑**（当年 `java.util.Properties` 那条）⇒ 同款修法：顶上显式 `import java.time.*` ⇒ 第二遍 **BUILD SUCCESSFUL**。
+　❷ **widget 测试是假时钟** —— 不挂替身的 MethodChannel **永远不回**（真平台线程不在 fake-async 区里跑）⇒「桥不在」那一态测不到 ⇒ 改用「替身回 null」（＝引擎对无桥通道的真实应答形状 ⇒ invokeMethod 抛 MissingPluginException）⇒ 三态各自有判据；`addTearDown` 不许写在 `main()` 顶层（要在 `tearDown`）⇒ 第一遍加载红，改后过。
+　❸ **dart format 与仓风格不合** —— 本仓 Dart 大面积不按 dart format 排 ⇒ 对共享旧文件跑 format 会重排**无关行** ⇒ 已回退重落 ⇒ `settings_screen.dart` ＋ `settings_screen_test.dart` 终态**纯新增**。
+　❹ **`ListView` 无 const 构造** —— 测试树里 `const Scaffold(body: ListView(...))` 编译红 ⇒ 拆开 const。
+　❺ **生成的 `BuildConfig.java` 有真值实证** —— `SHADOW_BUILD_COMMIT="d9dbce54"`（＝当时 HEAD）＋ `SHADOW_BUILD_TIME="2026-12-21T11:04:44Z"`（＝真实构建时刻）⇒ 整链（gradle → BuildConfig → 桥 → 卡）拿到过真值。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** —— **判据级（真跑）**：`flutter test` 组件级 **3/3**（四格逐格上屏＋通道名逐字｜桥不在明说读不到不画假值｜在途两不画）｜`settings_screen_test.dart` **28/28**（27 旧 ＋ 1 新：「默认收着⇒内容不构建⇒展开才建」）｜`flutter analyze`（5 个改动文件）**零 issues**｜l10n 生成物同步闸**五条判据全绿**｜**编译级（真跑）**：`gradlew :app:compileDebugKotlin --offline` ⇒ **BUILD SUCCESSFUL 6m52s、EXIT=0**（修掉 ②❶ 后第二遍）｜**装机级未测到**（要出 APK＋真机，留给出包那一刀）｜CI 级未测到（未推远端）。
+
+④ **⚠ 取号** —— 本条占 **U+3BED（㯭）**（--verify 双查：初验 ＋ 落笔前复验**全 0/0**；窗内最高双零）｜负控＝父仓上一刀所占那枚 字形 19/串 44 ⇒ 扫描器不是恒零假读数 ✔｜⚠️ 本条正文除自己这枚外**零处别的裸号**。
+
+**Updated**: 2026-12-21 (㯢 **「移动端那一族英文标识符归零 —— 而这一刀真正的收获是:**「**旧六族都只盯中文『端脑』与 `telencephalon` ⇒ ⇒ 英文 `endbrain` 标识符从来无人判** —— 那不是措辞问题，是**判据族缺一族**」**」** —— 本条记**落了什么**、**逐条清单**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=本事项「叶区 WASM 化与端脑去留」完成标准第 1–3 条（代码层／工具名／模块路径层逐条列清 ＋ 既有闸扩面到实测盲区 ＋ 新判据抓住新一类回归） | 改动=**移动端产品代码面 8 个文件**〔改 7 个 `shadow-mobile/integration_test/*.dart`（9 个标识符 ＋ 环境变量 `ENDBRAIN_URL`→`ENCEPHALON_URL`，**旧名仍被接受** ⇒ ⇒ 零破坏）｜**改名** `shadow-mobile/test/unit/endbrain_test_endpoint_test.dart`→`encephalon_test_endpoint_test.dart`（模块路径层）｜改 `shadow-mobile/test/unit/prefrontal_client_door_test.dart:75`（一处陈旧文件引用）〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰桌面端产品代码｜**未合 master、未推远端**（本轮事项约定：合线与推送交回主对话执行） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3BE2（㯢）。
+　❶ **英文标识符族清零（代码位／字符串位）** —— 9 个标识符改名：`endbrainTestUrl`→`encephalonTestUrl`、`endbrainEndpointConfigured`→`encephalonEndpointConfigured`、`endbrainNotConfiguredReason`→`encephalonNotConfiguredReason`、`endbrainUnreachableReason`→`encephalonUnreachableReason`、`endbrainReachable()`→`encephalonReachable()`、`EndbrainGate`→`EncephalonGate`、`decideEndbrain`→`decideEncephalon`、`gateEndbrain`→`gateEncephalon`、`requireEndbrainReachable`→`requireEncephalonReachable`（主文件 `integration_test/encephalon_test_endpoint.dart` 改前 34 处 ＋ 6 个联调文件 44 处 ＋ 单测 26 处 ＋ 门控单测 1 处）。
+　❷ **环境变量换名（新名优先 ＋ 旧名回落 ⇒ ⇒ 零破坏）** —— `ENDBRAIN_URL` → `ENCEPHALON_URL`（编译期 `--dart-define` 与运行期 `Platform.environment` 两条都换）；旧名**仍被接受**（`String.fromEnvironment('ENDBRAIN_URL')` ＋ `Platform.environment['ENDBRAIN_URL']` 两处回落）⇒ ⇒ 与 R2 那条旧 `TELENCEPHALON_*` 环境变量回退**同款口径** ⇒ ⇒ 本机开发脚本零改动。
+　❸ **模块路径层归零** —— `shadow-mobile/test/unit/endbrain_test_endpoint_test.dart` → **`encephalon_test_endpoint_test.dart`**（`git mv` ⇒ 改后状态是 `RM`）⇒ ⇒ 连**文件名**都不再用那个已废除的名字。
+
+② **⚠️ 逐条清单（为什么算残留／为什么不算残留）**
+　❶ **算残留** —— ① 上面那 9 个标识符：那一层已于 2026-12-12 废除 ⇒ ⇒ 标识符却还拿它当活名 ⇒ ⇒ 就是「把已废除的那一层当活层」；② `ENDBRAIN_URL` 这个**环境变量名**：它是给开发者/CI 用的**对外契约名** ⇒ ⇒ 契约名也在说「有一层叫端脑」；③ 文件名 `endbrain_test_endpoint_test.dart`：**模块路径层**也是命名 ⇒ ⇒ 一并清。
+　❷ **不算残留（保留并登记）** —— ① **`shadow-mobile/test/unit/endbrain_endpoint_test.dart`（另一个文件！）**：它的文件名被**带日期的对账文档**（`docs/superpowers/architecture/2026-12-11-release-e2e-coverage-matrix.md:115`）与覆盖矩阵的证据栏**逐字钉住** ⇒ ⇒ 改文件名要连带改那份**史证**文档 ⇒ ⇒ **改史** ⇒ ⇒ 不改，登记为欠账（闸里有对应豁免，带 why ＋ until）；② `ENDBRAIN_URL` 的**兼容回落那一行**（新名优先 ⇒ ⇒ 零破坏）⇒ ⇒ 保留；③ 本仓**中文措辞**（注释与断言文本里的「端脑」）—— 属**措辞批次**，本刀范围是代码层／工具名／模块路径层 ⇒ ⇒ **本刀不动**（闸的 R1 也**没有**铺到 `integration_test`／`android` 那些面 ⇒ ⇒ 那一格是已知欠账，不是假绿）。
+
+③ **⚠️ 读数** —— ❶ **改前红**：端脑残留闸（扩面 ＋ 新增 R7 之后、清理之前）**EXIT=1** ⇒ **判据 5/7 ｜ 违规 99 条** ｜ 扫描面 **2406 → 2810 个文件** ⇒ ⇒ 移动端那一族（`integration_test` ＋ `test/unit` ＋ `android`）的英文标识符**当场被逮住**。❷ **改后绿**：**EXIT=0 ｜ 判据 7/7 ｜ 扫了 2808 个文件**；自检 **EXIT=0 ｜ 48/48**（新增 7 条 R7 判据）。❸ **变异演练**：标识符回退 ⇒ ⇒ **EXIT=1**（R7 逮住 ＋ 指到文件行号）｜模块路径回退 ⇒ ⇒ **EXIT=1**（R7 `endbrain-path`）｜复原 ⇒ ⇒ 全绿。❹ **本仓这一面的逐条**：改前英文 `endbrain` 出现 110 处 ⇒ ⇒ 改后**零**（除登记豁免项）⇒ ⇒ 解析级读数 `dart format --output=none` 解析 9 个文件 **EXIT=0**（语法零错）。❺ **未测到**：移动端 `flutter test` —— 本机 flutter 工具**要求开启 Windows 开发者模式**（且需联网取包）⇒ ⇒ 行为级读数**未测到＋原因如上**。❻ **取号纪律**：本条占的那一枚，落笔前双查**字形 0 ／ 码位串 0 ⇒ CLEAN（真空闲）**；落笔后 `--verify` 判「已被占用」＝ **预期**（占用者就是**本条自己**——命中源只有本条：工作树面 ＋ 绝对路径同一份，各 2 字形／1 串）⇒ ⇒ **不是撞号** ⇒ ⇒ 号不变。
+
+④ **⚠️ 仍然欠着的** —— ❶ **未合 master、未推远端**（本轮事项约定：核对通过后由主对话执行合线与推送）⇒ ⇒ 交付面＝本仓工作树（分支 `feat/auto-20261221-698b1041`）｜❷ **本仓中文措辞面**（`integration_test`／`android` 的注释与断言文本里的「端脑」）属措辞批次 ⇒ ⇒ 本刀不动、闸也未铺 R1 ⇒ ⇒ 下一刀（B1 批次）处理｜❸ `shadow-mobile/test/unit/endbrain_endpoint_test.dart` 的文件名被史证文档钉住 ⇒ ⇒ 只能等**覆盖矩阵与那份对账文档同批改名**时一并改。
 **Updated**: 2026-12-21 (㯙 **「「端脑面」这个旧词在移动端代码面清零 —— 而这一刀真正的收获:**「**『史证』与『活口径』的分界不在日期、不在文件，而在**那一句今天还成立吗** —— 同一批词里，「2026-10 的历史布局」要留，「今天的读口」要改**」**」** —— 本条记**落了什么**、**分档依据**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字「端脑的概念已经没有了及时清理ui和文档中的过时内容」＋ 父仓 U+3D08 承 | 改动=**移动端产品代码面 32 处措辞**（**只改注释／文档散文／断言消息文本** ⇒ ⇒ **零行为改动**：不改任何路由、不改函数名、不改接口、不改配置项）｜未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰桌面端产品代码｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none

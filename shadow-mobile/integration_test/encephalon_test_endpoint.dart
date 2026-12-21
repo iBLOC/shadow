@@ -9,11 +9,11 @@
 ///
 /// · 设备上跑：
 ///   flutter test integration_test/xxx_test.dart \
-///     --dart-define=ENDBRAIN_URL=http://127.0.0.1:<设备侧口>
+///     --dart-define=ENCEPHALON_URL=http://127.0.0.1:<设备侧口>
 /// · 设备侧那个口由 **adb reverse tcp:<设备侧口> tcp:<宿主实际口>** 决定 ⇒ ⇒
 ///   **宿主侧那个口就是桌面端脑面的实际口**（随机 ⇒ ⇒ 每次启动都不一样 ⇒ ⇒
 ///   **不许写死** ⇒ ⇒ 每次跑之前先看一眼桌面端那张面报出来的 addr）。
-/// · 宿主上跑：$env:ENDBRAIN_URL='http://127.0.0.1:<口>'（环境变量回落）。
+/// · 宿主上跑：$env:ENCEPHALON_URL='http://127.0.0.1:<口>'（环境变量回落）。
 ///
 /// ⚠️ **探活探的是 /health** —— 这一族打的是**独立端脑 server**（neuron 的健康面
 /// 挂在根）⇒ ⇒ 与「桌面脑面」（它**天生没有** /health）**不是同一条路** ⇒ ⇒
@@ -25,30 +25,38 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
-/// 编译期给的地址（--dart-define=ENDBRAIN_URL=...）⇒ ⇒ 设备上也拿得到。
+/// 编译期给的地址（--dart-define=ENCEPHALON_URL=...）⇒ ⇒ 设备上也拿得到。
 const String _dartDefineUrl = String.fromEnvironment(
-  'ENDBRAIN_URL',
+  'ENCEPHALON_URL',
   defaultValue: '',
 );
 
+/// ⚠️ **旧名的兼容回落**（2026-12-21）—— 新名是 ENCEPHALON_URL；
+///   旧名 ENDBRAIN_URL **仍被接受** ⇒ ⇒ 零破坏（家族惯例：新名优先，旧名仍被接受）。
+const String _dartDefineUrlLegacy = String.fromEnvironment('ENDBRAIN_URL');
+
 /// 这一族的端脑地址（**空串 ＝ 没配**）。
-String get endbrainTestUrl {
+String get encephalonTestUrl {
   final fromDefine = _dartDefineUrl.trim();
   if (fromDefine.isNotEmpty) return fromDefine;
-  return Platform.environment['ENDBRAIN_URL']?.trim() ?? '';
+  final fromLegacy = _dartDefineUrlLegacy.trim();
+  if (fromLegacy.isNotEmpty) return fromLegacy;
+  return Platform.environment['ENCEPHALON_URL']?.trim() ??
+      Platform.environment['ENDBRAIN_URL']?.trim() ??
+      '';
 }
 
 /// 「地址配了没有」。
-bool get endbrainEndpointConfigured => endbrainTestUrl.isNotEmpty;
+bool get encephalonEndpointConfigured => encephalonTestUrl.isNotEmpty;
 
 /// 没配时的说法（**要说清为什么跳过**，不许静默）。
-const String endbrainNotConfiguredReason =
-    '没有 ENDBRAIN_URL ⇒ 端脑地址**没配** ⇒ 这一族跳过'
-    '（--dart-define=ENDBRAIN_URL=http://127.0.0.1:<设备侧口>；'
+const String encephalonNotConfiguredReason =
+    '没有 ENCEPHALON_URL ⇒ 脑面地址**没配** ⇒ 这一族跳过'
+    '（--dart-define=ENCEPHALON_URL=http://127.0.0.1:<设备侧口>；'
     '宿主侧那个口 ＝ 桌面端脑面的**实际**口，它现在是随机端口 ⇒ ⇒ 每次都不一样）';
 
 /// 配了却探不通时的说法（**真问题，不许静默跳过** ⇒ ⇒ 失败长得像成功）。
-String endbrainUnreachableReason(String url) =>
+String encephalonUnreachableReason(String url) =>
     '端脑地址**配了却探不通**（$url）—— ⇒ ⇒ 这一族**不许静默跳过**'
     '（连不上却算绿 ＝ 失败长得像成功）⇒ ⇒ 查两件事：'
     '① 那个口上真的有端脑吗（探活打的是 **/healthz**，回落 **/health** ——'
@@ -75,12 +83,12 @@ String endbrainUnreachableReason(String url) =>
 ///
 /// ⚠️ **判据没放宽** —— 仍然是「探不通 ⇒ 红」；这里改的是**探哪条路由**，
 ///   不是「探不通算不算绿」。
-Future<bool> endbrainReachable() async {
-  if (!endbrainEndpointConfigured) return false;
+Future<bool> encephalonReachable() async {
+  if (!encephalonEndpointConfigured) return false;
   for (final path in const ['/healthz', '/health']) {
     try {
       final response = await http
-          .get(Uri.parse('$endbrainTestUrl$path'))
+          .get(Uri.parse('$encephalonTestUrl$path'))
           .timeout(const Duration(seconds: 2));
       if (response.statusCode == 200) return true;
     } catch (_) {
@@ -97,10 +105,10 @@ Future<bool> endbrainReachable() async {
 ///   「连不上却算绿」＝ 失败长得像成功 ⇒ ⇒ 那一格会**假装测过**。
 ///
 /// ⚠️ **为什么拆成「纯判据 ＋ 执行体」两半**——
-///   纯判据（decideEndbrain）不碰网络、不碰运行时 ⇒ ⇒ **单测能直接钉**
+///   纯判据（decideEncephalon）不碰网络、不碰运行时 ⇒ ⇒ **单测能直接钉**
 ///   三档；执行体只把那三档翻译成动作（skip／fail／放行）⇒ ⇒ 判据钉的
 ///   是**语义**，不是**实现** ⇒ ⇒ 改实现不改语义 ⇒ ⇒ 判据仍绿。
-enum EndbrainGate {
+enum EncephalonGate {
   /// 没配 ⇒ 明确跳过（说清为什么）。
   skipped,
 
@@ -112,13 +120,13 @@ enum EndbrainGate {
 }
 
 /// **纯判据** —— 三档，不碰网络、不碰运行时。
-EndbrainGate decideEndbrain({
+EncephalonGate decideEncephalon({
   required bool configured,
   required bool reachable,
 }) {
-  if (!configured) return EndbrainGate.skipped;
-  if (!reachable) return EndbrainGate.failed;
-  return EndbrainGate.ready;
+  if (!configured) return EncephalonGate.skipped;
+  if (!reachable) return EncephalonGate.failed;
+  return EncephalonGate.ready;
 }
 
 /// 闸的**执行体** —— 把三档翻译成动作。
@@ -129,30 +137,30 @@ EndbrainGate decideEndbrain({
 /// ⚠️ **onSkip 是给判据用的缝**（默认＝ markTestSkipped）⇒ ⇒ 判据能钉
 ///   「跳过那一档**真的**通知了、而且这一格**不跑**」⇒ ⇒ 而**不许**拿它
 ///   改行为（默认那一份就是产品行为）。
-bool gateEndbrain({
+bool gateEncephalon({
   required bool configured,
   required bool reachable,
   required String url,
   void Function(String reason)? onSkip,
 }) {
-  switch (decideEndbrain(configured: configured, reachable: reachable)) {
-    case EndbrainGate.skipped:
-      (onSkip ?? markTestSkipped)(endbrainNotConfiguredReason);
+  switch (decideEncephalon(configured: configured, reachable: reachable)) {
+    case EncephalonGate.skipped:
+      (onSkip ?? markTestSkipped)(encephalonNotConfiguredReason);
       return false;
-    case EndbrainGate.failed:
+    case EncephalonGate.failed:
       // ⚠️ `fail` 返回 **Never** ⇒ ⇒ 后面**不许**再写 `return false`
       //    （那是**死代码** ⇒ ⇒ analyzer 会报 dead_code）。
-      fail(endbrainUnreachableReason(url));
-    case EndbrainGate.ready:
+      fail(encephalonUnreachableReason(url));
+    case EncephalonGate.ready:
       return true;
   }
 }
 
-/// 闸的**便捷包装**（六个文件共用这一行）⇒ ⇒ 判据仍只在 gateEndbrain 一处。
-Future<bool> requireEndbrainReachable(String url, {void Function(String reason)? onSkip}) async {
-  return gateEndbrain(
-    configured: endbrainEndpointConfigured,
-    reachable: await endbrainReachable(),
+/// 闸的**便捷包装**（六个文件共用这一行）⇒ ⇒ 判据仍只在 gateEncephalon 一处。
+Future<bool> requireEncephalonReachable(String url, {void Function(String reason)? onSkip}) async {
+  return gateEncephalon(
+    configured: encephalonEndpointConfigured,
+    reachable: await encephalonReachable(),
     url: url,
     onSkip: onSkip,
   );

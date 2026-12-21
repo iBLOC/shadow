@@ -1,3 +1,21 @@
+**Updated**: 2026-12-21 (㳔 **「设置 → 系统多了一张『应用信息』卡 —— 而这一刀真正的收获:**「**版本与构建事实的真相源各归各家 —— 界面永远不复制第二份**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=用户逐字「桌面端设置 系统中增加 当前应用版本 构建事件等信息」（同刀移动端那半见移动端台账） | 改动=**shadow-desktop 7 个文件**〔**新** `src-tauri/src/app_info.rs`（命令 `app_build_info` ＋ 纯函数 `format_utc` ＋ 3 条单测）｜**新** `src/components/settings/AboutCard.tsx` ＋ `__tests__/AboutCard.test.tsx`（3 用例）｜改 `src-tauri/build.rs`（编译期打 `SHADOW_BUILD_TIME`／`SHADOW_BUILD_COMMIT` 两枚 rustc-env；env 同名可覆盖；git 取不到 ⇒ 诚实 `unknown`）｜改 `src-tauri/src/lib.rs`（mod ＋ 注册 ⇒ 91 条命令）｜改 `src/pages/SettingsPage.tsx`（SystemSection 挂卡，更新检查之上）｜改 `src/i18n/{zh-CN,en-US}.json`（`settings.about` 7 键 ×2）〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3CD4（㳔）。
+　❶ **四格事实** —— 应用版本｜构建时间｜构建提交｜运行平台（「构建事件」按「构建时间」落，同音笔误）。**真相源各归各家**：版本 = `AppHandle::package_info()`（tauri-build 从 `tauri.conf.json` 的 `0.0.1` 注入；⚠️ tauri 2.11 里它是 **AppHandle 固有方法**、不经 Manager trait）；构建时间/提交 = `build.rs` 编译期 `rustc-env`；平台 = `std::env::consts`。前端**不从 package.json 另读一份** —— 两份来源迟早各说各话。
+　❷ **读不到 ≠ 没有** —— Rust 用 `option_env!` 不用 `env!`；命令失败 ⇒ 卡上明说「读不到」，**不许**画 `0.0.0` 冒充数据。判据三态各一条（真值逐格上屏＋命令名逐字｜失败明说｜在途两不画）。
+
+② **⚠ 真撞**
+　❶ **主检出五级 path 塌 `C:\encephalon`** ⇒ 编译级跑不了 ⇒ **临时**改三层（家族老配方）⇒ 读数取到后逐字节还原（终态 diff **0 行**，不进提交）。
+　❷ **tauri 2.11 的 `package_info()` 是固有方法** —— 首版 `use tauri::Manager;` ⇒ 冷编吃 unused-import 警告 ⇒ 删掉并留痕。
+　❸ **并发相机刀共用 `lib.rs`** —— 它在飞的 `video_source::camera_formats` 注册行（指向**未提交**的新函数）与我的注册同文件 ⇒ 提交时**手术式**：索引只落「HEAD ＋ 我的 hunks」，它那一行留给它自己的提交。
+　❹ **本刀唯一红归属相机在飞面** —— 整 crate 冷编唯一 error E0609 在 `camera/msmf.rs:379`（该行是它未提交 diff 的新增）⇒ **本刀文件零错误零警告**（唯一警告已当场修掉）。
+
+③ **⚠ 读数（分档）** —— **判据级**：`tsc --noEmit` EXIT=0｜`vitest run src/components/settings/__tests__` ⇒ **9 文件 / 59 用例 / 59 过**｜`SettingsPage.surface` **4/4**｜eslint **EXIT=0**｜i18n 键完备 **1467/1467**｜failure-masking／desktop-test-assertions 对本刀文件**零命中**｜**组件级**：`app_info.rs` 经最小 crate（`#[path]` 直指真文件）`cargo test --offline` ⇒ **3/3、EXIT=0**｜**编译级**：独立 target ＋ `-j 1` ＋ `--offline` ＋ `--no-default-features` 冷编 ~1.5 h ⇒ EXIT=101 **＝ 红 1 处（相机在飞面）** ⇒ 本刀零错误｜**装机级未测到**（要出包＋真机，留给出包那一刀）｜CI 级未测到（未推远端）。
+
+④ **⚠ 取号** —— 本条占 **U+3CD4（㳔）**（--verify 双查：初验 ＋ 落笔前复验**全 0/0**；窗内更高候选枚已被别的会话工作树占用 ⇒ 占用即占号，取次高双零）｜负控＝上一刀所占那枚 字形 19/串 44 ⇒ 扫描器不是恒零假读数 ✔｜⚠️ 本条正文除自己这枚外**零处别的裸号**。
+
 **Updated**: 2026-12-20 (㳎 **「陪伴形态换掉『两态互斥』—— 而这一刀真正的收获:**「**互斥的前提是『形象住在应用里』—— 把形象搬出应用，互斥就没有意义了**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「修改一下策略不管窗口是否关闭 数字形象始终位于桌面最上层而不再侵入应用」 | 改动=**shadow-desktop**〔`src-tauri/src/pet_window.rs`（文件头口径改写 ＋ 两态函数删掉 ＋ `open_pet` 不再抢焦点 ＋ 始终置顶 ＋ 启动即在 ＋ 新命令 `pet_window_state` ＋ 单测改写）｜`src-tauri/src/lib.rs`（托盘三项／启动／关窗／`show_window`／`hide_window` 改线 ＋ 注册新命令）｜`src/components/Layout.tsx`（摘掉常驻形象）｜**删** `src/components/pet/CompanionWidget.tsx`｜`src/components/chat/MirageAvatarDialog.tsx`（桌宠在场时不画第二份）｜`src/lib/petWindow.ts`（新 `fetchPetVisible` ＋ `usePetOnScreen`）｜`src/stores/avatarPanelStore.ts`（注释）〕＋**父仓**〔**新** `scripts/check-desktop-pet-policy.mjs`（19 条 ＋ 自检 21/21，已接进 ci.yml）｜改 `scripts/check-desktop-pet-window-installed.mjs`（新四条机器读数 ＋ C7–C10）｜改 `scripts/check-mirage-desktop.mjs`（五条旧判据按新策略改写）〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜**未起 Rust 重编译**（机器此刻 cargo/rustc 十几个在跑全量冷编、可用内存约 1.3 GB ⇒ ⇒ 不抢内存、不抢 target 锁）｜未建 PR／未推远端 | 读数=见 ④ | status=active | supersedes=none
@@ -216,6 +234,13 @@
 ⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`--verify U+3D08 U+3CB6`，落笔后）⇒ 两枚均**已被占用＝自己占自己**（落笔前均 0/0 ⇒ CLEAN）：U+3CB6 字形 **6**／串 **10** ✔｜❷ 撞号闸 EXIT=0／可读性闸 EXIT=0（三面各 6/6）／替换字符闸 EXIT=1＝基线同 3 处 ⇒ 零新增｜❸ 相机闸／persist 闸／mirage／tsc／全量 vitest（精确基线）见 ③。
 
 ⑦ **⚠️ 本条落笔时的状态** —— 同父仓条 ⑦（master＝a6184761；主检出＝master＋本刀增量；精确路径装配）。
+
+**补节（承 U+3CB6）—— 装机级 UI 面收口** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=同父仓 U+3D08 补节（新包 610,653,696 B 已装且含本刀：指纹 `camera_capture` 命中） | 读数=见下 | status=active | supersedes=none
+
+❶ **装机级 Rust 面 ✔** —— CDP 9222 探针（主窗 target＝/chat）：`enumerate_uvc` ＝ 真设备列表（`uvc_b1c5beea24bd74e9`／"camera"／platformPath 全带）；`camera_capture` ＝ 真帧 160×120 JPEG（base64 头 `/9j/4AAQ`）。
+❷ **装机级 UI 面 ✔** —— 真 UI 路径：设置 → 视频源 → 重新扫描 ⇒ 「可用（未添加）」段渲染 **camera 行＋添加钮**；`video-sources-local-error` 不存在；「已与大脑同步」徽章在。实拍＝`%TEMP%\cam-ui-evidence\installed-video-card.png`（不进主线）。④ 的「装机级 UI 面」**收口**；仍欠＝麦克风／非 Windows／分辨率档三格。
 **Updated**: 2026-12-20 (㲬 **「弹出层全部换成组件库组件 —— 而这一刀真正的收获:**「**『菜单本来就是组件库；没做完的是弹出层』**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=父仓那一条（U+3D09）＋ 事项简报「shadow 桌面端组件库统一」＋ 用户逐字「整体重新设计菜单使用组件库组件」「已经换成最新的组件库方案了吗」 | 改动=**shadow-desktop**〔**新** `src/components/ui/overlay-adapter.tsx`（子元素扫描 ＋ 宽度翻译）｜**重写** `src/components/ui/dialog.tsx`（Radix ⇒ **astryx Dialog**，原生 `<dialog>`）｜**重写** `src/components/ui/alert-dialog.tsx`（Radix ⇒ **astryx Dialog ＋ APG alertdialog 语义**）｜**重写** `src/components/ui/questionnaire.tsx`（shadcn ⇒ **astryx 原语 ＋ 原生 input 契约**）｜三处手写浮层换原语（`MoveSessionDialog`／`DelegateToPeerDialog`／`settings/StorageMigrationDialog`）｜`src/components/ui/select.tsx`（**保留理由改写**：旧理由「astryx 没有 Select」不准确）｜`src/index.css`（`.dialog-surface` 走 `--shadow-overlay`）｜`src/styles/astryxTheme.ts`（`--color-background-surface` 别名）｜`tests/setup.ts`（jsdom `<dialog>` 垫片）｜`tests/components/questionnaire.astryx.test.tsx`（**新**，10 条原生 input 契约）｜**删** `@radix-ui/react-dialog` ＋ `@radix-ui/react-alert-dialog` ＋ `@shadcn/react`〕—— 未改任何产品版本号｜未删任何既有闸｜未改弱任何既有闸｜**未起 Rust 重编译**｜主检出的在飞面一件未碰 | 读数=见 ③ | status=active | supersedes=none

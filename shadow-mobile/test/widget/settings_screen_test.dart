@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -14,6 +15,7 @@ import 'package:shadow_mobile/services/log_service.dart';
 import 'package:shadow_mobile/services/ziti_config_service.dart';
 import 'package:shadow_mobile/widgets/log_panel_section.dart';
 import 'package:shadow_mobile/widgets/settings/astryx_controls.dart';
+import 'package:shadow_mobile/widgets/settings/app_info_section.dart';
 import 'package:shadow_mobile/widgets/settings/memory_reset_section.dart';
 import 'package:shadow_mobile/widgets/settings/memory_retention_section.dart';
 import 'package:shadow_mobile/widgets/settings/memory_storage_section.dart';
@@ -170,6 +172,38 @@ void main() {
       await pumpSettings(tester);
 
       expect(find.byType(LogPanelSection), findsNothing);
+    });
+
+    testWidgets('「应用信息」折叠块默认收着（2026-12-21）—— 展开后那一格才建', (WidgetTester tester) async {
+      // ⚠️ 替身回 null ＝「宿主没有这条桥」的应答形状（widget 测试是假时钟
+      // ⇒ 不挂替身的通道永远不回 ⇒ 那一格停在「在途」测不到）。
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+        const MethodChannel('com.ibloc.shadow/app_info'),
+        (call) async => null,
+      );
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          const MethodChannel('com.ibloc.shadow/app_info'),
+          null,
+        );
+      });
+
+      await pumpSettings(tester);
+
+      final l10n = l10nOf(tester);
+      // 折叠标题在，但内容不构建（折叠时不 fetch ⇒ 不会连到宿主桥）。
+      expect(find.text(l10n.settingsAppInfo), findsOneWidget);
+      expect(find.byType(AppInfoSection), findsNothing);
+      expect(find.text(l10n.settingsAppInfoUnreadable), findsNothing);
+
+      await tapVisible(tester, find.text(l10n.settingsAppInfo));
+
+      // 桥不在（替身回 null）⇒ 展开后走「读不到」态（诚实，不画假值）。
+      expect(find.byType(AppInfoSection), findsOneWidget);
+      expect(find.text(l10n.settingsAppInfoUnreadable), findsOneWidget);
+      expect(find.text('0.0.0'), findsNothing);
     });
 
     testWidgets('展开「日志」后能看到日志面板', (WidgetTester tester) async {

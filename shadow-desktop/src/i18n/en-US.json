@@ -1229,6 +1229,15 @@
     "languageDesc": "Select interface language",
     "systemTray": "System Tray",
     "systemTrayDesc": "Control window behavior in system tray",
+    "about": {
+      "title": "App Info",
+      "description": "The installed app version and build info.",
+      "versionLabel": "App version",
+      "buildTimeLabel": "Build time",
+      "commitLabel": "Build commit",
+      "platformLabel": "Platform",
+      "unreadable": "App info unavailable — the desktop command failed."
+    },
     "showWindow": "Show Window",
     "hideWindow": "Hide Window",
     "minimize": "Minimize",
@@ -2017,6 +2026,9 @@
   "notifications": {
     "wsDisconnectedTitle": "Connection lost",
     "wsDisconnectedBody": "The mTLS connection dropped while Shadow runs in the background."
+  },
+  "proactive": {
+    "title": "Proactive update"
   },
   "reminders": {
     "title": "Task reminder",

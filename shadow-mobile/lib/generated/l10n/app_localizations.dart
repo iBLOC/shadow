@@ -4003,6 +4003,48 @@ abstract class AppLocalizations {
   /// **'Memory usage, service status and background keep-alive'**
   String get settingsAdvancedRuntimeDesc;
 
+  /// No description provided for @settingsAppInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'App info'**
+  String get settingsAppInfo;
+
+  /// No description provided for @settingsAppInfoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The installed app version and build facts'**
+  String get settingsAppInfoDesc;
+
+  /// No description provided for @settingsAppInfoVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'App version'**
+  String get settingsAppInfoVersion;
+
+  /// No description provided for @settingsAppInfoBuildTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Build time'**
+  String get settingsAppInfoBuildTime;
+
+  /// No description provided for @settingsAppInfoCommit.
+  ///
+  /// In en, this message translates to:
+  /// **'Build commit'**
+  String get settingsAppInfoCommit;
+
+  /// No description provided for @settingsAppInfoPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Platform'**
+  String get settingsAppInfoPlatform;
+
+  /// No description provided for @settingsAppInfoUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'App info unavailable — the host bridge did not answer.'**
+  String get settingsAppInfoUnreadable;
+
   /// No description provided for @settingsBackendAdminTokenHint.
   ///
   /// In en, this message translates to:

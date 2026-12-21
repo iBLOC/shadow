@@ -1,3 +1,211 @@
+**Updated**: 2026-12-21 (㴿 **「说话人归属三仓合线 —— 而这一刀真正的收获:**「**『分人』不是重写一遍功能，是把三块各自成形的零件按依赖顺序装到同一根线上**」** —— 本条记**合了什么**、**零冲突**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=事项「iBLOC 分支合入」＋ 用户逐字「把『能认人能分人』那一刀按海马体→颞叶→脑仓顺序合进各仓默认分支」 | 改动=**三仓各一次 --no-ff 合并**〔**海马体 hippocampus**：`master` ← `feat/speaker-attribution-20261221`（代码 `3de88e9` ＋ 台账 `23bc9cd`）｜**颞叶 temporal**：`master` ← 同名分支（代码 `e11fe16` ＋ 台账 `105a165`）｜**脑仓 encephalon**：`master` ← 同名分支（代码 `d6e56ed`；本仓无 AGENTS.md ⇒ 无台账可落）〕＋**父仓**（本台账条）—— **未推远端**（本批推送由主对话统一执行）｜未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**三仓主检出的在飞面一字未碰** | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D3F（㴿）。
+　❶ **合线顺序不是流程洁癖，是依赖** —— 脑仓那笔要读海马体回包的「第二名」两个字段 ⇒ ⇒ 海马体先落，颞叶（它走那三个端点）次之，脑仓最后 ⇒ ⇒ 三笔各自落在自己仓的默认分支上，谁都不欠谁。
+　❷ **三笔全部 --no-ff（保留双亲）** —— 海马体 `af84126`（双亲 `ae96a780` ＋ `23bc9cd`）｜颞叶 `9fefe46`（双亲 `2f57839a` ＋ `105a165`）｜脑仓 `d95f16e`（双亲 `ce67127e` ＋ `d6e56ed`）⇒ ⇒ 三笔**零冲突**（逐仓 `git diff --name-only --diff-filter=U` 皆空）⇒ ⇒ 脑仓那笔是真三方合并（merge-base `b30a6e20` ≠ master），两侧**零路径重叠**（master 侧新增 `src/api/notifications.rs` ＋ `src/lobes/notification_inbox.rs`，特征侧新增 `src/api/speaker.rs` ＋ 改 `src/api/shadow/conversations.rs`）⇒ ⇒ 合得上不是运气。
+　❸ **默认分支是实读出来的** —— 三仓 `git symbolic-ref refs/remotes/origin/HEAD` 都指向 `master`（颞叶也在主检出实读）⇒ ⇒ 没假设。
+　❹ **内容级复核过，不只看 sha** —— 海马体 master 里 `identify_ranked_in` ＋ 回包 `runner_up_person_id`／`runner_up_similarity` 在位；颞叶 master 里 `speaker_attribution.rs`／`speaker_attribution_leg.rs`／`wav_bytes.rs` 三个新文件在位；脑仓 master 里 `SpeakerFacts.turns` 在位 ⇒ ⇒ 三仓相对合线前的净变与特征笔逐字吻合。
+　❺ **颞叶与海马体两本同取一枚号** —— 跨仓同号（同一刀的同一枚号，与既有先例同形）⇒ ⇒ 落笔后取号闸复查：命中源**逐条查清全是本刀自己**（那两本 ＋ 各自工作树副本 ＋ 父仓同刀条目里对这两本的叙述性提及）⇒ ⇒ **无别的会话占号 ⇒ 不改号**。
+
+② **⚠ 真撞（三条）** ——
+　❶ **「主检出在飞面」与「合并」会在同一个工作树里碰面** —— 海马体主检出有 3 处未提交的 `Cargo.toml` path 依赖改写、脑仓主检出有 3 个文件在飞 ⇒ ⇒ 做法＝先取**合线前** SHA-256 基线，合线后逐文件复算 ⇒ ⇒ 六个文件**逐字一致** ⇒ ⇒ 「在飞面一字未动」是**读出来的**，不是承诺出来的。
+　❷ **脑仓那笔不能靠「反正都是 master」蒙过去** —— 它的 merge-base 是 `b30a6e20` 而 master 已走到 `ce67127e` ⇒ ⇒ 合线前先比两侧改动路径 ⇒ ⇒ 零重叠才有资格谈零冲突。
+　❸ **父仓那三笔不归这把管** —— 说话人归属的父仓台账与评测面已由「已结案分支合线与工作树清理」那把合进 shadow master ⇒ ⇒ 本刀**不碰 shadow 的分支**，只落自己这一条台账。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **L1 判据级（父仓，真跑）** —— `node scripts/check-speaker-attribution.mjs` ⇒ **9/9 绿**（EXIT=0；其中 R1 真跑颞叶归属核心判据 ⇒ **11/11 全过**）｜`--self-test` ⇒ **5/5**（EXIT=0）。
+　❷ **L3 评测级** —— `node benchmark/tools/speaker-dimension-cells.mjs` ⇒ 说话人维度 **28 格＝通过 26 · 红 0 · 未测到 2**（既有 21 格读数逐条不变）。
+　❸ **L2 单测级（合线后逐仓复跑）** —— 颞叶 `rustc --edition 2021 --test src/speaker_attribution.rs` ⇒ **11/11**｜颞叶整仓 `cargo check --bins --lib` ⇒ **EXIT=0**（33.54s）｜颞叶 `cargo test --lib` ⇒ **91 passed ／ 0 failed**（EXIT=0）｜海马体 `cargo test -p hippocampus-core voiceprint` ⇒ **未测到＋原因**（本机内存被别刀两路编译占满 ⇒ 按纪律等窗口过期被主动中止 ⇒ 复跑待补节）｜脑仓 `cargo test --lib` ⇒ **未测到＋原因**（同一原因；那一路 22:38 抢到窗口后开编，本条落笔时仍在编 ⇒ 读数待补节）。
+　❹ **台账三闸（相对基线零新增红）** —— 圈码 **EXIT=0**（三面零违规）｜可读性 **EXIT=0**（三面各 6/6）｜替换字符 **EXIT=1 ＝ 3 处未登记**（＝基线同 3 处；那三处在 shadow 仓，本刀一字未碰）。
+　❺ **取号闸（落笔后复查）** —— `check-ledger-codepoint-take.mjs --verify U+3B72` ⇒ EXIT=1（**号已被本刀自己占用＝预期**）｜负控＝上一刀所占那一枚 ⇒ 字形 27 ／ 串 18 ⇒ 扫描器**不是恒零的假读数** ✔｜命中源逐条查清全是本刀自己 ⇒ **不改号**（故本条不需要「删除台账条目」那一行）。
+　❻ **三处 sha 对齐** —— 本地分支指针 ／ `refs/remotes/origin/master` ／ 直连 `ls-remote` 三处逐字一致（远端仍是合并前旧 HEAD ⇒ 印证**本刀未推**）。
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ **未推远端** —— 三仓本地各领先远端（海马体 3 笔／颞叶 3 笔／脑仓 2 笔）⇒ ⇒ 待推清单交回主对话统一推（走一次性 `-c http.https://github.com.proxy=` 直连，**不许 force push**）。
+　❷ **两格编译级读数待补节** —— 海马体 `voiceprint` 10/10 与脑仓 `cargo test --lib` 1571 那两格，原因见 ③❸（机器内存被别刀占满 ⇒ 本刀等窗口过期被主动中止）⇒ ⇒ 补节补齐后再更新。
+　❸ **真机级未测到** —— 「对着麦克风说两个人」那一格今天没有读数（桌面端录的是 webm/opus，进不了声纹腿）。
+　❹ **重叠语音分离那一格是缺口** —— 本刀只标「归属不可信」，**不做分离**。
+　❺ **公开多说话人集上的 WER／归属准确率未测到** —— 缺三样：可下载的公开多说话人混合语料 ＋ 一致的 ground-truth 说话人标注 ＋ 同一套嵌入与阈值口径。
+　❻ **脑仓那笔读数带环境前提** —— 本机 cargo 把 junction 与 canonical 路径判成两个来源 ⇒ ⇒ 复跑在**干净工作树**（detached 在合并提交上）里做，不受主检出在飞面污染。
+
+⑤ **⚠ 圈码** —— 本条占 **U+3D3F（㴿）**（父仓）｜颞叶与海马体两本那一条占 **U+3B72（㭲）**（各自 space，另本）｜本刀对那一枚只做**复查**，不新占 ⇒ ⇒ 父仓 space 水位之上取号：整窗 8 枚逐枚双查（窗内有一枚已被**移动端**账本占着 ⇒ ⇒ **跨 space 也算占号** ⇒ ⇒ 跳过它；命中源逐条查清）⇒ ⇒ 最高双零＝**U+3D3F**｜负控命中数不为零 ⇒ ⇒ 扫描器不是恒零假读数 ✔。
+**Updated**: 2026-12-21 (㴷 **「设置 → 系统多了一张『应用信息』卡（两端同款）—— 而这一刀真正的收获:**「**版本与构建事实的真相源各归各家 —— 界面永远不复制第二份；『读不到』与『没有』在两端各堵一遍**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字「桌面端设置 系统中增加 当前应用版本 构建事件等信息」＋「移动端最好也加一下」＋「完成后合并到主分支 及时清理残留」 | 改动=**shadow-desktop 7 个文件**〔**新** `src-tauri/src/app_info.rs`（命令 `app_build_info` ＋ 纯函数 `format_utc` ＋ 3 条单测）｜**新** `src/components/settings/AboutCard.tsx` ＋ 单测（3 用例）｜改 `src-tauri/build.rs`（编译期打 `SHADOW_BUILD_TIME`／`SHADOW_BUILD_COMMIT` 两枚 rustc-env）｜改 `src-tauri/src/lib.rs`（mod ＋ 注册 ⇒ 91 条命令）｜改 `src/pages/SettingsPage.tsx`（SystemSection 挂卡）｜改 `src/i18n/{zh-CN,en-US}.json`（`settings.about` 7 键 ×2）〕＋**shadow-mobile 9 个文件**〔**新** `android/.../device/AppInfoBridge.kt`（纯只读零权限零状态）｜**新** `lib/services/app_info_service.dart` ＋ `lib/widgets/settings/app_info_section.dart` ＋ `test/widget/app_info_section_test.dart`｜改 `android/app/build.gradle.kts`（`buildFeatures.buildConfig` ＋ 两枚 `buildConfigField` ＋ 顶上 `java.time` import）｜改 `MainActivity.kt`（`app_info` 通道）｜改 `lib/screens/settings_screen.dart`（系统与诊断第三档，**纯新增** +10 行）｜改 `lib/l10n/{app_en,app_zh}.arb`（7 键 ×2）＋ gen-l10n 三份生成物｜改 `test/widget/settings_screen_test.dart`（+1 用例，**纯新增**）〕—— 未改任何产品版本号｜未动 versionCode 地板｜未删任何闸｜未改弱任何既有闸｜未碰 iOS｜已提交本地 master（**未推远端**，等用户单独授权） | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D37（㴷）。
+　❶ **四格事实（两端同款）** —— 应用版本｜构建时间｜构建提交｜运行平台 —— 回答「哪一版／什么时候编的／从哪个提交／哪个平台」（报问题对版本的第一手事实）。用户那句「构建事件」按「构建时间」落（同音笔误）。桌面端挂设置 → **系统**节顶（与更新检查／托盘同节）；移动端挂设置 → **系统与诊断**第三档（2026-12-04 五组 IA **不翻**，不另起第六组）。
+　❷ **真相源各归各家（界面不许复制第二份）** —— 桌面：版本 = `AppHandle::package_info()`（tauri-build 从 `tauri.conf.json` 的 `0.0.1` 注入；⚠️ tauri 2.11 里它是 **AppHandle 固有方法**、不经 Manager trait ⇒ import trait 反而吃 unused-import 警告，冷编实测）；构建时间/提交 = `build.rs` 编译期 `rustc-env`（env 同名可覆盖 ⇒ 可复现构建；git 取不到 ⇒ 诚实 `unknown`，**不许编**）；平台 = `std::env::consts`。移动：版本/versionCode = `PackageManager`（真相源 pubspec 的 `version`；⚠️ 包名读**运行期** `context.packageName` —— debug 档是 `.devicetest` 后缀的**另一个包**，读死包名会拿错包）；构建时间/提交 = gradle 配置期打进 `BuildConfig`（同 env 口径）；平台 = `Build.VERSION` ＋ 首选 ABI。前端一律**不从** package.json／`String.fromEnvironment` 另编一份 —— 两份来源迟早各说各话。
+　❸ **读不到 ≠ 没有（两端各堵一遍）** —— Rust 用 `option_env!` 不用 `env!`（工具链没跑 build script 也不编译红）；桌面命令失败 ⇒ 卡上明说「读不到」，**不许**画假值；移动 fetch 三态穷尽（在途／读不到／取到）。判据各三态一条 ＋ 折叠契约一条（移动：默认收着 ⇒ 内容**不构建** ⇒ 展开才建）。
+
+② **⚠ 真撞**
+　❶ **主检出五级 path 塌 `C:\encephalon`** —— `Cargo.toml` 的 `../../../../../` 从 `src-tauri` 上溯 5 级 = `C:\` ⇒ 整 crate 编译级跑不了 ⇒ 按家族老配方（desktop-tauri-package-traps）**临时**改三层（与该文件 `:196` 注释「并入落地后即 ../../../encephalon」同款）⇒ 读数取到后 `git checkout` 还原 ⇒ 终态 diff **0 行**。
+　❷ **gradle 脚本里 `java.time` 被 Android `java` 扩展遮蔽** —— 裸写 `java.time.ZonedDateTime` ⇒ 「Unresolved reference: time」⇒ **正是 `build.gradle.kts` 文件头注写明的同一个坑**（当年 `java.util.Properties` 那条）⇒ 同款修法：顶上显式 `import java.time.*`，正文用短名。
+　❸ **widget 测试是假时钟** —— 不挂替身的 MethodChannel **永远不回**（真平台线程不在 fake-async 区里跑）⇒「桥不在」那一态**测不到** ⇒ 改用「替身回 null」（＝引擎对无桥通道的真实应答形状 ⇒ invokeMethod 抛 MissingPluginException）⇒ 三态各自有判据。
+　❹ **dart format 与仓风格不合** —— 本仓 Dart 大面积不按 dart format 排（抽 214 个文件 174 个「会被改」）⇒ 对共享旧文件跑 format 会重排**无关行** ⇒ 已回退重落 ⇒ `settings_screen.dart` ＋ `settings_screen_test.dart` 终态**纯新增**（合计 +27 行 / 0 删）。
+　❺ **并发相机刀共用 `src-tauri/src/lib.rs`** —— 它在飞的一行 `video_source::camera_formats` 注册（指向**未提交**的新函数）与我的注册同文件 ⇒ 提交时**手术式**：索引只落「HEAD ＋ 我的 hunks」（hash-object ＋ 工作树换回法），它那一行留给它自己的提交 ⇒ 双方零吞并。
+　❻ **本刀唯一红归属相机在飞面** —— 整 crate 冷编唯一 error E0609 在 `camera/msmf.rs:379`（`chosen.friendly_name` —— 该行是它**未提交 diff 的新增**；HEAD 上那 7 处 `friendly_name` 全在设备结构体上）⇒ 非本刀文件、非本刀引入。
+
+③ **⚠ 取号与落笔前双查（官方口径：--next 定窗 ＋ 整窗 --verify 逐枚双查，落笔前那一遍作数）** —— 三枚（父仓/桌面端/移动端）逐枚双查（字形 ＋ 码位串，禁正则）初验后**落笔前再验一遍** ⇒ 第二遍三枚**全 0/0（落笔安全）**；窗内其余候选枚**已被占用**（命中源全是别的会话工作树的台账正文 ⇒ 「说过话」＝占号）⇒ 各 space 取**最高双零**一枚｜负控＝上一刀所占那枚：字形 19 ／ 码位串 44 ⇒ 扫描器**不是恒零的假读数** ✔｜扫面＝家族根 Depth 7 · **206** 本 AGENTS.md ＋ 本仓三面｜⚠️ 本条正文除自己这三枚外**零处别的裸号**（写出来＝占号）。
+
+④ **⚠ 读数（分档，不许用低档冒充高档）**
+　❶ **判据级（真跑）** —— 桌面：`tsc --noEmit` **EXIT=0**｜`vitest run src/components/settings/__tests__` ⇒ **9 文件 / 59 用例 / 59 过**（含 AboutCard 3 条）｜`SettingsPage.surface` **4/4**｜eslint（3 个改动文件）**EXIT=0**｜i18n 键完备 **1467/1467**。移动：`flutter test` 组件级 **3/3**｜`settings_screen_test.dart` **28/28**（27 旧 ＋ 1 新）｜`flutter analyze`（5 个改动文件）**零 issues**｜l10n 生成物同步闸**五条判据全绿**。
+　❷ **组件级（真跑）** —— `app_info.rs` 经最小 crate（`#[path]` 直指**真文件** ＋ `#[tauri::command]` 透传 stub ＋ tauri 形状 stub）`cargo test --offline` ⇒ **3/3 过、EXIT=0**（epoch／跨年已知值／闰日）。
+　❸ **编译级（真跑）** —— 移动 Kotlin：`gradlew :app:compileDebugKotlin --offline` ⇒ **BUILD SUCCESSFUL 6m52s、EXIT=0**（修掉 ②❷ 那处后）；生成物 `BuildConfig.java` **实证** `SHADOW_BUILD_COMMIT="d9dbce54"`（＝当时 HEAD）＋ `SHADOW_BUILD_TIME="2026-12-21T11:04:44Z"`（＝真实构建时刻）⇒ 整链（gradle → BuildConfig → 桥 → 卡）有真值。桌面 Rust：独立 target（`src-tauri/target/`，gitignored）＋ 严格 `-j 1` ＋ `--offline` ＋ `--no-default-features`（默认档在本机是构建环境级失败：llama-cpp-sys 的 cmake 要 MSVC env，与前刀同口径）冷编 **~1.5 h** ⇒ **EXIT=101 ＝ 红 1 处**（**归属相机在飞面**，见 ②❻）⇒ **rustc 一趟把全 crate 类型错报完 ⇒ 本刀文件零错误**；本刀唯一警告（unused `tauri::Manager` import）**当场修掉** ⇒ 修后本刀**零错误零警告**。
+　❹ **既有闸（相对基线零新增红 ✔）** —— failure-masking／desktop-test-assertions 对本刀全部文件**零命中**（后者只余基线已知那一条：`CapabilityDefaultsCard.test.tsx:478`）；台账三闸读数见落笔后复跑（本条写入时同步跑）。
+　❺ **装机级未测到** —— 「用户在屏上看到四格」要出包（桌面 Tauri 包／移动 APK）＋真机 ⇒ 那格留给出包那一刀。
+
+⑤ **⚠ 仍然欠着的** —— ❶ 装机级读数（两端都要出包）｜❷ **CI 级未测到**（未推远端 ⇒ CI 无从跑起）｜❸ **未推远端**（等用户单独授权）｜❹ 冷编 target（`src-tauri/target/` ~7 GB 可再生产物）已按「及时清理残留」删除。
+
+⑥ **⚠ 圈码** —— 本条占 **U+3D37（㴷）**（父仓）｜桌面端同刀条占 **U+3CD4（㳔）**（另本）｜移动端同刀条占 **U+3BED（㯭）**（另本）⇒ 三枚互不相同、各自在各自 space 水位之上（落笔前父仓水位 U+3D35、桌面端 U+3CCE、移动端 U+3BE2）⇒ 三本条目数只增不减、对 master 零删除。
+
+**Updated**: 2026-12-21 (㴶 **「叶区 WASM 试点决策复核」—— 而这一刀真正的收获:**「**12-11 那篇决策今天仍然成立**；变的是它的**成本前提**，不是它的**结论**」** —— 本条记**复核了什么**、**哪三条前提变了**、**人日量级的推导依据**，以及**今天可拍板的三个选项**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=事项「叶区 WASM 化与端脑去留」推进建议「拍板：叶区 WASM 试点是否启动」＋ `docs/superpowers/architecture/2026-12-11-lobe-wasm-and-telencephalon-keep-or-kill.md`（12-11 那篇决策档；带日期 ⇒ 史证 ⇒ **本刀一个字不改它**） | 改动=**父仓**（新 `docs/superpowers/architecture/2026-12-21-leaf-wasm-pilot-recheck.md` ＋ 架构索引一行 ＋ 本台账条）—— **零产品代码改动**｜各仓主检出的在飞面一字未动｜未合 master、未推远端（合线与推送按约定交回主对话） | 读数=见 ⑤ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D36（㴶）。
+　❶ **它不是新写一篇决策，而是复核 12-11 那篇** —— 那篇已经含反方论证（「只并仓不改契约」够不够）与「低频叶区试点」的判据 ⇒ ⇒ **本刀补的是「那天的前提今天变了几条」** ⇒ ⇒ 决策档本身**一个字不改**（带日期 ⇒ 史证 ⇒ 改史＝改假）。
+　❷ **结论（可拍板版）** —— **那篇的推荐今天仍然成立**（整体不回 wasm 化；低频叶区分阶段试点；先补 ABI 版本握手）⇒ ⇒ 但**三条成本前提里有两条变了**（① wasm 宿主面**已长成生产路径** ⇒ 「叶区语义层的 wasm 落点」已自然达成大半；② wasmtime **已在**脑仓依赖图里 ⇒ 「runtime 落哪」已结案）⇒ ⇒ 而**两个启动前提一个都没成立**（① **ABI 版本握手仍未接**；② **「低频」在调用量维度仍不可判定**）⇒ ⇒ **今天该做的是两格小的**：频次埋点（1–2 人日）＋ ABI 握手（3–5 人日）⇒ ⇒ 合计 **4–7 人日**。
+　❸ **新落的事实（今天现读）** —— ❶ `LobeKind::Wasm` 已是**正式叶区形态**（`encephalon/src/registry/mod.rs:13-23`）＋ 派发面（`src/a2a/skill_router.rs:329-340`）＋ 安装面（`src/api/wasm_install.rs:324`）＋ 门路由（`src/api/door_policy.txt:24,31`）＋ 工具面（`src/tools/mod.rs:393`）⇒ ⇒ 12-11 那篇判「**没有落点**」的那一格**已自然达成大半**；❷ 放置表**与 kind 无关**（`src/lobe_placement.rs:99-114`）⇒ ⇒ 「叶区作为 wasm 组件」在语义上**有落点**了；❸ **ABI 规范已写好、代码零命中**（`synapse/docs/wasm-agent-abi.md:9-20,202-211` 规定每个镜像 MUST 导出 `synapse_abi_version() -> i32`、不在支持区间则拒绝；`synapse/src` 全树检索该标识符**零命中**）⇒ ⇒ **P1 从「设计题」变成「接线题」，但更危险**（`kind=Wasm` 已是正式形态 ⇒ ⇒ 不兼容组件会**静默少一个叶区**）；❹ 实测频次面今天存在，但**只覆盖四个独立进程叶区**（temporal／amygdala／occipital／parietal 的 Prometheus counter）⇒ ⇒ **两个候选试点目标（提醒调度器／任务库）与四个内嵌 native 叶区零读数** ⇒ ⇒ 「低频」今天**只能静态判**。
+　❹ **人日量级（每项带推导依据）** —— 频次埋点 **1–2**（通用实现 `synapse/src/lobe/metrics.rs:88-105` 现成 ＋ 四个叶区已有同款接线 ⇒ ⇒ 两个叶区各接一处；⚠️ **推算未实测**）｜ABI 握手 **3–5**（沿用 12-11 那篇同一口径；今天的**新事实**是「规范已存在」⇒ ⇒ 工作面更窄；⚠️ 无实做基线）｜P2 本体 **8–12**（沿用；⚠️ **未测到** ＋ 缺一枚真组件的端到端实做）｜P3 剩余两格（能力声明／心跳）**1–3**（推算；今天已自然达成五格）｜**P4 维持未测到**（六件宿主内部类型一字未变）⇒ ⇒ **最小可执行路径 4–7 人日；走到 P2 落地 ≈ 13–22 人日**｜「什么都不做」＝ **0 人日**，且机会成本**为负**（今天机制齐了 ⇒ ⇒ 等真需求再切的切换成本比 12-11 时**更低**）。
+　❺ **三个可拍板选项** —— **A（推荐）**：先做频次埋点 ＋ ABI 握手（4–7 人日），再拍 P2｜**B**：立刻启动 P2（≈ 13–22 人日，**须先做完 P1**）｜**C**：整体不做（0 人日，**不欠账** —— 用户的核心诉求已兑现、「独立升级」已由独立仓兑现）⇒ ⇒ **仍需用户回答两问**：「独立升级」指哪一层（12-11 §10❷ 未答）？移动端要不要支持 wasm 组件（§10❹ 未答 ⇒ ⇒ 要则额外 +2–3 人日解决组件分发通道）？
+
+② **⚠ 取号（官方口径：`--next` 定窗 ＋ 整窗逐枚 `--verify` 双查，落笔前那一遍作数）** —— 父仓水位之上取 **8** 枚候选 ⇒ ⇒ 逐枚双查（字形 ＋ 码位串，禁正则）⇒ ⇒ 窗内**三枚已被占**（其中一枚是**同一会话另一把刀的预留**——按纪律「预留也算占」⇒ ⇒ 不取；具体号数**不写进本条**，写出来＝占号）⇒ ⇒ 取**最高双零**一枚＝ **U+3D36（㴶）**（落笔前：字形 **0** ／ 码位串 **0** ⇒ **CLEAN**）｜负控＝**水位那一枚**（它的裸号同样不写进本条）⇒ ⇒ 字形命中 **90** ／ 码位串命中 **126** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 本条正文除自己这枚外**零处别的裸号**。
+
+③ **⚠️ 为什么是「加一份复核件」而不是改 12-11 那篇** —— 带日期的设计/决策档属**史证**（闸的文档面口径：`scripts/lib/endbrain-residue-registry.mjs:157` 带日期的文件名 ⇒ 排除在「现状真相源面」之外）⇒ ⇒ 本刀**只加一份带日期的复核件** ＋ 架构索引一行（🔵 段，标「当天有效」）＋ 索引头的份数（**90 个文件／88 份 .md**、表格 **42** 份）⇒ ⇒ **零处改史**。
+
+④ **⚠️ 未测到（逐条，不装成跑通）** —— wasm 组件在 Android 上的 AOT/JIT 读数（本机**无 wasm32 target**）｜一枚真组件的端到端实做工时｜内嵌叶区的实测调用频次（零埋点）｜「什么算一次调用」的口径与频次时间窗｜wasm 叶区进能力声明表与心跳巡检的方式｜移动端组件分发通道（组件存海马体 blob，而移动端不开 hippocampus）｜兄弟仓 CI 有无 wasm target 构建 job（**shadow 仓已查完：零命中**）｜并仓后 `.so` 的实际体积（本轮不出包；**但已部分补上**：开 hippocampus 时 arm64 `.so` **350.7 MB**／不开 **159 MB** ⇒ ⇒ 「wasm 化减体积」依旧不成立）。
+
+⑤ **⚠️ 读数与边界** —— 端脑残留闸 **EXIT=0（判据 6/6）** ＋ 自检 **41/41 EXIT=0**（⚠️ 本工作树基点 `f5de8736` **尚未含**「闸扩面 ＋ R7」那一刀——它在另一棵工作树 `feat/auto-20261221-698b1041`，未合 master ⇒ ⇒ 本条读数**按本工作树现读**记，不拿未合的那一版的数字充数）｜台账三闸 圈码 **EXIT=0**／可读性 **EXIT=0**（三面各 6/6）／替换字符 **EXIT=1 ＝ 基线同 3 处**｜取号闸 `--verify` 落笔后判「已被占用」＝**预期**（占用者是自己）｜**本刀零 TS 改动** ⇒ ⇒ `tsc --noEmit` **EXIT=0**（本工作树已按国内镜像装依赖后独立复跑）｜**未合 master、未推远端** ⇒ ⇒ 交付面＝**shadow 隔离工作树** `C:\Projects\iBLOC\shadow\.worktrees\leaf-wasm-recheck-20261221`（分支 `feat/leaf-wasm-pilot-recheck-20261221`）｜⚠️ **兄弟仓本刀零改动**（纯调查与决策文档）｜⚠️ 12-11 那篇**一字未改**（史证）。
+**Updated**: 2026-12-21 (㴵 **「未回复的提问」那一格不再是空桌子 —— 而这一刀真正的收获：**「枚举在位 ≠ 实现」—— 候选从哪来是另一族的事，评估器只管值不值得说**」** —— 本条记**落了什么**、**取号**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字「请补齐前额叶『未回复的提问』候选枚举与评估判据，并添加回归测试」 | 改动=**prefrontal 仓**（隔离工作树 `feat/proactive-eval-20261221`：新 `src/proactive/sources.rs` ＋ 改 `src/proactive/mod.rs` ＋ 改 `src/session.rs` ＋ 改 `src/server/state.rs`）＋**shadow 仓**（本工作树：改 `scripts/check-proactive-push.mjs`（12→15 条判据／12→15 枚变异）＋ 改 `docs/superpowers/architecture/2026-12-21-proactive-push-contract.md` ＋ 本条台账）｜两仓**主检出的在飞面一字未碰**｜未合 main／master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D35（㴵）。
+　❶ **来源面落地（那一格不再是空桌子）** —— 新 `src/proactive/sources.rs`：**「未回复」的判定 ＝ 会话里最后一条用户消息之后没有 assistant 消息**（**system 消息不算回应** —— 那是注入的上下文，不是回答）｜**只读会话面尾部**（不克隆整份历史、不碰 agent、不调模型）⇒ ⇒ **不抢对话的推理**｜**每轮都扫**（不缓存）⇒ ⇒ 冷启动不会漏。
+　❷ **判定口径全部可判定（不许「视情况而定」）** —— **刚问完不算**（`grace` 默认 **300 秒** ⇒ ⇒ 还在推理就不许催）｜**悬得越久越值得说**（阶梯**写死**：5 分钟 → 0.75 ／ 10 分钟 → 0.85 ／ 30 分钟 → 0.9）｜**僵尸提问会死**（`max_age` 默认 **86400 秒**）｜**不许每轮都发同一句**（事件键 ＝ **会话号 ＋ 消息号**，稳定 ⇒ ⇒ 冷却压得住）｜一个会话一个主题 ⇒ ⇒ 重复窗口压得住第二个提问｜**时钟往回跳算「刚问」**（最保守那一档）。
+　❸ **接线不越界** —— `src/session.rs` 加**尾部读数**（`pending_question`）｜`src/proactive/mod.rs` 加两个旋钮 ＋ `observe_sessions`（**挂在既有 60 秒循环里，不新起定时器**）｜`src/server/state.rs` 把**同一张**会话表交给引擎 —— ⚠️ `main.rs` 会在 `AppState::new()` **之后**换掉会话管理器 ⇒ ⇒ 换的时候**必须一起换**（否则扫的是一张**没人用**的旧表 ⇒ ⇒ 读数像真的一样、其实什么都没扫到）。
+　❹ **默认不开（零默认行为变更）** —— 类型白名单默认仍是 `task_progress,insight` ⇒ ⇒ 这一类**默认不吵人**；要开就 `PREFRONTAL_PROACTIVE_KINDS=task_progress,insight,unanswered_question`。
+　❺ **闸补三条（缺测判红）** —— `scripts/check-proactive-push.mjs`：**12 → 15 条**判据（**R13** 来源面在位／**R14** 口径可判定／**R15** 来源面只产候选、不许绕过抑制面）＋ **12 → 15 枚**变异自检；**R04**（零定时器）把新模块入册。
+
+② **⚠ 取号（官方口径：--next 定窗 ＋ 整窗 --verify 逐枚双查，落笔前那一遍作数）** —— 父仓水位之上取 **8 枚**候选 ⇒ ⇒ 逐枚双查（**字形 ＋ 码位串**，禁正则）⇒ ⇒ **四枚已被占用**（命中源是**别的会话**工作树副本的台账正文 ⇒ ⇒ 「说过话」就是占号）⇒ ⇒ **四枚双零** ⇒ ⇒ 取**最高双零**一枚 ＝ 本条 **U+3D35（㴵）**（落笔前：字形 **0** ／ 码位串 **0** ⇒ **CLEAN**）｜负控 ＝ 上一刀所占那一枚 ⇒ ⇒ 字形命中 **15** ／ 码位串命中 **10** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 本条正文除自己这枚外**零处别的裸号**。
+
+③ **⚠️ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级（真跑）** —— 新闸 **15/15 全过**（EXIT=0，印 `PROACTIVE_PUSH 15/15`）＋ `--self-test` **15/15**（EXIT=0；15 枚对抗式变异逐条被逮，新增三枚 ＝ 把那一类的来源换成别的／拿掉「多老就不管了」那一档旋钮／在来源面里塞投递）｜**改前红**：**同一道闸**跑**改前那棵前额叶树**（detached 基线工作树 ＝ 没有 `sources.rs` 的那一份）⇒ ⇒ **11/15**（EXIT=1）⇒ ⇒ 红的**正是** R04（新模块入册）＋ **R13/R14/R15 三条新判据** ⇒ ⇒ 那三条判据**真的**在盯「那一格是不是空的」。
+　❷ **单测级（真跑）** —— 前额叶 `cargo test -p prefrontal-core --lib proactive::` ⇒ ⇒ **40 条 ／ 40 全过**（第一刀 25 ＋ 本刀 **15**；含「刚问完不产候选」「已经回应过不产候选」「僵尸提问被丢掉」「事件键跨轮稳定」「说出去一次之后下一轮被冷却压住」「默认白名单不含这一类 ⇒ 静默且理由是 `KindNotAllowed`」）｜`cargo test -p prefrontal-core --lib session::` ⇒ ⇒ **8 条 ／ 8 全过**（原有 4 ＋ 本刀 **4**）。
+　❸ **编译级** —— 前额叶 `cargo check -p prefrontal-core --lib` ⇒ ⇒ **EXIT=0**（增量 35.99 s；只余**既有** warning）。
+　❹ **既有闸（相对基线零新增红 ✔）** —— 纪律闸 **EXIT=1** ＝ **60** 条违规（另有存量债 1 条）＝ **基线逐条相同**｜闸分母覆盖 EXIT=0（53 个 workflow）｜YAML 合法 EXIT=0（55 个文件）｜i18n 键完备 EXIT=0（1460/1460）｜台账可读性 EXIT=0（三面 6/6）｜圈码 EXIT=0（1226 条条目）｜替换字符 EXIT=1 ＝ **37 处 ／ 89 个**（＝基线逐项相同）｜落地页措辞 EXIT=0（12/12 族）｜端脑残留 EXIT=0（6/6，2409 个文件）｜死旋钮闸 EXIT=1 ＝ 存量 ⇒ ⇒ 本刀新增的两个旋钮**零命中**。
+
+④ **⚠️ 仍然欠着的（如实记）** —— ❶ **这一类默认不开** ⇒ ⇒ 白名单默认不含它 ⇒ ⇒ **这一格现在是「能算、不吵人」**；要真到用户侧还要三步：① 显式开白名单 ② 投递切 `PREFRONTAL_PROACTIVE_DELIVERY=brain` ③ 脑仓 ingest ＋ 桌面端那一格（在位）｜❷ **装机级未测到** —— 「用户真的收到一句『你还有一句没等到回应』」要整包 ＋ 真机 ⇒ ⇒ 本刀只到**判据级 ＋ 编译级 ＋ 单测级**｜❸ **投递默认仍落在前额叶自己的出箱**（`Local`）⇒ ⇒ 没切 `brain` 时用户侧收不到｜❹ **脑仓那一格未编译**（机器级余量）⇒ ⇒ 脑仓侧读数 ＝ 源码级 ＋ 闸级，**不是**编译级｜❺ **移动端未接**（本刀只做桌面端投递面）｜❻ **前额叶工作树里的 `Cargo.toml`／`Cargo.lock` 仍是本机路径对齐的本地改动（不入提交）**｜❼ **未合 main／master、未推远端** ⇒ ⇒ 两笔提交交回主对话核对后排合线窗口（**建议顺序：prefrontal → shadow** ⇒ ⇒ 前额叶先落（它产出那一格）→ 桌面端与闸最后（它盯着那一格不许退化））。
+**Updated**: 2026-12-21 (㴪 **「说话人归属序列 —— 而这一刀真正的收获:**「**『能分人』不是多一个开关，是把『一次嵌入』变成『每片窗一次』**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=事项「shadow 说话人归属与分离」（space `65e97099-b712-4f64-8af1-89d0a40c4f5d`）＋ 用户逐字「把『能分人』做成产品能力：混合音频产出说话人归属序列」 | 改动=**四仓，各在隔离工作树**〔**颞叶 temporal**：**新** `src/speaker_attribution.rs`（零依赖纯逻辑核心）＋ **新** `src/speaker_attribution_leg.rs`（字节面生产腿）＋ **新** `src/wav_bytes.rs`（WAV 解析／重采样／切段／重封）＋ 改 `src/voiceprint_leg.rs` ＋ 改 `src/main.rs` ＋ 改 `src/lib.rs`｜**海马体 hippocampus**：改 `hippocampus-core/src/voiceprint.rs` ＋ 改 `hippocampus-server/src/handlers_voiceprint.rs`｜**脑仓 encephalon**：改 `src/api/speaker.rs`｜**父仓 shadow**：改 `benchmark/suites/speaker-dimension.json` ＋ 改 `benchmark/tools/speaker-dimension-cells.mjs` ＋ **新** `benchmark/tools/speaker_attribution_audio.py` ＋ **新** `benchmark/fixtures/speaker/attribution-cases-20261221.json` ＋ **新** `benchmark/fixtures/speaker/attribution-embeddings-20261221.json` ＋ **新** `scripts/check-speaker-attribution.mjs` ＋ **新** `.github/workflows/speaker-attribution.yml` ＋ **新** `docs/superpowers/architecture/2026-12-21-speaker-attribution-spec.md`〕—— **未合 master、未推远端**｜未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**各仓主检出的在飞面一字未碰**｜不引入任何许可未声明的外部权重 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（五腿）** —— 本条占 U+3D2A（㴪）。
+　❶ **判定核心（颞叶，零依赖只用 std）** —— `plan_windows / attribute / select_target_turns / unknown_label / cosine`；`attribute()` **强制「嵌入条数＝窗数＝判定条数」** ⇒ ⇒ 少给一片窗的嵌入直接报「每窗一次嵌入的不变量破了」⇒ ⇒ **「整段只提一次嵌入」这类回归当场红**（行为级，不是文本匹配）。窗长 3000 ms ／ 步长 1500 ms ／ 最短分析段 1500 ms ／ 同一人合并间隔 500 ms ／ 确认余量 0.15 ／ 模糊换人 0.45 ／ 未知分组余量 0.70。
+　❷ **生产腿（颞叶字节面）** —— 走**既有**三端点（`/v1/audio/vad` ＋ `/v1/audio/speaker-embeddings` ＋ `/api/graph/visual/voiceprints/identify`）＋ **目标说话人 ASR**（只把那个人的片段送进 neuron 既有 ASR 腿）；`identify_speaker` **归属优先**（失败则回落整条当一段**并记 error**）⇒ ⇒ 归属失败不许长得像成功。
+　❸ **第二名（海马体）** —— `identify_ranked_in()` 按人分组取 max 余弦，给 top-1 ＋ runner-up；`identify_in()` 变成它的**薄包装** ⇒ ⇒ **判定口径仍只有一份**（0.82／0.70），不新增第二套阈值；回包增 `runnerUpPersonId` / `runnerUpSimilarity`。
+　❹ **归属序列进既有通路（脑仓）** —— 新增 `SpeakerTurnFact`（起止毫秒／person_id／标签／确认标志／**可信标志**／相似度／换人点／窗数／理由／文本）＋ `SpeakerFacts.turns`；归属序列随既有事实信封走 ⇒ ⇒ 落进 Lance messages 表**同一个** `speaker` 列 ⇒ ⇒ **未新造 speaker 字段**。
+　❺ **评测面与判据（父仓）** —— 说话人维度从 21 格扩到 **28 格**（新增 5 格归属格：序列／重叠不可信／未登记者／目标说话人／短片段矩阵）；新闸 `scripts/check-speaker-attribution.mjs` **9 条判据 ＋ 5 枚对抗式变异自检**；独立 workflow `speaker-attribution.yml`（共享面零共享）；规格成文十节（`docs/superpowers/architecture/2026-12-21-speaker-attribution-spec.md`）。
+　❻ **落点与分支（各仓隔离工作树，均未合线未推远端）** —— 颞叶 `feat/speaker-attribution-20261221`（代码 `e11fe16` ＋ 台账 `105a165`）｜海马体 `feat/speaker-attribution-20261221`（代码 `3de88e9` ＋ 台账 `23bc9cd`）｜脑仓 `feat/speaker-attribution-20261221`（d6e56ed）｜父仓 `feat/auto-20261221-e810e0f9`（代码 `641dfdaa`，其上已含多说话人评测那一把 `6798ce0d`）｜**建议合线顺序**：海马体 → 颞叶 → 脑仓 → 父仓 ⇒ ⇒ 理由：**脑仓那笔依赖海马体回包形状，父仓那笔依赖脑仓带序列**，而父仓分支**已含**多说话人评测那一把 ⇒ ⇒ 那把须先合。
+
+② **⚠ 真撞（五条）** ——
+　❶ **「每窗一次嵌入」必须是不变量，不是一句约定** —— 约定写在注释里 ⇒ ⇒ 谁都能悄悄改成整段一次 ⇒ ⇒ 改成**函数签名上就不许**：条数对不上直接报错 ⇒ ⇒ 回归由**行为级**判据逮住（自检里有一枚就是抽掉它 ⇒ ⇒ 核心判据真跑红）。
+　❷ **确认口径不能是「过半」** —— 实测混音里**有一片**窗够格（0.828）⇒ ⇒ 「过半」会把**重叠**说成准的 ⇒ ⇒ 改成「**≥2 片独立窗都够格**」（短窗单片时例外）。
+　❸ **重叠的形状是「认出来→没认出来→认出来」** —— 尾巴上单独一个没认出来**不算**重叠（那是短片段退化族）⇒ ⇒ 跨区边界视为干净 ⇒ ⇒ 宁可少标也不乱标。
+　❹ **未登记者不能落成 top-1 已注册人** —— 拒识 ⇒ ⇒ **person_id 留空** ＋ 给**稳定标签**（量化哈希）＋ 按余量 0.70 分组 ⇒ ⇒ 「不认识的人」被硬套成某个已注册的人 ⇒ ⇒ 那是**错得看不出错**。
+　❺ **重叠不做分离，但必须诚实标注** —— 归属**不可信**（trusted=false）＋ 一句人话理由（「疑似重叠」）⇒ ⇒ 失败不许长得像成功 ⇒ ⇒ **不分离**是能力边界，**谎称可信**是缺陷。
+
+③ **⚠ 读数与权威等级（分档，不许用低档冒充高档）** ——
+　❶ **L1 判据级（父仓新闸，真跑）** —— `node scripts/check-speaker-attribution.mjs` ⇒ ⇒ **9/9 绿**（EXIT=0）；`--self-test` ⇒ ⇒ **5/5**（EXIT=0）⇒ ⇒ 其中一枚负控是「**抽掉『每窗一次嵌入』那条不变量 ⇒ ⇒ 归属核心的判据跑红**」（**行为级**：真跑一遍判定核心）。
+　❷ **L1 判据级（颞叶核心，零依赖）** —— `rustc --edition 2021 --test src/speaker_attribution.rs` ⇒ ⇒ **11/11**（EXIT=0）；颞叶整仓 `cargo check --bins --lib` ⇒ ⇒ **EXIT=0**；`cargo test --lib` ⇒ ⇒ **91/91**（EXIT=0）。
+　❸ **L2 单测级（海马体）** —— `cargo test -p hippocampus-core voiceprint` ⇒ ⇒ **10/10**（EXIT=0）。
+　❹ **L2 单测级（脑仓）** —— cargo test --lib（脑仓）⇒ ⇒ **1571 passed ／ 0 failed**（EXIT=0，12.27 s）⇒ ⇒ 其中含本刀新增的归属序列判据（「归属序列从叶区回包读得出来」＋「没有 turns ⇒ 读成空数组」）
+　❺ **L3 评测级（真 CAM++ 权重 ＋ 真录音）** —— 说话人维度 **28 格＝通过 26 · 红 0 · 未测到 2**（既有 21 格读数**逐条不变**；2 格旧缺口转成实测能力；新增 5 格归属格）⇒ ⇒ **归属序列**（两人依次说）＝ **2 个 turn**（spkA 6 片窗投票／spkB 3 片窗投票）＋ 第二个 turn 带**换人点**｜**重叠** ⇒ ⇒ 3 片窗判定互相不一致（0.657 拒识／0.828 命中／0.726 候选）⇒ ⇒ **两个 turn 都 trusted=false** ＋ 理由「疑似重叠」｜**未登记者** ⇒ ⇒ **1 个 turn** ＋ 稳定标签 `unknown:s-4cf3c90ae2c0ba06` ＋ **person_id 为空**｜**目标说话人** ⇒ ⇒ 只挑出 `principal:spkB` 那一个 turn 送 ASR（其余**没进** ASR）｜**短片段矩阵**（登记长度 × 查询长度）⇒ ⇒ **登记 ≥3 s ⇒ 全部命中档**（2000／3000／4500 ms 对四个查询档）⇒ ⇒ 既有那条 0.662134 的真因是**内容不同**（spkA_s1 vs spkA_s2）⇒ ⇒ **不是**单纯长度。
+　❻ **L2 变异（逐条被逮）** —— 抽掉「每窗一次嵌入」⇒ ⇒ 核心判据跑红；窗长被改 ⇒ ⇒ 常量那格翻红；嵌入调用被挪出窗的循环 ⇒ ⇒ 结构那格翻红；拒识那一档被填上 top-1 ⇒ ⇒ 未登记者那格翻红。
+　❼ **既有闸（相对基线）** —— 既有 21 格读数**逐条不变** ⇒ ⇒ **零回归**；既有闸相对基线**零新增红**。
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ **未合 master、未推远端** ⇒ ⇒ 四仓各一笔或两笔（sha 见 ①❻）⇒ ⇒ 交回主对话按序开合线窗口。
+　❷ **公开集不可比 ⇒ ⇒ 「未测到＋缺什么」** —— AliMeeting／AMI／LibriMix 上的 WER／归属准确率**未测到**；缺三样：可下载的公开多说话人混合语料 ＋ 一致的 ground-truth 说话人标注 ＋ 同一套嵌入与阈值口径 ⇒ ⇒ 评测面那两格明写「未测到」。
+　❸ **重叠语音分离那一格是缺口** —— 本刀只标**归属不可信**，**不做分离** ⇒ ⇒ 「分出两条轨」**未测到**。
+　❹ **真机级未测到** —— 桌面端录的是 webm/opus ⇒ ⇒ 进不了声纹腿（只吃 16 kHz PCM WAV）⇒ ⇒ 「对着麦克风说两个人」今天**没有读数**；本刀的读数止于**评测级**。
+　❺ **脑仓那笔读数带环境前提** —— 本机 cargo 把 junction 路径与 canonical 路径判成「同一个包、两个来源」⇒ ⇒ 跑测试前**临时**把脑仓 `Cargo.toml` 的 path 依赖改成 canonical 绝对路径（跑完**还原**）⇒ ⇒ 那笔读数在本机**带这个前提**；源码改动本身不受影响。
+　❻ **落地页未接线** —— 本刀**不改落地页文件**（由另一把刀接线）⇒ ⇒ 只交**读数行**与**建议插入位置**（见 ⑥）。
+
+⑤ **⚠ 圈码：取号纪律** —— 本条占 **U+3D2A（㴪）**（父仓）｜颞叶那一条占 **U+3B72（㭲）**（另本）｜海马体那一条占 **U+3B72（㭲）**（另本）⇒ ⇒ **各按自己 space 的水位之上取号**（父仓水位 U+3D27；颞叶与海马体两本水位相同 ⇒ ⇒ 同一刀在两本里**同号**，与「一刀一号、跨仓同号」既有先例同形）。
+　⚠️ **换号两次（占用即占号）** —— 初稿取的那一枚在**落笔前**的全家族重扫里**已被占**（命中源＝**另一会话**的工作树台账正文 ⇒ ⇒ 他们把候选枚写进了正文）⇒ ⇒ 按纪律**换号**；换到的第二枚在**下一遍**重扫里**又被占**（命中源＝**另一会话**已经落进 master 的那一条）⇒ ⇒ **再换** ⇒ ⇒ 取窗口内**最高**的一枚双零（口径：字形 ＋ 码位串**双零**，禁正则；字面 `split` 计数；扫面＝家族根 `C:\Projects\iBLOC` Depth 7 的 **193** 本 AGENTS.md ＋ 本仓三面 × 3 本）｜负控＝父仓水位那一枚 ⇒ ⇒ 字形命中 **102** ／ 码位串命中 **164** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 本条正文除自己这一枚与那两处跨账本引用外零处别的裸号（写出来＝占号）。
+　⚠️ **脑仓没有 AGENTS.md** ⇒ ⇒ 本刀在脑仓**无台账可落** ⇒ ⇒ 脑仓那一笔由父仓本条与规格文档记全。
+
+⑥ **⚠ 落地页：读数行与建议插入位置（本刀不改落地页文件）** ——
+　❶ **读数行（可直接给接线那把刀用的一句）** —— 「**它知道这句话是谁说的**：混合录音先切成 3 秒一段、逐段判说话人，连续同一个人合并成一段话，换人点能检出；没登记过的人给稳定标签，而不是硬套成某个熟人；**两个人同时说话时它不硬猜** —— 那一段会标成『归属不可信』。」⚠️ 这一句**只能挂在「规划中」标签下**（本刀**未合线、未接界面**）⇒ ⇒ 挂成「已具备」是**不实承诺**。
+　❷ **建议插入位置** —— `landing/index.html` 的 `#meeting-access` 节（**整节已带「规划中」**）⇒ ⇒ 在 `<div class="cards cards-2">`（会议记录／参与会议两张卡）**之后**、`<div class="callout">`（你大概会先问的几个问题）**之前**另起一个 `<div class="cards"><article class="card">`：`<p class="card-tag"><span class="tag planned">规划中</span></p>` ＋ 标题「谁在什么时候说话」＋ 上面那句读数行 ＋ 一句「读数：判据 9/9 · 评测 28 格（26 通过 · 2 未测到）」。
+　❸ **接线那把刀要一并满足的判据** —— ❶ `scripts/check-landing-claims.mjs` 的 **P2**：规划中的能力必须挨着「规划中」标签（若要让**这一件**被机器管住，还要在 `PLANNED_ITEMS` 里登记一条：id／label／anchor）；❷ 若将来要写成「已具备」，**P3／P9／P10／P11** 四族要求：`COMMITABLE_CLAIMS` 表里登记同一 id（anchor ＋ evidence 串）＋ 页面上 `data-claim="<id>"` ＋ 出处表里一行 `data-evidence="<id>"`（**带 7 位以上十六进制提交号**）⇒ ⇒ 三处（表／标记／行）**必须是同一集合**；❸ 出处表的 `evidence` 串要与 P3 表里那一行**逐字相同**。
+
+**Updated**: 2026-12-21 (㴯 **「端脑残留从『用户看得见的那一面』推进到『代码层／路由层／工具名／模块路径层』—— 而这一刀真正的收获是:**「**旧六族都只盯中文『端脑』与 `telencephalon` ⇒ ⇒ 英文 `endbrain` 标识符从来无人判 —— 那不是措辞问题，是**判据族缺一族**」**」** —— 本条记**落了什么**、**逐条清单**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=本事项「叶区 WASM 化与端脑去留」完成标准第 1–4 条（代码层／路由层／工具名／模块路径层逐条列清 ＋ 既有闸扩面到实测盲区 ＋ 新判据抓住新一类回归 ＋ synapse 活标识符处置） | 改动=**shadow 工作树**〔改 `scripts/lib/endbrain-residue-registry.mjs`（判据族数 6→7 ／ 新增 R7 两张表 ／ 源文件类型扩 c·kotlin·hash ／ 扫描面扩 9 个盲区面 ＋ 四仓面加 R7）｜改 `scripts/lib/endbrain-residue.mjs`（R7 判定本体：代码位／字符串位零容忍 ＋ 注释位只许英文史证词形 ＋ **模块路径族**；R2/R3 的位置视图改走 maskFor 分派）｜改 `scripts/check-endbrain-residue.mjs`（自检 +7 条 ⇒ 48/48；读数行加 R7）｜改 `scripts/lib/strip-comments.mjs`（**新** `hashCodeMask`：`#` 行注释族的位置视图；共享实现**只加一份、不改既有**）｜改 `fixtures/release/coverage-matrix.json`（3 个 fixture id 改名 ＋ 一个陈旧环境变量名改真名）｜改 7 个 `shadow-mobile/integration_test/*.dart`｜**改名** `shadow-mobile/test/unit/endbrain_test_endpoint_test.dart`→`encephalon_test_endpoint_test.dart`｜改 `shadow-mobile/test/unit/prefrontal_client_door_test.dart`〕＋**synapse 工作树**〔改 `src/tenant.rs:144` 一个测试函数名〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**未合 master、未推远端**（本轮事项约定：核对通过后由主对话执行合线与推送） | 读数=见 ⑤ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D2F（㴯）。
+　❶ **判据族 6 ⇒ 7：新增 R7「英文 `endbrain` 标识符族 ＋ 模块路径族」** —— 为什么必须有它：R1 只盯**中文**「端脑」、R2 只盯 **telencephalon** ⇒ ⇒ 英文 `endbrain`（`endbrainTestUrl`／`EndbrainGate`／`ENDBRAIN_URL`／文件名）**六族全不判** ⇒ ⇒ 「那一层已废除」这件事在**英文标识符层从来没有任何证据** ⇒ ⇒ 这不是措辞问题，是**判据族缺一族**。R7 三条口径：代码位／字符串位**零容忍**；注释位只许**英文史证词形**（`endbrain repo`／`endbrain era`／`endbrain v0.x`／`endbrain crate`／`endbrain merged`／`endbrain abolished`／`endbrain retired`）；**模块路径**（文件名／目录名）里的 `endbrain` 一律判红（旧六族**连文件名都不看**）。
+　❷ **扫描面从 6 面扩到 15 面（实测盲区逐条补上）** —— 新面：`shadow-esp32/app`（设备端 C＋Kconfig）、`shadow-mobile/android`（宿主 Kotlin）、`shadow-mobile/integration_test`、`shadow-mobile/tool`、`shadow-mobile/scripts`、`shadow-desktop/scripts`、`fixtures`、`.github/workflows`、`benchmark`；既有面（桌面 src／src-tauri／桌面 tests／移动 lib／移动 test）＋ 兄弟仓（encephalon／synapse／neuron）**加 R7**。⚠️ **判据语义没放宽**（只加面，不松判据）⇒ ⇒ 更严。⚠️ 为此**新写一份位置视图** `hashCodeMask`（`#` 行注释族：YAML／TOML／PowerShell／Kconfig）—— 共享实现 `scripts/lib/strip-comments.mjs` **只加一份、不改既有**（`codeMask`／`rustCodeMask` 逐字未动 ⇒ ⇒ 别的闸读数不变）。
+　❸ **清掉的残留** —— 逐条清单见 ②；合计：shadow 侧 10 个文件 **110 处**英文 `endbrain` 出现 ＋ synapse **1 处** ⇒ ⇒ 全部判红→清零（豁免项除外）。
+　❹ **synapse 活标识符已处置** —— `src/tenant.rs:144` 的测试函数名已改；属**内部命名**（依赖面证据见 ②❶）⇒ ⇒ 可清，不是跨仓公开契约。
+
+② **⚠️ 逐条清单（改前 → 改后；为什么算残留／为什么不算残留）**
+　❶ **英文标识符（代码位／字符串位）—— 算残留**（那一层已于 2026-12-12 废除 ⇒ ⇒ 标识符却还拿它当活名 ⇒ ⇒ 就是「把已废除的那一层当活层」）：
+　　· `shadow-mobile/integration_test/encephalon_test_endpoint.dart`（改前 34 处）：`endbrainTestUrl`→`encephalonTestUrl`、`endbrainEndpointConfigured`→`encephalonEndpointConfigured`、`endbrainNotConfiguredReason`→`encephalonNotConfiguredReason`、`endbrainUnreachableReason`→`encephalonUnreachableReason`、`endbrainReachable()`→`encephalonReachable()`、`EndbrainGate`→`EncephalonGate`、`decideEndbrain`→`decideEncephalon`、`gateEndbrain`→`gateEncephalon`、`requireEndbrainReachable`→`requireEncephalonReachable`；环境变量 `ENDBRAIN_URL`→`ENCEPHALON_URL`（**新名优先 ＋ 旧名仍被接受** ⇒ ⇒ 零破坏）
+　　· 6 个联调文件的调用点与注释：`api_flow_test.dart`（改前 11 处）、`group_flow_test.dart`（8）、`identity_resolution_test.dart`（4）、`memory_flow_test.dart`（7）、`model_share_test.dart`（9）、`xplat_memory_test.dart`（5）
+　　· `shadow-mobile/test/unit/endbrain_test_endpoint_test.dart`（改前 26 处）—— **文件名与标识符同批改**
+　　· `shadow-mobile/test/unit/prefrontal_client_door_test.dart:75`（1 处）—— 注释里指着一个**已经改掉**的文件名 ⇒ ⇒ 陈旧引用 ⇒ ⇒ 改指「覆盖矩阵 mobile.encephalon_access 那一格」
+　　· `synapse/src/tenant.rs:144` —— `fn the_endbrains_own_principal_shape_survives_intact()` → `fn the_encephalons_own_principal_shape_survives_intact()`。⚠️ **依赖面证据**：全家族检索该标识符 ⇒ 只出现在 synapse 各 clone／worktree 的**同一行** ＋ 一份**史证盘点文档**（`docs/superpowers/architecture/2026-12-19-endbrain-ui-doc-recheck.md:161`，该行明写「**唯一一处不是注释的英文标识符残留**」）⇒ ⇒ 那份文档属史证**不改** ⇒ ⇒ 改名**零依赖** ⇒ ⇒ 属**内部命名** ⇒ ⇒ 可清。
+　❷ **工具名／契约名 —— 算残留**：① `fixtures/release/coverage-matrix.json` 的 3 个 fixture id（`desktop.endbrain_tasks_live`／`mobile.endbrain_access`／`mobile.endbrain_integration` → 逐个改 `…encephalon…`）—— **id 是矩阵行标识**（闸按 id／路径匹配，不按 feature 文本）⇒ ⇒ 改 id 不影响任何消费方；② 同一文件 `:879` 的 `SHADOW_LIVE_ENDBRAIN != 1` → `SHADOW_LIVE_ENCEPHALON != 1` —— **旧名根本没人设**（真名是 `SHADOW_LIVE_ENCEPHALON`，见 `desktop-e2e.yml:635,716` 与 `reminder_inbox_live_test.dart:45`）⇒ ⇒ 这一处是**被英文标识符藏起来的陈旧契约**。
+　❸ **模块路径 —— 算残留**：`shadow-mobile/test/unit/endbrain_test_endpoint_test.dart` → **`encephalon_test_endpoint_test.dart`**（`git mv`，改后状态是 `RM`）⇒ ⇒ 模块路径层也归零。
+　❹ **不算残留（登记豁免，每条带 why ＋ until）** —— ① `shadow-mobile/test/unit/endbrain_endpoint_test.dart`（**另一个**文件，名字被**带日期的对账文档**逐字钉住：`docs/superpowers/architecture/2026-12-11-release-e2e-coverage-matrix.md:115` 与覆盖矩阵的证据栏是同一串 ⇒ ⇒ 改文件名要连带改那份**史证**文档 ⇒ ⇒ 改史）⇒ ⇒ **保留并登记为欠账**；② 覆盖矩阵里那串 `endbrain_endpoint_test.dart`（同一原因：矩阵↔文档的 79 格投影要逐字一致）⇒ ⇒ 保留；③ `ENDBRAIN_URL` 的**兼容回落**（新名优先、旧名仍被接受 ⇒ ⇒ 零破坏；与 R2 那条 `TELENCEPHALON_*` 旧环境变量回退同款口径）⇒ ⇒ 保留；④ 闸自己的**仪器名**（**尺子名描述的是「它在量什么」，不是「那一层还在」** ⇒ ⇒ 不算残留；改它要连带 CI 接线与台账历史条目 ⇒ ⇒ 收益远小于风险）；⑤ 盘点文档 §8.4「必须留」那批（esp32 的 `telencephalon.local` mDNS 值 ＋ 旧宏回退／退役仓登记项／退役目录名／:60080 负控夹具／兼容层旧前缀／A2A wire 旧元数据键）⇒ ⇒ **一字未动**，并为其中两条补了闸的豁免登记（esp32 的 mDNS 值、覆盖矩阵的 `telencephalon_status` id）。
+　❺ **本刀不动的（欠账，如实登记）** —— ❶ **9 个盲区新面里的中文「端脑」措辞**（esp32 的 C 注释 6 处、Kotlin 宿主 16 处、integration_test 注释与字符串约 40 处、脚本注释 4 处、夹具与基准的 feature 标签）⇒ ⇒ 中文措辞属**措辞批次**，本刀范围是**代码层／路由层／工具名／模块路径层** ⇒ ⇒ R1 **没有**铺到这些面 ⇒ ⇒ 已知欠账（**不是假绿**：新族 R7 已在这些面上判英文层）；❷ `scripts/check-e2e-trace-credentials.mjs:175` 读的是 `SHADOW_E2E_ENDBRAIN_URL` —— 真名是 `SHADOW_E2E_ENCEPHALON_URL`（`desktop-e2e.yml:60,199,258` 设的就是它）⇒ ⇒ **这是一个真缺陷**（那个闸在 CI 里永远「判不了」）⇒ ⇒ 修它＝**改行为**（退出码会从 2 变 0/1）⇒ ⇒ 归行为批次 ⇒ ⇒ **登记待裁**；❸ `prefrontal/src/reminder_pool/endbrain.rs`（模块名 ＋ `EndbrainClient`）—— 该仓 AGENTS.md 已把它列入「兼容层保留标识符」不动清单 ⇒ ⇒ 本刀不动（也不在闸的面里）；❹ `temporal/src` 里 3 处（`main.rs` 的 `endbrain_url` 字段 ＋ `model_slot.rs`／`webrtc/conversation.rs` 的 mock 与测试名）⇒ ⇒ 同上 ⇒ ⇒ **下一刀扩面时一并判**。
+
+③ **⚠️ 扩面后新判据抓住哪一类回归（读数写全）**
+　❶ **改前红（新判据刚落地、清理还没做）** —— 普通跑 **EXIT=1** ⇒ **判据 5/7 通过 ｜ 违规 99 条** ｜ 扫描面从 **2406 个文件**扩到 **2810 个文件** ⇒ ⇒ 盲区那一批「谁都不判」的字样**当场被逮住**（含 `synapse:src/tenant.rs:144`）。
+　❷ **改后绿** —— 对着 **synapse 隔离工作树**跑（`--repo-roots={…}` ⇒ 合线前就证明「合线后是绿的」）⇒ ⇒ **EXIT=0 ｜ 判据 7/7 ｜ 扫了 2808 个文件**；自检 **EXIT=0 ｜ 48/48 条判据**（41 → 48，新增 7 条：R7 代码位负控／字符串位负控／**Rust 测试块负控**（R7 刻意**不抹** `#[cfg(test)]` ⇒ ⇒ synapse 那一处正是这么被逮住的）／**模块路径负控**／英文史证词形正控／旧环境变量回落正控／`telencephalon` 不属 R7 正控）。
+　❸ **变异演练三档（全部当场被逮）** —— M-A 把一个标识符改回 `endbrainTestUrl` ⇒ ⇒ **EXIT=1**（新增 1 条 R7，文件与行号都指到）｜M-B 在受管面里放一个名字带 `endbrain` 的文件 ⇒ ⇒ **EXIT=1**（R7 `endbrain-path`）｜M-C 复原 ⇒ ⇒ 回到只剩 synapse 那一处（对着工作树即全绿）⇒ ⇒ **复原逐字校验通过**（活仓零残留、临时文件真删）。
+　❹ **「不许静默默认绿」仍然成立** —— R7 带**行为探针**（普通跑也跑）⇒ ⇒ 判据被掏空／恒真 ⇒ ⇒ **普通跑当场红**；R7 最小覆盖面 **20**（新面几百个文件）⇒ ⇒ 这一族被掏空 ⇒ ⇒ 判红。
+
+④ **⚠️ 换号与落笔前双查（官方口径：--next 定窗 ＋ 整窗 --verify 逐枚双查，落笔前那一遍作数）** —— 候选窗＝父仓水位之上的 8 枚 ⇒ ⇒ 逐枚双查（字形 0 且码位串 0，禁正则）⇒ ⇒ 取**最高双零**一枚＝本条 **U+3D2F（㴯）**（落笔前：字形 **0** ／ 码位串 **0** ⇒ **CLEAN**）｜负控＝上一刀所占那一枚：字形命中 **101** ／ 码位串命中 **156** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜扫面＝家族根 Depth 7 的 **137** 本 AGENTS.md ＋ 本仓三面（3 本 × 3 面）｜移动端那一枚另占（见该本台账）｜⚠️ 本条正文除自己这枚外**零处别的裸号**｜⚠️ **落笔后 --verify 判「已被占用」＝ 不是撞号**：命中源**只有本条自己**（工作树面 ＋ 绝对路径**同一份**，各 3 字形／2 串）⇒ ⇒ 占用即占号那条规则指向的是**别的会话** ⇒ ⇒ **号不变**。
+
+⑤ **⚠️ 其余读数与仍然欠着的** —— ❶ **零新增红的对照面**：跨仓 legacy 闸 **EXIT=0**（带 10 个兄弟仓）｜台账三闸 ＝ 圈码 **EXIT=0** ／ 可读性 **EXIT=0** ／ 替换字符 **EXIT=1**（＝基线同 3 处：`AGENTS.md` 2 处 ＋ `shadow-desktop/src-tauri/src/lan_shared/client.rs` 1 处）｜覆盖矩阵闸 **与基线逐字相同**（79 格逐条一致 ／ 缺口 24 条＝存量缺测债，夹具 id 改名**零新增红**）｜判据内白名单 **15 条全部成立**（无一条腐烂）。❷ **未测到的两格（如实记）**：**`tsc --noEmit`** —— 本工作树**未安装 `node_modules`** ⇒ ⇒ 命令不存在（`tsc is not recognized`）⇒ ⇒ **不是代码红**，是环境缺失；**移动端 `flutter test`** —— 本机 flutter 工具**要求开启 Windows 开发者模式**（且需联网取包）⇒ ⇒ 只拿到**解析级**读数（`dart format --output=none` 解析 9 个文件 **EXIT=0** ⇒ ⇒ 语法零错）与**闸的编译级**读数 ⇒ ⇒ 行为级读数**未测到＋原因如上**。❸ **未合 master、未推远端**（本轮事项约定：核对通过后由主对话执行合线与推送）⇒ ⇒ 交付面＝**shadow 工作树**（分支 `feat/auto-20261221-698b1041`）＋**synapse 工作树**（分支 `feat/endbrain-r7-20261221`）｜❹ ②❺ 那四格欠账（中文措辞面／e2e 旧环境变量／prefrontal／temporal）如上。
+
+**补节（承 U+3D2F）—— 落笔后撞号复查 ＋ 那一枚的真归属** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=本条 U+3D2F 的落笔后取号复查（与并发会话的一次同枚遭遇） | 读数=见下 | status=active | supersedes=none
+
+❶ **先落笔的那一枚算数（时间线）** —— 本条写入本工作树 `AGENTS.md` 的那一刻是 **16:31:27**（那一本在本刀里**只被改写过这一次**）⇒ ⇒ 提交 **`19418378`** 于 **16:35:06** ⇒ ⇒ 本条**先落笔**。
+
+❷ **落笔后那一遍 `--verify` 撞见了同一枚** —— 提交后重跑 `--verify U+3D2F` ⇒ ⇒ 命中源里多了一处**别的会话**的隔离工作树（它当时的正文里**叙述性地**提过同一枚）⇒ ⇒ 逐条查证：那一把的**条目标题与①声明**落在**另一枚**上 ⇒ ⇒ 它随后**自行改号**并把那段叙述**收回**了（它那本里本枚的命中＝0）⇒ ⇒ 现在 `--verify U+3D2F` 的命中源**只剩本条自己**（工作树面／索引面／提交树面 ＋ 本工作树绝对路径**同一份**，各 **3** 字形／**2** 串）⇒ ⇒ **本条不换号**（本条没有删过任何条目 ⇒ ⇒ 不写「删除台账条目」那一行）｜移动端那一枚同口径：`--verify U+3BE2` 的命中源**同样只剩自己**。
+
+❸ **⚠️ 教训（这一格才是本节的收获）** —— ❶ **落笔后那一遍 verify 不是多余**：落笔前那一遍只保证「落笔那一刻没人占」，落笔后那一遍才看得见「**谁也提过同一枚**」⇒ ⇒ 取号要**贴着落笔**做，落地之后还要**再 verify 一遍**。❷ **叙述性提及同样占号**：那一把只是在自己的取号段里**写**了这一枚（写出来＝占号）⇒ ⇒ 它自己把那段收回去了（家族先例：撞号证据只在**取号闸的读数**里看，**不落进台账正文**）⇒ ⇒ 本条正文里**不写**那一把的裸号。
+**Updated**: 2026-12-21 (㴭 **「主动消息（评估后发）」—— 而这一刀真正的收获：**「扫到值得说的才说」不是「定时发」的同义词 —— 它是**多一个评估器**，而评估器的第一职责是**允许沉默**」** —— 本条记**落了什么**、**对比结论**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字「主动消息由前额叶定时扫描决定是否让颞叶/客户端给用户侧发消息是否可行」＋「shadow 从来没有主动给我发过任何消息」＋「对比其他 agent 的主动消息实现比如 openclaw」 | 改动=**prefrontal 仓**（隔离工作树 `feat/proactive-eval-20261221`：新 `src/proactive/{mod,evaluator,state,delivery,reflect}.rs` ＋ 改 `src/reminder_pool/mod.rs` ＋ `src/server/{mod,state,routes}.rs` ＋ 新 `src/server/proactive_handler.rs` ＋ `src/lib.rs`）＋**encephalon 仓**（隔离工作树 `feat/proactive-ingest-20261221`：改 `src/lobes/notification_inbox.rs` ＋ `src/api/notifications.rs`）＋**shadow 仓**（本工作树 `feat/auto-20261221-57aae09e`：新 `scripts/check-proactive-push.mjs` ＋ 新 `.github/workflows/proactive-push.yml` ＋ 新 `docs/superpowers/architecture/2026-12-21-proactive-push-contract.md` ＋ 新 `shadow-desktop/src/lib/proactiveInbox.ts` ＋ 改 `shadow-desktop/src/{App.tsx,lib/notify.ts,lib/encephalonClient.ts,i18n/zh-CN.json,i18n/en-US.json}`）｜三仓**主检出的在飞面一字未碰**｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D2D（㴭）。
+　❶ **对比结论先交**（用户点名的那件事）—— 五个对象逐格对：**openclaw Heartbeat**（周期查账｜**有**「评估后发」｜静默口令 ＋ 状态文件 ＋ 活跃时段｜MIT｜**机制可借鉴**）／**openclaw Cron**（定点｜**没有**评估｜到点必发｜⇒ **只可借鉴「不该抄」的那一格**）／**openclaw Webhooks**（事件驱动｜**没有**评估｜⇒ 「事件驱动 ≠ 评估驱动」）／**Letta dreaming**（后台反思｜**有**判断｜不打断对话｜Apache-2.0 **未核**｜⇒ **只借鉴机制，不抄代码**）／**Claude Code hooks**（生命周期｜**没有**扫描面｜闭源｜⇒ **不可借鉴实现**）＋ **家族自家基线**（脑仓 60 秒调度器：到点就进收件箱｜**没有**评估）⇒ ⇒ 三条结论：**「评估后发」不是 openclaw 的默认档**（默认档是 Cron 必发 ＋ Webhook 事件即发，**只有 Heartbeat 是「扫了再决定说不说」**）｜**静默必须有明确口令**（我们用 `Decision::Silent{reason}` —— 理由是**枚举** ⇒ ⇒ 比口令更可回溯）｜**状态记账不可省**（我们落盘「已说过什么 ＋ 每轮读数」）。
+　❷ **前额叶那一族（评估器 ＋ 投递面）** —— 新 `src/proactive/`：**评估器**（**八条穷尽**的抑制面：免打扰／活跃时段／每日上限／类型白名单／置信阈值／事件冷却／同主题重复／每轮上限 ⇒ ⇒ 每条一个**机器可读**的 `SuppressReason` ⇒ ⇒ 「不许视情况而定」有了机器形态）＋**状态**（落盘：已投递／主题／每日计数／轮次／出箱／任务状态快照）＋**投递**（`Local` 只进前额叶出箱／`Brain` 投大脑收件箱）＋**反思触发**（定时 ⇒ `POST /api/reflect` ⇒ 有洞察才进评估）｜**接线在既有 60 秒循环里**（`reminder_pool::run_once`）⇒ ⇒ **不新起第二个定时器**｜**静默 ⇒ 零投递**（对齐 `HEARTBEAT_OK`）但**每一轮读数落盘** ⇒ ⇒ 「为什么这一轮没主动发」可回溯。
+　❸ **投递面不新造通道** —— 脑仓新增 `NotificationType::Proactive` ＋ `POST /api/encephalon/notifications/ingest`（**admin 门**，与 ack 同一把尺；去重键缺省按事件键回退 ⇒ ⇒ 同一件事只响一次）⇒ ⇒ 客户端**既有**的收件箱轮询就能拿到 ⇒ ⇒ **零新地址**（桌面端只认大脑那一个 —— 2026-11-02 用户拍板「所有入口都在大脑」）。
+　❹ **客户端只做投递** —— 新 `shadow-desktop/src/lib/proactiveInbox.ts`：窗口**可见** ⇒ **会话内消息**；窗口**藏着** ⇒ **系统通知**；**送不出去 ⇒ 返回 false ⇒ 收件箱那条不 ack**（下一轮还会拿到它）⇒ ⇒ 客户端**零**评估逻辑（置信／冷却／时段那类判定一个都不许有）。
+　❺ **契约成文** —— 新 `docs/superpowers/architecture/2026-12-21-proactive-push-contract.md`：对比表 ＋ **可判定**契约（触发源 → 评估器 → 投递面 → 抑制面 → 静默语义 → 用户可控，每条对应闸里的一条判据）＋ 落地页候补文案与插入位置（**本刀不碰落地页文件**）。
+
+② **⚠ 取号与**真撞**（官方口径：`--next` 定窗 ＋ 整窗逐枚 `--verify` 双查，落笔前那一遍作数）** —— 父仓水位之上取 **8 枚**候选 ⇒ ⇒ 逐枚双查（字形 ＋ 码位串，禁正则）⇒ ⇒ **两枚已被占用**（命中源是**别的会话**工作树副本的台账正文 ⇒ ⇒ 「说过话」就是占号）／**六枚双零** ⇒ ⇒ 取**最高双零**一枚（落笔前：字形 **0** ／ 码位串 **0** ⇒ **CLEAN**）｜⚠️ **落笔后复查撞号** —— 对实际写的号跑 `--verify` ⇒ ⇒ 命中源里**除了自己那一份**，还有**另一个会话的工作树** ⇒ ⇒ **真撞** ⇒ ⇒ 按纪律**改占同窗最高双零**的那一枚 ⇒ ⇒ 改号这一笔的提交信息里**独占一行**写「删除台账条目 <码位字形>（<码位>）」⇒ ⇒ **本条最终占 U+3D2D（㴭）**（改号后重新双查：字形 **0** ／ 码位串 **0** ⇒ **CLEAN**）｜负控＝上一刀所占那一枚 ⇒ ⇒ 字形命中 **99–101** ／ 码位串命中 **152–156** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 本条正文除自己这枚外**零处别的裸号**（被撞的那一枚**只写在提交信息那一行**）。
+
+③ **⚠️ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级（真跑）** —— 新闸 `scripts/check-proactive-push.mjs`：**普通跑 12/12 全过**（EXIT=0，印 `PROACTIVE_PUSH 12/12`）＋ **`--self-test` 12/12**（EXIT=0；12 枚对抗式变异逐条被逮：删评估器／拿掉一条抑制面／在评估器里塞投递／自己起循环／把评估摘出既有循环／拿掉免打扰旋钮／摘掉读面／把反思塞进入库热路径／把评估搬进客户端／客户端不认 Proactive／脑仓摘掉 ingest／CI 摘掉这一步）｜**改前红**：**同一道闸**跑**改前那棵树**（detached 基线工作树 ＋ 兄弟仓**主检出**）⇒ ⇒ **0/12 全红**（EXIT=1）⇒ ⇒ **改前红 → 改后绿 → 变异被逮** 三段齐。
+　❷ **单测级（真跑）** —— 前额叶 `cargo test -p prefrontal-core --lib proactive::` ⇒ ⇒ **25 条 ／ 25 全过**（0 failed，EXIT=0；含「静默的轮次也留读数」「同一事件冷却期内不发」「免打扰一开一条都不发」「送不出去不记已投递」「反思那一支没到点就一个请求都不发」）｜桌面端 `vitest run src/lib/__tests__/proactiveInbox.test.ts` ⇒ ⇒ **1 文件 ／ 5 用例 ／ 5 全过**（EXIT=0）。
+　❸ **编译级** —— 前额叶 `cargo check -p prefrontal-core --lib` ⇒ ⇒ **EXIT=0**（只余 4 条**既有** warning）｜桌面端 `pnpm exec tsc --noEmit` ⇒ ⇒ **EXIT=0**｜`pnpm exec eslint`（四个改动文件）⇒ ⇒ **EXIT=0**。
+　❹ **既有闸（相对基线零新增红 ✔）** —— 纪律闸 **EXIT=1**：**148** 道闸 ／ 已接进 CI **142** ／ 违规 **60** 条（另有存量债 1 条）＝ **基线逐条相同** ⇒ ⇒ **零新增违规**（本刀那道闸 `--self-test` 绿、印**可数读数** 12/12、能以**退出码 2** 表达「判不了」、已接进 CI ⇒ ⇒ 四条纪律当场自检过）｜闸分母覆盖 **EXIT=0**（**53** 个 workflow）｜YAML 合法 **EXIT=0**（**55** 个文件）｜i18n 键完备 **EXIT=0**（1460/1460）｜台账可读性 **EXIT=0**（三面 6/6）｜替换字符 **EXIT=1** ＝ **37 处 ／ 89 个**（＝基线逐项相同；本刀文件**零命中**）｜落地页措辞 **EXIT=0**（12/12 族）。
+
+④ **⚠️ 仍然欠着的（如实记）** —— ❶ **装机级未测到** —— 「用户真的收到一条主动消息」要整包 ＋ 真机 ⇒ ⇒ 本刀只到**判据级 ＋ 编译级 ＋ 单测级**｜❷ **脑仓那一格未编译**（机器级：C 盘／内存余量与其它会话在飞的构建）⇒ ⇒ 脑仓侧读数＝**源码级 ＋ 闸级**，**不是**编译级｜❸ **投递默认落在前额叶自己的出箱**（`Local`）⇒ ⇒ 要真到用户侧需 `PREFRONTAL_PROACTIVE_DELIVERY=brain` ＋ 脑仓那条 ingest ＋ 桌面端那一格｜❹ **「未回复的提问」那一类候选尚未产出**（枚举与判据已在，实现欠一刀）｜❺ **移动端未接**（本刀只做桌面端投递面）｜❻ **前额叶工作树里的 `Cargo.toml`／`Cargo.lock` 是本机路径对齐的本地改动（不入提交）** —— 本机有别的工作树把 `synapse` 指到别处 ⇒ ⇒ 双份 synapse ⇒ ⇒ cargo 包冲突 ⇒ ⇒ 本刀把两处路径指回**家族标准位置**（与主检出在飞面那一笔同一把尺）才编得过｜❼ **未合 master、未推远端** ⇒ ⇒ 三笔提交交回主对话核对后排合线窗口（**建议顺序：prefrontal → encephalon → shadow** ⇒ ⇒ 前额叶先落（它产出那一条）→ 端脑再落（它接住那一条）→ 桌面端最后（它把那条送到用户眼前））。
+
 **Updated**: 2026-12-20 (㴮 **「陪伴形态从『两态互斥』改成『形象恒在』—— 而这一刀真正的收获:**「**互斥不是一条能改的规则 —— 它是『形象住在应用里』这个前提的推论；把形象搬出应用，互斥就没有意义了**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户逐字「修改一下策略不管窗口是否关闭 数字形象始终位于桌面最上层而不再侵入应用」＋ 事项简报「崩溃修复合线与推远端」 | 改动=**父仓**〔**新** `scripts/check-desktop-pet-policy.mjs`（19 条判据 ＋ 对抗式自检 21/21）｜改 `scripts/check-desktop-pet-window-installed.mjs`（新策略四条机器读数 ＋ 判据 C7–C10 ＋ 自检 10/10→16/16）｜改 `scripts/check-mirage-desktop.mjs`（五条「两态互斥」判据按新策略改写，**条数不减**：154 条不变）｜改 `.github/workflows/ci.yml`（新接两道步：普通跑 ＋ 自检）〕｜**桌面端**〔`src-tauri/src/pet_window.rs`（两态函数删掉／`open_pet` 不再抢焦点／始终置顶／启动即在）｜`src-tauri/src/lib.rs`（托盘·启动·关窗·命令四处改线 ＋ 新命令 `pet_window_state`）｜`src/components/Layout.tsx`（摘掉常驻形象）｜**删** `src/components/pet/CompanionWidget.tsx`｜`src/components/chat/MirageAvatarDialog.tsx`（桌宠在场时不画第二份）｜`src/lib/petWindow.ts`（新 `usePetOnScreen`）｜`src/stores/avatarPanelStore.ts`（注释）〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸（既有桌宠源码闸**一件未改**）｜未碰移动端｜**未起 Rust 重编译**（机器此刻 cargo/rustc 十几个在跑全量冷编、可用内存约 1.3 GB ⇒ ⇒ 不抢内存、不抢别人的 target 锁）｜未建 PR／未推远端 | 读数=见 ④ | status=active | supersedes=none
@@ -97,6 +305,33 @@
 
 
 
+**Updated**: 2026-12-21 (㴬 **「agent 能力 benchmark 的读数终于上了落地页 —— 而这一刀真正的收获:**「**『读数』与『宣称』必须是同一份东西的两种视图 —— 所以治法不是『记得同步』，是让机器判**」**」** —— 本条记**落了什么**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字「跑通 shadow agent 能力 benchmark ＋ 读数进落地页 ＋ 新增一条能抓住『读数与宣称不符』的判据 ＋ 未测到的格写清缺什么数据」＋ 事项简报「shadow 能力 benchmark」 | 改动=**父仓 12 个文件**（**新** `scripts/check-benchmark-landing-readings.mjs`（十族判据 ＋ 18 枚自检 ＋ 8 步副本演练）｜**新** `benchmark/docs/agent-capability-readings.json`（单一真源）｜**新** `benchmark/docs/agent-capability-readings.md`（人读读数表）｜**新** `.github/workflows/benchmark-readings.yml`（独立灯）｜**新** `benchmark/docs/reports/2026-12-21-agent-capability/`（两份实测报告）｜改 `landing/index.html`（新增 `#agent-readings` 一节 ＋ 导航一项）｜改 `landing/main.js`｜改 `landing/styles.css`｜改 `landing/README.md`）—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**ci.yml 一字未改**（独立 workflow ⇒ ⇒ 接线面零共享）｜未合 master、未推远端（隔离工作树分支 `feat/auto-20261221-68cbd211`） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D2C（㴬）。
+　❶ **读数单一真源** —— **新** `benchmark/docs/agent-capability-readings.json`（schema `shadow-agent-capability-readings/1`）＝ **7 个维度**（规则判定／说话人／桌面端全栈对话／大脑独立栈／跨模型对照／Android 真机／公开多说话人集）｜每条带 `status`（measured／not-measured）、`caliber_level`（判据级／组件级／未测到）、`command`、`output_summary`、`values`、`page_values`、`page_note`、`missing`、`page_gap`、`source`、`source_commit`、`evidence` ＋ `evidence_state` ⇒ ⇒ **落地页与仓内读数表只从它取数** ⇒ ⇒ 页面不许另写一份数（这正是「读数与宣称不符」的根因面）。
+　❷ **新闸十族** —— **新** `scripts/check-benchmark-landing-readings.mjs`：R1 真源可读（读不到 ⇒ ⇒ 退出码 2 ＝ 判不了 ≠ 没问题）｜R2 落地页维度行 ⇔ 真源一一对应｜**R3 读数格逐字等于真源**（这一族就是「读数与宣称不符」本体）｜R4 状态标签（实测＝已测到 ／ 未测到＝未测到）｜R5 口径档｜R6 **未测到的格子必须写清缺什么**｜R7 出处提交号｜R8 **命令不许上页面**｜R9 仓内读数表逐格对账（表行）｜R10 逐格明细对账 ＋ **证据文件在不在仓里**（in-tree ⇒ 必须在；pending-merge ⇒ 必须还不在且有说明 ⇒ ⇒ 状态过期会红）⇒ ⇒ 自检 **18/18**、副本演练 **8/8**。
+　❸ **落地页那一节** —— 新增 `#agent-readings`「Agent 能力读数」（导航加一项 ＋ `main.js` 的 SECTIONS 加一节 ＋ `styles.css` 加 `.reading-table`）⇒ ⇒ 用**独立标记** `data-reading`（**不是** `data-claim`／`data-evidence`）⇒ ⇒ **「29 条」三处同数一条不动** ⇒ ⇒ `check-landing-claims.mjs` **零改动仍绿**｜措辞按老纪律写：标「已测到」的是**跑过**，不写成「已具备」；相似度**不**写成准确率。
+　❹ **多说话人收进同一张表** —— 按用户口径：**多说话人不是与 agent 能力 benchmark 并列的第三类，而是它底下的一个能力维度**（agent 要在多人会议／嘈杂环境里判断「谁在说话、该不该回应」）⇒ ⇒ 与其它维度**同一套入口、同一张读数表当其中一格**，不另起体系｜小米 Xiaomi-CocktailASR-1 是该维度的**外部参照与候选解法**（另刀取证，结论建议不接）⇒ ⇒ 本刀**引用**另刀提交 `6798ce0d` 的读数，并在本机**独立复跑复核**（21 格数值逐字一致）后才引用。
+
+② **⚠ 真撞** ——
+　❶ **「读数」与「宣称」本来会长成两份** —— 页面、文档、真源三处各写各的 ⇒ ⇒ 页面上的数会**悄悄**变成宣称值 ⇒ ⇒ 治法不是「记得同步」，是**让机器判**（三面逐条对账 ⇒ ⇒ 任何一面改了数 ⇒ ⇒ 另两面红）。
+　❷ **落地页禁 `http://`** ⇒ ⇒ **命令与 URL 只能进仓内文档** ⇒ ⇒ 落地页只放结果与口径（「页面放命令 ＝ 放一份会过期的数」）。
+　❸ **「未测到」那一格最容易写成「分低」** —— 桌面端那格实跑是 0/10，但那是**基础设施失败**（被测对象是 12-19 装机版 app，不是本仓工作树）⇒ ⇒ 页面读数格写占位符、状态写「未测到」、另设一格写**缺什么** ⇒ ⇒ 闸 R6 专门钉这一格。
+　❹ **取号撞了一次** —— 先前双查过的那一枚（窗内最高双零）在落笔前被**另一会话的工作树**占了 ⇒ ⇒ 复双查整窗 ⇒ ⇒ 改占窗内**次高双零**那一枚（本条占位）⇒ ⇒ 「占用即占号，预留也算」。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级（真跑）** —— 新闸普通跑 **10/10 族全绿**（EXIT=0；7 个维度 × 三面逐字一致）｜自检 **18/18**（EXIT=0）｜**副本演练 8/8**（EXIT=0）：**改前红**（落地页去掉读数那一节 ⇒ EXIT=1，R2 增量 7）｜**改后绿**（副本原样 EXIT=0）｜**变异被逮**（页面读数格被改 ⇒ R3 增量 1；仓内读数表被改 ⇒ R9 增量 1；命令被搬上页面 ⇒ R8 增量 1）｜**真源被删 ⇒ EXIT=2**（判不了 ≠ 绿）｜真文件 SHA256 前后一致（演练零写入）。
+　❷ **实测读数（真跑出来的，不是文档宣称值）** —— **规则判定**维度：命令 `cd benchmark && cargo run --bin bench -- run --suite suites/rule-engine-smoke.json --agents agents-tb.toml --only rule-engine-zen --repeat 3 --out reports/rule-engine-20261221` ⇒ ⇒ 输出 `rule-engine-zen passed 8/8 (skip 0) pass^k 100% median 0.00s`（EXIT=0；零网络零 LLM；报告已入库）｜**说话人**维度：21 格（通过 17 · 判红 0 · 未测到 4），本机独立复跑（判据自检 7/7，逐格数值逐字一致）；**能**＝认单人（跨片段命中 0.917443、第二说话人 0.937963、拒识陌生人 0.014082）；**不能**＝重叠两人只给一个标签（候选 0.778939 ／ 次优 0.251188）、连说两人被整段吞掉（0.814430 ／ 0.396025）⇒ ⇒ 数字是**余弦相似度**，不是准确率。
+　❸ **未测到（缺什么数据，如实记）** —— **桌面端全栈对话** 0/10 ＝ 基础设施失败（4445 上是 12-19 装机版 app、跑测途中 pid 从 37776 换成 33608）｜**大脑独立栈**（:8123 在位，但聊天面鉴权不过 ＋ 本机 LLM 预算 498,102,272 B < 需求 3,908,580,852 B）｜**跨模型对照**（环境无模型密钥）｜**Android 真机**（192.168.31.235:5555 是 32 位 ARMv7 ＋ wasmtime 不支持 32 位 ARM ⇒ ⇒ 装上的包里没有可用的运行时 ⇒ ⇒ 大脑面优雅降级；arm64 目标机 adbd 不在线）｜**公开多说话人集**（AliMeeting／AMI／LibriMix 未入库 ⇒ ⇒ 本表里的相似度不是可比指标）。
+　❹ **既有闸（相对基线零新增红）** —— `check-landing-claims.mjs` 自检 **21/21** ＋ 普通跑 **EXIT=0（12/12 族）**｜`check-yaml-valid` 全过｜台账三闸 ＋ 替换字符闸与基线同｜⚠️ **CI 级未测到**（未推远端 ⇒ ⇒ CI 无从跑起；本刀零构建）。
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ **桌面端那一格在本机取不到能力读数** —— 要取它需在隔离工作树起 `pnpm tauri dev` 并让脑面可达 ⇒ ⇒ 那一格留给出包那一刀。
+　❷ **大脑独立栈那一格缺本机内存** —— 本机 LLM 腿装不下 ⇒ ⇒ 要么换更小的模型，要么换一台内存够的机器。
+　❸ **跨模型对照缺模型 API 密钥** —— 环境里 `SHADOW_BENCH_DEEPSEEK_KEY` 等一律未设置。
+　❹ **合线与推远端** —— 本条**未合 master、未推远端**（隔离工作树分支 `feat/auto-20261221-68cbd211`）⇒ ⇒ 代码一笔 ＋ 父仓台账本笔（本枚）⇒ ⇒ 交回主对话核对后排合线窗口。
 **Updated**: 2026-12-21 (㴫 **「说话人／多说话人维度 —— 落成 agent 能力 benchmark 底下的一个维度（21 格读数 ＋ 7/7 判据自检）」** —— 本条记**落了什么**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字「完成的需求及时合并提交」＋ 本会话三仓合线刀（shadow 侧判定为「明确该合」的那一把） | 改动=**shadow 仓 benchmark/ 子树 8 个新文件 ＋ 1 个改文件**（套件 JSON ＋ 逐格读数入口 ＋ 音频腿 ＋ fixtures 三件 ＋ 读数文档 ＋ README 登记；**4428 增 0 删**）｜未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰桌面端／移动端｜未改 landing/（落地页接线归另一把刀）｜未开 Rust 编译（可用内存被在飞的冷编译占着）｜**该刀原先未在父仓台账留条目**（本笔补上） | 读数=见 ③ | status=active | supersedes=none
@@ -425,6 +660,15 @@
 ⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`--verify U+3D08 U+3CB6`，落笔后）⇒ 两枚均**已被占用＝自己占自己**（落笔前均字形 0／串 0 ⇒ CLEAN）：U+3D08 字形 **6**／串 **10**，U+3CB6 字形 **6**／串 **10** ✔｜❷ **撞号闸** EXIT=0（**48** 条既存撞号＋**234** 处歧义引用＝基线豁免的 R1 那笔债 ⇒ 本条不重复红）｜❸ **可读性闸** EXIT=0（三面各 **6/6**）｜❹ **替换字符闸** EXIT=1＝**基线同 3 处同哈希**（AGENTS.md ×2＋lan_shared/client.rs ×1）⇒ 零新增｜❺ 相机闸／persist 闸／mirage／tsc／全量 vitest（精确基线零新增）见 ③。
 
 ⑦ **⚠️ 本条落笔时的状态** —— master＝`a6184761`（本地，含并行会话今日多刀：LAN 原生化 fd1ac709／persist 修复 a90f82ee／崩溃修复合线 㴁／桌宠装机级收口 728326e0＋a6184761——**桌宠装机级 lane 已由并行会话收口，本刀不再出包**）；主检出＝master＋本刀增量；本条提交只按**精确路径**装配。
+
+**补节（承 U+3D08）—— 装机级 UI 面收口（新包已装 ＋ CDP 探针 ＋ 实拍）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=④❹「装机级 UI 面欠——随下次出包」的那一格兑现（并行会话的出货守候交付了新包） | 读数=见下 | status=active | supersedes=none
+
+❶ **新包已装且含本刀** —— `%LOCALAPPDATA%\Shadow Desktop\shadow-desktop.exe`＝**610,653,696 B**（2026-12-21 15:13，并行会话出货守候交付的那枚）；二进制指纹 `camera_capture` 命中 ⇒ 本刀相机层**编译在内**。
+❷ **装机级 Rust 面 ✔（CDP 9222 探针，主窗 target＝/chat）** —— `invoke('enumerate_uvc')` ＝ **真设备列表**：`uvc_b1c5beea24bd74e9`／label "camera"／kind uvc／platformPath 全带；`invoke('camera_capture')` ＝ **真帧**：160×120／label "camera"／base64 长 2,248／头 `/9j/4AAQ`（标准 JPEG SOI）。
+❸ **装机级 UI 面 ✔（真 UI 路径，不是绕过）** —— 真点「设置」→「视频源」→「重新扫描」⇒ 「**可用（未添加）**」一段渲染出 **camera 行 ＋ 添加钮**；`video-sources-local-error` **不存在**（无枚举错误）；「已与大脑同步」徽章在。**实拍**＝`%TEMP%\cam-ui-evidence\installed-video-card.png`（留工作树不进主线；截图里还能看到恒在桌宠——形态刀的成果同框）。
+❹ **如实记** —— 验证时把用户正在跑的实例**关掉重启**（带 CDP 口）⇒ 现在跑着的就是带 CDP 的同一枚新包；④❹ 那一格（装机级 UI 面）**就此收口**；仍欠的只剩 ④❶❷❸（麦克风／非 Windows／分辨率档）。
 
 **Updated**: 2026-12-20 (㴁 **「崩溃修复合线到 master —— 而这一刀真正的收获:**「**合线不是把分支搬过去,是把那一刀的**账**也搬过去 —— 台账按码位人工拼,不按 git 自动合**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 

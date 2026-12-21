@@ -5,6 +5,14 @@
 //      直接传 lambda **推不出类型** ⇒ ⇒ 必须显式包一层 `Action`。
 import java.util.Properties
 
+// ⚠️ **这几个 import 也是必需的**（2026-12-21 编译实测）—— 同一个坑：
+//    build 脚本里的 `java.time` 会被 Android 的 `java` 扩展遮蔽
+//    ⇒ ⇒ 「Unresolved reference: time」⇒ ⇒ 与上面 `java.util.Properties`
+//    同款修法：**顶上显式 import**，正文里用短名。
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
 plugins {
     id("com.android.application")
 
@@ -187,10 +195,44 @@ if (releaseRequested) {
 }
 /* ── 发布地板（release floor）END ── */
 
+// ══════════════════════════════════════════════════════════════════════════
+// 「应用信息」卡（设置 → 系统与诊断）的编译期事实（2026-12-21）
+// ══════════════════════════════════════════════════════════════════════════
+
+/**
+ * **构建时间（UTC）** —— 环境变量可覆盖（可复现构建注入固定值）；
+ * 默认值 = gradle 配置那一刻的 UTC（ISO 8601 形状）。
+ */
+val shadowBuildTime = System.getenv("SHADOW_BUILD_TIME")
+    ?: ZonedDateTime.now(ZoneOffset.UTC)
+        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'"))
+
+/**
+ * **构建提交（git 短哈希）** —— 环境变量优先；取不到（无 .git／git 不在
+ * PATH）⇒ 诚实写 `unknown`，**不许让构建红**，也不许编一个假哈希。
+ */
+val shadowBuildCommit = System.getenv("SHADOW_BUILD_COMMIT") ?: run {
+    try {
+        val process = ProcessBuilder("git", "rev-parse", "--short", "HEAD")
+            .directory(rootProject.projectDir)
+            .start()
+        val out = process.inputStream.bufferedReader().readText().trim()
+        if (process.waitFor() == 0 && out.isNotEmpty()) out else "unknown"
+    } catch (_: Exception) {
+        "unknown"
+    }
+}
+
 android {
     namespace = "com.ibloc.shadow"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "30.0.14904198"
+
+    // 「应用信息」卡要读 BuildConfig 的两枚编译期字段（构建时间／构建提交）
+    // ⇒ ⇒ AGP 8 默认不生成 BuildConfig，必须显式开。
+    buildFeatures {
+        buildConfig = true
+    }
 
     // 移动端实际支持的 ABI —— 取值必须与 android/app/src/main/jniLibs/ 下
     // 实际有哪些 ABI 的原生库一致。
@@ -276,6 +318,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // 「应用信息」卡（device/AppInfoBridge.kt）读的两枚编译期事实。
+        // 版本名／版本号不走这里 —— 它们已经从 pubspec 经 flutter.versionName
+        // /versionCode 进了 manifest（真相源只认 pubspec 一处）。
+        buildConfigField("String", "SHADOW_BUILD_TIME", "\"$shadowBuildTime\"")
+        buildConfigField("String", "SHADOW_BUILD_COMMIT", "\"$shadowBuildCommit\"")
 
         // ⚠️ **versionCode 严格递增**（2026-12-13）—— 这一格是「装得上」的
         //    那一格：`adb install -r` 要求新包 versionCode **更高**。

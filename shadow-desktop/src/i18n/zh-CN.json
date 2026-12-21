@@ -1234,6 +1234,15 @@
     "languageDesc": "选择界面语言",
     "systemTray": "系统托盘",
     "systemTrayDesc": "控制窗口在系统托盘中的行为",
+    "about": {
+      "title": "应用信息",
+      "description": "当前安装的应用版本与构建信息。",
+      "versionLabel": "应用版本",
+      "buildTimeLabel": "构建时间",
+      "commitLabel": "构建提交",
+      "platformLabel": "运行平台",
+      "unreadable": "读不到应用信息 —— 桌面命令不可用，这一格先照实显示。"
+    },
     "showWindow": "显示窗口",
     "hideWindow": "隐藏窗口",
     "minimize": "最小化",
@@ -2017,6 +2026,9 @@
   "notifications": {
     "wsDisconnectedTitle": "连接已断开",
     "wsDisconnectedBody": "Shadow 在后台运行期间，mTLS 连接断了。"
+  },
+  "proactive": {
+    "title": "主动消息"
   },
   "reminders": {
     "title": "任务提醒",

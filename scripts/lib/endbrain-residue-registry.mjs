@@ -35,7 +35,15 @@ import { R1_STRING_LEDGER, R1_COMMENT_LEDGER } from './endbrain-residue-ledger.m
  *   ⇒ ⇒ 在本闸里**恒真**（它自己从不判）⇒ ⇒ 现在**直接调 P12 的判据本体**
  *   ⇒ ⇒ 真判（改坏落地页那一格 ⇒ ⇒ 本闸当场红）。
  */
-export const RULE_COUNT = 6;
+/**
+ * ⚠️ **2026-12-21：6 ⇒ 7** —— 本刀新增 **R7 英文 `endbrain` 标识符族**：
+ *   · **为什么必须有它**：R1 只盯**中文**「端脑」、R2 只盯 **telencephalon**
+ *     ⇒ ⇒ 英文 `endbrain` 标识符（`endbrainTestUrl`／`EndbrainGate`／`ENDBRAIN_URL`）
+ *     在**六族里都无人判** ⇒ ⇒ 「那一层已废除」这件事在**英文标识符层没有任何证据**。
+ *   · **它抓的那一类回归**：**新写一个带 endbrain 的标识符或模块名**（不是中文措辞）
+ *     ⇒ ⇒ 旧六族对它**完全失明**（连文件名都不看）。
+ */
+export const RULE_COUNT = 7;
 
 /**
  * **扫描面** —— 哪些仓的哪些目录进这道闸。
@@ -48,16 +56,34 @@ export const CODE_FACES = [
   //   与移动端 `test/` 此前**不在面里** ⇒ ⇒ 里面那 1449 行断言字面量谁都不判
   //   ⇒ ⇒ 「清完了」在那一族**没有证据** ⇒ ⇒ 现在进面 ⇒ ⇒ R1 对它**零容忍**。
   //   ⚠️ 判据语义**没放宽**（只加面，不松判据）⇒ ⇒ 面变大 ⇒ ⇒ 扫到的文件更多 ⇒ ⇒ 更严。
-  { repo: 'shadow', own: true, paths: ['shadow-desktop/src', 'shadow-desktop/src-tauri/src', 'shadow-mobile/lib', 'shadow-desktop/tests', 'shadow-mobile/test'], rules: ['R1', 'R2', 'R3'] },
+  // ⚠️ **2026-12-21 加 R7**：这一面**本来就含**移动端单测（`shadow-mobile/test`）
+  //   ⇒ ⇒ 那一族里的英文标识符此前**六族全不判** ⇒ ⇒ 现在 R7 判它（代码位＋模块路径）。
+  { repo: 'shadow', own: true, paths: ['shadow-desktop/src', 'shadow-desktop/src-tauri/src', 'shadow-mobile/lib', 'shadow-desktop/tests', 'shadow-mobile/test'], rules: ['R1', 'R2', 'R3', 'R7'] },
   // ⚠️ 闸家族自己**只在 R2 的面里** —— 「已退役仓的登记项」就住在
   //    scripts/lib/legacy-registry.mjs 里 ⇒ ⇒ 那条登记必须**判得到**。
   // ⚠️ **但它不在 R1 的面里**：那些文件里全是**端脑那一段的历史说明**
   //    （「端脑这一层已于 2026-12-12 废除」之类）⇒ ⇒ 那是**史证**
   //    ⇒ ⇒ 判「中文措辞」会把史证判成错 ⇒ ⇒ 尺子失明。
   { repo: 'shadow', own: true, paths: ['scripts'], gateFamily: true, rules: ['R2'] },
-  { repo: 'encephalon', own: false, paths: ['src'], rules: ['R1', 'R2', 'R3'] },
-  { repo: 'synapse', own: false, paths: ['src'], rules: ['R1', 'R2', 'R3'] },
-  { repo: 'neuron', own: false, paths: ['src'], rules: ['R1', 'R2', 'R3'] },
+  // ⚠️ **2026-12-21 扩面 —— 盲区面**：这些目录此前**不在任何闸的眼里**
+  //   ⇒ ⇒ 里面那 145 处残留谁都不判 ⇒ ⇒ 「清完了」没有证据。
+  //   ⚠️ **判据语义没放宽**（只加面）⇒ ⇒ 面变大 ⇒ ⇒ 更严。
+  //   ⚠️ **R1（中文措辞）不在这些面上**：措辞属 B1 批次 ⇒ ⇒ 本刀范围不含 ⇒ ⇒ 登记为欠账。
+  { repo: 'shadow', own: true, paths: ['shadow-esp32/app'], rules: ['R2', 'R7'] },
+  { repo: 'shadow', own: true, paths: ['shadow-mobile/android'], rules: ['R2', 'R7'] },
+  { repo: 'shadow', own: true, paths: ['shadow-mobile/integration_test'], rules: ['R2', 'R7'] },
+  { repo: 'shadow', own: true, paths: ['shadow-mobile/tool'], rules: ['R7'] },
+  { repo: 'shadow', own: true, paths: ['shadow-mobile/scripts'], rules: ['R7'] },
+  { repo: 'shadow', own: true, paths: ['shadow-desktop/scripts'], rules: ['R7'] },
+  { repo: 'shadow', own: true, paths: ['fixtures'], rules: ['R2', 'R7'] },
+  { repo: 'shadow', own: true, paths: ['.github/workflows'], rules: ['R2', 'R7'] },
+  { repo: 'shadow', own: true, paths: ['benchmark'], rules: ['R2', 'R7'] },
+  { repo: 'encephalon', own: false, paths: ['src'], rules: ['R1', 'R2', 'R3', 'R7'] },
+  // ⚠️ **2026-12-21 加 R7**：synapse 那个**测试函数名**（src/tenant.rs 里的
+  //   `the_endbrains_own_principal_shape_survives_intact`）此前**六族全不判**
+  //   ⇒ ⇒ 「唯一一处活标识符残留」在闸眼里**根本不存在** ⇒ ⇒ 现在 R7 判它。
+  { repo: 'synapse', own: false, paths: ['src'], rules: ['R1', 'R2', 'R3', 'R7'] },
+  { repo: 'neuron', own: false, paths: ['src'], rules: ['R1', 'R2', 'R3', 'R7'] },
 ];
 
 /** 源文件扩展名 → 用哪套 mask。 */
@@ -70,6 +96,13 @@ export const SOURCE_KINDS = {
   //   ⇒ ⇒ R1 的「字符串位登记台账」才管得到用户看得见的那批文案
   //   ⇒ ⇒ 不进面 ⇒ ⇒ 用户可见文案的新残留闸就看不见 ⇒ ⇒ 假绿。
   text: ['.json', '.arb'],
+  // ⚠️ **2026-12-21 扩面**：设备端 C（esp32 固件）—— 它此前**不在任何闸的眼里**。
+  c: ['.c', '.h'],
+  // ⚠️ **2026-12-21 扩面**：宿主 Kotlin（移动端 Android 侧）—— 同上。
+  kotlin: ['.kt', '.kts'],
+  // ⚠️ **2026-12-21 扩面**：`` 行注释族（CI 的 YAML ／ 基准的 TOML ／ PowerShell ／ Kconfig 的 .conf）
+  //   ⇒ ⇒ 它们要用**另一套位置视图**（hashCodeMask）⇒ ⇒ 见 lib/strip-comments.mjs。
+  hash: ['.yml', '.yaml', '.toml', '.ps1', '.conf'],
 };
 
 /** 通用排除目录（生成物 / 依赖 / 缓存 ⇒ 不是源码）。 */
@@ -155,7 +188,12 @@ export const LANDING_FACE = {
  * ⚠️ **判据掏空**由**探针**管（见 lib/endbrain-residue.mjs 的 RULE_PROBES）：
  *   探针是**合成坏样本** ⇒ ⇒ 判据不咬它 ⇒ ⇒ 闸自己红。
  */
-export const RULE_MIN_COVERAGE = { R1: 1, R2: 1, R3: 1, R4: 1, R5: 5, R6: 8 };
+/**
+ * ⚠️ **2026-12-21 加 R7** —— 最小覆盖面 **20**：
+ *   ⇒ ⇒ 新面（esp32／Kotlin／integration_test／tool／scripts／fixtures／CI／benchmark）
+ *   加起来是**几百个文件** ⇒ ⇒ 20 是「这一族被掏空了」的**地板线**，不是它的实际覆盖面。
+ */
+export const RULE_MIN_COVERAGE = { R1: 1, R2: 1, R3: 1, R4: 1, R5: 5, R6: 8, R7: 20 };
 
 
 /**
@@ -369,6 +407,61 @@ export const R1_COMMENT_LEDGER_EXPIRED = true;
  * ⚠️ 每条豁免的形状：allow 里的正则**必须整体覆盖**那一处命中
  *   ⇒ ⇒ 「命中了但形态不对」照样判红（不是「文件里出现过就放过」）。
  */
+/**
+ * **R7 的史证词形** —— 注释里出现英文 `endbrain` 时，只有这些形态允许保留。
+ * ⚠️ **口径与 R1 逐条对齐**：指**当时那个已废除的端脑仓**（史）⇒ ⇒ 保留；
+ *   指**今天的大脑** ⇒ ⇒ 改（口径是 `encephalon` ／ 中文「大脑」／「脑面」）。
+ */
+export const R7_HISTORY_FORMS = [
+  /endbrain repo/i,
+  /endbrain era/i,
+  /endbrain\s*v\d/i,
+  /endbrain crate/i,
+  /endbrain merged/i,
+  /endbrain abolished/i,
+  /endbrain retired/i,
+];
+
+/**
+ * **R7 的豁免表** —— 英文 `endbrain` 只许出现在这些地方。
+ * ⚠️ 每条豁免都带 **why（为什么留）** ＋ **until（什么时候撤）**
+ *   ⇒ ⇒ 没有到期条件的白名单＝尺子失明 ⇒ ⇒ 不许写。
+ */
+export const R7_EXEMPTIONS = [
+  {
+    id: 'legacy-env-fallback',
+    repos: ['shadow'],
+    // ⚠️ **不锚文件**（与 R2 那条旧环境变量回退同口径）⇒ ⇒ 旧名在哪儿出现都算这一条回退。
+    allow: [/ENDBRAIN_URL/],
+    why: '旧环境变量名的**兼容回落**（新名 `ENCEPHALON_URL` 优先 ⇒ 旧名仍被接受 ⇒ 零破坏）',
+    until: 'B4 兼容层拆除批次（旧名不再被接受时）才撤',
+  },
+  {
+    id: 'gate-instrument-name',
+    repos: ['shadow'],
+    files: ['.github/workflows/ci.yml'],
+    allow: [/Endbrain residue check/, /check-endbrain-residue/],
+    why: '**闸的仪器名** —— 这道闸量的就是「端脑残留」⇒ ⇒ 仪器名描述的是「**它在量什么**」，不是「那一层还在」⇒ ⇒ 不算残留',
+    until: '闸家族整体改名批次（与台账历史条目同批处理）',
+  },
+  {
+    id: 'coverage-matrix-doc-pinned-path',
+    repos: ['shadow'],
+    files: ['fixtures/release/coverage-matrix.json'],
+    allow: [/endbrain_endpoint_test\.dart/],
+    why: '**带日期的对账文档**（2026-12-11-release-e2e-coverage-matrix.md:115）与覆盖矩阵的投影**逐字钉着**这个文件名 ⇒ ⇒ 改名＝改史 ⇒ ⇒ 本刀保留并登记',
+    until: '覆盖矩阵与那份对账文档**同批**改名时一并改',
+  },
+  {
+    id: 'coverage-matrix-doc-pinned-file',
+    repos: ['shadow'],
+    files: ['shadow-mobile/test/unit/endbrain_endpoint_test.dart'],
+    allow: [/endbrain_endpoint_test\.dart/],
+    why: '**带日期的对账文档**（2026-12-11-release-e2e-coverage-matrix.md:115）与覆盖矩阵的证据栏**逐字钉着**这个文件名 ⇒ ⇒ 改名要连带改那份史证文档 ⇒ ⇒ 本刀保留并登记（欠账）',
+    until: '覆盖矩阵与那份对账文档**同批**改名时一并改',
+  },
+];
+
 export const R2_EXEMPTIONS = [
   {
     id: 'compat-layer',
@@ -447,6 +540,22 @@ export const R2_EXEMPTIONS = [
     allow: [/缺 telencephalon/],
     why: '自检夹具里的探针失败理由（闸自己的负控 ⇒ 与 60080 负控夹具同族）',
     until: '闸家族改成新口径后删掉',
+  },
+  {
+    id: 'esp32-legacy-mdns-value',
+    repos: ['shadow'],
+    files: ['shadow-esp32/app/src/dialog_task.c'],
+    allow: [/telencephalon\.local/],
+    why: '设备端**旧 mDNS 名**（盘点文档 §8.4「必须留」：改 mDNS **值**要设备端与大脑端一起改 ⇒ ⇒ 只改宏名不动值）',
+    until: 'B4 兼容层拆除批次才撤',
+  },
+  {
+    id: 'coverage-matrix-fixture-id',
+    repos: ['shadow'],
+    files: ['fixtures/release/coverage-matrix.json'],
+    allow: [/telencephalon_status/],
+    why: '覆盖矩阵的**fixture id**（盘点文档 §⑦：它是矩阵 id，不是端脑标识符 ⇒ ⇒ 改了要连带改消费它的那道闸）',
+    until: '覆盖矩阵的 id 分族改名时一并改',
   },
 ];
 

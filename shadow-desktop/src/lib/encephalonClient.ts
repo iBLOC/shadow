@@ -1875,7 +1875,7 @@ export interface ReminderNotification {
   /** 任务号 —— 大脑分配的事实。 */
   task_id: string;
   task_title: string;
-  notification_type: 'Reminder' | 'Overdue' | 'NeedsConfirmation';
+  notification_type: 'Reminder' | 'Overdue' | 'NeedsConfirmation' | 'Proactive';
   message: string;
   timestamp: string;
   due_time?: string | null;

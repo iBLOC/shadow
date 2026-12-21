@@ -1,0 +1,74 @@
+name: Benchmark Readings
+
+# ⚠️ **它守的是什么** —— 「**读数与宣称不符**」那一族。
+#
+#   · `scripts/check-benchmark-landing-readings.mjs`（**十族**）——
+#     钉的是「**落地页上的数 ⇔ 仓内读数表 ⇔ 单一真源，三面逐字一致**」：
+#     · 读数格逐字等于真源（页面不许另写一份数）；
+#     · 状态标签对得上（实测＝已测到 ／ 未测到＝未测到）；
+#     · 口径档对得上（判据级／组件级／未测到）；
+#     · **未测到的格子必须写清缺什么**（不许把「没测」写成「分低」）；
+#     · 出处提交号对得上、命令不许上页面；
+#     · 仓内读数表（表行 ＋ 逐格明细 ＋ 证据文件在不在仓里）逐条对账。
+#
+# ⚠️ **为什么单独成文件**（与 `desktop-pet-window.yml` 同理）：
+#   `ci.yml` 是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ **接线面零共享**。
+#   纪律闸 D4「闸必须接进 CI」认的是**任何一个** workflow ⇒ ⇒ 这一格照样成立。
+#
+# ⚠️ **三步都要跑** —— 真判（--strict：退出码原样透传，判不了＝阻断）＋
+#   自检（印**可数读数** N/N ⇒ ⇒ D3 成立）＋ **副本演练**（绿→红→绿 ⇒ ⇒ 尺子咬得住）。
+# ⚠️ `--self-test` 与 `--drill` **不算闸步**（gate-coverage 的 NON_GATE_FLAGS）⇒ ⇒ **不动分母**。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark-readings:
+    name: Benchmark Readings
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 落在仓根会污染被测面。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **真判** —— 三面（落地页 ⇔ 仓内读数表 ⇔ 真源）必须逐字一致。
+      # ⚠️ `--strict`：退出码**原样透传** ⇒ ⇒ 「源没读全」（退出码 2）也阻断
+      #   ⇒ ⇒ 因为这一格**本来就该判得了** ⇒ ⇒ 判不了＝接线或树出了问题。
+      - name: 读数与宣称不许对不上（真判）
+        run: node scripts/run-gate-once.mjs --strict scripts/check-benchmark-landing-readings.mjs
+
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
+      - name: 读数与宣称不许对不上（自检）
+        run: node scripts/check-benchmark-landing-readings.mjs --self-test
+
+      # ⚠️ **副本演练** —— 绿→红→绿（改前红 ／ 改后绿 ／ 变异被逮）⇒ ⇒ 真文件一个字不动。
+      - name: 读数与宣称不许对不上（副本演练）
+        run: node scripts/check-benchmark-landing-readings.mjs --drill
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 带分母的读数
+      # （真判 N ｜ 判不了 K ｜ 红 M）⇒ ⇒ 「判不了」不当红（它不是「有问题」），
+      # ⇒ ⇒ 但也不当绿（它不是「没问题」）⇒ ⇒ 缺口留在视野里。
+      # ⚠️ `if: always()` ⇒ ⇒ 闸红的时候分母照样在 ⇒ ⇒ 不然「红」的那一格
+      #   恰好是唯一没有分母的那一格。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report
