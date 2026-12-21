@@ -34,6 +34,17 @@
 　❷ **正在编的 Windows 整包**不含设备卡**（也不含相机原生层）—— 在编那个包的工作树 `build-nsis-20261220b` **锁在 `996ddcb6`** ⇒ ⇒ 而 `9fe63807`（设备卡）与 `87def0d3`（相机刀）**都不在** `996ddcb6` 的历史里（`merge-base --is-ancestor` 判定均为 **1**）⇒ ⇒ **正在编的那个包，设置页看不到三类设备，也用不上相机原生层** ⇒ ⇒ **下一包**（基点含 `be20dfbb` 那一笔）**才带设备卡**。
 　❸ **摄像头那一行在下一包里大概率有值，但仍未验** —— 相机刀已进 master ⇒ ⇒ 设备卡的摄像头那行不再悬空；⇒ ⇒ 但「装好包点那张卡真出画面」这一格**还没有读数** ⇒ ⇒ 仍归整包那把。
 　❹ **与会议线共用分界** —— 可复用：扬声器那行的 `platformPath` 就是「录哪一路」的钥匙、TTS 作答用同一选择同一落盘；不可复用：loopback 采集本身、会议音频分段转写、以及「会议要录的那一路 ≠ 用户选的扬声器」这格错位 ⇒ ⇒ 留给会议那把刀定。
+
+**补节（承 U+3CBF）—— 合线与推送读数** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=本条 U+3CBF 的落笔后自检（续） | 读数=见下 | status=active | supersedes=none
+
+❶ **合线（`--no-ff`，在隔离工作树里做，主检出**一个字没碰**）** —— 合并提交 **`be20dfbb`**（父 `d67e9667` ＋ 母 `9fe63807`）｜台账提交 **`16e4db86`**（承 U+3CBF，**不另起号**）｜**基点重取 5 次**｜真冲突 **1 处**（`src-tauri/Cargo.toml` 的 `windows` 特性表）**解成并集** ⇒ ⇒ **真实冲突标记 0**｜相机刀（`87def0d3`）**一件未回退**｜**`9fe63807` 已进远端 master**（`merge-base --is-ancestor` 判定 **EXIT=0**）。
+❷ **三处 sha 读回（逐字一致）** —— 本地分支 `feat/auto-20261220-1a90536c` `16e4db86` ／ `refs/remotes/origin/master` `16e4db86` ／ `git ls-remote origin refs/heads/master` `16e4db86` ⇒ ⇒ **三处逐字一致** ✔｜**只推 master 一个引用**｜⚠️ **主检出的 `refs/heads/master` 刻意未移动**（理由见父仓那一条的补节 ❷）。
+❸ **台账三闸的最终读数（相对基线 `d67e9667` 零新增红）** —— **替换字符闸** ＝ EXIT=1（**37** 处 ／ **89** 个 ／ 登记 **34** 处 ／ 未登记 **3** 处 ⇒ 与基线**逐项相同** ⇒ **零新增红** ✔）｜**圈码闸** ＝ EXIT=0（三面各 **1218** 条＝基线 **1216** ＋ 本条 **2** 条）｜**可读性闸** ＝ EXIT=0（三面各 **6/6**）｜**取号纪律闸** ＝ EXIT=1（提交树面 ⇒ 违例 **289** 条：存量 **66** ／ 新增 **223**；其中豁免 **80** 条（语义 **75** ＋ 退役 **5**）⇒ ⇒ **阻断 143** 条）⇒ ⇒ **基线（`d67e9667`）逐项相同**（289 ／ 66 ／ 223 ／ 80 ／ **143**）⇒ ⇒ **本刀零新增红** ✔｜⚠️ 本条那两枚码位**不在**违例清单里（逐条查过）｜⚠️ 那 **143** 条是**基线就有的既存欠账**（闸自己冻结基线 `0cc3489b` 之后的量），本刀**不认领**也**没有**替它洗白
+❹ **出包门禁** —— `master-readiness.mjs --ref 16e4db864f5ece49d9ef74d5b60ba4c6943cf595` ⇒ ⇒ **EXIT=0**，**五组全绿** ✔｜远端 master 树上实测：设备卡 **11** 个新文件齐在、`SettingsPage.tsx` 有 `devices` 一节与 `<DevicesCard />`、三条命令**都注册着**。
+❺ **这一刀与正在跑的 Windows 整包那把的关系（明写，不含糊）** —— 设备卡进 master 的那两笔 sha＝ **`be20dfbb`** ＋ **`16e4db86`**；正在编的那个包的工作树 `build-nsis-20261220b` **锁在 `996ddcb6`** ⇒ ⇒ **那两笔与 `9fe63807`／`87def0d3` 全部不在 `996ddcb6` 的历史里** ⇒ ⇒ **正在编的那个包，设置页看不到三类设备，也用不上相机原生层** ⇒ ⇒ **下一包**（基点含 `be20dfbb` 那一笔）**才带设备卡**。
+
 **Updated**: 2026-12-20 (㲶 **「桌面端 USB 摄像头识别与采帧搬进 Rust 原生层 —— 而这一刀真正的收获:**「**MJPEG 帧本身就是一张完整 JPEG —— 类型协商三档被拒之后，『按原生类型直通』才是那个不猜的答案**」**」** —— 本条与父仓同日 **U+3D08（㴈）** 为同一刀，桌面端那一侧的落点与读数记这里；评估／多平台形状的完整叙述见父仓同日条.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=同父仓 U+3D08（用户逐字「桌面端识别不了usb摄像头评估一下摄像头多平台兼容和识别」＋「这个能在rust层实现吗」＋「开始吧要多平台兼容」） | 改动=**shadow-desktop**〔**新** `src-tauri/src/camera/` 三件套＋`examples/camera_probe.rs`｜改 `src-tauri/src/video_source.rs`（`enumerate_uvc` 翻真＋**新** `camera_capture`＋`RawDeviceInfo` camelCase＋`platformPath`）｜改 `src-tauri/src/lib.rs`（注册）｜改 `src-tauri/Cargo.toml`（windows ＋3 特性＋image/base64 直依赖）｜改 `src/lib/videoFrameSampler.ts`（采帧换 Rust 面）／`src/stores/videoSourceStore.ts`（＋`enumerateLocal`／`localError`）／`VideoSourcesCard.tsx`（重扫两条跑＋错误行）／`src/pages/ConversationPage.tsx`（拍照换 Rust 面）｜**新** `src/lib/__tests__/videoFrameSampler.test.ts`＋`tests/stores/videoSourceStore.enumerateLocal.test.ts`〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜只加闸（父仓 `scripts/check-desktop-camera.mjs` 已接进 ci.yml）｜未碰移动端 | 读数=见 ③ | status=active | supersedes=none
