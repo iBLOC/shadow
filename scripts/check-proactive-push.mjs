@@ -21,6 +21,9 @@
  * | **客户端只做投递** | 客户端源码里**零**评估词（置信／冷却／时段） |
  * | **客户端必须接** | 桌面端认 `Proactive` 这一类 ⇒ ⇒ 会话内消息／系统通知两条路都在 |
  * | **大脑有写入口** | 脑仓那张收件箱面有 `ingest` ＋ 有 `Proactive` 类型 ⇒ ⇒ 不新造通道 |
+ * | **未回复的提问有来源面** | 前额叶有 `src/proactive/sources.rs` ⇒ ⇒ 会话面扫尾部 ⇒ ⇒ 那一格不是一张空桌子 |
+ * | **那一类的口径可判定** | 悬多久／多老／置信阶梯都写死 ＋ 两个旋钮 ⇒ ⇒ 不许「视情况而定」 |
+ * | **来源面只产候选** | 来源面里**零**投递 ＋ **零**「说」的结论 ⇒ ⇒ 那一类照样受抑制面管 |
  * | **CI 接线** | 本闸接进**任何一个** workflow（纪律闸 D4 同口径） |
  *
  * ## 用法
@@ -42,7 +45,7 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 12;
+export const RULE_COUNT = 15;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则）。 */
 export function hits(src, needle) {
@@ -241,6 +244,8 @@ export function collectSources(root = REPO_ROOT) {
   out.pfState = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'state.rs')) : null;
   out.pfDelivery = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'delivery.rs')) : null;
   out.pfReflect = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'reflect.rs')) : null;
+  out.pfSources = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'sources.rs')) : null;
+  out.pfSession = pfRoot ? readIfExists(join(pfRoot, 'src', 'session.rs')) : null;
   out.pool = pfRoot ? readIfExists(join(pfRoot, 'src', 'reminder_pool', 'mod.rs')) : null;
   out.pfHandler = pfRoot ? readIfExists(join(pfRoot, 'src', 'server', 'proactive_handler.rs')) : null;
   out.pfRoutes = pfRoot ? readIfExists(join(pfRoot, 'src', 'server', 'routes.rs')) : null;
@@ -319,7 +324,13 @@ export const RULES = [
     id: 'R04',
     title: '那一族不许自己起循环（不新起第二个定时器）',
     check: (s) => {
-      const files = { mod: s.pfMod, delivery: s.pfDelivery, reflect: s.pfReflect, state: s.pfState };
+      const files = {
+        mod: s.pfMod,
+        delivery: s.pfDelivery,
+        reflect: s.pfReflect,
+        sources: s.pfSources,
+        state: s.pfState,
+      };
       const missing = Object.keys(files).filter((k) => !files[k]);
       if (missing.length > 0) return { ok: false, detail: '读不到：' + missing.join(', ') };
       for (const [k, src] of Object.entries(files)) {
@@ -440,6 +451,58 @@ export const RULES = [
       return { ok: true, detail: '接线在位' };
     },
   },
+  {
+    id: 'R13',
+    title: '「未回复的提问」有一张来源面（会话面 ＋ 尾部读数）',
+    check: (s) => {
+      if (!s.pfSources) return { ok: false, detail: '读不到前额叶的 src/proactive/sources.rs' };
+      if (!s.pfSession) return { ok: false, detail: '读不到前额叶的 src/session.rs' };
+      if (hits(s.pfSources, 'CandidateKind::UnansweredQuestion') === 0)
+        return { ok: false, detail: '来源面里没有产出 UnansweredQuestion 候选（那一格是空的）' };
+      if (hits(s.pfSources, 'pending_question') === 0)
+        return { ok: false, detail: '来源面没有读会话面的尾部' };
+      if (hits(s.pfSession, 'pending_question') === 0)
+        return { ok: false, detail: '会话面没有那个尾部读数' };
+      return { ok: true, detail: '来源面在位' };
+    },
+  },
+  {
+    id: 'R14',
+    title: '那一类的时长／置信口径是可判定的（不许「视情况而定」）',
+    check: (s) => {
+      if (!s.pfSources) return { ok: false, detail: '读不到来源面' };
+      if (!s.pfMod) return { ok: false, detail: '读不到前额叶的 proactive/mod.rs' };
+      const knobs = [
+        'PREFRONTAL_PROACTIVE_UNANSWERED_GRACE_SECONDS',
+        'PREFRONTAL_PROACTIVE_UNANSWERED_MAX_AGE_SECONDS',
+      ];
+      const missing = knobs.filter((k) => hits(s.pfMod, k) === 0);
+      if (missing.length > 0) return { ok: false, detail: '缺这两个旋钮：' + missing.join(', ') };
+      const steps = ['CONF_BASE', 'CONF_MID', 'CONF_HIGH'];
+      const missingSteps = steps.filter((k) => hits(s.pfSources, k) === 0);
+      if (missingSteps.length > 0)
+        return { ok: false, detail: '置信阶梯少一档：' + missingSteps.join(', ') };
+      if (hits(s.pfSources, 'TooOld') === 0)
+        return { ok: false, detail: '没有「太老了就不管了」那一档（僵尸提问会一直响）' };
+      return { ok: true, detail: '两档旋钮 ＋ 三档阶梯 ＋ 过期那一档' };
+    },
+  },
+  {
+    id: 'R15',
+    title: '来源面只产候选（不许绕过抑制面）',
+    check: (s) => {
+      if (!s.pfSources) return { ok: false, detail: '读不到来源面' };
+      const code = stripComments(s.pfSources);
+      if (hits(code, 'deliver(') > 0)
+        return { ok: false, detail: '来源面里出现了投递调用（评估与投递必须分开）' };
+      if (hits(code, 'Decision::Speak') > 0)
+        return { ok: false, detail: '来源面里自己下了「说」的结论（绕过抑制面）' };
+      if (!s.pfMod) return { ok: false, detail: '读不到 proactive/mod.rs' };
+      if (hits(s.pfMod, 'observe_sessions') === 0)
+        return { ok: false, detail: '引擎没有扫会话面（那一格永远空转）' };
+      return { ok: true, detail: '只产候选' };
+    },
+  },
 ];
 
 /** 跑全部判据。 */
@@ -537,6 +600,34 @@ export const MUTATIONS = [
     rule: 'R12',
     why: 'CI 摘掉这一步',
     apply: (s) => ({ ...s, workflows: s.workflows.split('check-proactive-push.mjs').join('check-x.mjs') }),
+  },
+  {
+    id: 'M13',
+    rule: 'R13',
+    why: '把那一类的候选来源换成别的（那一格变回空桌子）',
+    apply: (s) => ({
+      ...s,
+      pfSources: s.pfSources
+        .split('CandidateKind::UnansweredQuestion')
+        .join('CandidateKind::TaskProgress'),
+    }),
+  },
+  {
+    id: 'M14',
+    rule: 'R14',
+    why: '拿掉「多老就不管了」那一档旋钮（僵尸提问会一直响）',
+    apply: (s) => ({
+      ...s,
+      pfMod: s.pfMod
+        .split('PREFRONTAL_PROACTIVE_UNANSWERED_MAX_AGE_SECONDS')
+        .join('PREFRONTAL_PROACTIVE_X'),
+    }),
+  },
+  {
+    id: 'M15',
+    rule: 'R15',
+    why: '在来源面里塞投递（绕过抑制面直接发）',
+    apply: (s) => ({ ...s, pfSources: s.pfSources + '\n        let _ = deliver(&message);\n' }),
   },
 ];
 
