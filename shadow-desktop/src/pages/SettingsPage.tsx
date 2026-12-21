@@ -63,6 +63,8 @@ import { BackgroundRunCard } from '../components/settings/BackgroundRunCard';
 import { WakeWordCard } from '../components/settings/WakeWordCard';
 // ⚠️ **设置页只有一张卡皮** —— 共享组件（2026-12-04 从页内私有抽出来的）。
 import { SettingsCard, SettingRow } from '../components/settings/SettingsCard';
+// ⚠️ **「应用信息」那一格**（2026-12-21）—— 版本／构建时间／构建提交／平台。
+import { AboutCard } from '../components/settings/AboutCard';
 import { SubsystemPanel } from '../components/business/SubsystemPanel/SubsystemPanel';
 import { Button, Badge, EmptyState, Modal } from '../components/ui';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
@@ -2212,6 +2214,8 @@ function SystemSection() {
   const { t } = useTranslation();
   return (
     <div>
+      {/* 「应用信息」—— 版本 / 构建时间 / 构建提交 / 平台（2026-12-21）。 */}
+      {isTauri() && <AboutCard />}
       {isTauri() && <UpdateChecker />}
       {isTauri() && (
         <SettingsCard
