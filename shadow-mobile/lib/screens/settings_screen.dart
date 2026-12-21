@@ -15,6 +15,7 @@ import '../widgets/glass_app_bar.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/log_panel_section.dart';
 import '../widgets/settings/astryx_controls.dart';
+import '../widgets/settings/app_info_section.dart';
 import '../widgets/settings/appearance_section.dart';
 import '../widgets/settings/background_run_settings_group.dart';
 import '../widgets/settings/capability_grants_section.dart';
@@ -387,6 +388,15 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
+                    ),
+                    // ── 应用信息（2026-12-21）────────────────────────
+                    // 版本／构建时间／构建提交／平台 —— 与桌面端设置 → 系统
+                    // 那张卡同一套事实（真值各自从宿主读，Dart/Tauri 面不编）。
+                    SettingsDisclosure(
+                      title: l10n.settingsAppInfo,
+                      subtitle: l10n.settingsAppInfoDesc,
+                      icon: Icons.info_outline,
+                      child: const AppInfoSection(),
                     ),
                   ],
                 ),

@@ -57,6 +57,10 @@ class MainActivity : FlutterActivity() {
     private val ENCEPHALON_CHANNEL = "com.ibloc.shadow/encephalon_runtime"
     private val DEVICE_DATA_CHANNEL = "com.ibloc.shadow/device_data"
 
+    /// **应用信息**（2026-12-21）—— 设置「系统与诊断」那张卡读的面
+    /// （版本／构建时间／构建提交／平台；真值在宿主，见 device/AppInfoBridge.kt）。
+    private val APP_INFO_CHANNEL = "com.ibloc.shadow/app_info"
+
     /// 「聊天里的图片」那两个动作（2026-11-17）—— **保存到相册** ＋ **分享到微信**。
     ///
     /// ⚠️ 这两件事是**操作系统**的动作（MediaStore / Intent）⇒ ⇒ 大脑那侧
@@ -124,6 +128,7 @@ class MainActivity : FlutterActivity() {
         setupPcmAudioChannel(flutterEngine)
         setupEncephalonRuntimeChannel(flutterEngine)
         setupDeviceDataChannel(flutterEngine)
+        setupAppInfoChannel(flutterEngine)
         setupMediaActionsChannel(flutterEngine)
         setupIntentActionChannel(flutterEngine)
         setupAsrSelfTestChannel(flutterEngine)
@@ -897,6 +902,16 @@ class MainActivity : FlutterActivity() {
         val bridge = DeviceDataBridge(applicationContext, this)
         deviceDataBridge = bridge
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_DATA_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                bridge.handle(call, result)
+            }
+    }
+
+    /// **应用信息**（2026-12-21）—— 纯只读、零权限、零状态 ⇒ 桥不用留字段
+    /// （不像 DeviceDataBridge 还要接权限回调）。
+    private fun setupAppInfoChannel(flutterEngine: FlutterEngine) {
+        val bridge = com.ibloc.shadow.device.AppInfoBridge(applicationContext)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, APP_INFO_CHANNEL)
             .setMethodCallHandler { call, result ->
                 bridge.handle(call, result)
             }

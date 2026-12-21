@@ -2182,6 +2182,28 @@ class AppLocalizationsEn extends AppLocalizations {
       'Memory usage, service status and background keep-alive';
 
   @override
+  String get settingsAppInfo => 'App info';
+
+  @override
+  String get settingsAppInfoDesc => 'The installed app version and build facts';
+
+  @override
+  String get settingsAppInfoVersion => 'App version';
+
+  @override
+  String get settingsAppInfoBuildTime => 'Build time';
+
+  @override
+  String get settingsAppInfoCommit => 'Build commit';
+
+  @override
+  String get settingsAppInfoPlatform => 'Platform';
+
+  @override
+  String get settingsAppInfoUnreadable =>
+      'App info unavailable — the host bridge did not answer.';
+
+  @override
   String get settingsBackendAdminTokenHint =>
       'leave blank for the embedded brain (fill in for an external one)';
 
