@@ -1,3 +1,39 @@
+**Updated**: 2026-12-20 (㳎 **「陪伴形态换掉『两态互斥』—— 而这一刀真正的收获:**「**互斥的前提是『形象住在应用里』—— 把形象搬出应用，互斥就没有意义了**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=用户逐字「修改一下策略不管窗口是否关闭 数字形象始终位于桌面最上层而不再侵入应用」 | 改动=**shadow-desktop**〔`src-tauri/src/pet_window.rs`（文件头口径改写 ＋ 两态函数删掉 ＋ `open_pet` 不再抢焦点 ＋ 始终置顶 ＋ 启动即在 ＋ 新命令 `pet_window_state` ＋ 单测改写）｜`src-tauri/src/lib.rs`（托盘三项／启动／关窗／`show_window`／`hide_window` 改线 ＋ 注册新命令）｜`src/components/Layout.tsx`（摘掉常驻形象）｜**删** `src/components/pet/CompanionWidget.tsx`｜`src/components/chat/MirageAvatarDialog.tsx`（桌宠在场时不画第二份）｜`src/lib/petWindow.ts`（新 `fetchPetVisible` ＋ `usePetOnScreen`）｜`src/stores/avatarPanelStore.ts`（注释）〕＋**父仓**〔**新** `scripts/check-desktop-pet-policy.mjs`（19 条 ＋ 自检 21/21，已接进 ci.yml）｜改 `scripts/check-desktop-pet-window-installed.mjs`（新四条机器读数 ＋ C7–C10）｜改 `scripts/check-mirage-desktop.mjs`（五条旧判据按新策略改写）〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜**未起 Rust 重编译**（机器此刻 cargo/rustc 十几个在跑全量冷编、可用内存约 1.3 GB ⇒ ⇒ 不抢内存、不抢 target 锁）｜未建 PR／未推远端 | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面端这一半）** —— 本条占 U+3CCE（㳎）。
+　❶ **策略换掉（两态 ⇒ 单态）** —— `pet_window.rs` 文件头那段「❶ 应用内 ⇄ ❷ 桌面上 ⇒ ⇒ 两态互斥 ⇒ ⇒ 切态必须收掉另一态」**整段改写**为「**形象恒在**」：形象**只**存在那只透明小窗里 ⇒ ⇒ 主窗口开着**还是**关着它**都在**；两态函数 `enter_app_mode`／`enter_pet_mode` **删掉** ⇒ ⇒ 换成 `show_main`／`hide_main`（主窗口那扇窗**自己管自己**）。
+　❷ **不抢焦点（两层）** —— `open_pet()` 里的 `w.set_focus()` **删掉**（那一句＝抢走用户正在用的那个窗口的焦点）⇒ ⇒ **加** `set_focusable(false)`（Windows 上＝`WS_EX_NOACTIVATE` ⇒ ⇒ 焦点**根本落不到**桌宠身上 ⇒ ⇒ 点它也不抢）｜**加** `set_always_on_top(true)`（每次露面再钉一次置顶 ⇒ ⇒ 主窗口开着时它**压在应用窗之上**）。
+　❸ **主窗口开合不再让形象消失** —— 启动即 `open_pet(app.handle())`（形象恒在 ⇒ ⇒ 启动就该在）｜关主窗**只**藏主窗（**不碰**桌宠）｜托盘「显示/隐藏窗口」只动主窗口｜托盘「桌宠」改成显隐**桌宠自己**（`toggle_pet`）。
+　❹ **「只有一份」（应用侧）** —— `Layout.tsx` 摘掉 `<CompanionWidget />`、`src/components/pet/CompanionWidget.tsx` **整个删掉** ⇒ ⇒ 应用里**不再有常驻**那一份｜控制面板（`MirageAvatarDialog`）在桌宠**在场**时**不画**预览（新钩子 `usePetOnScreen()` 问 Rust 那条真命令 `pet_window_visible`）⇒ ⇒ 桌宠不在场时才由它顶上 ⇒ ⇒ 任何时刻**只有一份**。
+　❺ **真值面** —— **新** Rust 命令 `pet_window_state`（`visible`／`alwaysOnTop`／`focused`／`mainVisible`／`mainFocused`）⇒ ⇒ 装机判据从**宿主**取真值，不靠前端猜。
+
+② **⚠ 真撞** ——
+　❶ **只改 Rust 那两个函数不够** —— 应用里**常驻**那份还在 ⇒ ⇒ 还是两只形象 ⇒ ⇒ 「只收常驻」也不够（控制面板里还有一块画布）⇒ ⇒ **两处一起收**才算「只有一份」。
+　❷ **「不抢焦点」不止是删掉 `set_focus()`** —— 删掉之后 Windows 的 `show()` 仍可能**激活**它 ⇒ ⇒ 查 tao 0.37.3：创建时 `focused:false` ⇒ `MARKER_DONT_FOCUS` ⇒ `show()` 走 `SW_SHOWNOACTIVATE`；`set_focusable(false)` ⇒ `WS_EX_NOACTIVATE`（tao `window_state.rs:293-295`）是**硬保证** ⇒ ⇒ 两层都留着。
+　❸ **「在应用窗之上」要在**宿主**那面量** —— 前端量不到 z-order ⇒ ⇒ `pet_window_state` 那一格从 Rust 读「置顶了吗／占着焦点吗／主窗在场吗」⇒ ⇒ 装机判据才有**机器可读**的真值。
+
+③ **⚠ 取号纪律** —— 本条占 **U+3CCE（㳎）**（桌面端 space）⇒ ⇒ 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数）⇒ ⇒ 纪律原话＝**「双零才算真空闲」**（字形命中 0 ＋ 码位串命中 0）⇒ ⇒ **占用即占号，预留也算** ⇒ ⇒ 落笔前**桌面端水位＝U+3CC7（㳇）**（家族最宽面：桌面端 space 声明集末枚，声明数 102）⇒ ⇒ 候选窗＝水位之上的 **8 枚** ⇒ ⇒ **逐枚双查**（字形 ＋ 码位串，禁正则；字面 split 计数）：窗内 **5 枚双零**，本条取的**是最高的那一枚**（0/0）；它之上还有 1 枚字形 38／串 74（不双零）⇒ ⇒ 另有 1 枚字形 85／串 256、1 枚串 19（字形 0）⇒ ⇒ 官方 `--verify U+3CCE` ⇒ ⇒ 命中处**只有本条自己那两本台账**（别家 **0** 处）⇒ ⇒ **自己占自己** ✔ ｜ 同一遍的**负控**＝父仓水位那一枚（字形 77／串 162）⇒ ⇒ 扫描器**不是恒零的假读数** ✔ ｜ ⚠️ 本条**不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打｜⚠️ **第一轮取过 U+3CAE（㲮）** —— 那一枚落笔前的桌面端水位是 U+3CA5（㲥），但**远端 master 期间前进**（唤醒刀那把占了 U+3CC7（㳇））⇒ ⇒ 它落到新水位之下 ⇒ ⇒ 作废 ⇒ ⇒ 本条改取 U+3CCE（㳎）（两本各占各的号，见父仓 `AGENTS.md` 同日条目）。
+④ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **这一刀自带的闸（源码级）** —— `node scripts/check-desktop-pet-policy.mjs` ⇒ ⇒ **EXIT=0**，**19/19** 条判据全过｜`--self-test` ⇒ ⇒ **21/21**（20 道坏法逐条被逮住 ＋ 合规夹具零误红）。
+　❷ **既有判据（相对基线零新增红 ✔）** —— 既有桌宠源码闸 `check-desktop-pet-window.mjs`：**14/14** ＋ 自检 **16/16**（**一件未改**）｜装机判据 `check-desktop-pet-window-installed.mjs`：自检 **16/16**（10/10→16/16）｜既有 `check-mirage-desktop.mjs`：**154 条 0 条不成立** ＋ 自检 **68/68**（67→68）｜`check-gate-tally-coverage.mjs`：**零违规**。
+　❸ **类型（编译级 · 前端）** —— `pnpm -C shadow-desktop exec tsc --noEmit` ⇒ ⇒ **EXIT=0**，**零错误输出**。
+　❹ **单测** —— `PetSurface.test.tsx` ⇒ ⇒ **6/6 过**｜`MirageAvatarDialog.test.tsx` ⇒ ⇒ **6/6 过**｜五份合计 **27/27 过**；⚠️ vitest 因 **6 个 unhandled rejection** 退出码＝1 ⇒ ⇒ **基线既存债**（本刀未引入，见 ⑤❸）。
+　❺ **Rust 侧（编译级）** —— 独立 target 目录 ＋ 严格 `-j 1` ＋ `--offline` ⇒ ⇒ **三遍**（日志在 `%TEMP%\petpolicy-cargo-check{,2,3}.log`）：
+　　❶ **第一遍（默认 features）＝ 构建环境级失败** —— `cargo check` ⇒ ⇒ **EXIT=101**，卡在 `llama-cpp-sys-2` 的 cmake build script：`MSBUILD : error MSB1009: 项目文件不存在。开关:install.vcxproj` ⇒ ⇒ cmake-0.1.58 panic ⇒ ⇒ 根因＝**MSVC 环境没注入**（`cl.exe` 不在 PATH；vswhere 查到 VS 18 Enterprise；本仓 `scripts/release-desktop.mjs` 走 `vcvars64.bat` 注入，本刀**没走**）⇒ ⇒ **不是代码红**，是**环境红**。
+　　❷ **第二遍（`--no-default-features --offline -j 1`）＝ 资源缺口** —— 编到本仓自己的 build script 才停：`resource path 'resources\bin\sherpa-onnx-c-api.dll' doesn't exist` ⇒ ⇒ 那是**被 gitignore 掉的大二进制**（主检出的 `resources/` 里有 9 个文件，本隔离工作树没有）⇒ ⇒ **资源缺口，不是代码错**。
+　　❸ **第三遍（补齐资源后）＝ 绿** —— 把主检出的 `resources/`（9 个文件：`bin/{onnxruntime.dll,onnxruntime_providers_shared.dll,sherpa-onnx-c-api.dll,sherpa-onnx-cxx-api.dll}`／`models/{anna.vrm,campplus.onnx}`／`models/face/{yunet.onnx,mobile_facenet.onnx,mobile_facenet.data}`）复制进本工作树（gitignored ⇒ ⇒ **不进提交**）后重跑 ⇒ ⇒ **EXIT=0**，`Finished dev profile ... in 1m 36s`，`shadow-desktop (lib) generated 8 warnings`（**全是既存未用导入**：`mdns.rs`／`face.rs`／`mirage_avatar.rs` 等 ⇒ ⇒ 与本刀无关）⇒ ⇒ **本刀 Rust 代码编译级绿**｜桌面端 `src/` 内**无** `cfg(feature=...)` 分支 ⇒ ⇒ 引擎档位不参与本刀代码路径。
+　❻ **装机级（真机）** —— **未取**（见 ⑤❶）。
+
+⑤ **⚠ 仍然欠着的（如实记）** ——
+　❶ **装机级读数没有** —— 「主窗口开着时桌宠可见且在应用窗之上」「点应用窗后焦点仍在应用」这两格**要一个带新 Rust 的包** ⇒ ⇒ 本刀**未出包** ⇒ ⇒ 装机判据的**新四条读数已就位**（旧件跑它 ⇒ CELL2／CELL3／CELL4 **红** ⇒ 负对照成立），**新件绿**等整包那一刀。
+　❷ **Rust 编译级读数已拿到（绿）** —— 见 ④❺（三遍：构建环境级红 → 资源缺口 → **EXIT=0**）⇒ ⇒ 那一格**不再是欠账**；⚠️ 但本刀**未出包** ⇒ ⇒ 装机级仍欠（见 ⑤❶）。
+　❸ **前端那 6 个 unhandled rejection 是基线既存债** —— `MirageAvatarDialog.test.tsx` 的 mock 缺 `setAvatarNaturalEnabled`／`fetchAvatarNaturalState` ⇒ ⇒ 把**基线**那份 `MirageAvatarDialog.tsx` 逐字换入重跑 ⇒ ⇒ **同样 6 个**、用例同样 6/6 过 ⇒ ⇒ **本刀未引入**，**不认领**、也没替它洗白。
+　❹ **本条分支未合 master、未推远端** —— 合线与推远端**要先回报再定**。
+
+⑥ **⚠ 圈码** —— 本条占 **U+3CCE（㳎）**（桌面端）｜父仓那一条占 **U+3D2E（㴮）**（另本）⇒ ⇒ 两枚**互不相同**，且都取自**各自 space 的水位之上**（桌面端**落笔前**水位 U+3CC7（㳇） ⇒ 取 U+3CCE（㳎） —— 现读桌面端水位仍是 U+3CC7（㳇），本条那一枚**仍在其上**；父仓**落笔前**水位 U+3D27（㴧） ⇒ 取 U+3D2E（㴮） —— 本条落笔后父仓水位即 U+3D2E（㴮））⇒ ⇒ 取号纪律：**逐枚双查（字形 ＋ 码位串）取最高双零号**（**且**落笔前按家族根最宽面再扫一遍 —— 官方口径的窄扫描面会漏）。
+
 **Updated**: 2026-12-20 (㲚 **「视频源卡的 Map 字段持久化往返归一 —— 而这一刀真正的收获:**「**『存要摊平、读要还原、调用点要容错』—— 三头缺一头，重启后就是崩**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=事项简报「崩溃修复合线与推远端」＋ 用户逐字「所有的修改都可以合并到master」 | 改动=**shadow-desktop**〔**新** `src/stores/persistMap.ts`（共享归一 `toMap`／`toSet`）｜改 `src/stores/videoSourceStore.ts`（persist：getItem 侧还原 ＋ 落盘侧摊成 entries）｜改 `src/components/business/VideoSourcesCard/VideoSourcesCard.tsx`（裸 `.values()` ⇒ 容错读法）｜改 i18n 两份｜**新** `tests/stores/videoSourceStore.persist.test.tsx`〕＋**父仓**〔**新** `scripts/check-desktop-persist-map-state.mjs` ＋ `scripts/lib/desktop-persist-map-state.mjs`，已接进 `.github/workflows/unwired-gates.yml`〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜**未起 Rust 重编译**（本刀前端侧为主，不抢别人的 target 锁）｜主检出的在飞面一件未碰 | 读数=见 ④ | status=active | supersedes=none
@@ -14,7 +50,6 @@
 　❸ **号会被抢，而且水位也会被抬** —— 本刀落笔前那一遍双查时，桌面端窗口里原本最高的那枚双零**已被别的会话抢走**；随后**另一把刀把桌面端水位抬了一枚**（它占了 U+3C92）⇒ ⇒ 本条那一枚**跟着水位上移**（原先取的那枚已在水位之下 ⇒ ⇒ 那是「回填历史空洞」，不许用）⇒ ⇒ **取号必须贴着落笔做，而且要贴着水位做**。
 
 ③ **⚠ 取号纪律** —— 本条占 **U+3C9A（㲚）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数）⇒ ⇒ 桌面端水位＝**U+3C92（㲒）** ⇒ ⇒ 候选窗＝水位之上的 **8 枚** ⇒ ⇒ **逐枚双查（字形 ＋ 码位串，禁正则；字面 split 计数；扫描面＝家族根 `C:\Projects\iBLOC` Depth 7 的 **342** 本 AGENTS.md ＋ 本仓三面 × 3 本）** ⇒ ⇒ **水位之上的首窗**里 **4** 枚已被占用、**4** 枚双零（占用即占号，预留也算）⇒ ⇒ 取**最高**的一枚双零 ＝ **本条占的那枚** ｜ 同一遍的**负控**＝父仓水位那一枚 U+3CF9 ⇒ ⇒ 字形命中 **17** ／ 码位串命中 **20** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔ ｜ ⚠️ 本条**不写别的裸号当候选**（写出来＝占号）｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打｜⚠️ **父仓那一条同刀落条**＝ **U+3D01（㴁）**（两本各占各的号，见父仓 `AGENTS.md` 同日条目）。
-
 ④ **⚠ 读数（分档，不许用低档冒充高档）** ——
 　❶ **这一刀自带的闸** —— `node scripts/check-desktop-persist-map-state.mjs` ⇒ ⇒ **EXIT=0**（扫描面 **472** 个源文件 ／ **2** 个 persist store ／ **3** 个 Map/Set 字段；判据族 R1 归一或排除／R2 落盘形状／R3 裸 `.values()`）｜`--self-test` ⇒ ⇒ **4/4** 条判据（正控 ＋ R1/R2/R3 三枚变异）**全过**｜**EXIT=0**。
 　❷ **单测** —— `pnpm exec vitest run tests/stores/videoSourceStore.persist.test.tsx` ⇒ ⇒ **1 个文件 ／ 5 条 ／ 5 passed ／ EXIT=0**（24.42 s）。
