@@ -7,6 +7,49 @@
  *  · why 是**为什么可以放行**（要能被后来人反证）。
  */
 export const REGISTERED_REVERTS = [
+
+  {
+    commit: '19418378ad68b440d3e5fee6ca0ba56c43589a0f',
+    file: 'shadow-mobile/integration_test/api_flow_test.dart',
+    why:
+      '2026-12-21 **本刀自己的事件**（英文 endbrain 标识符族改名那一刀）：那一笔把这一族消费方的**文件头注释**' +
+      '与**活标识符**一起从 `endbrain*` 改名为 `encephalon*`（新名优先、`ENDBRAIN_URL` 旧名仍被接受 ⇒ ⇒ 零破坏）' +
+      '⇒ ⇒ 它在**注释位**上把 `0fccf89` 的整个增量**逐字倒回**（`0fccf89` 把这两行从 `ENCEPHALON_URL` 改成 ' +
+      '`ENDBRAIN_URL`，理由是「真源读的是 ENDBRAIN_URL」；本刀把它们改回 `ENCEPHALON_URL`）⇒ ⇒ ' +
+      '「倒回（inverted）」这一档命中 ⇒ ⇒ ⇒ 但**倒回的是注释、不是真源** ⇒ ⇒ **没有任何内容被丢弃**：' +
+      '⚠️ 逐字核实：`0fccf89` 之后本刀的 `19418378` 把**真源**（`encephalon_test_endpoint.dart`）' +
+      '也一并改成了**新名优先 ＋ 旧名回落**（`String.fromEnvironment(\'ENCEPHALON_URL\')` ＋ ' +
+      '`String.fromEnvironment(\'ENDBRAIN_URL\')` ＋ `Platform.environment[\'ENCEPHALON_URL\']` ＋ ' +
+      '`Platform.environment[\'ENDBRAIN_URL\']` 四条读取路径都在）⇒ ⇒ **注释与真源今天仍逐字自洽** ' +
+      '（真源：**新名优先**、旧名回落 ⇒ ⇒ 注释写新名 = 对）⇒ ⇒ ⇒ ⇒ 旧名 `ENDBRAIN_URL` **仍被接受** ⇒ ⇒ ' +
+      '照旧注释跑**照样拿得到地址** ⇒ ⇒ ⇒ ⇒ **不是缺陷，是「注释随真源一起演进」这一族** ⇒ ⇒ ' +
+      '登记在册，放行（闸会打印「放行，但要说得出为什么」）。',
+  },
+  {
+    commit: '19418378ad68b440d3e5fee6ca0ba56c43589a0f',
+    file: 'shadow-mobile/integration_test/group_flow_test.dart',
+    why:
+      '同上一条（`api_flow_test.dart`）—— **同一个提交、同一族文件头注释**（那一刀把这一族消费方的注释与活标识符' +
+      '一起改名）⇒ ⇒ 逐字核实与理由逐字相同：倒回的是**注释**，真源（`encephalon_test_endpoint.dart`）' +
+      '已由同一笔改成**新名优先 ＋ 旧名回落** ⇒ ⇒ 注释与真源今天逐字自洽 ⇒ ⇒ 内容没丢 ⇒ ⇒ 登记在册，放行。',
+  },
+  {
+    commit: '19418378ad68b440d3e5fee6ca0ba56c43589a0f',
+    file: 'shadow-mobile/integration_test/memory_flow_test.dart',
+    why:
+      '同上一条（`api_flow_test.dart`）—— **同一个提交、同一族文件头注释** ⇒ ⇒ 逐字核实与理由逐字相同：' +
+      '倒回的是**注释**，真源已由同一笔改成**新名优先 ＋ 旧名回落** ⇒ ⇒ 注释与真源今天逐字自洽 ⇒ ⇒ ' +
+      '内容没丢 ⇒ ⇒ 登记在册，放行。',
+  },
+  {
+    commit: '19418378ad68b440d3e5fee6ca0ba56c43589a0f',
+    file: 'shadow-mobile/integration_test/model_share_test.dart',
+    why:
+      '同上一条（`api_flow_test.dart`）—— **同一个提交、同一族文件头注释** ⇒ ⇒ 逐字核实与理由逐字相同：' +
+      '倒回的是**注释**，真源已由同一笔改成**新名优先 ＋ 旧名回落** ⇒ ⇒ 注释与真源今天逐字自洽 ⇒ ⇒ ' +
+      '内容没丢 ⇒ ⇒ 登记在册，放行。',
+  },
+
   {
     commit: 'afb781461a1be8d9086dbef76ad17b98bdc53d8a',
     file: 'shadow-desktop/tests/e2e-ui/e2e-task-scheduling.spec.ts',
