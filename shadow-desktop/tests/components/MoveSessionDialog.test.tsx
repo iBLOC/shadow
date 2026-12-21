@@ -424,20 +424,24 @@ describe('MoveSessionDialog', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('clicking backdrop calls onClose', async () => {
+    it('clicking the dialog shell calls onClose (that is the library backdrop target)', async () => {
       const onClose = vi.fn();
-      const { container } = renderDialog({ onClose });
+      renderDialog({ onClose });
       await screen.findByText('Peer 1');
-      const backdrop = container.querySelector('.modal-backdrop') as HTMLElement;
-      await userEvent.click(backdrop);
+      // ⚠️ **2026-12-20 组件库统一那一刀**：外壳换成组件库的对话框原语
+      //   ⇒ ⇒ 遮罩是 `::backdrop` **伪元素** ⇒ ⇒ DOM 里**没有**遮罩节点可点
+      //   ⇒ ⇒ 遮罩按压的**目标就是 `<dialog>` 元素本身**（点它的空白处 ＝
+      //   点遮罩）⇒ ⇒ 这里点它。
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(dialog);
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('clicking inside dialog does not close', async () => {
+    it('clicking inside the content does not close', async () => {
       const onClose = vi.fn();
       renderDialog({ onClose });
-      const dialog = await screen.findByRole('dialog');
-      await userEvent.click(dialog);
+      const peer1 = await screen.findByText('Peer 1');
+      await userEvent.click(peer1);
       expect(onClose).not.toHaveBeenCalled();
     });
 

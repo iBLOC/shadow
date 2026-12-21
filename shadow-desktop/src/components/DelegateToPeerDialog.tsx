@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { X, Send, Check, AlertCircle, Loader, Plus, Server } from 'lucide-react';
 import { prefrontalClient } from '../lib/prefrontalClient';
 import { Button } from './ui';
+import { Dialog, DialogContent } from './ui/dialog';
 
 interface DiscoveredPeer {
   id: string;
@@ -129,11 +130,18 @@ export function DelegateToPeerDialog({ open, onClose, prefillUrl }: DelegateDial
   if (!open) return null;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        className="modal-container move-session-dialog"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
+    /**
+     * ⚠️ **2026-12-20 组件库统一那一刀**：外壳换成**组件库的对话框原语**
+     *   （astryx Dialog）⇒ ⇒ 遮罩／居中／Esc／焦点归还全归它管。
+     *   ⚠️ 旧外壳那两个类名（.modal-backdrop / .modal-container）整仓**零
+     *   CSS 定义** ⇒ ⇒ 旧版是以「文档流里的裸 div」渲染的 ⇒ ⇒ 这一刀
+     *   顺手把那处缺陷带掉。
+     *   ⚠️ 内层 .move-session-* / .modal-header 那些类名**仍是零定义的旧债**
+     *   ⇒ ⇒ 本组件产品**零调用** ⇒ ⇒ 内层长相是另一刀的事。
+     */
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent
+        className="move-session-dialog"
         aria-label={t('common.delegate.title')}
       >
         <div className="modal-header">
@@ -280,7 +288,7 @@ export function DelegateToPeerDialog({ open, onClose, prefillUrl }: DelegateDial
             </Button>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
