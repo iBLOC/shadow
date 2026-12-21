@@ -28,6 +28,84 @@
 ⑤ **⚠ 取号** —— 本条占 **U+3CC7（㳇）**（桌面端）｜父仓那一条占 **U+3D18（㴘）**（另本）⇒ ⇒ 两枚**互不相同**，且都取自**各自 space 的水位之上**（落笔时 master 的桌面端水位＝**U+3CBF**、父仓水位＝**U+3D10** —— 设备卡那把占的）⇒ ⇒ 落笔前逐枚双查（窗口＝水位之上的 8 枚，自上而下取第一枚双零）：U+3CC7 字形 **0** ／ 串 **0**；U+3D18 字形 **0** ／ 串 **0**；负控 U+3D01 字形 **78** ／ 串 **157** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔。
 　⚠️ **换号那两次（如实记）** —— ❶ **第一遍**取的是 U+3CAE（桌面端）／U+3D09（父仓），落笔前双查**双零**；⇒ ⇒ **写台账的那一段工夫里**，两个空间各被**别的会话**抢走（占用即占号，预留也算）⇒ ⇒ 落笔后 `--verify` 判「已被占用」⇒ ⇒ **按纪律改号**（改到当时水位之上的最高双零）⇒ ⇒ **不是**「先占住再说」——那是抢号。
 　❷ **第二遍**取的是 U+3CB7（桌面端）／U+3D11（父仓）；**随后**设备卡那把合进 master，占了 **U+3CBF／U+3D10** ⇒ ⇒ 桌面端那一枚（U+3CB7）**落到了新水位之下** ⇒ ⇒ 那是「回填历史空洞」，不许用 ⇒ ⇒ 于是**再改一次**（U+3CC7／U+3D18，都取自 master 当前水位之上的窗口里的**最高双零**）。
+**Updated**: 2026-12-21 (㲿 **「桌面端设备选择（第一刀）—— 而这一刀真正的收获:**「**设备选择的真相源是『系统枚举』，不是『浏览器枚举』；而『两套 id 不可互推』这一格，靠的是『浏览器 id 永不落盘』活下来的**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=事项简报「桌面端设备选择」＋ 用户逐字「在桌面端我想摄像头 麦克风 扬声器都需要用户支持设置」 | 改动=**shadow-desktop**〔**新** `src-tauri/src/devices/{mod.rs,wasapi.rs,unsupported.rs}`（WASAPI 枚举 ＋ `enumerate_audio_devices` 命令）｜改 `src-tauri/Cargo.toml`（`windows` 0.61 **加 4 个特性**，**不加新 crate**；与相机刀的冲突**解成并集**）｜改 `src-tauri/src/lib.rs`（注册命令）｜**新** `src/lib/devices.ts`（设备契约层）｜**新** `src/stores/deviceStore.ts`（键 `shadow.devices.v1`，`partialize` **只落选择**）｜**新** `src/components/settings/DevicesCard.tsx`（三类各一行 ＋ 各自测试按钮）｜改 `src/pages/SettingsPage.tsx`（新增「设备」一节）｜改 i18n 两份｜**新** `src/lib/__tests__/devices.test.ts`／`src/components/settings/__tests__/DevicesCard.test.tsx`／`tests/stores/deviceStore.test.ts`〕＋**父仓**〔契约文档 `docs/superpowers/architecture/2026-12-20-desktop-device-selection-contract.md`〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜**未起整仓 Rust 重编译**（只做 `src-tauri/src/devices/` 那三个文件的隔离编译）｜主检出的在飞面本刀写入量＝0 | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面端这一半）** —— 本条占 U+3CBF（㲿）。
+　❶ **三类设备各一行，一行一个选择** —— 设置页新增「设备」一节：摄像头／麦克风／扬声器**各一行**（**系统默认** ／ 手动指定下拉）＋ 各自的**测试按钮**（摄像头＝采一帧、麦克风／扬声器＝各走各的探针）｜默认行为与今天**逐字相同**（不选＝系统默认）｜用共享的 `Select`／`Button`。
+　❷ **真相源＝系统枚举（这一刀最要紧的一格）** —— 打包桌面端里 wry 的 `PermissionRequested` **只自动放行剪贴板** ⇒ ⇒ `getUserMedia` **恒被拒** ⇒ ⇒ Chromium 那一侧 `navigator.mediaDevices.enumerateDevices()` **拿不到授权** ⇒ ⇒ **label 全空、`deviceId` 是每会话加盐的哈希** ⇒ ⇒ 拿它当真相源＝把「拿不到」写成「没有」⇒ ⇒ **系统枚举（Rust：Media Foundation／WASAPI）才是真相源**，浏览器那一层只在 **web 形态**兜底。
+　❸ **契约层（`src/lib/devices.ts`）** —— ❶ **id 命名空间** `uvc_`／`wasapi_in_`／`wasapi_out_`（稳定、可落盘）＋ `platformPath`（平台原生路径，只作点名用，UI 不显示）；❷ **「系统默认」是一个哨兵值**（`DEFAULT_DEVICE_ID` ＝ `default`），**不是某台设备的 id** ⇒ ⇒ Rust 侧与前端**必须逐字相同**（前端那侧有判据钉它）；❸ **两套 id 不可互推** ⇒ ⇒ **以系统 id 为准并落盘，浏览器 id 永不落盘**；浏览器那侧要消费系统设备时走**同一次快照内的名字映射**（`matchBrowserDevice()`）⇒ ⇒ **匹配不到就回落默认并说真话**；❹ **不可用分四态**（`active`／`disabled`／`unplugged`／`notpresent`，**不从列表里藏掉**）＋ **枚举失败**与「一个都没有」**分成两句话**（`DEVICES_UNSUPPORTED_PLATFORM`／`DEVICES_ENUMERATE_FAILED`）。
+　❹ **持久化口径** —— `src/stores/deviceStore.ts`，键 **`shadow.devices.v1`**，`partialize` **只落选择**（**不落设备清单** ⇒ ⇒ 设备列表每次真枚举 ⇒ ⇒ 拔了／换了机器不会留旧档）。
+　❺ **Rust 侧** —— `src-tauri/src/devices/`：平台无关的纯逻辑（`short_id`／`state_name`／`default_device_id`／`is_default_device`）＋ 平台分派（Windows＝`wasapi.rs`；其它平台＝`unsupported.rs`，**诚实报不支持**，不是「返回空列表」）｜`enumerate_audio_devices` 是**异步**命令（COM 初始化 ＋ 跨进程查询要几毫秒 ⇒ ⇒ 同步命令会占住主线程）｜**零新增 crate**：`windows` 本来就是本仓直接依赖（0.61），这里只**加 4 个特性**。
+　❻ **摄像头那一格不再悬空** —— 相机刀已合进 master（`87def0d3` 新增 `src/camera/{mod.rs,msmf.rs,unsupported.rs}`）⇒ ⇒ 设备卡依赖的三条命令在合并后的 master 上**都注册着**（`enumerate_audio_devices`＝本刀／`enumerate_uvc`＝`video_source`／`camera_capture`＝`video_source`）⇒ ⇒ 合线面自洽。
+
+② **⚠ 真撞** ——
+　❶ **基点会跑 ⇒ ⇒ 前五遍合并作废重做** —— 第一遍 `b2495e07`（基点 `1af66efd`）已落笔，随后远端被别的会话推到 `728326e0` ⇒ ⇒ **作废重做**（`fc763827`），再推到 `a6184761` ⇒ ⇒ **再作废重做**，再推到 `87def0d3`（**相机刀**合入）⇒ ⇒ **再作废重做**，再推到 `687e1592`（**脑面启动那把**的判据订正 ＋ 台账补节）⇒ ⇒ **再作废重做**，再推到 `d67e9667`（台账补节）⇒ ⇒ **再作废重做** ⇒ ⇒ **最终合并提交 `be20dfbb`**（父 `d67e9667` ＋ 母 `9fe63807`）｜⚠️ 教训：「基点重取」是**流程的一部分**，不是开工时做一次。
+　❷ **号会被抢，而且**整窗**会被抢光** —— 桌面端官方候选窗第一遍查时 **4** 枚已占、**4** 枚双零；**第二遍**（几分钟后重查）⇒ ⇒ 那 4 枚双零**也变红了** ⇒ ⇒ 真因＝**别的会话在台账里把整个候选窗逐枚列了出来**（ACP 那把把桌面端改占 `U+3CA5（㲥）`）⇒ ⇒ **「写出来＝占号」当场把一整窗吃掉了**；后来**相机刀**又占了一轮（桌面端水位被抬到 `U+3CB6（㲶）`，那一窗 8 枚里 **4** 枚已占）⇒ ⇒ 两轮都按纪律**取最高的一枚双零** ｜ ⚠️ 扫面文件数在两次双查之间从 **352** 本掉到 **280** 本 ⇒ ⇒ **双查必须贴着落笔做**。
+　❸ **本刀第一次撞上别的刀的产品文件** —— 相机刀与本刀**都往 `src-tauri/Cargo.toml` 的 `windows` 特性表加东西** ⇒ ⇒ 真冲突 1 处 ⇒ ⇒ 解法＝**并集**（master 侧口径优先、本刀增量保留、重复的特性只留一份）⇒ ⇒ `lib.rs` 与两份 i18n 由 git 自动合上（**零真冲突**）。
+　❹ **eslint 的 73 个 error 不是本刀的** —— 整仓 `eslint .` ＝ EXIT=1（73 errors／19 个文件），那 19 个文件与本刀的 16 个文件**零交集** ⇒ ⇒ 是 **master 基线存量**；本刀自身 **7** 个文件单独量 ⇒ ⇒ **EXIT=0**｜⚠️ **不许把「整仓红」写成「本刀红」，也不许把「本刀绿」写成「整仓绿」**。
+　❺ **整仓 cargo check 走不通** —— path 依赖拖 `encephalon`／`synapse`／`neuron` ⇒ ⇒ 机器级耗尽 ⇒ ⇒ 本刀走**隔离靶子**（独立 crate ＋ `#[path]` 直挂那三个文件，依赖＝**真** `tauri` 2.11.2 ＋ **真** `windows` 0.61.3）⇒ ⇒ 顺带把「`#[tauri::command]` 在真 tauri 下编得过」验了（**不许用桩**）。
+
+③ **⚠ 取号纪律** —— 本条占 **U+3CBF（㲿）**（桌面端）｜**U+3D10（㴐）**（父仓）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数）⇒ ⇒ 桌面端水位＝**U+3CB6（㲶）** ⇒ ⇒ 官方候选窗 8 枚 ⇒ ⇒ **逐枚双查（字形 ＋ 码位串，禁正则；字面 split 计数；扫描面＝家族根 `C:\Projects\iBLOC` Depth 7 的 **275** 本 AGENTS.md ＋ 本仓三面 × 3 本）** ⇒ ⇒ 其中 **4** 枚已被别的会话占走、**4** 枚双零 ⇒ ⇒ 取**最高**的一枚双零 ＝ **U+3CBF（㲿）** ｜ 同一遍的**负控**＝父仓水位那一枚 U+3D08 ⇒ ⇒ 字形命中 **33** ／ 码位串命中 **90** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔ ｜ ⚠️ 本条**不写别的裸号当候选**（写出来＝占号 —— ②❷ 就是这一条当场发作的实证）｜⚠️ 字形由码位算出，不凭手打｜⚠️ **父仓那一条同刀落条**＝ **U+3D10（㴐）**（两本各占各的号，见父仓 `AGENTS.md` 同日条目）。
+
+④ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **前端** —— `pnpm exec tsc --noEmit` ⇒ ⇒ **EXIT=0**，零错误输出；`pnpm exec eslint <本刀 7 个文件>` ⇒ ⇒ **EXIT=0**，零输出；`pnpm exec vitest run src/lib/__tests__/devices.test.ts src/components/settings/__tests__/DevicesCard.test.tsx tests/stores/deviceStore.test.ts` ⇒ ⇒ **3** 个文件 ／ **19** 条 ／ **19 passed** ／ **EXIT=0**（6.63 s）｜`node scripts/check-i18n-key-completeness.mjs` ⇒ ⇒ **EXIT=0**（被引用键 **1438** 个 ／ zh **1970** ／ en **1970** ／ 问题 **0** 条）。
+　❷ **Rust（隔离编译级）** —— 隔离靶子 `cargo test --offline -j 1` ⇒ ⇒ **EXIT=0**（`Finished test profile … in 13m 19s`）⇒ ⇒ 靶子输入（那三个文件）自上一基点起**逐字节未变** ⇒ ⇒ 靶子输入（那三个文件）自上一基点起**逐字节未变** ⇒ ⇒ **5** 条全过＝本刀那 **4** 条单测 ＋ **1** 条真机探针 ⇒ ⇒ **真机枚举 `ISOLATED_ENUM_COUNT=52`**（`microphone=21,speaker=31`）⇒ ⇒ 真机 WASAPI 那一格**不是空列表** ✔｜⚠️ **整仓 `cargo check` 未跑完**（机器级耗尽，**不是代码红**）。
+　❸ **替换字符闸（相对基线零新增红 ✔）** —— **基线（`d67e9667`）＝ EXIT=1**（**37** 处 ／ **89** 个 ／ 登记 **34** 处 ／ 未登记 **3** 处）⇒ ⇒ **合并后＝逐项相同** ⇒ ⇒ **本刀零新增红** ✔｜⚠️ 那 3 处是**基线就有的既存欠账**，本刀**不认领**也**没有**替它洗白。
+　❹ **圈码闸** —— **EXIT=0**（基线三面各 **1216** 条条目 ⇒ ⇒ 合并后三面各 **1218** 条：码位两两不同 ＋ 注解与真实码位一致；基线既存撞号 **48** 条 ＋ 歧义引用 **234** 处）⇒ ⇒ 本条不重复红。
+　❺ **可读性闸** —— **EXIT=0**（三面各 **6/6** 条判据）⇒ ⇒ 本条不重复红。
+　❻ **取号纪律闸** —— `node scripts/check-ledger-codepoint-take.mjs` ⇒ ⇒ 相对基线**零新增红**（逐条读数见父仓那一条的**补节**）。
+　❼ **出包门禁（内容级）** —— `master-readiness.mjs --ref be20dfbb0cee272041f8901919f7259dcfce3f4a` ⇒ ⇒ **EXIT=0**，**五组全绿**（G1／G2／G3／G4／G5）✔
+　❽ **合线形态与在飞面** —— `--no-ff`；**真冲突标记 0 处**（那 1 处已按并集解掉）；master 上别的刀**一件未回退**；**主检出的在飞面本刀写入量＝0**（剩下 5 件未跟踪草稿逐件 SHA-256 仍与开拍时**逐字相同**）。
+
+⑤ **⚠ 仍然欠着的（如实记）** ——
+　❶ **真机级「装机后点那张卡」未取** —— 本刀只做到**隔离编译级 ＋ 判据级 ＋ 单测级**（真机 WASAPI 枚举已读出 52 台）⇒ ⇒ **装好包、点开设置页「设备」那一节**这一格**还没有读数** ⇒ ⇒ 那一格归整包那把。
+　❷ **正在编的 Windows 整包**不含设备卡**（也不含相机原生层）—— 在编那个包的工作树 `build-nsis-20261220b` **锁在 `996ddcb6`** ⇒ ⇒ 而 `9fe63807`（设备卡）与 `87def0d3`（相机刀）**都不在** `996ddcb6` 的历史里（`merge-base --is-ancestor` 判定均为 **1**）⇒ ⇒ **正在编的那个包，设置页看不到三类设备，也用不上相机原生层** ⇒ ⇒ **下一包**（基点含 `be20dfbb` 那一笔）**才带设备卡**。
+　❸ **摄像头那一行在下一包里大概率有值，但仍未验** —— 相机刀已进 master ⇒ ⇒ 设备卡的摄像头那行不再悬空；⇒ ⇒ 但「装好包点那张卡真出画面」这一格**还没有读数** ⇒ ⇒ 仍归整包那把。
+　❹ **与会议线共用分界** —— 可复用：扬声器那行的 `platformPath` 就是「录哪一路」的钥匙、TTS 作答用同一选择同一落盘；不可复用：loopback 采集本身、会议音频分段转写、以及「会议要录的那一路 ≠ 用户选的扬声器」这格错位 ⇒ ⇒ 留给会议那把刀定。
+
+**补节（承 U+3CBF）—— 合线与推送读数** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=本条 U+3CBF 的落笔后自检（续） | 读数=见下 | status=active | supersedes=none
+
+❶ **合线（`--no-ff`，在隔离工作树里做，主检出**一个字没碰**）** —— 合并提交 **`be20dfbb`**（父 `d67e9667` ＋ 母 `9fe63807`）｜台账提交 **`16e4db86`**（承 U+3CBF，**不另起号**）｜**基点重取 5 次**｜真冲突 **1 处**（`src-tauri/Cargo.toml` 的 `windows` 特性表）**解成并集** ⇒ ⇒ **真实冲突标记 0**｜相机刀（`87def0d3`）**一件未回退**｜**`9fe63807` 已进远端 master**（`merge-base --is-ancestor` 判定 **EXIT=0**）。
+❷ **三处 sha 读回（逐字一致）** —— 本地分支 `feat/auto-20261220-1a90536c` `16e4db86` ／ `refs/remotes/origin/master` `16e4db86` ／ `git ls-remote origin refs/heads/master` `16e4db86` ⇒ ⇒ **三处逐字一致** ✔｜**只推 master 一个引用**｜⚠️ **主检出的 `refs/heads/master` 刻意未移动**（理由见父仓那一条的补节 ❷）。
+❸ **台账三闸的最终读数（相对基线 `d67e9667` 零新增红）** —— **替换字符闸** ＝ EXIT=1（**37** 处 ／ **89** 个 ／ 登记 **34** 处 ／ 未登记 **3** 处 ⇒ 与基线**逐项相同** ⇒ **零新增红** ✔）｜**圈码闸** ＝ EXIT=0（三面各 **1218** 条＝基线 **1216** ＋ 本条 **2** 条）｜**可读性闸** ＝ EXIT=0（三面各 **6/6**）｜**取号纪律闸** ＝ EXIT=1（提交树面 ⇒ 违例 **289** 条：存量 **66** ／ 新增 **223**；其中豁免 **80** 条（语义 **75** ＋ 退役 **5**）⇒ ⇒ **阻断 143** 条）⇒ ⇒ **基线（`d67e9667`）逐项相同**（289 ／ 66 ／ 223 ／ 80 ／ **143**）⇒ ⇒ **本刀零新增红** ✔｜⚠️ 本条那两枚码位**不在**违例清单里（逐条查过）｜⚠️ 那 **143** 条是**基线就有的既存欠账**（闸自己冻结基线 `0cc3489b` 之后的量），本刀**不认领**也**没有**替它洗白
+❹ **出包门禁** —— `master-readiness.mjs --ref 16e4db864f5ece49d9ef74d5b60ba4c6943cf595` ⇒ ⇒ **EXIT=0**，**五组全绿** ✔｜远端 master 树上实测：设备卡 **11** 个新文件齐在、`SettingsPage.tsx` 有 `devices` 一节与 `<DevicesCard />`、三条命令**都注册着**。
+❺ **这一刀与正在跑的 Windows 整包那把的关系（明写，不含糊）** —— 设备卡进 master 的那两笔 sha＝ **`be20dfbb`** ＋ **`16e4db86`**；正在编的那个包的工作树 `build-nsis-20261220b` **锁在 `996ddcb6`** ⇒ ⇒ **那两笔与 `9fe63807`／`87def0d3` 全部不在 `996ddcb6` 的历史里** ⇒ ⇒ **正在编的那个包，设置页看不到三类设备，也用不上相机原生层** ⇒ ⇒ **下一包**（基点含 `be20dfbb` 那一笔）**才带设备卡**。
+
+**Updated**: 2026-12-20 (㲶 **「桌面端 USB 摄像头识别与采帧搬进 Rust 原生层 —— 而这一刀真正的收获:**「**MJPEG 帧本身就是一张完整 JPEG —— 类型协商三档被拒之后，『按原生类型直通』才是那个不猜的答案**」**」** —— 本条与父仓同日 **U+3D08（㴈）** 为同一刀，桌面端那一侧的落点与读数记这里；评估／多平台形状的完整叙述见父仓同日条.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=同父仓 U+3D08（用户逐字「桌面端识别不了usb摄像头评估一下摄像头多平台兼容和识别」＋「这个能在rust层实现吗」＋「开始吧要多平台兼容」） | 改动=**shadow-desktop**〔**新** `src-tauri/src/camera/` 三件套＋`examples/camera_probe.rs`｜改 `src-tauri/src/video_source.rs`（`enumerate_uvc` 翻真＋**新** `camera_capture`＋`RawDeviceInfo` camelCase＋`platformPath`）｜改 `src-tauri/src/lib.rs`（注册）｜改 `src-tauri/Cargo.toml`（windows ＋3 特性＋image/base64 直依赖）｜改 `src/lib/videoFrameSampler.ts`（采帧换 Rust 面）／`src/stores/videoSourceStore.ts`（＋`enumerateLocal`／`localError`）／`VideoSourcesCard.tsx`（重扫两条跑＋错误行）／`src/pages/ConversationPage.tsx`（拍照换 Rust 面）｜**新** `src/lib/__tests__/videoFrameSampler.test.ts`＋`tests/stores/videoSourceStore.enumerateLocal.test.ts`〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜只加闸（父仓 `scripts/check-desktop-camera.mjs` 已接进 ci.yml）｜未碰移动端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面侧要点）** ——
+　❶ **camera/ 三件套**：`mod.rs`（平台无关类型＋trait＋cfg 分派＋FNV 短 id＋rgb32/nv12 纯逻辑＋5 条单测）／`msmf.rs`（MF 枚举＋IMFSourceReader 采帧）／`unsupported.rs`（非 Windows 诚实报错）。
+　❷ **命令层**：`enumerate_uvc` 从恒返 `[]` 翻真（Media Foundation 枚举，camelCase＋platformPath）；**新** `camera_capture(device_id?)`（spawn_blocking，独立 MF 会话）。
+　❸ **前端**：采帧器与拍照换 `camera_capture`（MIME 跟真换 jpeg）；store `enumerateLocal`＋`localError`（失败说真话）；卡片「重新扫描」＝本机枚举＋大脑回读两条跑。
+　❹ **Cargo.toml**：windows ＋MediaFoundation／Variant／Com_StructuredStorage 三特性；`image`（jpeg 档）＋`base64` 0.22 提直依赖（都已在依赖树里，零新增编译面）。
+
+② **⚠ 真撞（桌面侧）** ——
+　❶ **wry 0.55.1 权限恒拒**（PermissionRequested 只答剪贴板）＋**零枚举**＝两格病根（对照实验见父仓条 ①❶）。
+　❷ **windows-0.61 签名四轮**：MFEnumDeviceSources 收属性存储／ActivateObject 零参泛型／SetCurrentMediaType 三参／Lock 参数序互换／无 SetBOOL·GetINT32。
+　❸ **类型协商三档真机全被拒**（0xC00D36B4×2／视频处理器 SetItem 0xC00D36BD）⇒ **按原生类型直通**判决：本机相机原生＝**NV12** ⇒ 自带 BT.601 转换；MJPEG 源直通交付。
+　❹ **五级 path 层级陷阱**（主检出塌 C:\encephalon）⇒ 临时三层修正，收尾逐字回退（提交的 Cargo.toml 净差 15 行全真）。
+　❺ **stash-pop 缝合态**（并行会话推进 master 期间 pop 抹掉 mod quiet_process／if-addrs／WiFi）⇒ 逐文件 HEAD 版＋重放增量对齐到 9cafc279。
+
+③ **⚠ 读数与权威等级（桌面侧）** ——
+　❶ **Rust 判据级 ✔**：单测 **5/5**（最小 crate＋主检出直跑双一致；含 NV12 解码与翻面两面正控）。
+　❷ **真机级 ✔**：枚举＝`uvc_b1c5beea24bd74e9` "camera" usb；采帧＝**160×120 JPEG 1,544 B 落盘并看图**（NV12→RGB 连贯实况）。
+　❸ **闸级 ✔**：新闸（父仓 scripts/check-desktop-camera.mjs）普通跑绿＋自检 5/5＋接进 ci.yml；persist 闸绿；mirage 154 条 0 不成立。
+　❹ **判据级 ✔**：tsc EXIT=0；前端判据 8/8；SettingsCard.skin 6/6；全量 vitest 对齐后＝精确基线零新增。
+
+④ **⚠ 仍然欠着的（桌面侧）** —— 麦克风（tauri 2.12 升级刀）／非 Windows 真实现／分辨率档枚举（现取原生默认 160×120）／装机级 UI 面（随下次出包）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3CB6（㲶）** —— 桌面端水位 **U+3CA5**，首窗 U+3CA6..AE 全占 ⇒ 滑窗 U+3CAF..B6（U+3CB2/3/4 占，**U+3CAF/U+3CB0/U+3CB1/U+3CB5/U+3CB6 五枚双零**）⇒ 取最高双零＝**U+3CB6**（**落笔前**那一遍 verify＝字形 0／串 0 ⇒ CLEAN）；字形由码位算（工具输出原文直拷）。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`--verify U+3D08 U+3CB6`，落笔后）⇒ 两枚均**已被占用＝自己占自己**（落笔前均 0/0 ⇒ CLEAN）：U+3CB6 字形 **6**／串 **10** ✔｜❷ 撞号闸 EXIT=0／可读性闸 EXIT=0（三面各 6/6）／替换字符闸 EXIT=1＝基线同 3 处 ⇒ 零新增｜❸ 相机闸／persist 闸／mirage／tsc／全量 vitest（精确基线）见 ③。
+
+⑦ **⚠️ 本条落笔时的状态** —— 同父仓条 ⑦（master＝a6184761；主检出＝master＋本刀增量；精确路径装配）。
+
 
 **Updated**: 2026-12-20 (㲚 **「视频源卡的 Map 字段持久化往返归一 —— 而这一刀真正的收获:**「**『存要摊平、读要还原、调用点要容错』—— 三头缺一头，重启后就是崩**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 
@@ -125,6 +203,33 @@
 　❸ **既有能力不回退（当前 master `1af66efd` 树上复核）** —— 既有 `check-mirage-desktop.mjs` **154 条判据 0 条不成立（EXIT=0）**＋其自检 **67/67**｜既有 `PetSurface.test.tsx` **6/6 过**（12.09 s）｜桌宠源码级闸 **14/14 全过**＋自检 **16/16**｜宠物相关源码在本条提交与当前 master 之间 `git diff` **逐字节为空** ⇒ ⇒ 人偶显示／正脸站立／`pet://visibility` 显隐／**发消息触发一次转身**这几格的判据与既有测试**仍通过**（转身那一格的真机级仍未取，见 ❹）。
 　❹ **仍然欠着的** —— ❶ **装机级读的是整包里那个 exe，不是安装位上那一份**（装后复测属出包那把的验收）｜❷ **「发消息触发一次转身」的真机级仍未取**（本机没配 LLM 引擎）⇒ ⇒ 只到判据级｜❸ **闸纪律闸本机未取到终读数**（不拿旧读数充数）｜❹ **96px 回退脸按规格 §6 保留**，但**可被机器分清**。
 
+**补节（承 U+3C99）—— 装机级那个「绿」的边界订正（那个包不是最新包装机）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=本条 U+3C99 的装机级验收**边界订正**（并发会话 20:3x 指出「盘上那个 NSIS 包基点停在 efa00ff5」） | 改动=**shadow-desktop/AGENTS.md**（本节）｜**未改任何产品代码**｜**未改弱任何既有闸** | 读数=见下 | status=active | supersedes=none
+
+　❶ **订正一句话** —— 上一补节那个「装机级绿」读的是 **`efa00ff5` 基点那个包里的 exe** ⇒ ⇒ **它不是出货件** ⇒ ⇒ 那一格只证明「**桌宠那一格是绿的**」，**不**证明「那个包装机」。
+　❷ **边界是源码实读出来的** —— `efa00ff5` 那棵树：`src/stores/videoSourceStore.ts` **无** `toMap`／**无** `mapToEntries`｜`src/components/business/VideoSourcesCard/VideoSourcesCard.tsx:17` **仍裸调** `state.available.values()`｜`src-tauri/src/brain_face.rs` **无** `mark_serving` ⇒ ⇒ 「设置页视频源卡重启后崩」与「脑面起不来」**都在那个包里** ⇒ ⇒ 它**只配当负对照／参照件**；对照：**master 基点 `996ddcb6`** 三处**全有**（`toMap`／`mapToEntries`／`mark_serving`），且 `a90f82ee`／`0e35e714` **都是它的祖先**。
+　❸ **那一格该在哪取（已挂守候）** —— master 基点那个包的 app exe 此刻**还没编出来** ⇒ ⇒ 已挂守候：等「**exe 出现 ＋ rustc 归零 ＋ 空闲物理内存 ≥ 2048 MB**」三条件同时成立才跑 `check-desktop-pet-window-installed.mjs --app="<那个 exe>" --port=9482` ⇒ ⇒ 取到后再追加一节（承本条那枚码位，**不另起号**）。
+　❹ **仍然欠着的** —— ❶ **shippable 那一格仍未取**｜❷ **「安装位上那一份」仍未取**｜❸ **「发消息触发一次转身」的真机级仍未取**｜❹ **闸纪律闸本机未取到终读数**。
+
+**补节（承 U+3C99）—— 产物级读数 ＋ 一处口径订正（「转身」那格的真机级不是没取过）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=本条 U+3C99 的产物级核对 ＋ 口径订正（并发会话 21:3x 订正「装机那一格要改口径」之后的补记） | 改动=**shadow-desktop/AGENTS.md**（本节）｜**未改任何产品代码**｜**未改弱任何既有闸** | 读数=见下 | status=active | supersedes=none
+
+　❶ **产物级（master 基点的前端产物）✔** —— 出货件要用的那份前端产物（master 基点 `996ddcb6` 的 `shadow-desktop/dist`：`index.html` 5,503 B ＋ `assets/index-DsYMzqhf.js` 3,847,407 B，18:30 编出）里**逐字**含那一行摘除逻辑 ⇒ ⇒ `var __e="boot-splash"; function v_e(){document.getElementById(__e)?.remove()}` ⇒ ⇒ **出货件的前端面会摘掉那一枚**；同时 `dist/index.html` 里 `id="boot-splash"` **仍在** ⇒ ⇒ **主窗第一帧那张画片没被删** ⇒ ⇒ 出货那一格只差「那个包跑起来时 DOM 里还有没有它」这一格。
+　❷ **口径订正（「发消息触发一次转身」的真机级，不是「没取过」）** —— 项目层面该格**已于 2026-12-19 取过真机级**（那一刀台账 ③❺：**真 UI 路径** ＝ 聊天框敲「验收消息：发一条看看会不会转身」＋Enter ⇒ ⇒ 消息落库（16:03）⇒ ⇒ 自然动作 `switches` 末尾出现 `{atMs:218233, id:"turn_around", nameZh:"原地转身"}`｜**命令层** ＝ `mirage_avatar_user_event('message')` → `{triggered:true, reason:null, motionId:"turn_around"}`｜**实拍三帧**：正脸 → 背影 → 转回侧身）⇒ ⇒ 那一刀还明写「对话侧没配 LLM 引擎**不影响这一格**（消息落库与转身都在回执之前发生）」⇒ ⇒ **LLM 引擎不是这一格的前置** ⇒ ⇒ 本刀是「**未重跑**」⇒ ⇒ 本刀已把命令路径那一半的真机级探针写好（`.pet-probe/probe-turn-around.mjs`，`node --check` 通过）⇒ ⇒ 等窗口即跑｜本刀在 master 树上的复核：既有 `check-mirage-desktop.mjs` **154 条 0 条不成立**（含 ❺′ 族：命令注册＋核心层判定＋前端 `message`／`speech` 两处调用）＋ `PetSurface.test.tsx` **6/6**。
+　❸ **出包面现状（如实记）** —— 2026-12-20 21:2x 实读：当前冷编在**脑侧**（`build-20261220-enc` ＝ encephalon／neuron 的 Rust 仓；10 cargo ＋ 4 rustc；空闲物理内存 **581 MB**／16 GB）⇒ ⇒ **桌面整包没在编** ⇒ ⇒ master 基点那个树的 `target/release` 下**无** `shadow-desktop.exe` ⇒ ⇒ **出货那一格归出包那把**；本刀已挂守候（筛「树 HEAD 含 `0752b570`／`a90f82ee`／`0e35e714` ＋ exe 是新编的」，再等「rustc 归零 ＋ 空闲内存 ≥ 2048 MB」）⇒ ⇒ **冷编期间不抢内存**。
+　❹ **仍然欠着的** —— ❶ **出货那一格**（master 基点那个包的 exe 上取 `CELL1_BOOT_SPLASH=PASS`）｜❷ **「安装位上那一份」仍未取**｜❸ **「发消息触发一次转身」的本刀重跑**（探针已就绪）｜❹ **闸纪律闸本机未取到终读数**（不拿旧读数充数）。
+
+**补节（承 U+3C99）—— 本刀的真机级重跑：「发消息触发一次转身」拿到真机级读数（含三帧实拍）＋ 参照件上的第二次 CELL1 绿** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=本条 U+3C99 的真机级重跑（内存窗口打开后） | 改动=**shadow-desktop/AGENTS.md**（本节）｜**未改任何产品代码**｜**未改弱任何既有闸** | 读数=见下 | status=active | supersedes=none
+
+　❶ **「发消息触发一次转身」的真机级读数（本刀重跑 · 命令路径那一半）✔** —— 2026-12-21 08:47 实跑（cargo 0／rustc 0／空闲 **2128 MB**）：`TURN_RECEIPT_TRIGGERED=**true**`、`TURN_RECEIPT_REASON=**null**`、`TURN_MOTION_ID=**turn_around**`｜`TURN_SWITCH_COUNT=2`、末尾 `TURN_SWITCH_TAIL_ID=**turn_around**`、`TURN_SWITCH_TAIL_NAME=**原地转身**`、`TURN_CURRENT_ID=**turn_around**`｜画布像素 **40689 → 37666 → 40790**｜**三帧实拍**（270×480，58,211／56,193／58,560 B）：**正脸站立 → 背影 → 转回正脸** ⇒ ⇒ `TURN_VERDICT=PASS`／**退出码 0（绿）** ⇒ ⇒ 那一格由「判据级（本刀未重跑）」**升到「真机级」**；探针＝`.pet-probe/probe-turn-around.mjs`｜⚠️ **载体是参照件**（`efa00ff5` 基点那个包里的 exe），但 `mirage_avatar.rs`／`mirage_avatar_core.rs`／`src/lib/mirageAvatar.ts` 在 `efa00ff5` 与**当前** `origin/master` 之间**逐字节相同** ⇒ ⇒ 这一格对 master 同样成立｜⚠️ **真 UI 路径那一半未重跑**。
+　❷ **参照件上的第二次 CELL1 绿（2026-12-21 08:40）✔** —— 同一条判据跑在同一个参照件 exe 上 ⇒ ⇒ `PET_WINDOW_BOOT_SPLASH=GONE`、`PET_WINDOW_SURFACE=Y`、`PET_WINDOW_AVATAR_FALLBACK=N`、`PET_WINDOW_CANVAS_PX=**40688**`、`PET_WINDOW_AVATAR_READY=true` ⇒ ⇒ `CELL1_BOOT_SPLASH=PASS`、`VERDICT=PASS`／**退出码 0（绿）**（12-20 19:5x 的第一次为 px=40692 ⇒ ⇒ **两次独立复现**）｜⚠️ 三帧实拍里桌宠窗正中**没有任何蚀标** ⇒ ⇒ 目视与 `GONE` 读数互相印证｜⚠️ 仍**只是参照件**，不是出货件。
+　❸ **环境事实（如实记）** —— 单实例插件在 Windows 上是**按 app identifier 的命名互斥体**（`tauri-plugin-single-instance` 2.4.3 `platform_impl/windows.rs`：`CreateMutexW("<identifier>-sim")` ⇒ ⇒ 第二个实例直接 `exit(0)`）⇒ ⇒ 本刀为取真机读数**结束**了那个从 2026-12-20 20:34:50 起就在跑的**旧包**实例（PID 16460，`%LOCALAPPDATA%\Shadow Desktop\shadow-desktop.exe`，mtime 12-19 15:52:52）⇒ ⇒ **只结束进程，未删任何 app 数据**｜**装好的 exe 至今仍是 12-19 15:52:52 那版** ⇒ ⇒ 「安装位那一份」那一格**还没被复跑过**｜后台上限 **1 小时** ⇒ ⇒ 守候须按 ≤55 分钟一循环重挂。
+　❹ **仍然欠着的** —— ❶ **出货那一格**（master 基点 `996ddcb6` 那个包的 exe —— 至今**仍未编出来**）｜❷ **「安装位那一份」仍未取**｜❸ **「发消息触发一次转身」的**真 UI 路径**那一半**｜❹ **闸纪律闸本机未取到终读数**（不拿旧读数充数）。（装后复测属出包那把的验收）｜❷ **「发消息触发一次转身」的真机级仍未取**（本机没配 LLM 引擎）⇒ ⇒ 只到判据级｜❸ **闸纪律闸本机未取到终读数**（不拿旧读数充数）｜❹ **96px 回退脸按规格 §6 保留**，但**可被机器分清**。
+
 
 **Updated**: 2026-12-20 (㲥 **「默认模型页的两个默认值真相 —— 误选目录 id 的根因是『目录面 id ≠ 注册表 id』，wemm 的根因是客户端副本残留」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
 
@@ -170,6 +275,12 @@
 　❷ **移动端全量那 1 条红的定性：环境偶发，不是本刀的账** —— 原文逐字 ＝ **`Unable to connect to flutter_tester process: WebSocketException: Invalid WebSocket upgrade request`**（`loading` 阶段就断 ⇒ ⇒ **不是断言红**）⇒ ⇒ 该文件与它唯一的被测依赖 `app_config_service.dart` **本刀逐字未碰**（`git diff` 空）⇒ ⇒ **隔离重跑该文件 EXIT=0／4 条全过** ⇒ ⇒ 同一份代码上一遍的那 2 条红（`encephalon_mobile_provider_test.dart`／`agents_screen_test.dart`）**已被 `efa00ff5` 修掉**、这一遍全量日志里**一条 `[E]` 都没有** ⇒ ⇒ **本刀零新增红**。
 　❸ **覆盖度如实标注** —— live 承载级：注册面四枚（`qwen2.5-0.5b`／`qwen3-0.6b`／`cohere-transcribe-2.0`／`chronos-bolt-small`）｜**llm 候选里 `Qwen/Qwen3-0.6B` 与 `llm/Qwen/Qwen3-0.6B` 均不出现**｜embedding 候选 ＝ `all-minilm-l6-v2`｜⚠️ **脑面此刻默认全空**（`{"defaults":{},"lobe_defaults":{}}`）⇒ ⇒ **红条判到的档 ＝ []** ⇒ ⇒ **「向量档不再报红」那一格本轮是空跑**（判据无输入）⇒ ⇒ **不拿候选面冒充红条读数**。
 　❹ **五棵合并工作树已清退（可恢复）** —— 合并那一笔 `c441662e` 已进 master；四棵带 junction 的先摘链接再走回收站 ⇒ ⇒ **主检出的 `node_modules` 一件没动**（非 reparse、顶层 66 项）｜**`fix-embedding-default-red-20261220` 保留**（三个构建副作用 `Cargo.lock`／`Cargo.toml`／`endpoints.json` 原样在里面）。
+⑦ **⚠️ 落笔后补节 —— 改号那一笔的推送回执 ＋ 新闸读数 ＋ 「改后」承载级复测（在已发布树上）** ——
+　❶ **推送回执 ✔（改号那一笔）** —— 桌面端那条的码位 **U+3C92（㲒）→ U+3CA5（㲥）**，提交 **`1bda6046`** 推上远端 master ⇒ ⇒ 回执逐字 `728326e0..1bda6046`、**EXIT=0**（短窗口竞速脚本一轮命中）⇒ ⇒ **三处 sha 逐字一致**（工作树 HEAD ／ `refs/remotes/origin/master` ／ `git ls-remote origin refs/heads/master` ＝ `1bda6046`）｜`merge-base --is-ancestor` **EXIT=0**（并发会话此后又推多笔，本条**始终是祖先**）｜**旧号 U+3C92 随之退役**（当前账本不再声明它 ⇒ ⇒ 那笔历史声明按闸的「退役」一档不再计入新增违例）｜提交信息独占一行声明「删除台账条目 㲒（U+3C92）」⇒ ⇒ commit-msg 闸判「台账少了 1 条，但提交信息里**已逐条声明** ⇒ ⇒ 合法归位 ⇒ ⇒ 放行」｜**台账条目数 +0 −0**（条目本体一字未改，只换码位）。
+　❷ **新闸读数（在已发布树 `a6184761` 上复跑）** —— 台账**码位闸 EXIT=0**（索引面／提交树面各 1214 条零违规）｜**可读性闸 EXIT=0**（worktree／index／commit 三面各 **6/6** 条判据零违规）｜**替换字符闸 EXIT=1 ＝ 3 处存量债**（与基线逐字同：`AGENTS.md` ×2 ＋ `lan_shared/client.rs` ×1）｜**取号纪律闸 EXIT=1 ＝ 阻断 143 条新增取号违例**（基线 commit `0cc3489b` 上的历史违例 66 条）⇒ ⇒ **本条那一条已从「新增违例」转为 `✅ 豁免（retired）`**（`U+3C92 @桌面端 efa00ff5`，**worktree／index／commit 三个面一致**）｜**退役数 4→5**（retired 命中 15 行 ＝ 5 枚 × 3 面）｜**父仓 U+3CF9 在该闸里零命中**（它是活跃声明、且在父仓水位之上）⇒ ⇒ **转述里的「+2 违例」在官方读数里只成立一半**（真正属于本刀的只有桌面端那一枚）｜⚠️ **该闸输出里没有「39」这个量**（它只给「阻断 N 条新增取号违例」一个数）⇒ ⇒ 「目标回到 39」**无对应读数，如实记**。
+　❸ **「改后」承载级复测（真脑面 × 出货代码）✔** —— 已在**已发布树 `a6184761`** 的干净工作树上重跑：桌面端 vitest **16 文件／146 条全过／1 条 skip**（skip 的是 live 判据，因未给环境变量）｜`tsc -b` **EXIT=0**｜eslint **EXIT=0**｜**另起 live 判据两条全过（2/2）** ⇒ ⇒ 真脑面（`127.0.0.1:8123`）读数逐字：**llm 候选 16 条** ＝ `mimo-v2.6-flash`／`mimo-v2.6-pro`／`mimo-v2.6-pro-ultraspeed`／`DeepSeek-Flash`／`MiniMax-M4`／`MiniMax-M3.1-Flash`／`MiniMax-M3`／`MiniMax-M2.7`／`MiniMax-M2.7-highspeed`／`MiniMax-M2.5`／`MiniMax-M2.5-highspeed`／`MiniMax-M2.1`／`MiniMax-M2.1-highspeed`／`MiniMax-M2`／`qwen2.5-0.5b`／`qwen3-0.6b` ⇒ ⇒ **`Qwen/Qwen3-0.6B` 与 `llm/Qwen/Qwen3-0.6B` 均不出现**（目录面 id 不再进候选）｜**embedding 候选 5 条** ＝ `all-minilm-l6-v2`／`bge-base-en-v1.5`／`e5-base-v2`／`gte-base`／`wemm-embedding-2b` ⇒ ⇒ `all-minilm-l6-v2` 在｜**红条判到的档 ＝ []** ⇒ ⇒ 这一格**有输入**（脑面默认写成 `embedding=all-minilm-l6-v2` ＋ `llm=mimo-v2.6-flash` ＋ 实测盘上那批作 localOnDisk）**仍判不红**（既有 live 判据用脑面真默认那一遍，因为脑面此刻全空 ⇒ 判到的档同样是 [] ⇒ 两遍都过）。
+　❹ **⚠️ 覆盖度缺口与复发路径的当前状态（如实记）** —— ⛔ **装机级「改后」页面读数仍欠**：已装包仍是 **2026-12-19 15:52:52 那一版**（`shadow-desktop.exe` 607,003,648 B）⇒ ⇒ 新整包（含本刀修复 —— `c441662e` 是 `996ddcb6`／`728326e0` 的祖先）**还没装上**；本机此刻 **12 个 rustc／cargo 在编、空闲物理内存 150 MB** ⇒ ⇒ 那一格由正在编整包的那把刀负责，本条**不拿承载级冒充装机级**｜⚠️ **复发路径此刻仍是活的**：实测 WebView2 leveldb 的 durable 副本键 `brain_capability_defaults` **5 个历史版本**，末版仍含 **`"embedding":"wemm-embedding-2b"`**（`all-minilm-l6-v2` 零命中）⇒ ⇒ 而**脑面此刻全空**（`{"defaults":{},"lobe_defaults":{}}`）⇒ ⇒ 「脑面非空 ⇒ 把脑面值写回本地副本」那条**根除点此刻不触发** ⇒ ⇒ 「脑面全空 ⇒ 把副本再下发一遍」的救援路径（`CapabilityDefaultsCard.tsx:187`）一旦被触发**仍会把 wemm（2048 维）灌回脑面** ⇒ ⇒ **确切的下一步（需用户本人操作）**：在设置页把向量档选成 `all-minilm-l6-v2` 并下发一次 ⇒ ⇒ 脑面非空 ⇒ ⇒ 副本当场对齐 ⇒ ⇒ wemm 从副本里消失、复发路径彻底关闭。
+
 
 
 **Updated**: 2026-12-20 (㲉 **「去掉「重心转移」—— 而这一刀真正的收获:**「**动作被摘掉的时候，连**钉着它的那枚变异演练**也会跟着变成空操作**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)

@@ -572,6 +572,19 @@ jobs:
       - name: Mirage desktop wiring check (self-test)
         run: node scripts/check-mirage-desktop.mjs --self-test
 
+      # 桌面端相机取像闸 —— 「**识别与采帧走 Rust 原生**」这句话的守门人。
+      # ⚠️ 2026-12-20 相机刀：webview 的 getUserMedia 在 wry 0.55.1（tauri 2.11.2
+      #    锁定）下恒被拒（PermissionRequested 只答剪贴板）⇒ ⇒ 采帧/拍照/枚举
+      #    必须走 Rust 原生 Media Foundation；枚举失败要说真话（不许吞成
+      #    「没有设备」）；多平台形状（平台无关分派＋非 Windows 诚实报不支持）
+      #    不许丢。
+      # ⚠️ 判据**单仓可判**（只读本仓桌面端源码）⇒ ⇒ **能进 CI**。
+      - name: Desktop camera check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-desktop-camera.mjs
+
+      - name: Desktop camera check (self-test)
+        run: node scripts/check-desktop-camera.mjs --self-test
+
       # 桌宠小窗**正中那枚标志**闸 —— 「**桌宠那一面自己把启动画片摘掉**」这句话的守门人。
       # ⚠️ 2026-12-20 那一刀：用户逐字「为什么桌宠中间还有个大logo 能不能去掉」⇒ ⇒
       # 真因＝**`index.html` 里那张第一帧启动画片**（`#boot-splash` ＝ 80×80 蚀标）

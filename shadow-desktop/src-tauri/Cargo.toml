@@ -131,6 +131,12 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
 tokio = { version = "1", features = ["full"] }
 
+# 相机原生取像层（src/camera/）—— JPEG 编码（image 的 jpeg 档）＋ 帧的
+# base64 载体。⚠️ 都已在依赖树里（image 0.25 走既有链、base64 0.22 走 tauri 链）
+# ⇒ 只是提成直接依赖、钉住版本口径，零新增编译面。
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+base64 = "0.22"
+
 # The encephalon (encephalon) is no longer spawned as a sidecar binary.
 # Shadow-Desktop is a thin client that talks to encephalon via
 # /shadow/v1/* and /api/encephalon/* HTTP when needed.
@@ -342,6 +348,25 @@ windows = { version = "0.61", features = [
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",
     "Win32_System_Com",
+    # 相机原生取像层（src/camera/msmf.rs）—— MF 枚举（MFEnumDeviceSources/
+    # IMFActivate）＋ IMFSourceReader 采帧（RGB32→RGBA→JPEG）；CoTaskMemFree
+    # 归还 GetAllocatedString 的分配。同上：只是加特性。
+    "Win32_Media_MediaFoundation",
+    # SourceReader 的内置视频处理器开关（ENABLE_VIDEO_PROCESSING ＝ BOOL 属性
+    # ⇒ windows 0.61 没生成 SetBOOL ⇒ 走 SetItem 递手工 VT_BOOL 的 PROPVARIANT
+    # ⇒ 这两个特性是 PROPVARIANT／VARENUM 的家）。
+    "Win32_System_Variant",
+    "Win32_System_Com_StructuredStorage",
+    # 设备枚举层（src/devices/）—— WASAPI 音频端点枚举：friendly name
+    # （PKEY_Device_FriendlyName ＋ IPropertyStore ＋ PROPVARIANT）。
+    # ⚠️ **只是加特性，不是新增依赖** —— `windows` 本来就是本仓的直接
+    #    依赖（0.61）⇒ ⇒ 许可面零变化（MIT OR Apache-2.0）⇒ ⇒ 编译面
+    #    只多这三个特性的代码量。
+    # ⚠️ **与相机那一层共用两个 PROPVARIANT 特性**（StructuredStorage ＋
+    #    Variant）—— 上面相机那一段已经给出 ⇒ ⇒ 这里**不重复列**（重复列不
+    #    报错，但会让「谁需要哪个」读不出来）。
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_UI_Shell_PropertiesSystem",
 ] }
 
 # ── Linux 那一支（lan_shared/net_native 的 nl80211 读数）──────────────────

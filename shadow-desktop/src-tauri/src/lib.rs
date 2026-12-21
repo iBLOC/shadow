@@ -17,6 +17,11 @@ mod crypto;
 pub mod data_root;
 mod device_notifications;
 mod device_audio;
+/// **设备枚举层** —— 麦克风／扬声器的系统枚举（Windows＝WASAPI）。
+/// 为什么存在：webview 那一侧在打包桌面端里枚举不出东西（`getUserMedia`
+/// 恒被拒 ⇒ ⇒ label 全空、deviceId 是每会话加盐的哈希）⇒ ⇒ 系统枚举
+/// 才是真相源。摄像头不在这里（相机刀另有 `enumerate_uvc`）。
+mod devices;
 
 mod external_tools;
 mod feishu_mcp;
@@ -48,6 +53,11 @@ mod recording;
 mod result_manager;
 mod task_path;
 mod encephalon_http;
+/// **相机原生取像层** —— 多平台形状（Windows＝Media Foundation；其余平台诚实报
+/// 不支持）。为什么存在：webview 的 `getUserMedia` 在 wry 0.55.1（tauri 2.11.2
+/// 锁定）下恒被拒（PermissionRequested 只有剪贴板有人答）⇒ 相机这一格整体
+/// 搬到 Rust 原生。`pub` 只为例子探针（examples/camera_probe.rs）能直达。
+pub mod camera;
 mod video_source;
 /// **关键词唤醒**（2026-12-20）—— 原生侧：WASAPI 采集 ＋ 本地离线判定。
 ///
@@ -555,6 +565,7 @@ pub fn run() {
             // 「查不到」是第三态（不是「有声音」）⇒ ⇒ 前端据此决定要不要
             // 白烧一次 TTS 算力。⚠️ 查不到时**按「有声音」处理**。
             device_audio::device_audio_state,
+            devices::enumerate_audio_devices,
             // 「切到远端大脑」的开关（零信任客户端模式，重启后生效）。
             ziti_client_config::ziti_client_get_config,
             ziti_client_config::ziti_client_set_config,
@@ -674,6 +685,7 @@ pub fn run() {
 
             video_source::push_thalamus,
             video_source::sync_health,
+            video_source::camera_capture,
             result_init,
             result_commit,
             result_history,
