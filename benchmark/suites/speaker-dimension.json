@@ -1,0 +1,371 @@
+{
+  "name": "speaker-dimension",
+  "description": "说话人／多说话人维度 —— shadow agent 能力 benchmark 底下的一个维度：量的是 agent 在多人会议／嘈杂环境里判断「谁在说话」的能力。分两支：单说话人身份识别（注册→命中／候选／拒识）＋ 多说话人混合（混音里能不能分出谁是谁）。判定口径＝海马体 identify_in 的镜像（top-1 余弦 ＋ 0.82／0.70 两档阈值），真源对齐由 source-fact 格钉；嵌入＝真 CAM++ 权重 ＋ 真录音。",
+  "dimension": "speaker",
+  "embeddings_fixture": "benchmark/fixtures/speaker/embeddings-20261221.json",
+  "thresholds": {
+    "identify": 0.82,
+    "candidate": 0.7
+  },
+  "cases": [
+    {
+      "id": "single-hit-same-speaker-long",
+      "capability": "单说话人身份识别（确认命中）",
+      "axis": "can",
+      "input_kind": "single-speaker",
+      "enroll": [
+        {
+          "person_id": "principal:spkA",
+          "clip": "spkA_p1"
+        }
+      ],
+      "query": "spkA_p3",
+      "expect": {
+        "band": "person",
+        "person_id": "principal:spkA"
+      },
+      "reading": "注册一段 4.5 s 录音 ⇒ 同一说话人另一段 4.0 s 录音 ⇒ 确认命中（跨片段仍认得出）",
+      "evidence": [
+        "hippocampus/hippocampus-core/src/voiceprint.rs（identify_in 的 0.82 档）"
+      ]
+    },
+    {
+      "id": "single-hit-second-speaker",
+      "capability": "单说话人身份识别（第二个说话人也认得出）",
+      "axis": "can",
+      "input_kind": "single-speaker",
+      "enroll": [
+        {
+          "person_id": "principal:spkA",
+          "clip": "spkA_p1"
+        },
+        {
+          "person_id": "principal:spkB",
+          "clip": "spkB_p1"
+        }
+      ],
+      "query": "spkB_q1",
+      "expect": {
+        "band": "person",
+        "person_id": "principal:spkB"
+      },
+      "reading": "声纹库里有两个说话人 ⇒ 查第二个说话人的另一段录音 ⇒ 认得出是他（不会认错成第一个）",
+      "evidence": [
+        "hippocampus/hippocampus-core/src/voiceprint.rs（top-1 跨人比较）"
+      ]
+    },
+    {
+      "id": "single-reject-other-speaker",
+      "capability": "单说话人身份识别（拒识陌生人）",
+      "axis": "can",
+      "input_kind": "single-speaker",
+      "enroll": [
+        {
+          "person_id": "principal:spkA",
+          "clip": "spkA_p1"
+        }
+      ],
+      "query": "spkB_p1",
+      "expect": {
+        "band": "no-match"
+      },
+      "reading": "没注册过的人 ⇒ 拒识（余量极大：异人相似度在 0.01–0.10 量级，阈值 0.70 远在上方）",
+      "evidence": [
+        "hippocampus/hippocampus-core/src/voiceprint.rs（NoMatch 档）"
+      ]
+    },
+    {
+      "id": "single-candidate-gray-zone",
+      "capability": "单说话人身份识别（灰区候选）",
+      "axis": "partial",
+      "input_kind": "single-speaker",
+      "enroll": [
+        {
+          "person_id": "principal:spkA",
+          "clip": "spkA_p1"
+        }
+      ],
+      "query": "spkA_s1",
+      "expect": {
+        "band": "candidate",
+        "person_id": "principal:spkA"
+      },
+      "reading": "同一说话人但只有 2.0 s ⇒ 相似度落到 0.70–0.82 灰区 ⇒ 只给候选、不确认",
+      "evidence": [
+        "hippocampus/hippocampus-core/src/voiceprint.rs（CANDIDATE_THRESHOLD）"
+      ]
+    },
+    {
+      "id": "single-reject-same-speaker-short-fragment",
+      "capability": "单说话人身份识别（短片段会把同一个人拒识掉）",
+      "axis": "partial",
+      "input_kind": "single-speaker",
+      "enroll": [
+        {
+          "person_id": "principal:spkA",
+          "clip": "spkA_s1"
+        }
+      ],
+      "query": "spkA_s2",
+      "expect": {
+        "band": "no-match"
+      },
+      "reading": "注册 2.0 s、查询 2.1 s，**同一个说话人** ⇒ 相似度掉到 0.70 以下 ⇒ 判定是「没这个人」⇒ ⇒ 片段一短，0.82／0.70 两档会把熟人当陌生人",
+      "evidence": [
+        "hippocampus/hippocampus-core/src/voiceprint.rs（identify_in 的 top-1 判定）"
+      ]
+    },
+    {
+      "id": "multi-sample-max-cosine",
+      "capability": "单说话人身份识别（一条样本不够时，多条样本补上）",
+      "axis": "can",
+      "input_kind": "single-speaker",
+      "enroll": [
+        {
+          "person_id": "principal:spkA",
+          "clip": "spkA_p1"
+        },
+        {
+          "person_id": "principal:spkA",
+          "clip": "spkA_p2"
+        }
+      ],
+      "query": "spkA_s2",
+      "expect": {
+        "band": "person",
+        "person_id": "principal:spkA"
+      },
+      "reading": "同一个查询：只注册 1 条 ⇒ 灰区候选（0.759）；注册 2 条（max-cosine）⇒ 0.885 确认命中 ⇒ ⇒ 一人多条声纹样本确实提高命中率",
+      "evidence": [
+        "hippocampus/hippocampus-core/src/voiceprint.rs（across all samples 的 top-1）"
+      ]
+    },
+    {
+      "id": "mixed-overlap-two-speakers",
+      "capability": "多说话人混合（两人重叠）",
+      "axis": "cannot",
+      "input_kind": "multi-speaker-mixed",
+      "enroll": [
+        {
+          "person_id": "principal:spkA",
+          "clip": "spkA_p1"
+        },
+        {
+          "person_id": "principal:spkB",
+          "clip": "spkB_p1"
+        }
+      ],
+      "query": "mix_AB",
+      "expect": {
+        "band": "candidate",
+        "person_id": "principal:spkA"
+      },
+      "reading": "两个真人语音重叠相加 ⇒ **整段只出一条向量** ⇒ 只给得出一个候选标签且不确认；另一个人的相似度只剩 0.25 ⇒ ⇒ 混着说时「是谁」既不准也不全",
+      "evidence": [
+        "neuron/src/spk/campplus.rs（一段音频一条向量）",
+        "temporal/src/audio_pipeline.rs（段级 person_id）"
+      ]
+    },
+    {
+      "id": "mixed-overlap-cross-language",
+      "capability": "多说话人混合（跨语言重叠）",
+      "axis": "cannot",
+      "input_kind": "multi-speaker-mixed",
+      "enroll": [
+        {
+          "person_id": "principal:spkA",
+          "clip": "spkA_p1"
+        },
+        {
+          "person_id": "principal:spkB",
+          "clip": "spkB_p1"
+        }
+      ],
+      "query": "mix_AC",
+      "expect": {
+        "band": "no-match"
+      },
+      "reading": "英文＋中文两人重叠 ⇒ 相似度双双低于 0.70 ⇒ **连是谁都认不出**（直接拒识）",
+      "evidence": [
+        "neuron/src/spk/campplus.rs（一条向量代表整段）"
+      ]
+    },
+    {
+      "id": "sequence-two-speakers-one-label",
+      "capability": "多说话人混合（两人不重叠、连着说）",
+      "axis": "cannot",
+      "input_kind": "multi-speaker-mixed",
+      "enroll": [
+        {
+          "person_id": "principal:spkA",
+          "clip": "spkA_p1"
+        },
+        {
+          "person_id": "principal:spkB",
+          "clip": "spkB_p1"
+        }
+      ],
+      "query": "seq_AB",
+      "expect": {
+        "band": "candidate",
+        "person_id": "principal:spkA"
+      },
+      "reading": "A 说完隔 0.5 s 静音再 B 说（**完全不重叠**）⇒ 只要不切段，整段仍只有一条向量 ⇒ 第二个人的相似度只剩 0.40、被整段吞掉 ⇒ ⇒ 「不重叠」也不自动等于「分得开」",
+      "evidence": [
+        "temporal/src/audio_pipeline.rs（VAD 段级；不切段就一条）"
+      ]
+    }
+  ],
+  "source_facts": [
+    {
+      "id": "speaker-embedding-source",
+      "repo": "neuron",
+      "file": "src/spk/campplus.rs",
+      "capability": "CAM++ 嵌入出处（neuron 内置模型，192 维，纯 Rust tract 执行）",
+      "must_contain": [
+        "pub const SPEAKER_EMBEDDING_DIM: usize = 192;",
+        "use tract_onnx::prelude::*;"
+      ],
+      "claim": "说话人嵌入来自 neuron 内置的 CAM++（campplus.onnx，192 维），执行后端是纯 Rust 的 tract（不带 onnxruntime 运行时）"
+    },
+    {
+      "id": "asr-backend-list",
+      "repo": "neuron",
+      "file": "src/asr/mod.rs",
+      "capability": "neuron 侧 ASR 后端清单（四条腿）",
+      "must_contain": [
+        "WhisperAsrRuntime",
+        "TractSenseVoiceRuntime",
+        "SherpaAsrRuntime",
+        "LlamaCppAsrRuntime"
+      ],
+      "claim": "neuron 的 ASR 后端：candle-whisper／tract-SenseVoice／sherpa-SenseVoice／llamacpp-Qwen3-ASR（四条腿都没有「目标说话人」入参）"
+    },
+    {
+      "id": "temporal-speaker-pipeline",
+      "repo": "temporal",
+      "file": "src/audio_pipeline.rs",
+      "capability": "颞叶的说话人管线（VAD 分段 → 嵌入 → 海马体判定 → ASR）",
+      "must_contain": [
+        "pub trait VadPort",
+        "pub trait SpeakerEmbeddingPort",
+        "pub trait AsrPort",
+        "HippocampusSpeakerIdentifier",
+        "/v1/audio/speaker-embeddings",
+        "/v1/audio/transcriptions"
+      ],
+      "claim": "「谁在说话」这条链本体在颞叶：VAD 切段 ⇒ 每段取声纹嵌入 ⇒ 交海马体判定 ⇒ 每段可转写；生产实现打 neuron's /v1/audio/speaker-embeddings 与 /v1/audio/transcriptions"
+    },
+    {
+      "id": "voiceprint-policy-source",
+      "repo": "hippocampus",
+      "file": "hippocampus-core/src/voiceprint.rs",
+      "capability": "判定口径真源（identify_in ＋ 两枚阈值）",
+      "must_contain": [
+        "pub const IDENTIFY_THRESHOLD: f32 = 0.82;",
+        "pub const CANDIDATE_THRESHOLD: f32 = 0.70;",
+        "pub fn identify_in("
+      ],
+      "claim": "「这是谁」的判定只有一份实现：hippocampus-core 的 identify_in（top-1 余弦 ＋ 0.82 命中／0.70 候选）"
+    },
+    {
+      "id": "speaker-lance-column",
+      "repo": "hippocampus",
+      "file": "hippocampus-storage/src/lance/temporal_dataset.rs",
+      "capability": "message.speaker 落在 Lance messages 表的 speaker 列",
+      "must_contain": [
+        "Field::new(\"speaker\", DataType::Utf8, true),",
+        "ensure_message_speaker_column"
+      ],
+      "claim": "「这一轮是谁说的」落盘在 Lance messages 表的 speaker 列（老库首开自动补列）"
+    },
+    {
+      "id": "brain-writes-speaker",
+      "repo": "encephalon",
+      "file": "src/api/shadow.rs",
+      "capability": "大脑从叶区回包解析说话人主张",
+      "must_contain": [
+        "resolve_speaker_of_reply",
+        "maybe_spoken_by",
+        "speaker_facts_from_reply"
+      ],
+      "claim": "说话人事实的**生产端在大脑**：它从叶区回包里解析说话人主张（speaker_facts_from_reply）并挂到这一轮上"
+    },
+    {
+      "id": "brain-passes-speaker-to-hippocampus",
+      "repo": "encephalon",
+      "file": "src/api/sessions.rs",
+      "capability": "大脑把说话人事实随消息递给海马体",
+      "must_contain": [
+        ".add_message(&tenant_id, &session_id, role, &req.content, req.speaker)"
+      ],
+      "claim": "写端＝大脑（encephalon）：它把 speaker 事实随 add_message 递给海马体 ⇒ ⇒ 落进 Lance 的 speaker 列"
+    },
+    {
+      "id": "hippocampus-accepts-speaker",
+      "repo": "hippocampus",
+      "file": "hippocampus-server/src/handlers.rs",
+      "capability": "海马体 HTTP 面收 speaker 事实",
+      "must_contain": [
+        "speaker: Option<String>,",
+        "req.speaker"
+      ],
+      "claim": "海马体那一跳是「收下不解释」：Option<String> 原样落库 ⇒ ⇒ 语义是大脑定的"
+    }
+  ],
+  "gaps": [
+    {
+      "id": "gap-target-speaker-asr",
+      "capability": "目标说话人 ASR（给一段参考音频，只转写某一个人）",
+      "axis": "cannot",
+      "availability": "unavailable",
+      "reason": "全链路没有「参考音频」这一格：颞叶的 ASR 端口签名是 transcribe(&PcmSegment)（temporal/src/audio_pipeline.rs），neuron 的四条 ASR 腿（candle-whisper／tract-SenseVoice／sherpa-SenseVoice／llamacpp-Qwen3-ASR）也都没有目标说话人入参 ⇒ ⇒ 这一维度在我们栈里**结构性不存在**",
+      "detail": "未测到：能力不存在 ⇒ ⇒ 缺的是「目标说话人条件」这条输入，不是缺数据",
+      "evidence": [
+        "temporal/src/audio_pipeline.rs",
+        "neuron/src/asr/mod.rs"
+      ]
+    },
+    {
+      "id": "gap-diarization-turn-attribution",
+      "capability": "说话人归属序列（谁在什么时候说话、说话人有没有换）",
+      "axis": "cannot",
+      "availability": "unavailable",
+      "reason": "颞叶产出的是**段级**事件（TemporalAudioEvent：start/end/text/person_id），没有说话人变更检测、没有 turn 合并；VAD 只切语音／非语音（VadPort.detect 返回毫秒区间）⇒ ⇒ 重叠语音段仍然只有一条向量、一个标签",
+      "detail": "未测到：没有归属序列的实现 ⇒ ⇒ 缺的是「说话人变更检测」这一层",
+      "evidence": [
+        "temporal/src/audio_pipeline.rs"
+      ]
+    },
+    {
+      "id": "gap-overlap-separation",
+      "capability": "重叠语音分离（两人同时说话 ⇒ 分出两条轨）",
+      "axis": "cannot",
+      "availability": "unavailable",
+      "reason": "全链路没有分离模块：实测两段真人语音重叠相加后，整段只出一条 CAM++ 向量（mix_AB：相似度 A=0.78／B=0.25；mix_AC：双双 <0.70 ⇒ 拒识）⇒ ⇒ 分离能力不存在",
+      "detail": "未测到：能力不存在（实测已把它的后果钉成读数）",
+      "evidence": [
+        "neuron/src/spk/campplus.rs",
+        "本维实测格 mixed-overlap-*"
+      ]
+    },
+    {
+      "id": "gap-multispeaker-corpus",
+      "capability": "公开多说话人集上的 WER／归属准确率（AliMeeting／AMI／LibriMix）",
+      "axis": "cannot",
+      "availability": "unavailable",
+      "reason": "缺数据集：本地只有三段真人录音（两个英文说话人各一段 ＋ 一段中文参考音），没有会议多轨录音 ⇒ ⇒ 本轮只能给相似度读数，给不了 WER／归属准确率这类可比指标",
+      "detail": "未测到：缺会议多轨数据集（AliMeeting／AMI／LibriMix 未入库）",
+      "evidence": [
+        "benchmark/fixtures/speaker/audio-spec.json"
+      ]
+    }
+  ],
+  "limitations": [
+    "嵌入执行器是 onnxruntime（CPU），不是产品腿的 tract（Rust）⇒ ⇒ 等价性依据 neuron/src/spk/campplus.rs 头注的既有实测（同一份权重＋同一份 fbank，tract vs onnxruntime 1.30 余弦 1.000000000、max_abs 9e-06）⇒ ⇒ 产品腿本轮未跑。",
+    "本机可用内存被在飞的冷编译占着 ⇒ ⇒ 本轮不开 Rust 编译 ⇒ ⇒ 海马体／大脑／颞叶那几格是**源码静态读数**（真源逐句核对），不是运行时读数。",
+    "音频输入未入库（neuron 本地 .local 目录）⇒ ⇒ 配方＋每个产物的 sha256 入库（benchmark/fixtures/speaker/audio-spec.json 与 clips-manifest）⇒ ⇒ 可溯源、可照方重造；换台机器要先把那三段录音放回同一路径。",
+    "判定层是 bench 侧镜像（JS，f64 余弦）⇒ ⇒ 真源对齐由 source-fact 格钉（本轮全绿）；与海马体 Rust 侧 f32 余弦的差在 1e-6 量级。",
+    "样本量极小（3 个说话人、每人 1 段录音）⇒ ⇒ 读数是「这条链在这些样本上成立／不成立」的**存在性**读数，不是统计意义上的准确率。"
+  ]
+}

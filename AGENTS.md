@@ -82,6 +82,36 @@
 ⑨ **⚠ 圈码** —— 本补节**承 U+3D2E（㴮）**（**不另起号**）｜桌面端那一条的同刀补节承 **U+3CCE（㳎）**（另本）⇒ ⇒ 两枚**互不相同**，且**仍各自在各自 space 的水位之上**（父仓现读水位 U+3D27、桌面端现读水位 U+3CC7）⇒ ⇒ 本补节**对 master 零删除**（两本条目数只增不减）。
 
 
+**Updated**: 2026-12-21 (㴫 **「说话人／多说话人维度 —— 落成 agent 能力 benchmark 底下的一个维度（21 格读数 ＋ 7/7 判据自检）」** —— 本条记**落了什么**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字「完成的需求及时合并提交」＋ 本会话三仓合线刀（shadow 侧判定为「明确该合」的那一把） | 改动=**shadow 仓 benchmark/ 子树 8 个新文件 ＋ 1 个改文件**（套件 JSON ＋ 逐格读数入口 ＋ 音频腿 ＋ fixtures 三件 ＋ 读数文档 ＋ README 登记；**4428 增 0 删**）｜未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰桌面端／移动端｜未改 landing/（落地页接线归另一把刀）｜未开 Rust 编译（可用内存被在飞的冷编译占着）｜**该刀原先未在父仓台账留条目**（本笔补上） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D2B（㴫）。
+　❶ **不另造体系** —— 复用 benchmark 仓既有骨架（套件 JSON ＋ 逐格记录 cells.jsonl ＋ run 清单 run.json ＋ 面向人的 md 摘要），把说话人做成其中 dimension ＝ "speaker" 的一维 ⇒ ⇒ 与既有套件同一套读数口径、同一套落盘形状。
+　❷ **八个新文件** —— benchmark/suites/speaker-dimension.json（9 格说话人用例 ＋ 8 格跨仓事实格 ＋ 4 格结构性缺口）／benchmark/tools/speaker-dimension-cells.mjs（逐格读数入口；判定＝海马体 identify_in 的镜像；**读不到真源仓 ⇒ 判不了，不是「通过」**）／benchmark/tools/speaker_audio.py（音频腿：真录音 ⇒ 切半／重叠混音／顺序拼接；真 CAM++ 权重 ⇒ 真 192 维嵌入）／benchmark/fixtures/speaker/（真嵌入 fixture ＋ 派生配方 ＋ 每个产物的 sha256；**音频本身未入库**）／benchmark/docs/speaker-dimension.md（读数表 ＋ 口径分级 ＋ 未测到清单 ＋ 小米 CocktailASR-1 取证结论 ＋ 落地页候补文案与建议插入位置）。
+　❸ **一处改** —— benchmark/README.md 把这一维登记进既有套件表。
+　❹ **判据自带真源钉** —— 事实格用「真源对齐」钉住产品腿的期望值；正控＝本轮真实读数，负控＝六枚对抗式变异（阈值改坏／期望改坏／嵌入换人／注册样本换人／真源缺失／真源抽句）。
+
+② **⚠ 真撞与关键口径** ——
+　❶ **「判不了」不许写成「通过」** —— 读不到真源仓时判据输出「判不了」而不是「通过」⇒ ⇒ 「空列表长得像成功」这件事，在这把里被从判据侧堵死。
+　❷ **产品腿读数这一格本刀没取** —— Rust/tract 那一腿未跑（可用内存被在飞的冷编译占着 ⇒ ⇒ 不抢别人的 target 锁）⇒ ⇒ 本条的读数是**组件级**（真 CAM++ 权重 ＋ 真录音），**不是**产品级。
+　❸ **落地页不归本刀** —— landing/ 一字未改（接线归另一把刀；本刀只交读数行与候补文案 ＋ 建议插入位置）⇒ ⇒ 不越界改别人的面。
+　❹ **音频不入库** —— fixture 只入嵌入与派生配方 ＋ 每个产物的 sha256；音频本身不入版本控制 ⇒ ⇒ 读数可复算、仓库不胖。
+
+③ **⚠ 读数（组件级：真 CAM++ 权重 ＋ 真录音）** ——
+　❶ **单说话人** —— 同人跨片段 0.917／0.938 确认命中；异人 0.014 拒识；2 s 短片段掉到 0.819（灰区）与 0.662（同一个说话人被拒识）；注册两条样本后同查询 0.885 确认命中。
+　❷ **多说话人** —— 重叠混音整段只出一条向量 ⇒ 0.779 候选（另一个人只剩 0.251）；跨语言混音 0.631 ⇒ 拒识；两人不重叠连着说 0.814 候选（第二人只剩 0.396，被整段吞掉）。
+　❸ **21 格总表** —— 通过 **17** · 红 **0** · 未测到 **4**（目标说话人 ASR／说话人归属序列／重叠分离／公开集 —— 结构性无能力）。
+　❹ **判据自检 7/7** —— 六枚对抗式变异逐条被逮住 ＋ 正控一条 ⇒ ⇒ 扫描器不是恒零的假读数。
+　❺ **本刀与既有闸的关系** —— 只往 benchmark/ 子树加文件 ＋ 改一行 README 登记 ⇒ ⇒ 未改任何既有闸、未改弱任何既有闸、未删任何闸。
+　❯ **三闸读数（合并后复跑）** —— 圈码闸 EXIT=0（工作树／索引／提交三面各 **1226** 条条目：码位两两不同 ＋ 注解与真实码位一致；基线既存撞号 48 条 ＋ 歧义引用 234 处 ＝ 基线豁免的那笔债，本刀**不重复红**）｜可读性闸 EXIT=0（三面各 **6/6**）｜替换字符闸 EXIT=1 ＝ **基线同 3 处**（AGENTS.md 两处 ＋ lan_shared/client.rs 一处）⇒ ⇒ 零新增红。｜取号闸：落笔**前**整窗双查时本条那一枚**双零**（真空闲）⇒ ⇒ 落笔**后**复查 U+3D2B 字形 6 ／串 6，但三处路径（工作树面／索引面／家族根绝对路径）**指的是同一个文件**、扣掉重复后＝**字形 2 ／串 2**，命中**全部来自本条自己**（条目头 ＋ 「本条占」句 ＋ 读数行）⇒ ⇒ **零处命中别的会话的文件** ⇒ ⇒ 无并发占号 ⇒ ⇒ 不换号；负控＝上一刀所占那一枚（其号不写进本条，写出来＝占号）⇒ 字形命中 115 ／串命中 186 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ **产品腿读数未取** —— Rust/tract 那一腿本轮未跑 ⇒ ⇒ 本刀只到组件级，**不是**产品级。
+　❷ **四格「结构性无能力」** —— 目标说话人 ASR／说话人归属序列／重叠分离／公开集 ⇒ ⇒ 那是**产品能力缺口**，本刀只登记缺口、不假装覆盖。
+　❸ **落地页未接线** —— landing/ 未改 ⇒ ⇒ 读数与候补文案已备好，等接线那把取用。
+　❹ **音频未入库** —— 只有嵌入与 sha256 ⇒ ⇒ 真录音那一格的可复算性依赖 fixture 配方，而非仓库里的音频文件。
+　❺ **合线与推远端** —— 本条随该刀合入 shadow master 并推远端（用户已授权「推」）。
 **Updated**: 2026-12-21 (㴦 **「跨仓 legacy 闸判据④收口 —— 「引擎副本缺失本身还没有闸」那一格欠账偿还：比对面扩到全家族 ＋ 副本缺失从「不判」变阻断 ＋ CI 清单必须含副本仓」** —— 本条记**落了什么**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=本会话 2026-12-15 parity 刀台账 ④ 仍欠着的 ❸「引擎副本缺失本身还没有闸 ⇒ 要不要把『SELF_OWNED 的仓必须带着引擎副本』也变成阻断项留给下一刀拍板」＋ 事项 context.md 待定⑩ | 改动=**shadow 仓 2 个文件**（闸 `scripts/check-legacy-residue-all.mjs` ＋ 注册表 `scripts/lib/legacy-registry.mjs`，**189 增 20 删**），引擎双副本一字未动｜ci.yml 一字未改（现清单已含副本仓 ⇒ ④ⓒ 现装即绿）｜未合 master、未推远端（隔离工作树分支 `feat/legacy-gate-parity-closeout-20261221`） | 读数=见 ③ | status=active | supersedes=none
@@ -102,6 +132,44 @@
 
 ④ **⚠️ 仍然欠着的** —— ❶ **未合 master、未推远端** ⇒ ⇒ 代码一笔 `889d0aa0` ＋ 父仓台账 本笔（本枚）⇒ 交回主对话核对后排合线窗口｜❷ **五个 encephalon 系工作树／构建目录**（`.git` 为文件形态 ⇒ discoverRepos 本就不当仓）里的额外引擎副本**不被④覆盖** ⇒ ⇒ 观察项记录在案，不扩到「扫任意目录」（那是另一件事）｜❸ **neuron 的 MoE 在飞面归另一会话** ⇒ 本刀未碰 neuron｜❹ ci.yml 一字未改 ⇒ ④ⓒ 现装即绿；哪天有人删那条 checkout ⇒ **这一刀之后会红**（这正是④ⓒ的目的）。
 
+**补节（承 U+3D26）—— 合线收口：核对 ⇒ 排窗真合并（台账字节级人工拼）⇒ 推送与 CI 读数** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=本条 U+3D26 的收尾指令（核对两笔 ⇒ 排窗合线到 master ⇒ 推送） | 改动=**零产品代码**（AGENTS.md 只追加本节；合并提交内容＝分支两笔＋远端侧全部，冲突仅父仓台账一处按家族纪律人工拼） | 读数=见 ❶–❹ | status=active | supersedes=none
+
+　❶ **核对（两笔逐行核过）** —— 代码一笔 `889d0aa0`（闸 `scripts/check-legacy-residue-all.mjs` ＋ 注册表 `scripts/lib/legacy-registry.mjs`，2 文件 **189 增 20 删**：注册表新增 `ENGINE_CARRIERS`，闸新增 `ciCarrierProblems` 纯函数与阻断接线）＋ 台账一笔 `c871ba6a`（提交树顶部即上条本枚条目）⇒ ⇒ 两笔核对通过；祖先 sanity 全过（基点 `d8be115f`）。
+　❷ **排窗真合并（远端在飞 ⇒ 不是快进）** —— 冲突**仅父仓台账一处**（双侧都在文件顶部 prepend 各自条目 ⇒ 线级合不上；其余 49 个文件＝远端侧桌面关键词唤醒一族 ⇒ 自动合零冲突）⇒ ⇒ 按家族纪律**字节级人工拼**：上条本枚条目 20 行在上 ＋ master 版全量（远端尖 blob 10088597 字节／22899 行）在下 ⇒ ⇒ 拼合 10095061 字节／22919 行（行数术 22919＝20＋22899 成立）。三重断言全过：① 上条条目恰 20 行且第 20 行空行；② **本分支改动面恰为头部 20 行**——「分支版减头部 ＝ 基点 `d8be115f` 全量」逐字节成立 ⇒ 其余全取 master ⇒ **零丢失**（远端侧相对基点 +133 行／+55178 字节、含对台账中下部的就地修订 ⇒ 恰因如此不能用「两侧都留」的朴素拼法：master 版全量就是唯一正确下文）；③ 已提交 blob 与拼合结果同长（10095061 字节）。⇒ ⇒ 合并提交 **`7a1d6f66`**＝双亲（`c871ba6a` ＋ `7b914548`）。
+　❸ **推送读数（三处 sha 读回）** —— push **EXIT=0**（`7b914548..7a1d6f66 → master`）；`ls-remote` 读回 `refs/heads/master` ＝ **`7a1d6f66`**（＝合并提交＝本地分支工作树 HEAD，三处同枚）；**本地 `master` 未动**（仍＝基点 `d8be115f`，主检出在飞面零写入 ⇒ 快进留给主检出会话自己）。本节自身提交的推送读回在推送后由会话回报（写笔时它还不存在）。
+　❹ **CI 级读数（合并提交 `7a1d6f66` 真跑）** —— `api.github.com` Actions runs 只读接口（直连、无凭据、`head_sha=7a1d6f66`）⇒ ⇒ 本提交共 46 笔、列 30 笔（超出按结论不全列）：含非 success ⇒ 逐条如实列上（success 24/30）
+　　· **Device Benchmark Contract (本机模型评估 · 大脑档契约闸)** ⇒ success（push，run #153，.github/workflows/device-benchmark-contract.yml）
+　　· **Mobile Test Assertions** ⇒ success（push，run #564，.github/workflows/mobile-test-assertions.yml）
+　　· **Precommit Hook** ⇒ success（push，run #518，.github/workflows/precommit-hook.yml）
+　　· **Door Policy** ⇒ success（push，run #632，.github/workflows/door-policy.yml）
+　　· **Brain Route Surface** ⇒ success（push，run #511，.github/workflows/brain-route-surface.yml）
+　　· **Unwired Gates** ⇒ failure（push，run #480，.github/workflows/unwired-gates.yml）
+　　· **L10N Generated Sync** ⇒ success（push，run #172，.github/workflows/l10n-generated-sync.yml）
+　　· **Desktop E2E Coverage** ⇒ success（push，run #574，.github/workflows/desktop-e2e-coverage.yml）
+　　· **Capability Wording Cross Repo** ⇒ success（push，run #150，.github/workflows/capability-wording-cross-repo.yml）
+　　· **Mobile Use Parsers Self-Check (移动端解析判据自检)** ⇒ success（push，run #267，.github/workflows/mobile-use-parsers.yml）
+　　· **Dead Env Vars Commit Tree** ⇒ failure（push，run #483，.github/workflows/dead-env-vars-commit-tree.yml）
+　　· **MSRV Floor Probe** ⇒ success（push，run #408，.github/workflows/msrv-floor-probe.yml）
+　　· **APK Voiceprint Surface** ⇒ success（push，run #172，.github/workflows/apk-voiceprint.yml）
+　　· **APK Hippocampus Surface** ⇒ success（push，run #172，.github/workflows/apk-hippocampus.yml）
+　　· **E2E Typecheck** ⇒ failure（push，run #606，.github/workflows/e2e-typecheck.yml）
+　　· **Secret Plaintext** ⇒ failure（push，run #615，.github/workflows/secret-plaintext.yml）
+　　· **Test Global Leaks** ⇒ success（push，run #659，.github/workflows/test-global-leaks.yml）
+　　· **Probe Model Parity Gate** ⇒ success（push，run #150，.github/workflows/probe-model-parity.yml）
+　　· **APK VAD Surface** ⇒ success（push，run #90，.github/workflows/apk-vad.yml）
+　　· **Commit Import Integrity** ⇒ success（push，run #489，.github/workflows/commit-import-integrity.yml）
+　　· **Release E2E Coverage** ⇒ failure（push，run #127，.github/workflows/release-e2e-coverage.yml）
+　　· **Release Mobile Runtime** ⇒ success（push，run #172，.github/workflows/release-mobile-runtime.yml）
+　　· **Blank Blob History** ⇒ success（push，run #512，.github/workflows/blank-blob-history.yml）
+　　· **i18n Key Completeness** ⇒ success（push，run #554，.github/workflows/i18n-key-completeness.yml）
+　　· **readme-claims** ⇒ success（push，run #123，.github/workflows/readme-claims.yml）
+　　· **MSRV Floor Drift** ⇒ success（push，run #390，.github/workflows/msrv-floor-drift.yml）
+　　· **Desktop Pet Window** ⇒ success（push，run #11，.github/workflows/desktop-pet-window.yml）
+　　· **State Surface Governance (状态面治理：信封 / 指针 / 债务)** ⇒ failure（push，run #280，.github/workflows/state-surface.yml）
+　　· **Mobile Intent Contract (移动端 Intent 快捷路径契约闸)** ⇒ success（push，run #166，.github/workflows/mobile-intent-contract.yml）
+　　· **Gate Tally Coverage** ⇒ success（push，run #419，.github/workflows/gate-tally-coverage.yml）
 **Updated**: 2026-12-20 (㴧 **「桌面端关键词唤醒（叫名字）—— 而这一刀真正的收获:**「**『始终开启』不是多一个开关,是**少一个开关** —— 形象在就在听;名字由用户给**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=事项简报「shadow 陪伴模式语音链路」＋ 用户逐字「桌面端数字形象存在意味着始终开启关键词唤醒模式, 用户可以使用自定义的命名唤醒并开始对话」 | 改动=**父仓**〔**新** `docs/superpowers/architecture/2026-12-20-desktop-keyword-wake-contract.md`（契约成文）｜**新** `scripts/check-desktop-keyword-wake.mjs`（16 条源码级判据 ＋ 16 枚对抗式变异自检 ＋ **三态真跑**：闸内 `rustc --test` 跑原生核心那一份并印 `WAKE_TRISTATE`）｜改 `.github/workflows/ci.yml`（新接两步：普通跑 ＋ 自检）〕＋**桌面端**〔**新** `src-tauri/src/wake/{mod,core,capture,asr}.rs`（原生侧：WASAPI 采集 ＋ 本地离线判定 ＋ 「形象在不在 ⇒ 起停」的监督）｜改 `src-tauri/src/lib.rs`（注册四个命令 ＋ 起监督）｜**新** `src/lib/wakeName.ts`（共享名字口径）｜**新** `src/stores/wakeStore.ts`（持久化键 `shadow.wake.v1`）｜**新** `src/lib/wakeListener.ts`（推配置 ＋ 接命中 ＋ 对齐 `shadow.devices.v1`）｜**新** `src/components/settings/WakeWordCard.tsx`（设置页那一格 ＋ 麦克风那一格）｜改 `src/pages/SettingsPage.tsx`（把「推后」的那一格**加回来**）｜改 `src/pages/ConversationPage.tsx`（命中 ⇒ 走**对话页那一条**发送路径）｜改 `src/App.tsx`（起唤醒桥）｜i18n 两份｜**新** 三个前端单测〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜未碰移动端｜**未起 Rust 重编译**（本机 12–14 个 cargo／rustc 在跑全量冷编、可用内存不足 ⇒ ⇒ 不抢别人的 target 锁）｜主检出的在飞面一件未碰 | 读数=见 ④ | status=active | supersedes=none
