@@ -20,7 +20,7 @@
  * | **反思不入热路径** | 前额叶**定时**调 `/api/reflect` ⇒ ⇒ 海马体的 ingest 路径**不许**回调前额叶 |
  * | **客户端只做投递** | 客户端源码里**零**评估词（置信／冷却／时段） |
  * | **客户端必须接** | 桌面端认 `Proactive` 这一类 ⇒ ⇒ 会话内消息／系统通知两条路都在 |
- * | **大脑有写入口** | 端脑那张收件箱面有 `ingest` ＋ 有 `Proactive` 类型 ⇒ ⇒ 不新造通道 |
+ * | **大脑有写入口** | 脑仓那张收件箱面有 `ingest` ＋ 有 `Proactive` 类型 ⇒ ⇒ 不新造通道 |
  * | **CI 接线** | 本闸接进**任何一个** workflow（纪律闸 D4 同口径） |
  *
  * ## 用法
@@ -31,7 +31,7 @@
  *
  * 退出码：**0 绿 / 1 红 / 2 判不了**（源没读全 ⇒ ≠ 没问题）。
  *
- * ⚠️ **跨仓** —— 前额叶／海马体／端脑都在**兄弟仓**里 ⇒ ⇒ 兄弟仓读不到
+ * ⚠️ **跨仓** —— 前额叶／海马体／脑仓都在**兄弟仓**里 ⇒ ⇒ 兄弟仓读不到
  *    ⇒ ⇒ **判不了**（退出码 2）⇒ ⇒ 不许把「读不到」当成「没问题」。
  */
 
@@ -252,7 +252,7 @@ export function collectSources(root = REPO_ROOT) {
     ? readIfExists(join(hipDir, 'hippocampus-core', 'src', 'consciousness', 'triggers.rs'))
     : null;
 
-  // ── 端脑（兄弟仓） ───────────────────────────────────
+  // ── 脑仓（兄弟仓） ───────────────────────────────────
   const encDir = findRepo('encephalon', root);
   out.encFound = encDir;
   const encRoot = encDir
@@ -421,12 +421,12 @@ export const RULES = [
     id: 'R11',
     title: '大脑那张收件箱有写入口（不新造通道）',
     check: (s) => {
-      if (!s.encNotif) return { ok: false, detail: '读不到端脑的 api/notifications.rs' };
+      if (!s.encNotif) return { ok: false, detail: '读不到脑仓的 api/notifications.rs' };
       if (hits(s.encNotif, '/api/encephalon/notifications/ingest') === 0)
-        return { ok: false, detail: '端脑没有 ingest 写入口' };
-      if (!s.encInbox) return { ok: false, detail: '读不到端脑的 notification_inbox.rs' };
+        return { ok: false, detail: '脑仓没有 ingest 写入口' };
+      if (!s.encInbox) return { ok: false, detail: '读不到脑仓的 notification_inbox.rs' };
       if (hits(s.encInbox, 'NotificationType::Proactive') === 0)
-        return { ok: false, detail: '端脑的通知类型里没有 Proactive' };
+        return { ok: false, detail: '脑仓的通知类型里没有 Proactive' };
       return { ok: true, detail: '写入口在位' };
     },
   },
@@ -526,7 +526,7 @@ export const MUTATIONS = [
   {
     id: 'M11',
     rule: 'R11',
-    why: '端脑摘掉 ingest 写入口',
+    why: '脑仓摘掉 ingest 写入口',
     apply: (s) => ({
       ...s,
       encNotif: s.encNotif.split('/api/encephalon/notifications/ingest').join('/api/encephalon/x/ingest'),

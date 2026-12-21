@@ -20,7 +20,7 @@
 
 import { useConversationStore } from '../stores/conversationStore';
 
-/** 大脑那面「主动消息」的类型字面量（与端脑 `NotificationType::Proactive` 对齐）。 */
+/** 大脑那面「主动消息」的类型字面量（与脑仓 `NotificationType::Proactive` 对齐）。 */
 export const PROACTIVE_NOTIFICATION_TYPE = 'Proactive';
 
 /** 一条通知的最小形状（**不与某个 client 类绑死** ⇒ 好测）。 */
