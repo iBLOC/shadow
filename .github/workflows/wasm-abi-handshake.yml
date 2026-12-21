@@ -40,10 +40,32 @@ jobs:
     name: WASM ABI Handshake
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # ⚠️ **兄弟仓都是私有仓** ⇒ ⇒ 默认 GITHUB_TOKEN **检不出来**（CI 上读数＝
+      #   `Not Found - .../repos#get-a-repository`）⇒ ⇒ 必须走 PAT。
+      #   ⚠️ **家族既有口径**（ci.yml / door-policy.yml / family-version-align.yml /
+      #   desktop-rust.yml 全部用 `secrets.IBLOC_TOKEN`）⇒ ⇒ 本文件照抄那一族。
+      #   ⚠️ **2026-12-22 实测补**：漏了这一行 ⇒ ⇒ 这一格在 CI 上**永远判不了**
+      #   （不是「判红」，是「读不到」）⇒ ⇒ 不许把「读不到」当成「没问题」。
+      IBLOC_TOKEN: ${{ secrets.IBLOC_TOKEN }}
     steps:
       # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖**所有**真跑的闸。
       - name: 准备判读落盘路径（仓外）
         run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      # ⚠️ **必须显式要求那把钥匙** —— 缺它 ⇒ ⇒ 三个兄弟仓检不出来 ⇒ ⇒ 这一格
+      #   「判不了」⇒ ⇒ 当场说真话（红），不许静默跳过、也不许退化成「绿」。
+      - name: Require cross-repo token
+        env:
+          IBLOC_TOKEN: ${{ secrets.IBLOC_TOKEN }}
+        run: |
+          if [ -z "$IBLOC_TOKEN" ]; then
+            echo "::error::secrets.IBLOC_TOKEN is not configured."
+            echo "::error::The WASM ABI handshake gate checks out three sibling repos"
+            echo "::error::(synapse / mcp-wasm / encephalon) and they are private."
+            echo "::error::Add a PAT with read access as the IBLOC_TOKEN repository secret."
+            exit 1
+          fi
 
       - name: Checkout shadow
         uses: actions/checkout@v7
@@ -54,18 +76,21 @@ jobs:
         with:
           repository: ibloc/synapse
           path: synapse
+          token: ${{ secrets.IBLOC_TOKEN }}
 
       - name: Checkout mcp-wasm
         uses: actions/checkout@v7
         with:
           repository: ibloc/mcp-wasm
           path: mcp-wasm
+          token: ${{ secrets.IBLOC_TOKEN }}
 
       - name: Checkout encephalon
         uses: actions/checkout@v7
         with:
           repository: ibloc/encephalon
           path: encephalon
+          token: ${{ secrets.IBLOC_TOKEN }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
