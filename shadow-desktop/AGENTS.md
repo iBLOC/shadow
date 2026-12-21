@@ -132,7 +132,25 @@
 　❶ **订正一句话** —— 上一补节那个「装机级绿」读的是 **`efa00ff5` 基点那个包里的 exe** ⇒ ⇒ **它不是出货件** ⇒ ⇒ 那一格只证明「**桌宠那一格是绿的**」，**不**证明「那个包装机」。
 　❷ **边界是源码实读出来的** —— `efa00ff5` 那棵树：`src/stores/videoSourceStore.ts` **无** `toMap`／**无** `mapToEntries`｜`src/components/business/VideoSourcesCard/VideoSourcesCard.tsx:17` **仍裸调** `state.available.values()`｜`src-tauri/src/brain_face.rs` **无** `mark_serving` ⇒ ⇒ 「设置页视频源卡重启后崩」与「脑面起不来」**都在那个包里** ⇒ ⇒ 它**只配当负对照／参照件**；对照：**master 基点 `996ddcb6`** 三处**全有**（`toMap`／`mapToEntries`／`mark_serving`），且 `a90f82ee`／`0e35e714` **都是它的祖先**。
 　❸ **那一格该在哪取（已挂守候）** —— master 基点那个包的 app exe 此刻**还没编出来** ⇒ ⇒ 已挂守候：等「**exe 出现 ＋ rustc 归零 ＋ 空闲物理内存 ≥ 2048 MB**」三条件同时成立才跑 `check-desktop-pet-window-installed.mjs --app="<那个 exe>" --port=9482` ⇒ ⇒ 取到后再追加一节（承本条那枚码位，**不另起号**）。
-　❹ **仍然欠着的** —— ❶ **shippable 那一格仍未取**｜❷ **「安装位上那一份」仍未取**｜❸ **「发消息触发一次转身」的真机级仍未取**｜❹ **闸纪律闸本机未取到终读数**。（装后复测属出包那把的验收）｜❷ **「发消息触发一次转身」的真机级仍未取**（本机没配 LLM 引擎）⇒ ⇒ 只到判据级｜❸ **闸纪律闸本机未取到终读数**（不拿旧读数充数）｜❹ **96px 回退脸按规格 §6 保留**，但**可被机器分清**。
+　❹ **仍然欠着的** —— ❶ **shippable 那一格仍未取**｜❷ **「安装位上那一份」仍未取**｜❸ **「发消息触发一次转身」的真机级仍未取**｜❹ **闸纪律闸本机未取到终读数**。
+
+**补节（承 U+3C99）—— 产物级读数 ＋ 一处口径订正（「转身」那格的真机级不是没取过）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=本条 U+3C99 的产物级核对 ＋ 口径订正（并发会话 21:3x 订正「装机那一格要改口径」之后的补记） | 改动=**shadow-desktop/AGENTS.md**（本节）｜**未改任何产品代码**｜**未改弱任何既有闸** | 读数=见下 | status=active | supersedes=none
+
+　❶ **产物级（master 基点的前端产物）✔** —— 出货件要用的那份前端产物（master 基点 `996ddcb6` 的 `shadow-desktop/dist`：`index.html` 5,503 B ＋ `assets/index-DsYMzqhf.js` 3,847,407 B，18:30 编出）里**逐字**含那一行摘除逻辑 ⇒ ⇒ `var __e="boot-splash"; function v_e(){document.getElementById(__e)?.remove()}` ⇒ ⇒ **出货件的前端面会摘掉那一枚**；同时 `dist/index.html` 里 `id="boot-splash"` **仍在** ⇒ ⇒ **主窗第一帧那张画片没被删** ⇒ ⇒ 出货那一格只差「那个包跑起来时 DOM 里还有没有它」这一格。
+　❷ **口径订正（「发消息触发一次转身」的真机级，不是「没取过」）** —— 项目层面该格**已于 2026-12-19 取过真机级**（那一刀台账 ③❺：**真 UI 路径** ＝ 聊天框敲「验收消息：发一条看看会不会转身」＋Enter ⇒ ⇒ 消息落库（16:03）⇒ ⇒ 自然动作 `switches` 末尾出现 `{atMs:218233, id:"turn_around", nameZh:"原地转身"}`｜**命令层** ＝ `mirage_avatar_user_event('message')` → `{triggered:true, reason:null, motionId:"turn_around"}`｜**实拍三帧**：正脸 → 背影 → 转回侧身）⇒ ⇒ 那一刀还明写「对话侧没配 LLM 引擎**不影响这一格**（消息落库与转身都在回执之前发生）」⇒ ⇒ **LLM 引擎不是这一格的前置** ⇒ ⇒ 本刀是「**未重跑**」⇒ ⇒ 本刀已把命令路径那一半的真机级探针写好（`.pet-probe/probe-turn-around.mjs`，`node --check` 通过）⇒ ⇒ 等窗口即跑｜本刀在 master 树上的复核：既有 `check-mirage-desktop.mjs` **154 条 0 条不成立**（含 ❺′ 族：命令注册＋核心层判定＋前端 `message`／`speech` 两处调用）＋ `PetSurface.test.tsx` **6/6**。
+　❸ **出包面现状（如实记）** —— 2026-12-20 21:2x 实读：当前冷编在**脑侧**（`build-20261220-enc` ＝ encephalon／neuron 的 Rust 仓；10 cargo ＋ 4 rustc；空闲物理内存 **581 MB**／16 GB）⇒ ⇒ **桌面整包没在编** ⇒ ⇒ master 基点那个树的 `target/release` 下**无** `shadow-desktop.exe` ⇒ ⇒ **出货那一格归出包那把**；本刀已挂守候（筛「树 HEAD 含 `0752b570`／`a90f82ee`／`0e35e714` ＋ exe 是新编的」，再等「rustc 归零 ＋ 空闲内存 ≥ 2048 MB」）⇒ ⇒ **冷编期间不抢内存**。
+　❹ **仍然欠着的** —— ❶ **出货那一格**（master 基点那个包的 exe 上取 `CELL1_BOOT_SPLASH=PASS`）｜❷ **「安装位上那一份」仍未取**｜❸ **「发消息触发一次转身」的本刀重跑**（探针已就绪）｜❹ **闸纪律闸本机未取到终读数**（不拿旧读数充数）。
+
+**补节（承 U+3C99）—— 本刀的真机级重跑：「发消息触发一次转身」拿到真机级读数（含三帧实拍）＋ 参照件上的第二次 CELL1 绿** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=本条 U+3C99 的真机级重跑（内存窗口打开后） | 改动=**shadow-desktop/AGENTS.md**（本节）｜**未改任何产品代码**｜**未改弱任何既有闸** | 读数=见下 | status=active | supersedes=none
+
+　❶ **「发消息触发一次转身」的真机级读数（本刀重跑 · 命令路径那一半）✔** —— 2026-12-21 08:47 实跑（cargo 0／rustc 0／空闲 **2128 MB**）：`TURN_RECEIPT_TRIGGERED=**true**`、`TURN_RECEIPT_REASON=**null**`、`TURN_MOTION_ID=**turn_around**`｜`TURN_SWITCH_COUNT=2`、末尾 `TURN_SWITCH_TAIL_ID=**turn_around**`、`TURN_SWITCH_TAIL_NAME=**原地转身**`、`TURN_CURRENT_ID=**turn_around**`｜画布像素 **40689 → 37666 → 40790**｜**三帧实拍**（270×480，58,211／56,193／58,560 B）：**正脸站立 → 背影 → 转回正脸** ⇒ ⇒ `TURN_VERDICT=PASS`／**退出码 0（绿）** ⇒ ⇒ 那一格由「判据级（本刀未重跑）」**升到「真机级」**；探针＝`.pet-probe/probe-turn-around.mjs`｜⚠️ **载体是参照件**（`efa00ff5` 基点那个包里的 exe），但 `mirage_avatar.rs`／`mirage_avatar_core.rs`／`src/lib/mirageAvatar.ts` 在 `efa00ff5` 与**当前** `origin/master` 之间**逐字节相同** ⇒ ⇒ 这一格对 master 同样成立｜⚠️ **真 UI 路径那一半未重跑**。
+　❷ **参照件上的第二次 CELL1 绿（2026-12-21 08:40）✔** —— 同一条判据跑在同一个参照件 exe 上 ⇒ ⇒ `PET_WINDOW_BOOT_SPLASH=GONE`、`PET_WINDOW_SURFACE=Y`、`PET_WINDOW_AVATAR_FALLBACK=N`、`PET_WINDOW_CANVAS_PX=**40688**`、`PET_WINDOW_AVATAR_READY=true` ⇒ ⇒ `CELL1_BOOT_SPLASH=PASS`、`VERDICT=PASS`／**退出码 0（绿）**（12-20 19:5x 的第一次为 px=40692 ⇒ ⇒ **两次独立复现**）｜⚠️ 三帧实拍里桌宠窗正中**没有任何蚀标** ⇒ ⇒ 目视与 `GONE` 读数互相印证｜⚠️ 仍**只是参照件**，不是出货件。
+　❸ **环境事实（如实记）** —— 单实例插件在 Windows 上是**按 app identifier 的命名互斥体**（`tauri-plugin-single-instance` 2.4.3 `platform_impl/windows.rs`：`CreateMutexW("<identifier>-sim")` ⇒ ⇒ 第二个实例直接 `exit(0)`）⇒ ⇒ 本刀为取真机读数**结束**了那个从 2026-12-20 20:34:50 起就在跑的**旧包**实例（PID 16460，`%LOCALAPPDATA%\Shadow Desktop\shadow-desktop.exe`，mtime 12-19 15:52:52）⇒ ⇒ **只结束进程，未删任何 app 数据**｜**装好的 exe 至今仍是 12-19 15:52:52 那版** ⇒ ⇒ 「安装位那一份」那一格**还没被复跑过**｜后台上限 **1 小时** ⇒ ⇒ 守候须按 ≤55 分钟一循环重挂。
+　❹ **仍然欠着的** —— ❶ **出货那一格**（master 基点 `996ddcb6` 那个包的 exe —— 至今**仍未编出来**）｜❷ **「安装位那一份」仍未取**｜❸ **「发消息触发一次转身」的**真 UI 路径**那一半**｜❹ **闸纪律闸本机未取到终读数**（不拿旧读数充数）。（装后复测属出包那把的验收）｜❷ **「发消息触发一次转身」的真机级仍未取**（本机没配 LLM 引擎）⇒ ⇒ 只到判据级｜❸ **闸纪律闸本机未取到终读数**（不拿旧读数充数）｜❹ **96px 回退脸按规格 §6 保留**，但**可被机器分清**。
 
 
 **Updated**: 2026-12-20 (㲥 **「默认模型页的两个默认值真相 —— 误选目录 id 的根因是『目录面 id ≠ 注册表 id』，wemm 的根因是客户端副本残留」** —— 本条记**真因**、**改法**、**改前改后读数**，以及**仍然欠着的**.)
