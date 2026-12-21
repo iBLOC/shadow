@@ -43,12 +43,8 @@ export const TAILWIND_THEME_CSS = 'shadow-desktop/node_modules/tailwindcss/theme
  */
 export const ALLOWED_CUSTOM_OVERLAYS = [
   {
-    rel: 'shadow-desktop/src/components/settings/StorageMigrationDialog.tsx',
-    why: '维护态弹层：Esc / 点遮罩都**不许**关（见文件头「维护状态不是故障」）⇒ ⇒ Radix Dialog 会强制关 ⇒ ⇒ 只能自制；但它的 `shadow-xl` 已被 R1 的全档覆盖解析到 --shadow-elevation-lg。',
-  },
-  {
     rel: 'shadow-desktop/src/components/PWAInstallPrompt.tsx',
-    why: '是**横幅 / toast** 形态（不是模态）⇒ ⇒ 不用 Dialog 原语；但定位与阴影已令牌化（fixed ＋ shadow-lg ⇒ ⇒ 解析到 --shadow-elevation-lg）。',
+    why: '是**横幅 / toast** 形态（不是模态、也没有触发器可锚）⇒ ⇒ 不用 Dialog 原语；但定位与阴影已令牌化（fixed ＋ shadow-overlay ⇒ ⇒ 解析到 --shadow-overlay＝浮层档）。⚠️ 2026-12-20：StorageMigrationDialog（原自制维护态弹层）**已换组件库原语**（astryx Dialog ＋ purpose="required"＝Esc 与点遮罩都不关）⇒ ⇒ 从这份名单里划掉。',
   },
   {
     rel: 'shadow-desktop/src/components/StartupScreen.tsx',
@@ -69,11 +65,11 @@ export const ALLOWED_CUSTOM_OVERLAYS = [
 export const ORPHAN_OVERLAYS = [
   {
     rel: 'shadow-desktop/src/components/MoveSessionDialog.tsx',
-    why: '类名整仓零 CSS 定义 ＋ 产品零调用（只有 tests/components/MoveSessionDialog.test.tsx 引用）。',
+    why: '产品零调用（只有 tests/components/MoveSessionDialog.test.tsx 引用）。⚠️ 2026-12-20：它的**外壳**已换组件库对话框原语（astryx Dialog）⇒ ⇒ 但内层那些 .move-session-* / .modal-header 类名**仍是零定义的旧债** ⇒ ⇒ 重写内层长相（或删掉整个组件）是另一刀的事 ⇒ ⇒ 本闸只要求它**仍然零调用**。',
   },
   {
     rel: 'shadow-desktop/src/components/DelegateToPeerDialog.tsx',
-    why: '同上（只有 tests/components/DelegateToPeerDialog.test.tsx 与 tests/e2e/discovery-flow.test.tsx 引用）。',
+    why: '同上（只有 tests/components/DelegateToPeerDialog.test.tsx 与 tests/e2e/discovery-flow.test.tsx 引用）；外壳同样已换组件库对话框原语，内层类名仍是零定义旧债。',
   },
 ];
 
@@ -100,14 +96,21 @@ export const ASTRYX_MENU_BASE = [
 ];
 
 /**
- * **不许再出现的菜单底座 import**（全仓 src 面扫）。
- * ⚠️ 只钉**菜单**这两个包 —— dialog / alert-dialog / select 还在 Radix 上
- *   （理由见 2026-12-16 的方案文档：astryx 的 Dialog 走原生 <dialog>，
- *   本仓 jsdom 台架没有 <dialog> 实现 ⇒ 迁移前要先补 polyfill）。
+ * **不许再出现的浮层底座 import**（全仓 src 面扫）。
+ * ⚠️ 菜单那两个包：2026-12-16 起就在 astryx 上（当时的 Radix 理由已被消掉）。
+ * ⚠️ dialog / alert-dialog 这两个包：**2026-12-20 已迁到 astryx**
+ *   （迁移前的拦路虎是「astryx 的 Dialog 走原生 <dialog>，而本仓 jsdom 台架
+ *   没有 <dialog> 实现」⇒ ⇒ 台架垫片已补：shadow-desktop/tests/setup.ts
+ *   里的 showModal/close 垫片）⇒ ⇒ 现在**不许**再 import 这两个包。
+ * ⚠️ 只剩 `@radix-ui/react-select` 还在 Radix 上（理由见 ui/select.tsx 的文件头：
+ *   组件库的单选原语是**数据驱动**的 ⇒ ⇒ 选项级 data-value 透传不了 ⇒ ⇒
+ *   native-select 适配层与 e2e 判据读不到真值 ⇒ ⇒ 换它要连判据一起重写）。
  */
 export const FORBIDDEN_OVERLAY_IMPORTS = [
   '@radix-ui/react-dropdown-menu',
   '@radix-ui/react-context-menu',
+  '@radix-ui/react-dialog',
+  '@radix-ui/react-alert-dialog',
 ];
 
 /**
@@ -190,11 +193,11 @@ export const OVERLAY_CONTENT_ANCHORS = [
   },
   {
     rel: 'shadow-desktop/src/components/ui/dialog.tsx',
-    marker: 'fixed left-[50%] top-[50%]',
+    marker: 'dialog-surface',
   },
   {
     rel: 'shadow-desktop/src/components/ui/alert-dialog.tsx',
-    marker: 'fixed left-[50%] top-[50%]',
+    marker: 'alert-dialog-surface',
   },
   {
     rel: 'shadow-desktop/src/components/ui/dropdown-menu.tsx',
@@ -226,8 +229,8 @@ export const OVERLAY_TIER_ANCHORS = [
   },
   {
     rel: 'shadow-desktop/src/components/settings/StorageMigrationDialog.tsx',
-    marker: 'w-[min(480px,92vw)]',
-    why: '维护态模态 —— Esc／点遮罩都不许关 ⇒ ⇒ 只能自制（不做 Dialog 原语），但**表面仍归浮层档**。',
+    marker: 'max-w-[min(480px,92vw)]',
+    why: '维护态模态 —— Esc／点遮罩都不许关 ⇒ ⇒ 走组件库 Dialog 的 purpose="required"（2026-12-20 换原语），但**表面仍归浮层档**（shadow-overlay）。',
   },
   {
     rel: 'shadow-desktop/src/pages/ConversationPage.tsx',

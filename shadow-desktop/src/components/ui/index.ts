@@ -21,7 +21,9 @@ export { EmptyState } from './empty-state';
 export { StatusBadge } from './status-badge';
 export { PriorityBadge } from './priority-badge';
 export { Modal } from './modal';
-// ⚠️ 2026-12-15：菜单类浮层原语（Radix 底座 ＋ Tailwind 类，与既有 dialog/select 同构）。
-//    阴影走 `shadow-lg` ⇒ ⇒ 解析到 var(--shadow-elevation-lg)（Tailwind boxShadow 已被覆盖成全档令牌）。
+// ⚠️ 菜单类浮层原语：**底座＝astryx**（2026-12-16 组件库统一那一刀；
+//    2026-07-15 那一刀的 Radix 底座当时的理由「astryx 阴影是第二套真相源」
+//    已被消掉 —— astryx 那三个阴影 token 现在是我们 elevation 令牌的别名）。
+//    长相走 styles/menus.css 那把尺；阴影走浮层档 --shadow-overlay。
 export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuRadioItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuGroup, DropdownMenuPortal, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuRadioGroup } from './dropdown-menu';
 export { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuCheckboxItem, ContextMenuRadioItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuGroup, ContextMenuPortal, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuRadioGroup } from './context-menu';

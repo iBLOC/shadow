@@ -261,6 +261,33 @@
   box-shadow: none !important;
 }
 
+/* ⚠️⚠️ **2026-12-20 组件库统一那一刀：对话框表面走我们的令牌**
+   （底座换成了 astryx 的 Dialog —— 它走原生 <dialog>）
+   ------------------------------------------------------------------
+   astryx 的 Dialog 自己画的那层表面（stylex 原子类，**无层**，运行时注入）
+   ⇒ ⇒ 必须**逐条钉回我们的令牌**，否则会多出第二套真相源：
+   · 底色／文字色 ⇒ 走 --background／--foreground（astryx 那份读
+     --color-background-surface ＝ 组件库主题自己的值）；
+   · 投影 ⇒ 走**浮层档** --shadow-overlay（astryx 自己那档是 --shadow-high
+     ＝ 我们的 --shadow-elevation-lg ⇒ ⇒ 少一道 1px 内描边 ⇒ ⇒ 暗色下
+     边缘画不出来 ⇒ ⇒ 与菜单面／其它浮层**不是同一档** ⇒ ⇒ 这正是
+     「菜单怎么还是有阴影」那一族的同一个坑）；
+   · 圆角／内边距／行距 ⇒ 走 --radius 与 1.5rem／1rem（老 Radix 那版是
+     p-6 ＋ gap-4 ＋ sm:rounded-lg）；
+   · 宽度 ⇒ 100% ＋ 调用点自己的 max-w-*（老 Radix 那版是 w-full max-w-lg）
+     ⚠️ 必须 !important：astryx 的宽度是**内联**的（默认 400px）⇒ ⇒
+     不压住它 ⇒ ⇒ 对话框永远 400px 宽 ⇒ ⇒ 调用点的 max-w-* 形同虚设。
+   ⚠️ 全部**无层 ＋ !important** —— astryx 的原子类是无层的（运行时注入）
+   ⇒ ⇒ 有层规则压不过它 ⇒ ⇒ 与 .astryx-button / .astryx-card 同一手法。 */
+.dialog-surface {
+  padding: 1.5rem !important;
+  gap: 1rem !important;
+  background-color: hsl(var(--background)) !important;
+  color: hsl(var(--foreground)) !important;
+  border-radius: var(--radius, 0.5rem) !important;
+  box-shadow: var(--shadow-overlay) !important;
+}
+
 /* ⚠️ **root 也要压** —— astryx 自己的 root 类是 display:flex ＋ **wrap**，
    且宽度受它内部 max-width 约束 ⇒ 内容 66px 被塞进 42px ⇒ 竖排。
    无层＋后注入 ⇒ 必须 !important。w-full 调用点排除（它们要真的占满）。 */

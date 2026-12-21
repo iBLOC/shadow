@@ -119,6 +119,40 @@ if (typeof Element !== 'undefined') {
   }
 }
 
+/* ⚠️⚠️ **jsdom 台架的 `<dialog>` 垫片**（2026-12-20 组件库统一那一刀）
+ * ------------------------------------------------------------------
+ * astryx 的 Dialog 走**原生 `<dialog>`**（`showModal()` / `close()`）
+ * ⇒ ⇒ 而 jsdom（v31）**没有实现**这两个方法（实测：`showModal: undefined`
+ * ／ `show: undefined`；只有 `open` 属性在）⇒ ⇒ 不垫片 ⇒ ⇒ 组件库那一族
+ * 对话框在测试台架上**直接抛**「dialog.showModal is not a function」
+ * ⇒ ⇒ 失败长得像成功（测试全红，却看不出是台架缺能力）。
+ * ⇒ ⇒ 这里补一个**最小**实现：属性开合 ＋ 派发 close 事件。
+ * ⚠️ 只在**缺方法**时补 ⇒ ⇒ 将来 jsdom 真实现了 ⇒ ⇒ 这一段自动让路。
+ * ⚠️ 真机（WebView2 / Chromium）原生就有 ⇒ ⇒ 这是**台架**补丁，不是产品补丁。
+ */
+if (typeof HTMLDialogElement !== 'undefined') {
+  const proto = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+  if (typeof proto.showModal !== 'function') {
+    const setOpen = (el: HTMLDialogElement, open: boolean) => {
+      if (open) el.setAttribute('open', '');
+      else el.removeAttribute('open');
+    };
+    proto.showModal = function showModal(this: HTMLDialogElement) {
+      setOpen(this, true);
+    };
+    proto.show = function show(this: HTMLDialogElement) {
+      setOpen(this, true);
+    };
+    proto.close = function close(this: HTMLDialogElement, returnValue?: string) {
+      if (returnValue !== undefined) {
+        (this as unknown as { returnValue: string }).returnValue = returnValue;
+      }
+      setOpen(this, false);
+      this.dispatchEvent(new Event('close'));
+    };
+  }
+}
+
 afterEach(() => {
   cleanup();
 });

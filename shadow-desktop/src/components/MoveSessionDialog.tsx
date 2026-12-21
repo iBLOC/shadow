@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { X, ArrowRight, Server, Check, AlertCircle, Loader } from 'lucide-react';
 import { prefrontalClient } from '../lib/prefrontalClient';
 import { Button } from './ui';
+import { Dialog, DialogContent } from './ui/dialog';
 
 interface DiscoveredPeer {
   id: string;
@@ -83,11 +84,19 @@ export function MoveSessionDialog({
   if (!open) return null;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        className="modal-container move-session-dialog"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
+    /**
+     * ⚠️ **2026-12-20 组件库统一那一刀**：外壳换成**组件库的对话框原语**
+     *   （astryx Dialog）⇒ ⇒ 遮罩／居中／Esc／焦点归还／滚动全归它管。
+     *   ⚠️ **旧外壳那两个类名（.modal-backdrop / .modal-container）整仓
+     *   零 CSS 定义** ⇒ ⇒ 旧版其实是以「文档流里的裸 div」渲染的
+     *   （无定位、无遮罩、无阴影、无居中）⇒ ⇒ 这一刀顺手把那处缺陷带掉。
+     *   ⚠️ 内层那些 .move-session-* / .modal-header 类名**仍是零定义的旧债**
+     *   ⇒ ⇒ 本组件产品**零调用**（只有测试引用）⇒ ⇒ 重写内层长相是另一刀
+     *   的事（要么接上产品、要么删掉）⇒ ⇒ 这里只把**浮层外壳**换成原语。
+     */
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent
+        className="move-session-dialog"
         aria-label={t('common.migrate.title')}
       >
         <div className="modal-header">
@@ -211,7 +220,7 @@ export function MoveSessionDialog({
             </>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

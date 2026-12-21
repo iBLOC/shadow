@@ -117,6 +117,38 @@
 ⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`--verify U+3D08 U+3CB6`，落笔后）⇒ 两枚均**已被占用＝自己占自己**（落笔前均 0/0 ⇒ CLEAN）：U+3CB6 字形 **6**／串 **10** ✔｜❷ 撞号闸 EXIT=0／可读性闸 EXIT=0（三面各 6/6）／替换字符闸 EXIT=1＝基线同 3 处 ⇒ 零新增｜❸ 相机闸／persist 闸／mirage／tsc／全量 vitest（精确基线）见 ③。
 
 ⑦ **⚠️ 本条落笔时的状态** —— 同父仓条 ⑦（master＝a6184761；主检出＝master＋本刀增量；精确路径装配）。
+**Updated**: 2026-12-20 (㲬 **「弹出层全部换成组件库组件 —— 而这一刀真正的收获:**「**『菜单本来就是组件库；没做完的是弹出层』**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-20 | authority=measured | scope=desktop | source=父仓那一条（U+3D09）＋ 事项简报「shadow 桌面端组件库统一」＋ 用户逐字「整体重新设计菜单使用组件库组件」「已经换成最新的组件库方案了吗」 | 改动=**shadow-desktop**〔**新** `src/components/ui/overlay-adapter.tsx`（子元素扫描 ＋ 宽度翻译）｜**重写** `src/components/ui/dialog.tsx`（Radix ⇒ **astryx Dialog**，原生 `<dialog>`）｜**重写** `src/components/ui/alert-dialog.tsx`（Radix ⇒ **astryx Dialog ＋ APG alertdialog 语义**）｜**重写** `src/components/ui/questionnaire.tsx`（shadcn ⇒ **astryx 原语 ＋ 原生 input 契约**）｜三处手写浮层换原语（`MoveSessionDialog`／`DelegateToPeerDialog`／`settings/StorageMigrationDialog`）｜`src/components/ui/select.tsx`（**保留理由改写**：旧理由「astryx 没有 Select」不准确）｜`src/index.css`（`.dialog-surface` 走 `--shadow-overlay`）｜`src/styles/astryxTheme.ts`（`--color-background-surface` 别名）｜`tests/setup.ts`（jsdom `<dialog>` 垫片）｜`tests/components/questionnaire.astryx.test.tsx`（**新**，10 条原生 input 契约）｜**删** `@radix-ui/react-dialog` ＋ `@radix-ui/react-alert-dialog` ＋ `@shadcn/react`〕—— 未改任何产品版本号｜未删任何既有闸｜未改弱任何既有闸｜**未起 Rust 重编译**｜主检出的在飞面一件未碰 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面端这一半）** —— 本条占 U+3CAC（㲬）。
+　❶ **菜单面本来就在组件库上** —— 下拉／右键／子菜单走 astryx（`ui/dropdown-menu.tsx:11`、`ui/context-menu.tsx:11`），下拉选择走 Radix Select（**本仓唯一剩下的 Radix 包**），原生 `<select>` 由 `ui/native-select.tsx` 适配到同一个原语 ⇒ ⇒ 「菜单整体重做成组件库」这一格**早在 2026-12-16 就做完了**；这一刀补的是**弹出层**。
+　❷ **对话框换底座** —— `ui/dialog.tsx:2` ⇒ `import { Dialog as AstryxDialog } from '@astryxdesign/core/Dialog'` ⇒ ⇒ 原生 `<dialog>` 的顶层／焦点陷阱／背景 inert／Esc 与遮罩策略（`purpose` 档）由浏览器与组件库承担；**Radix 形状的 API 保留**（子元素扫描适配，见新文件 `ui/overlay-adapter.tsx`）⇒ ⇒ 四个调用点**零改动**。
+　❸ **确认框换底座** —— `ui/alert-dialog.tsx:2` ⇒ 同一个 astryx Dialog ＋ APG alertdialog 语义（`role="alertdialog"` 在 `:130`、`aria-labelledby`／`aria-describedby`、初始焦点落在 Cancel）⇒ ⇒ 理由：astryx 自己的 `AlertDialog` **没有 children 槽** ⇒ ⇒ 装不下 `GlobalErrorDialog` 的富正文。
+　❹ **问卷换底座** —— `ui/questionnaire.tsx` ⇒ astryx `TextInput` ＋ 仓内 `Button` ＋ **原生 `<input type=radio|checkbox>`**（`name`／`value` 契约逐字保住 ⇒ ⇒ `form.elements.namedItem` 与 `FormData.getAll` 两条读法都不断）⇒ ⇒ 旧的 shadcn 薄壳删掉；**两个调用点（`AgentClarificationDialog`／`BindModelDialog`）一个字节未改**。
+　❺ **三处手写浮层换原语** —— `MoveSessionDialog`／`DelegateToPeerDialog`（旧外壳的两个类名整仓**零 CSS 定义** ⇒ ⇒ 旧版其实是以裸 div 渲染）＋ `settings/StorageMigrationDialog`（维护态模态 ⇒ ⇒ `purpose="required"`）⇒ ⇒ 产品源码里**不再有** `role="dialog"` 的手写浮层。
+
+② **⚠ 真撞** —— 
+　❶ **组件库也有它没有等价物的时候** —— astryx 的 `AlertDialog` 装不下富正文（见 ①❸）；astryx 的 `CheckboxList` **没有 `htmlName`** ⇒ ⇒ 它的原生 checkbox 带不上 `name` ⇒ ⇒ `fd.getAll('capabilities')` 会断 ⇒ ⇒ 问卷的候选项只能用**原生 input**（这是「组件库没有等价物」的第三例，与 `ui/select.tsx` 那条同类）。
+　❷ **旧理由是错的，必须改写** —— `ui/select.tsx` 原先写「astryx 没有 Select／Listbox」⇒ ⇒ 实读导出表：有 `Selector`／`ComplexSelector`／`MultiSelector` ⇒ ⇒ 改成三条**实测**理由（选项级 `data-value` 透传不了／API 是数据驱动／面板几何不是菜单面）⇒ ⇒ **保留 Radix Select**，并写死后续刀的四件事。
+　❸ **台架要先补** —— jsdom v31 **没有** `<dialog>` 的 `showModal()`（实测 undefined）⇒ ⇒ `tests/setup.ts` 补了垫片（属性开合 ＋ `close` 事件；只在缺方法时补）⇒ ⇒ 组件库那一族对话框才在台架上跑得起来。
+　❹ **宽度翻译** —— 组件库按 `width` 排版（默认 400px）⇒ ⇒ 调用点的 `max-w-*` 对它不生效 ⇒ ⇒ `resolveOverlayWidth()` 把刻度翻译过去 ⇒ ⇒ 调用点零改动。
+
+③ **⚠ 读数（分档）** —— 真渲染级：六个菜单面 **176／160／202／260／160／180px**，上限令牌 **260px**（＝侧栏令牌）⇒ ⇒ 全部 ≤ 上限；**投影＝浮层档六面全「是」**、**包裹层无影六面全「是」**｜闸级：新闸 **EXIT=0**（483 文件）＋ 自检 **11/11**；既有 R1–R13 **EXIT=0**（38/38）、W1–W6 **EXIT=0**（16/16）｜编译级 `tsc --noEmit` **EXIT=0**｜单测级：浮层 **5 文件／70 条全过** ＋ 问卷 **2 文件／14 条全过**｜依赖级：准许留下的第三方 UI 包**只剩 `@radix-ui/react-select`**（Radix 3→1，shadcn 归零）。
+
+④ **⚠ 仍然欠着的（如实记）** —— 装机级（WebView2 原生窗口）读数等新整包装机后再取；`MoveSessionDialog`／`DelegateToPeerDialog` 的**内层**类名仍是零定义旧债（产品零调用）；约 100 处原生 `title=`（tooltip）未换组件库 tooltip；问卷的 `shortcut` 现在**活了**（旧版是死属性）⇒ ⇒ 带 shortcut 的候选项精确匹配 `getByLabelText` 会失配；真 CI 未跑。
+
+**补节（承 U+3CAC）—— 桌面端这一半：**「组件库在 `required` 档会**强制**改掉 role」** ⇒ ⇒ 适配层加一档 `blocking`，产品用例一个字没改**
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=父仓那一条（U+3D09）的补节 | 读数=见下 | status=active | supersedes=none
+
+❶ **真撞** —— 实读组件库 `<dialog>` 上那行 `{...(purpose === 'required' ? {role: 'alertdialog'} : undefined)}` **排在 `{...safeProps}` 之后** ⇒ ⇒ **组件库自己写的 role 覆盖调用点给的 role** ⇒ ⇒ 维护态弹层（`settings/StorageMigrationDialog.tsx`）若走 `purpose="required"`，role 会被**悄悄**从 `dialog` 改成 `alertdialog`（实测 DOM：`<dialog role="alertdialog">`）⇒ ⇒ 产品既有用例 `src/components/settings/__tests__/MemoryStorageCard.test.tsx:278`／`:329`（断言 `findByRole('dialog')`）**当场红**（实测：本刀中途那一遍全量跑里 **23 条红**，其中**两条**就是它）。
+　❷ **处置** —— 本仓适配层 `ui/dialog.tsx` 加一档 `purpose="blocking"` ＝ **组件库的 `form` 档（点遮罩不关）＋ 关闭请求一律吞掉（`if (isBlocking) return;`）＋ role 固定 `dialog`** ⇒ ⇒ 净行为与旧版一致（Esc 不关、点遮罩不关、role 不变）｜⚠️ 为什么 Esc 也关不掉：组件库在 `form` 档的 Esc 是**回调式**的（先 `preventDefault()` 掉原生 `cancel` ⇒ ⇒ 浏览器不能把受控的 `<dialog>` 悄悄关掉 ⇒ ⇒ 再调 `onOpenChange(false)`）⇒ ⇒ 我们吞掉即可｜**不许**的处置是「改产品用例去迁就改造」⇒ ⇒ 本刀改的是**适配层**，产品用例**一个字没改**。
+　❸ **闸长出新的一族** —— `scripts/lib/desktop-menu-library.mjs` 的 **L8 维护态弹层的角色与可关性契约**：① 维护态弹层必须走 `purpose="blocking"`（不许 `required`）② 适配层必须含那三件套 ③ **产品用例必须仍断言 `findByRole('dialog')`** ⇒ ⇒ 三枚变异演练（改回 `required`／删掉「吞关闭请求」那行／把产品用例改成 `alertdialog`）**全被抓住** ⇒ ⇒ 判据族 **L1–L8**、变异 **12 枚**、自检 **14 条**。
+　❹ **读数（全量单测的基线逐条对照）** —— 本刀树面：**5 文件红 ／ 277 过 ／ 11 跳（293）**，**20 条红 ／ 2345 过 ／ 41 跳（2406）**，**25 errors**（EXIT＝1）｜基线面（`origin/master` 抽到隔离目录、同一份 `node_modules`）：**7 文件红 ／ 276 过 ／ 11 跳（294）**，**27 条红 ／ 2331 过 ／ 41 跳（2399）**，**25 errors**（EXIT＝1）⇒ ⇒ **本刀的失败集 ⊂ 基线失败集 ⇒ ⇒ 零新增红** ✔（基线多出来的 7 条＝负载偶发 3 条 ＋ 抽取树产物 4 条）｜⚠️ `settings-persistence`（14）、`ConversationPageAgui`（3）、`ConversationPageTokenStats`（1）**两遍逐字同名** ⇒ ⇒ 既存红，本刀不认领。
+　❺ **其余读数（改完那一刀之后重取）** —— 单测级：浮层 **5 文件／70 条** ＋ 问卷 **2 文件／14 条** ＋ **存储迁移 1 文件／15 条** ⇒ ⇒ **合计 7 文件／95 条全过**（存储迁移那一族**改完后 15/15**，比基线单独跑的 14/15 **多过一条**）｜编译级 `tsc --noEmit` **EXIT＝0**｜闸级：新闸 **EXIT＝0**（483 文件）＋ 变异 **12/12** ＋ 自检 **14/14**；既有 R1–R13 **EXIT＝0**（38/38）、W1–W6 **EXIT＝0**（16/16 ＋ 真渲染六面 **176／160／202／260／160／180px**，上限 **260px**）。
+　❻ **⚠️ 订正上面正文两处（不改写原文，只在此订正）** —— ① ①❺ 与 ③ 里写的「`StorageMigrationDialog` 改走 `purpose="required"`」**已订正为 `purpose="blocking"`** ② 信封里写的「L1–L7／9 枚变异／11 条自检」**已订正为「L1–L8／12 枚变异／14 条自检」**。
+　❼ **仍然欠着的** —— 装机级（WebView2 原生窗口）读数等新整包装机后再取；本刀**尚未 commit／未合 master／未推远端**；主检出的在飞面一件未碰。
 
 
 **Updated**: 2026-12-20 (㲚 **「视频源卡的 Map 字段持久化往返归一 —— 而这一刀真正的收获:**「**『存要摊平、读要还原、调用点要容错』—— 三头缺一头，重启后就是崩**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)

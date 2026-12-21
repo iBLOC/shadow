@@ -372,6 +372,15 @@ jobs:
         run: node scripts/run-gate-once.mjs scripts/check-desktop-persist-map-state.mjs
       - name: desktop-persist-map-state (self-test)
         run: node scripts/check-desktop-persist-map-state.mjs --self-test
+      # ⚠️⚠️ **桌面端组件库统一闸**（2026-12-20 接线）—— 纯文本闸
+      # ⇒ ⇒ 钉的是「浮层底座＝astryx（不许回退 Radix／shadcn）／
+      #    浮层投影必须来自 --shadow-overlay 且包裹层不许画第二道影／
+      #    滚动条规则唯一真相源／面宽上限由侧栏宽度令牌派生」那一族
+      # ⇒ ⇒ 判据源全在仓内 ⇒ ⇒ 不检出兄弟仓也能判。
+      - name: desktop-menu-library
+        run: node scripts/run-gate-once.mjs scripts/check-desktop-menu-library.mjs
+      - name: desktop-menu-library (self-test)
+        run: node scripts/check-desktop-menu-library.mjs --self-test
       # ⚠️⚠️ **收尾：把这一轮「绿得有多真」写出来** —— 2026-11-11 真 CI 实测
       #    （run 42717285106）：「Unwired Gates」＝ **success**，而那 15 道闸里
       #    **8 道是「判不了」**（跨仓闸：兄弟仓没检出 ⇒ ⇒ 读不到判据源）
