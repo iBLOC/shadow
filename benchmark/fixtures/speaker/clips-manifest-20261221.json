@@ -1,0 +1,189 @@
+{
+  "clips": [
+    {
+      "id": "spkA_p1",
+      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\.scratch\\speaker-20261221\\clips\\spkA_p1.wav",
+      "sha256": "64de9bc64d0fe32f298591eeff5d0daeaa05b3fbd13b279df84919a6a64e21fa",
+      "bytes": 144044,
+      "recipe": {
+        "op": "slice",
+        "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+        "src_sha256": "b481b0f48a8da72fd40bb170079e8248ef7c4dbe17c706a384f58406d2301e14",
+        "start_s": 0,
+        "end_s": 4.5
+      }
+    },
+    {
+      "id": "spkA_p2",
+      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\.scratch\\speaker-20261221\\clips\\spkA_p2.wav",
+      "sha256": "f3eeae593b9da2bc38d61aaa3b18a07921e1ddd2de183a39f63b7c292c63df21",
+      "bytes": 144044,
+      "recipe": {
+        "op": "slice",
+        "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+        "src_sha256": "b481b0f48a8da72fd40bb170079e8248ef7c4dbe17c706a384f58406d2301e14",
+        "start_s": 4.5,
+        "end_s": 9
+      }
+    },
+    {
+      "id": "spkA_p3",
+      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\.scratch\\speaker-20261221\\clips\\spkA_p3.wav",
+      "sha256": "7a2267ce8dec289b1186d39426d216c543dc00e67feaca469572501953dae7cc",
+      "bytes": 128044,
+      "recipe": {
+        "op": "slice",
+        "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+        "src_sha256": "b481b0f48a8da72fd40bb170079e8248ef7c4dbe17c706a384f58406d2301e14",
+        "start_s": 2,
+        "end_s": 6
+      }
+    },
+    {
+      "id": "spkA_s1",
+      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\.scratch\\speaker-20261221\\clips\\spkA_s1.wav",
+      "sha256": "190fd74b1a500c95e65e8b7434b5c5770c1c15fc0aab935f77e7fa81f27cba7d",
+      "bytes": 64044,
+      "recipe": {
+        "op": "slice",
+        "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+        "src_sha256": "b481b0f48a8da72fd40bb170079e8248ef7c4dbe17c706a384f58406d2301e14",
+        "start_s": 0,
+        "end_s": 2
+      }
+    },
+    {
+      "id": "spkA_s2",
+      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\.scratch\\speaker-20261221\\clips\\spkA_s2.wav",
+      "sha256": "106b343629d565cb48e4cd2f2e3f78c9c3131187a94d08fe8d3bdd93c0401283",
+      "bytes": 67244,
+      "recipe": {
+        "op": "slice",
+        "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+        "src_sha256": "b481b0f48a8da72fd40bb170079e8248ef7c4dbe17c706a384f58406d2301e14",
+        "start_s": 6.9,
+        "end_s": 9
+      }
+    },
+    {
+      "id": "spkB_p1",
+      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\.scratch\\speaker-20261221\\clips\\spkB_p1.wav",
+      "sha256": "a45fa1e9fa852b78cd692325e9aa6b9fc6e5e3b7f776759d2b78c843521bdce8",
+      "bytes": 160044,
+      "recipe": {
+        "op": "slice",
+        "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav",
+        "src_sha256": "c01dda1fd9605d7c3b7cdc6d2e81df3574888cc5fe8acba5a15728b8f5a8973b",
+        "start_s": 0,
+        "end_s": 5
+      }
+    },
+    {
+      "id": "spkB_q1",
+      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\.scratch\\speaker-20261221\\clips\\spkB_q1.wav",
+      "sha256": "c21dc8ac85a3f78f94a47d58c70c65ff85e031e68905c8d25559fa15c617af8b",
+      "bytes": 96044,
+      "recipe": {
+        "op": "slice",
+        "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav",
+        "src_sha256": "c01dda1fd9605d7c3b7cdc6d2e81df3574888cc5fe8acba5a15728b8f5a8973b",
+        "start_s": 2,
+        "end_s": 5
+      }
+    },
+    {
+      "id": "spkC_zh",
+      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\.scratch\\speaker-20261221\\clips\\spkC_zh.wav",
+      "sha256": "1e8f1432858e38547d50d901ae89b3ce361141064429483e8d76163236e415be",
+      "bytes": 102444,
+      "recipe": {
+        "op": "slice",
+        "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\ref-lingguang.wav",
+        "src_sha256": "c1e7e796f9e7798db98de29625cf1ae8acb5eaa271171f52223e47ea777b2802",
+        "start_s": 0,
+        "end_s": 3.2
+      }
+    },
+    {
+      "id": "mix_AB",
+      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\.scratch\\speaker-20261221\\clips\\mix_AB.wav",
+      "sha256": "6655da6c407ccc97744af453c23e622068963372c5fd2aa312dca5a56666d3c9",
+      "bytes": 162178,
+      "recipe": {
+        "op": "mix",
+        "gain": 0.5,
+        "srcs": [
+          {
+            "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+            "src_sha256": "b481b0f48a8da72fd40bb170079e8248ef7c4dbe17c706a384f58406d2301e14"
+          },
+          {
+            "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav",
+            "src_sha256": "c01dda1fd9605d7c3b7cdc6d2e81df3574888cc5fe8acba5a15728b8f5a8973b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mix_AC",
+      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\.scratch\\speaker-20261221\\clips\\mix_AC.wav",
+      "sha256": "87550328709db0de5b3d86ba532c67589d1f499464f6f436eecea4353082762f",
+      "bytes": 105426,
+      "recipe": {
+        "op": "mix",
+        "gain": 0.5,
+        "srcs": [
+          {
+            "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+            "src_sha256": "b481b0f48a8da72fd40bb170079e8248ef7c4dbe17c706a384f58406d2301e14"
+          },
+          {
+            "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\ref-lingguang.wav",
+            "src_sha256": "c1e7e796f9e7798db98de29625cf1ae8acb5eaa271171f52223e47ea777b2802"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mix_BC",
+      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\.scratch\\speaker-20261221\\clips\\mix_BC.wav",
+      "sha256": "106c726ee7640ebc9295346467f0eeb41cc6e9bbbe264d5b1b5d51031acc00b0",
+      "bytes": 105426,
+      "recipe": {
+        "op": "mix",
+        "gain": 0.5,
+        "srcs": [
+          {
+            "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav",
+            "src_sha256": "c01dda1fd9605d7c3b7cdc6d2e81df3574888cc5fe8acba5a15728b8f5a8973b"
+          },
+          {
+            "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\ref-lingguang.wav",
+            "src_sha256": "c1e7e796f9e7798db98de29625cf1ae8acb5eaa271171f52223e47ea777b2802"
+          }
+        ]
+      }
+    },
+    {
+      "id": "seq_AB",
+      "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\.scratch\\speaker-20261221\\clips\\seq_AB.wav",
+      "sha256": "0b1b401048731a69fbf597339e167e6d759f0a80f76114988166331d36a88e22",
+      "bytes": 476162,
+      "recipe": {
+        "op": "seq",
+        "gap_s": 0.5,
+        "srcs": [
+          {
+            "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+            "src_sha256": "b481b0f48a8da72fd40bb170079e8248ef7c4dbe17c706a384f58406d2301e14"
+          },
+          {
+            "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav",
+            "src_sha256": "c01dda1fd9605d7c3b7cdc6d2e81df3574888cc5fe8acba5a15728b8f5a8973b"
+          }
+        ]
+      }
+    }
+  ],
+  "spec": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\feat-auto-20261221-599366c7\\benchmark\\fixtures\\speaker\\audio-spec.json"
+}

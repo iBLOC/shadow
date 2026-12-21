@@ -1,0 +1,102 @@
+{
+  "note": "说话人维度评测的音频派生配方（真录音 ⇒ 评测片段）。绝对路径是本机位置（family 兄弟仓布局）；音频本身不入库，配方＋sha256 入库 ⇒ 可照方重造。",
+  "source_legend": {
+    "spkA": "LibriSpeech 风格命名 10002287-00000095（说话人 10002287，英文，9.31 s）",
+    "spkB": "LibriSpeech 风格命名 00000309-00000300（说话人 00000309，英文，5.07 s）",
+    "spkC": "ref-lingguang.wav（中文参考音，48 kHz ⇒ 重采样 16 kHz，3.29 s）"
+  },
+  "clips": [
+    {
+      "id": "spkA_p1",
+      "op": "slice",
+      "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+      "start_s": 0,
+      "end_s": 4.5
+    },
+    {
+      "id": "spkA_p2",
+      "op": "slice",
+      "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+      "start_s": 4.5,
+      "end_s": 9
+    },
+    {
+      "id": "spkA_p3",
+      "op": "slice",
+      "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+      "start_s": 2,
+      "end_s": 6
+    },
+    {
+      "id": "spkA_s1",
+      "op": "slice",
+      "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+      "start_s": 0,
+      "end_s": 2
+    },
+    {
+      "id": "spkA_s2",
+      "op": "slice",
+      "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+      "start_s": 6.9,
+      "end_s": 9
+    },
+    {
+      "id": "spkB_p1",
+      "op": "slice",
+      "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav",
+      "start_s": 0,
+      "end_s": 5
+    },
+    {
+      "id": "spkB_q1",
+      "op": "slice",
+      "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav",
+      "start_s": 2,
+      "end_s": 5
+    },
+    {
+      "id": "spkC_zh",
+      "op": "slice",
+      "src": "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\ref-lingguang.wav",
+      "start_s": 0,
+      "end_s": 3.2
+    },
+    {
+      "id": "mix_AB",
+      "op": "mix",
+      "srcs": [
+        "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+        "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav"
+      ],
+      "gain": 0.5
+    },
+    {
+      "id": "mix_AC",
+      "op": "mix",
+      "srcs": [
+        "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+        "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\ref-lingguang.wav"
+      ],
+      "gain": 0.5
+    },
+    {
+      "id": "mix_BC",
+      "op": "mix",
+      "srcs": [
+        "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav",
+        "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\ref-lingguang.wav"
+      ],
+      "gain": 0.5
+    },
+    {
+      "id": "seq_AB",
+      "op": "seq",
+      "srcs": [
+        "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\10002287-00000095.wav",
+        "C:\\Projects\\iBLOC\\neuron\\.local\\ming3-ckpt\\spk16k\\00000309-00000300.wav"
+      ],
+      "gap_s": 0.5
+    }
+  ]
+}

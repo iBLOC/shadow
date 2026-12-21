@@ -45,6 +45,21 @@ desktop 对话路径现在通不了**——notify/alert 动作面住在大脑栈
 | GAIA 文本 | `bench gaia-import` + `bench run` | 冻结的 suite JSON |
 | Terminal-Bench 2.x | `bench tb-import` + `bench run` | 冻结的 suite JSON |
 
+### 维度：说话人／多说话人（agent 能力 benchmark 底下的一个维度）
+
+| 入口 | 依赖 | 产物 |
+|---|---|---|
+| `node benchmark/tools/speaker-dimension-cells.mjs` | 仓内嵌入 fixture（真 CAM++ 权重 ＋ 真录音，见 `benchmark/fixtures/speaker/`） | `benchmark/reports-speaker/<stamp>/`（run.json ＋ cells.jsonl ＋ md） |
+| `node benchmark/tools/speaker-dimension-cells.mjs --self-test` | 无 | 判据自检 N/N（对抗式变异） |
+
+它量的是 agent 在多人会议／嘈杂环境里判断「谁在说话」的能力：单说话人身份识别（命中／候选／拒识）
+＋ 多说话人混合。判定口径＝海马体 `identify_in` 的镜像（top-1 余弦 ＋ 0.82／0.70 两档阈值），
+真源对齐由事实格钉；嵌入＝真 CAM++ 权重 ＋ 真录音。
+**结论一句话**：能回答「是谁（单个）」，不能回答「谁都在说了什么（多个）」。
+
+读数表、口径分级、未测到清单与复跑步骤见
+[docs/speaker-dimension.md](docs/speaker-dimension.md)。
+
 每个套件的入库门槛：**oracle（gold）全绿**——环境坏了必须先红。
 各套件的详细实测记录、失败归因与"不可比声明"见
 [docs/industry-suites.md](docs/industry-suites.md)；
