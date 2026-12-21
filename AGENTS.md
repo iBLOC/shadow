@@ -305,6 +305,21 @@
 
 
 
+
+**补节（承 U+3D2E）—— CI 级读数（远端 Actions 真跑）＋ 这一轮工作树被清掉后的重建** —— 本节**只追加**，不改写上面任何一字。
+
+❶ **CI 级读数（这一格本轮才补上）** —— 远端 `origin/master` 现读 `2ec819d6`（本刀六笔全在其祖先链上 ⇒ ⇒ 祖先判定 EXIT=0）⇒ ⇒ 取该 sha 的 Actions 运行面：❶ **`Desktop Pet Window`（本刀新闸 `check-desktop-pet-policy.mjs` 所在的工作流）＝ completed/success**（run 14）⇒ ⇒ 策略闸的**普通跑 ＋ 自检**在 CI 上真跑且绿（该工作流里另有既有桌宠源码闸与装机判据自检各一步）｜❷ `Desktop Keyword Wake` ＝ **success**（run 7）⇒ ⇒ 唤醒那一把尺收口后在 CI 上也绿｜❸ **tip 的红集合 ⊆ 本刀进 master 前基线（`1bda6046`）的红集合**，只**多一条** `proactive-push.yml`（run 1）—— 那一条是**并发那一刀**（主动消息刀，引入提交 `cedf146a`）**新工作流的首次运行**（它读兄弟仓那一族，本刀未碰）⇒ ⇒ **本刀在 CI 级零新增红**。
+
+❷ **本地复核（远端 tip 合并树 `2ec819d6` 上跑）** —— 策略闸 **22/22** ＋ 自检 **24/24**｜唤醒闸 **17/17**（三态真跑印 `WAKE_TRISTATE hit=hit miss=miss timeout=timeout`）＋ 自检 **19/19**｜既有桌宠源码闸 **14/14** ＋ 自检 **16/16**｜装机判据自检 **16/16**｜mirage 闸 **154 条 0 条不成立** ＋ 自检 **68/68**｜台账三闸：撞号 **EXIT=0**（**1229** 条）｜可读性 **EXIT=0**（三面各 **6/6**）｜替换字符 **EXIT=1** ＝ **基线同 3 处** ⇒ ⇒ **零新增红** ✔。
+
+❸ **这一轮工作树被清掉 ⇒ ⇒ 重建（两处坑，都记在这里）** —— ❶ 并发会话的清理把本刀隔离工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261220-f2446bf2` **连目录带编译缓存一起清掉了** ⇒ ⇒ 本会话 cwd 随之失效 ⇒ ⇒ shell 工具全被拦（`Working directory does not exist`）⇒ ⇒ 处置＝**按原路径重建工作树**（`git worktree add` ＋ 分支 `feat/auto-20261220-f2446bf2` 原样保留，tip 仍是 `0a53350e`）｜❷ 重建后 **`.git` 指向文件不见了** ⇒ ⇒ `git -C` 一度**落到主仓**去（主检出此刻在飞相机刀那一把）⇒ ⇒ 处置＝**把 `.git` 文件写回**（指向 `.git/worktrees/feat-auto-20261220-f2446bf2`）⇒ ⇒ 复验：toplevel ＝ 本工作树｜HEAD ＝ 本刀分支｜tip ＝ `0a53350e`｜工作区干净｜⚠️ 这一处**值得记**：工作树被外部清掉之后**先复验 git 解析面再动手**（否则一次 `git -C` 就会落到主仓去）。
+
+❹ **出包链按新纪律重挂（机器级排队，不是代码红）** —— 并发那一刀正在跑整包发布构建（基线是 12-20 那棵工作树 ⇒ ⇒ **不含本刀** ⇒ ⇒ 它的包**不能**当本刀的真机读数）｜本机的编译并发纪律＝「**全局只允许一把刀在编** ＋ 开工前先读内存 ＋ 低于 2 GiB 不开编 ＋ 编译一律 `-j 1`」⇒ ⇒ 本刀的接力链**重写并挂上**：等 **free ≥ 2048 MiB 且别的会话没有 cargo/rustc 在跑 且 C 盘 ≥ 100 GiB**（连续两次）⇒ ⇒ 前端构建（`tsc -b` ＋ `vite build`）⇒ ⇒ **dev 档轻量出包**（`CARGO_PROFILE_DEV_DEBUG=0` ＋ `CARGO_PROFILE_DEV_INCREMENTAL=false` ＋ `--no-default-features` ＋ `-j 1` ＋ `--offline` ⇒ ⇒ 峰值内存最小）⇒ ⇒ 跑装机判据读那四格（真值取自宿主那条 `pet_window_state`）｜⚠️ 本刀工作树的 `node_modules` 用**目录联接**复用主检出那一份（省掉一次 `pnpm install`）｜⚠️ `resources/bin`（四枚 DLL ＋ 三枚 `.lib`）已从主检出补齐。
+
+❺ **仍然欠着的** —— ❶ **真机级（真包）**：两格「主窗开着时桌宠可见且在应用窗之上」「点应用窗后焦点仍在应用」**要一个带本刀 Rust 的包** ⇒ ⇒ 本刀**仍未出包**（在等机器窗口）｜❷ **唤醒侧的真机级**仍欠整包 ＋ 真设备｜❸ 本刀六笔**已在远端 master 上**；本补节这一笔**待合 master** ＋ **待授权推远端**。
+
+❻ **⚠ 圈码** —— 本补节**承 U+3D2E（㴮）**（**不另起号**）｜桌面端那一条的同刀补节承 **U+3CCE（㳎）**（另本）⇒ ⇒ 两枚**互不相同**，且**仍各自在各自 space 的水位之上**（本补节**不写**别的条目那几枚裸号 —— 写出来＝占号）⇒ ⇒ 本补节**对 master 零删除**（两本条目数只增不减）。
+
 **Updated**: 2026-12-21 (㴬 **「agent 能力 benchmark 的读数终于上了落地页 —— 而这一刀真正的收获:**「**『读数』与『宣称』必须是同一份东西的两种视图 —— 所以治法不是『记得同步』，是让机器判**」**」** —— 本条记**落了什么**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字「跑通 shadow agent 能力 benchmark ＋ 读数进落地页 ＋ 新增一条能抓住『读数与宣称不符』的判据 ＋ 未测到的格写清缺什么数据」＋ 事项简报「shadow 能力 benchmark」 | 改动=**父仓 12 个文件**（**新** `scripts/check-benchmark-landing-readings.mjs`（十族判据 ＋ 18 枚自检 ＋ 8 步副本演练）｜**新** `benchmark/docs/agent-capability-readings.json`（单一真源）｜**新** `benchmark/docs/agent-capability-readings.md`（人读读数表）｜**新** `.github/workflows/benchmark-readings.yml`（独立灯）｜**新** `benchmark/docs/reports/2026-12-21-agent-capability/`（两份实测报告）｜改 `landing/index.html`（新增 `#agent-readings` 一节 ＋ 导航一项）｜改 `landing/main.js`｜改 `landing/styles.css`｜改 `landing/README.md`）—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**ci.yml 一字未改**（独立 workflow ⇒ ⇒ 接线面零共享）｜未合 master、未推远端（隔离工作树分支 `feat/auto-20261221-68cbd211`） | 读数=见 ③ | status=active | supersedes=none
