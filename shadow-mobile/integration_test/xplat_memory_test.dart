@@ -36,8 +36,8 @@ import 'shadow_key.dart';
 ///
 /// ⚠️ **地址不再写死**（2026-12-10，桌面端随机端口那一刀）—— 桌面端那张面
 /// 是**随机端口**（端口运行时才知道；那一刀已在同一分支提交：3f4f30f7，
-/// **未推远端**）⇒ ⇒ 这一族的地址**从 ENDBRAIN_URL 来**
-/// （`--dart-define=ENDBRAIN_URL=http://127.0.0.1:<设备侧口>`）⇒ ⇒
+/// **未推远端**）⇒ ⇒ 这一族的地址**从 ENCEPHALON_URL 来**
+/// （`--dart-define=ENCEPHALON_URL=http://127.0.0.1:<设备侧口>`）⇒ ⇒
 /// **没配 ⇒ 明确跳过**（说清为什么），**配了却探不通 ⇒ 红**（不许静默跳过：
 /// 连不上却算绿 ＝ 失败长得像成功）。
 /// ⇒ ⇒ 宿主侧那个口 ＝ 桌面端脑面的**实际**口（**每次启动都不一样** ⇒ ⇒
@@ -66,12 +66,12 @@ void main() {
 
   /// 宿主机那台端脑（端脑 + 海马体）。
   ///
-  /// ⚠️ **地址来自 ENDBRAIN_URL**（见文件头）⇒ ⇒ 没配 ⇒ 这一族跳过；
+  /// ⚠️ **地址来自 ENCEPHALON_URL**（见文件头）⇒ ⇒ 没配 ⇒ 这一族跳过；
   /// 配了却探不通 ⇒ ⇒ **红**（不许静默跳过）。
-  final hostSurface = endbrainTestUrl;
+  final hostSurface = encephalonTestUrl;
 
   test('手机写进人格桶的记忆 ⇒ 宿主机那台端脑也看得见（同一份记忆）', () async {
-    if (!await requireEndbrainReachable(hostSurface)) return;
+    if (!await requireEncephalonReachable(hostSurface)) return;
     // ---------------------------------------------------------------------
     // 0) 手机先**认**宿主机的账号。
     //

@@ -72,7 +72,7 @@ void main() {
 
   test('❶ 记忆面带门闩：没有它，`/hippocampus/*` 的读门会 401', () async {
     // ⚠️ **显式给一个夹具地址** —— 这一族钉的是**门闩**（不是默认地址）；
-    // 「没配 ⇒ ⇒ 请求明确报错」那一条由 `endbrain_endpoint_test.dart` 钉。
+    // 「没配 ⇒ ⇒ 请求明确报错」那一条由**地址面单测**钉（覆盖矩阵 mobile.encephalon_access 那一格）。
     final client = PrefrontalClient(
       baseUrl: 'http://127.0.0.1:43210',
       client: fakeBrain(),

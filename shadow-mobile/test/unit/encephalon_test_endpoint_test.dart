@@ -20,26 +20,26 @@ void main() {
   group('纯判据 · 三档', () {
     test('没配 ⇒ skipped（与探得通不通无关）', () {
       expect(
-        decideEndbrain(configured: false, reachable: false),
-        EndbrainGate.skipped,
+        decideEncephalon(configured: false, reachable: false),
+        EncephalonGate.skipped,
       );
       expect(
-        decideEndbrain(configured: false, reachable: true),
-        EndbrainGate.skipped,
+        decideEncephalon(configured: false, reachable: true),
+        EncephalonGate.skipped,
       );
     });
 
     test('配了却探不通 ⇒ failed', () {
       expect(
-        decideEndbrain(configured: true, reachable: false),
-        EndbrainGate.failed,
+        decideEncephalon(configured: true, reachable: false),
+        EncephalonGate.failed,
       );
     });
 
     test('配了且探得通 ⇒ ready', () {
       expect(
-        decideEndbrain(configured: true, reachable: true),
-        EndbrainGate.ready,
+        decideEncephalon(configured: true, reachable: true),
+        EncephalonGate.ready,
       );
     });
   });
@@ -47,7 +47,7 @@ void main() {
   group('闸 · 执行体', () {
     test('没配 ⇒ **通知跳过**（带理由）且这一格**不跑**', () {
       String? seen;
-      final cont = gateEndbrain(
+      final cont = gateEncephalon(
         configured: false,
         reachable: false,
         url: 'http://127.0.0.1:1',
@@ -55,12 +55,12 @@ void main() {
       );
       expect(cont, isFalse, reason: '跳过的那一格不许继续跑');
       expect(seen, isNotNull);
-      expect(seen, contains('ENDBRAIN_URL'));
+      expect(seen, contains('ENCEPHALON_URL'));
     });
 
     test('配了却探不通 ⇒ **抛**（红）⇒ ⇒ 不许静默跳过', () {
       expect(
-        () => gateEndbrain(
+        () => gateEncephalon(
           configured: true,
           reachable: false,
           url: 'http://127.0.0.1:1',
@@ -76,7 +76,7 @@ void main() {
 
     test('配了且探得通 ⇒ **放行**（返回 true）', () {
       expect(
-        gateEndbrain(configured: true, reachable: true, url: 'http://127.0.0.1:1'),
+        gateEncephalon(configured: true, reachable: true, url: 'http://127.0.0.1:1'),
         isTrue,
       );
     });
@@ -84,43 +84,43 @@ void main() {
 
   group('地址与说法', () {
     test('configured 恒等于「地址非空」⇒ ⇒ 判据不依赖跑它时的环境', () {
-      expect(endbrainEndpointConfigured, endbrainTestUrl.isNotEmpty);
+      expect(encephalonEndpointConfigured, encephalonTestUrl.isNotEmpty);
     });
 
-    test('没配的说法必须**指向 ENDBRAIN_URL** ⇒ ⇒ 不许含糊', () {
-      expect(endbrainNotConfiguredReason, contains('ENDBRAIN_URL'));
-      expect(endbrainNotConfiguredReason, contains('没配'));
+    test('没配的说法必须**指向 ENCEPHALON_URL** ⇒ ⇒ 不许含糊', () {
+      expect(encephalonNotConfiguredReason, contains('ENCEPHALON_URL'));
+      expect(encephalonNotConfiguredReason, contains('没配'));
     });
 
     test('「配了却探不通」的说法必须说清**不许静默跳过** ＋ 随机端口这件事', () {
-      final reason = endbrainUnreachableReason('http://127.0.0.1:1');
+      final reason = encephalonUnreachableReason('http://127.0.0.1:1');
       expect(reason, contains('不许静默跳过'));
       expect(reason, contains('随机端口'));
       expect(reason, contains('http://127.0.0.1:1'));
     });
 
     test('没配 ⇒ 探活**立刻**返回 false（不许去连一个空地址）', () async {
-      if (endbrainEndpointConfigured) {
-        markTestSkipped('这次编译带了 ENDBRAIN_URL ⇒ 「没配」那一格没量');
+      if (encephalonEndpointConfigured) {
+        markTestSkipped('这次编译带了 ENCEPHALON_URL ⇒ 「没配」那一格没量');
         return;
       }
-      expect(await endbrainReachable(), isFalse);
+      expect(await encephalonReachable(), isFalse);
     });
 
     test('包装层：没配 ⇒ 返回 false（这一格不跑）⇒ ⇒ 不联网', () async {
-      if (endbrainEndpointConfigured) {
-        markTestSkipped('这次编译带了 ENDBRAIN_URL ⇒ 「没配」那一格没量');
+      if (encephalonEndpointConfigured) {
+        markTestSkipped('这次编译带了 ENCEPHALON_URL ⇒ 「没配」那一格没量');
         return;
       }
       // ⚠️ **必须走那条缝** ⇒ ⇒ 不然包装层会真的把**这一格**标成跳过
       // ⇒ ⇒ 「判据自己被跳过」＝ 这一格**没跑** ⇒ ⇒ 不许。
       String? seen;
-      final cont = await requireEndbrainReachable(
+      final cont = await requireEncephalonReachable(
         'http://127.0.0.1:1',
         onSkip: (reason) => seen = reason,
       );
       expect(cont, isFalse);
-      expect(seen, contains('ENDBRAIN_URL'));
+      expect(seen, contains('ENCEPHALON_URL'));
     });
   });
 }
