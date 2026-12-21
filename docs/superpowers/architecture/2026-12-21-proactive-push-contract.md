@@ -162,8 +162,41 @@
 
 ## ⑤ 读数
 
-（见本刀交付回复；判据级 12/12 ＋ 自检 12/12 ＋ 改前红 ＋ 改后绿 ＋ 变异被逮；
-前端 vitest／tsc／eslint；前额叶 `cargo check`／`cargo test`。）
+### ❶ 判据级（真跑）
+
+| 读数 | 结果 |
+|---|---|
+| `node scripts/check-proactive-push.mjs` | **12/12 全过**，EXIT=0，印 `PROACTIVE_PUSH 12/12` |
+| `node scripts/check-proactive-push.mjs --self-test` | **12/12**，EXIT=0（12 枚对抗式变异逐条被逮） |
+| **改前红** | 同一道闸跑**改前那棵树**（detached 基线工作树 ＋ 兄弟仓主检出）⇒ ⇒ **0/12 全红**，EXIT=1 |
+
+### ❷ 单测级（真跑）
+
+| 读数 | 结果 |
+|---|---|
+| 前额叶 `cargo test -p prefrontal-core --lib proactive::` | **25 条 ／ 25 全过**（0 failed，EXIT=0） |
+| 桌面端 `vitest run src/lib/__tests__/proactiveInbox.test.ts` | **1 文件 ／ 5 用例 ／ 5 全过**（EXIT=0） |
+
+### ❸ 编译级
+
+| 读数 | 结果 |
+|---|---|
+| 前额叶 `cargo check -p prefrontal-core --lib` | **EXIT=0**（只余 4 条既有 warning） |
+| 桌面端 `pnpm exec tsc --noEmit` | **EXIT=0** |
+| 桌面端 `pnpm exec eslint`（四个改动文件） | **EXIT=0** |
+
+### ❹ 既有闸（相对基线零新增红）
+
+纪律闸 EXIT=1＝**148** 道闸／已接进 CI **142**／违规 **60** 条（＝基线逐条相同）；
+闸分母覆盖 EXIT=0（53 个 workflow）｜YAML 合法 EXIT=0（55 个文件）｜
+i18n 键完备 EXIT=0（1460/1460）｜台账可读性 EXIT=0（三面 6/6）｜
+替换字符 EXIT=1＝37 处／89 个（＝基线，本刀文件零命中）｜落地页措辞 EXIT=0（12/12 族）。
+
+### ❺ 权威等级（如实标）
+
+- **已取**：判据级 ＋ 单测级 ＋ 编译级（前端）＋ 编译级（前额叶）。
+- **未取**：**装机级**（「用户真的收到一条主动消息」要整包 ＋ 真机）；
+  **端脑那一格的编译级**（机器级余量，本刀未编）。
 
 ---
 
