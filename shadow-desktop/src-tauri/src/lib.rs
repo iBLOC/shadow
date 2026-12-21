@@ -8,6 +8,7 @@
 
 mod acp_dispatch;
 mod admin_token;
+mod embedding_endpoint;
 /// **应用信息**（2026-12-21）—— 设置页「系统」节那张卡的读数面
 /// （版本／构建时间／构建提交／平台；真相源各归各家，见该文件头注）。
 mod app_info;
@@ -388,6 +389,16 @@ pub fn run() {
         let face = brain_face.clone();
         tauri::async_runtime::spawn(async move {
             encephalon_http::serve(&stack, hippocampus_data_dir, face).await;
+        });
+    }
+
+    // ⚠ **把向量端点递给海马体**（2026-12-21）—— 脑面的口是**系统当场分配**的
+    // ⇒ ⇒ 每次重启都换一个口 ⇒ ⇒ 冻在海马体启动那一刻的地址会失联 ⇒ ⇒ 请求
+    // 失败 ⇒ ⇒ 静默回落 hash-bag（失败长得像成功）⇒ ⇒ **用时取**，不是启动时取。
+    {
+        let sync = std::sync::Arc::new(embedding_endpoint::EmbeddingEndpointSync::new());
+        tauri::async_runtime::spawn(async move {
+            sync.run_forever(crate::provider_manager::brain_client()).await;
         });
     }
 
