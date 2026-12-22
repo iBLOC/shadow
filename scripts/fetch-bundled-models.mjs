@@ -100,6 +100,89 @@ async function download(url) {
   return Buffer.from(await res.arrayBuffer());
 }
 
+/**
+ * **VRM 许可判定** —— 随包模型**必须允许再分发**。
+ *
+ * ⚠️ **为什么这是闸而不是注释**（2026-12-20 实测出来的真缺陷）：
+ *   出包链里存在一条**绕过 fetch 的路径**（直接 `pnpm tauri build`）⇒ ⇒ 那一
+ *   次随包带走的是**另一份**模型（VRM 1.0／158,181,240 B／sha 79AF10A4…）⇒ ⇒
+ *   它的 `meta` 自己写着 **`allowRedistribution: false`** ＋
+ *   `avatarPermission: "onlyAuthor"` ＋ `commercialUsage: "personalNonProfit"`
+ *   ⇒ ⇒ **把它打进 NSIS 包＝再分发＝违反它自己的许可**。
+ *
+ * ⚠️ **判定按文件自己写的字段**（不是网页描述、不是文件名）——
+ *   与 `mirage-render` 的 `VrmLicense::is_cc0()` 同一把尺：
+ *   ① `allowRedistribution` 为真；② `avatarPermission` 是 everyone；
+ *   ③ `commercialUsage` 是 allow。三条缺一不可。
+ *
+ * ⚠️ **VRM 0.x 与 1.0 的字段名不同** ⇒ 两版都读：
+ *   1.0 ⇒ `extensions.VRMC_vrm.meta`；0.x ⇒ `extensions.VRM.meta`。
+ */
+function vrmRedistributionMeta(bytes) {
+  const text = bytes.toString('utf8');
+  // 找两个可能的 extensions 块（1.0 在前，0.x 在后）。
+  const idx1 = text.indexOf('"VRMC_vrm"');
+  const idx0 = text.indexOf('"VRM"');
+  const from = idx1 >= 0 ? idx1 : idx0;
+  if (from < 0) return null;
+  // ⚠️ **meta 不在 extensions 块的开头** —— VRM 0.0 那个块里先是
+  //    blendShapeMaster（表情表可以很长）⇒ ⇒ 固定窗口会框不到 meta
+  //    （第一版就栽在这：读出来全是 undefined）⇒ ⇒ 按 `"meta"` 关键字定位。
+  const metaIdx = text.indexOf('"meta"', from);
+  if (metaIdx < 0) return null;
+  const window = text.slice(metaIdx, metaIdx + 3000);
+  const pick = (key) => {
+    const m = window.match(new RegExp('"' + key + '"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*"|true|false)'));
+    if (!m) return undefined;
+    const raw = m[1];
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw;
+    }
+  };
+  return {
+    allowRedistribution: pick('allowRedistribution'),
+    avatarPermission: pick('avatarPermission') ?? pick('allowedUserName'),
+    commercialUsage: pick('commercialUsage') ?? pick('commercialUssageName'),
+    licenseUrl: pick('licenseUrl'),
+  };
+}
+
+/**
+ * 这个字节**允许随包再分发**吗？
+ *
+ * ⚠️ 非 VRM 字节（权重／模型／onnx…）⇒ 一律放行（这条只管 VRM 形象）。
+ * ⚠️ **认不出 VRM meta ⇒ 判不允许**（不许「读不出来就当可以」——那是假绿）。
+ */
+function redistributionAllowed(bytes, id) {
+  const meta = vrmRedistributionMeta(bytes);
+  if (!meta) {
+    return { ok: false, why: '认不出 VRM 的 meta 块（VRMC_vrm/VRM）⇒ ⇒ 不许放行（不许「读不出来就算可以」）' };
+  }
+  const problems = [];
+  if (meta.allowRedistribution !== true) {
+    problems.push('allowRedistribution=' + String(meta.allowRedistribution));
+  }
+  const who = String(meta.avatarPermission ?? '').toLowerCase();
+  if (who !== 'everyone') {
+    problems.push('avatarPermission=' + String(meta.avatarPermission));
+  }
+  const commercial = String(meta.commercialUsage ?? '').toLowerCase();
+  if (commercial !== 'allow') {
+    problems.push('commercialUsage=' + String(meta.commercialUsage));
+  }
+  if (problems.length) {
+    return {
+      ok: false,
+      why: id + ' 的许可不允许随包再分发（' + problems.join('、') + '；licenseUrl=' + String(meta.licenseUrl) + '）',
+    };
+  }
+  return { ok: true, why: id + ' 的许可允许再分发（avatarPermission=everyone／commercialUsage=allow）' };
+}
+
 async function main() {
   const all = [];
   for (const mf of MANIFESTS) {
@@ -142,7 +225,20 @@ async function main() {
     if (existsSync(target)) {
       const got = sha256(readFileSync(target));
       if (got === m.sha256) {
-        console.log('[OK]   ' + m.id + ' 已在位（sha256 对得上）');
+        // ⚠️ **许可那一格（2026-12-20）** —— sha 对得上**不等于**许可允许随包
+        //    ⇒ ⇒ 逐个判「这份字节允许再分发吗」。
+        const bytes = readFileSync(target);
+        if (/\.vrm$/i.test(m.file)) {
+          const lic = redistributionAllowed(bytes, m.id);
+          if (!lic.ok) {
+            console.error('[FAIL] ' + lic.why);
+            failed++;
+            continue;
+          }
+          console.log('[OK]   ' + m.id + ' 已在位（sha256 对得上）＋ ' + lic.why);
+        } else {
+          console.log('[OK]   ' + m.id + ' 已在位（sha256 对得上）');
+        }
         continue;
       }
       if (CHECK_ONLY) {
@@ -178,6 +274,18 @@ async function main() {
       }
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, bytes);
+      // ⚠️ **许可那一格（2026-12-20）** —— 刚下下来的字节同样要判许可
+      //    ⇒ ⇒ 清单本身指向一份不许再分发的模型时 ⇒ 这里当场红。
+      if (/\.vrm$/i.test(m.file)) {
+        const lic = redistributionAllowed(bytes, m.id);
+        if (!lic.ok) {
+          console.error('[FAIL] ' + lic.why);
+          rmSync(target, { force: true }); // 不许留一份不许分发的字节在盘上
+          failed++;
+          continue;
+        }
+        console.log('[LIC]  ' + lic.why);
+      }
       console.log('[DONE] ' + m.id + ' → ' + target + '（' + bytes.length + ' B）');
     } catch (e) {
       console.error('[FAIL] ' + m.id + ' —— ' + e.message);

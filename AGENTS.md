@@ -1,3 +1,40 @@
+**Updated**: 2026-12-22 (㵿 **「随包模型的许可合规 —— 而这一刀真正的收获:**「**『能加载』与『能随包分发』不是同一份文件 —— 那一刀真撞出来的形状是：两份模型的能力与许可**正好反向**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=project | source=承相机/麦克风/VR 那一刀登记的欠账⑤「`avatar-bundled-assets.json` 清单过时……交主对话拍板」＋ 用户逐字「继续处理欠账」 | 改动=**父仓**〔改 `scripts/fetch-bundled-models.mjs`（**新** `vrmRedistributionMeta`＋`redistributionAllowed`：按**文件自己写的字段**判「允许随包再分发」——`allowRedistribution`／`avatarPermission`／`commercialUsage` 三条缺一不可；「已在位且 sha 对得上」与「刚下载完」**两条路径**都过这一关；认不出 meta ⇒ 判**不允许**（不许「读不出来就算可以」））｜改 `shadow-desktop/src-tauri/tauri.conf.json`（`beforeBuildCommand` 加 `node ../scripts/fetch-bundled-models.mjs --check` ⇒ **任何出包路径**都过那道门；**dev 不受影响**——它走 `beforeDevCommand`）｜**新** `scripts/check-bundled-model-license.mjs`（5 族判据＋4 条变异自检）｜**新** `.github/workflows/bundled-model-license.yml`（独立成文件——`ci.yml` 是共享文件、并行会话在飞 ⇒ ⇒ 接线面零共享；闸步经判读通道＋落盘步＋tally 汇总）〕 —— 未改任何产品版本号｜未删任何闸｜只加闸｜未碰移动端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **先查清那份真缺陷**（不是"清单过时"那么轻）—— 随包那份模型（158,181,240 B／sha `79AF10A4…`）的 `meta` 自己写着：`allowRedistribution: false`＋`avatarPermission: "onlyAuthor"`＋`commercialUsage: "personalNonProfit"`＋`licenseUrl: https://vrm.dev/licenses/1.0/` ⇒ ⇒ **把它打进 NSIS 包＝再分发＝违反它自己的许可**。而清单钉着的那份（7,744,412 B／sha `8694D2A0…`）是 **CC0**（`licenseType: 0`／`licenseUrl` 指 publicdomain/zero／`allowedUserName: Everyone`／`commercialUssageName: Allow`／`allowRedistribution: true`）⇒ ⇒ **可分发**。
+　❷ **「能加载」与「能分发」正好反向** —— 清单那份是 **VRM 0.0**（台账一直记着它「真的加载不了」）⇒ ⇒ 实测**推翻了那条**：`mirage-render` 的 `offscreen_probe`（带 `bevy vrm` 特性）对它**渲成功**（许可判定 CC0=true／VRM 0.0／1 网格 9 morph／52 骨／17 个表情原名里 **9 个我们能驱动**／PBR 材质／46fps／同权重两次渲**差 0 字节**）⇒ ⇒ 那份**既可加载又可分发** ⇒ ⇒ 正解＝**随包选它**。
+　❸ **fetch 闸按字节判许可** —— 不再只信 sha：两条路径（「已在位且 sha 对得上」／「刚下载完」）都过 `redistributionAllowed`；认不出 meta ⇒ 判**不允许**（读不出来 ≠ 可以）；判绿要写清依据（`avatarPermission=everyone／commercialUsage=allow`）。
+　❹ **出包必过那道门** —— `beforeBuildCommand` 加 `fetch-bundled-models.mjs --check` ⇒ ⇒ **绕过 fetch 的那条路**（直接 `pnpm tauri build`）没人守的日子结束了；**dev 不受影响**（走 `beforeDevCommand`）。
+　❺ **新闸 ＋ 独立 workflow** —— `check-bundled-model-license.mjs`：R1 fetch 带按字节的许可校验／R2 出包必过那道门／R3 发行链仍拉取／R4 清单自洽（sha 64 位十六进制＋bytes 正整数＋file 像 VRM）／R5 仓内随包那份**允许再分发**（读字节判定；不在位 ⇒ 退出码 2＝**判不了**，不是假绿）。
+
+② **⚠ 真撞** ——
+　❶ **台账那条「旧模型加载不了」是错的** —— 它把「当时那次构建没开 vrm feature」当成了「模型不能用」⇒ ⇒ 实测（`OFFSCREEN_UNAVAILABLE: 这个 build 没有开 vrm feature` ⇒ 补上 `--features "bevy vrm"` 后**渲成功**）⇒ ⇒ **「台账说的」与「文件自己说的」对不上时，以文件与实测为准**。
+　❷ **meta 不在 extensions 块的开头** —— VRM 0.0 那个块里先是 `blendShapeMaster`（表情表可以很长）⇒ ⇒ 我第一版按「extensions 块往后 4000 字节」取窗口 ⇒ ⇒ **读出来全是 undefined**（差点判成"两份都不合规"）⇒ ⇒ 改成按 `"meta"` 关键字定位。
+　❸ **两份模型要**分别**验** —— 绿的那份（CC0）走 `sha 对得上` 分支、红的那份（158 MB）得**先把清单临时指向它**才走得到许可格（否则先在 sha 格红）⇒ ⇒ 红格验证用了「临时改清单 → 测 → 逐字复原」⇒ 复原后 `git diff` 零行。
+　❹ **闸分母对账有纪律** —— 新 workflow 必须：闸步经 `run-gate-once.mjs`（判读通道）＋ 有 `GATE_RESULT_FILE=` 落盘步（否则判 `tally-without-sink`）＋ 有 `gate-tally --report` 汇总步 ⇒ ⇒ 第一版漏了落盘步，当场被对账闸逮住。
+　❺ **随包形象是"能力 vs 许可"的取舍** —— 随包那份 VRM 1.0 有 **MToon 材质**，清单那份 VRM 0.0 只有 **PBR** ⇒ ⇒ 换回合规那份＝**视觉档位降级**（合规优先）；要保 MToon ⇒ ⇒ 需**另找一份可分发的 VRM 1.0**（这条交主对话拍板）。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **许可格双向验通 ✔（真机真字节）** —— 绿：`avatar-vrm-anna 已在位（sha256 对得上）＋ 许可允许再分发（avatarPermission=everyone／commercialUsage=allow）`｜红：`许可不允许随包再分发（allowRedistribution=false、avatarPermission=onlyAuthor、commercialUsage=personalNonProfit；licenseUrl=https://vrm.dev/licenses/1.0/）`（⇒ 该份字节当场被删，不许留在盘上）。
+　❷ **主检出 `fetch --check` 6/6 全绿 ✔**（含许可格）—— 顺带补齐了 `vad-silero` 缺件（从 merge 工作树拷）并把随包 `anna.vrm` 换成合规的 CC0 那份（**`resources/` 是 gitignore 盲区 ⇒ ⇒ 这两件是本机状态、不入任何提交**）。
+　❸ **判据级 ✔** —— 新闸普通跑绿＋自检 **4/4**（四枚变异逐条被逮：摘 fetch 许可校验／摘出包门／发行链不拉／随包换成不许再分发的）｜YAML 合法 **61 个文件零违规**｜闸分母对账 **零违规**（59 个 workflow）｜闸纪律 **我的新闸零命中**（66 条违规全是基线继承＋别的会话的）｜既有 camera/mic/persist/mirage 闸全绿。
+　❹ **编译/渲染级 ✔** —— `offscreen_probe`（带 `bevy vrm`）对清单那份：许可 CC0=true／VRM 0.0／9 个口型可驱动／**渲染成功**（PBR 材质 540v0／同权重两次渲差 0 字节／46fps）。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **随包形象的视觉档位降级**（VRM 1.0/MToon ⇒ VRM 0.0/PBR）—— 合规优先的取舍；要保 MToon ⇒ 需一份**可分发的 VRM 1.0**（交主对话拍板）。
+　❷ **非 Windows 真实现**（macOS AVFoundation／Linux V4L2）—— 本机只有 Windows ⇒ ⇒ **写了也验不了＝纸面实现** ⇒ ⇒ 诚实失败已在位（`CAMERA_UNSUPPORTED_PLATFORM`）⇒ ⇒ 待有对应平台的机器时再补。
+　❸ **麦克风 webview 面**＝tauri 2.12 升级刀（`Builder::on_permission_request` 全局生效；家族钉版 tauri ~2.11→~2.12＋macros ~2.6→~2.7；回归面最大）。
+　❹ **VR 眼镜实拍**（需眼镜硬件在位＋SteamVR 跑起来）。
+　❺ 真 CI 未跑（本刀落笔时未推远端）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D7F（㵿）**（父仓）＋ **U+3CFB（㳻）**（桌面端）。官方口径 `--next` 定窗（父仓水位 U+3D77／桌面端水位 U+3CF0）＋ 整窗逐枚双查（字形 ＋ 码位串，禁正则）⇒ ⇒ 两枚**最高候选**双零（字形 0／串 0 ⇒ CLEAN）⇒ ⇒ 取**最高**＝本条那两枚；字形由码位算（工具输出原文直拷）。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`--verify U+3D7F U+3CFB`，落笔后）⇒ 两枚均**已被占用＝自己占自己**（落笔前均字形 0／串 0 ⇒ CLEAN）：U+3D7F 字形 **6**／串 **6**，U+3CFB 字形 **6**／串 **4** ✔｜❷ **台账三闸**：撞号 EXIT=0／可读性 EXIT=0（三面各 6/6）／替换字符 EXIT=0 ✔｜❸ **闸批**：新闸普通跑绿＋自检 **4/4**｜YAML **61 个文件零违规**｜闸分母对账**零违规**（59 个 workflow）｜闸纪律**新闸零命中**｜既有 camera（5/5）／mic（6/6）／persist／mirage 全绿｜❹ **真机级**：许可格双向（绿＝CC0 那份／红＝158 MB 那份当场被拦并删）＋主检出 `fetch --check` **6/6 全绿**＋`offscreen_probe` 对清单那份**渲成功**（VRM 0.0／9 口型可驱动／46fps／差 0 字节）。
+
+⑦ **⚠️ 本条落笔时的状态** —— master＝并行多刀推进中；主检出＝master＋本刀增量（`fetch` 许可校验＋`tauri.conf.json` 出包门＋新闸＋新 workflow；另有两处**本机状态**：`resources/models/anna.vrm` 换成合规的 CC0 那份、`resources/models/vad/silero-vad/` 补齐——**gitignore 盲区⇒不入提交**）。
+
 **Updated**: 2026-12-22 (㵬 **「替换字符闸那 3 处未登记 —— 而这一刀真正的收获:**「**『登记 ≠ 认可』不是推诿，是**原字真的丢了**时唯一不撒谎的动作**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 

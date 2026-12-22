@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm test:api:live && pnpm build",
+    "beforeBuildCommand": "pnpm test:api:live && node ../scripts/fetch-bundled-models.mjs --check && pnpm build",
     "frontendDist": "../dist"
   },
   "app": {

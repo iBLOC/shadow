@@ -1,3 +1,26 @@
+**Updated**: 2026-12-22 (㳻 **「随包模型的许可合规（桌面端那一侧）—— 出包必过的那道门」** —— 本条与父仓同日 **U+3D7F（㵿）** 为同一刀，桌面端那一侧的落点与读数记这里；完整叙述见父仓同日条.)
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=desktop | source=同父仓 U+3D7F（随包模型许可合规；用户逐字「继续处理欠账」） | 改动=**shadow-desktop**〔改 `src-tauri/tauri.conf.json`（`beforeBuildCommand` 加 `node ../scripts/fetch-bundled-models.mjs --check` ⇒ **任何出包路径**都过那道门；**dev 不受影响**——它走 `beforeDevCommand`）〕｜**本机状态**（`src-tauri/resources/` 是 gitignore 盲区 ⇒ **不入提交**）：随包 `models/anna.vrm` 换成**可分发的**那份（CC0／7,744,412 B／sha `8694D2A0…`）＋补齐 `models/vad/silero-vad/silero_vad.onnx` | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面侧）** ——
+　❶ **随包形象换回可分发的** —— 之前随包那份（VRM 1.0／158,181,240 B）的 `meta` 自己写着 `allowRedistribution: false`＋`avatarPermission: onlyAuthor` ⇒ ⇒ 打进包＝**再分发＝违反它自己的许可** ⇒ ⇒ 换成清单钉着的那份（CC0／`allowedUserName: Everyone`／`commercialUsage: Allow`／`allowRedistribution: true`）。
+　❷ **出包必过 `fetch --check`** —— 直接 `pnpm tauri build`（绕过 `release-desktop.mjs`）这条路**没人守** ⇒ ⇒ 现在 `beforeBuildCommand` 里就有一道门（随包资源必须与清单 sha 一致 ＋ 许可允许再分发）。
+　❸ **代价（如实记）** —— 换成的那份是 **VRM 0.0＋PBR 材质**（之前那份是 VRM 1.0＋MToon）⇒ ⇒ **视觉档位降级**；合规优先。
+
+② **⚠ 真撞（桌面侧）** ——
+　❶ **台账那条「旧模型加载不了」被实测推翻** —— `mirage-render` 的 `offscreen_probe --vrm <那份>` 渲**成功**（许可 CC0=true／VRM 0.0／52 骨／**9 个口型可驱动**／PBR 材质 540v0／同权重两次渲差 0 字节／46fps）⇒ ⇒ 那份**既可加载又可分发** ⇒ ⇒ 「加载不了」是当时构建没开 vrm feature 的假象。
+　❷ **meta 不在 extensions 块开头** ⇒ 固定窗口读出全是 undefined（差点判成两份都不合规）⇒ ⇒ 改成按 `"meta"` 关键字定位。
+
+③ **⚠ 读数（桌面侧）** ——
+　❶ **许可格双向验通** —— 绿：CC0 那份（`avatarPermission=everyone／commercialUsage=allow`）／红：158 MB 那份（`allowRedistribution=false／onlyAuthor／personalNonProfit`）当场被拦下。
+　❷ **主检出 `fetch --check` 6/6 全绿**（含 vad-silero 补齐与随包模型替换）｜**判据级**：新闸普通跑绿＋自检 4/4；YAML 61 个零违规；闸分母对账零违规；闸纪律新闸零命中。
+
+④ **⚠ 仍然欠着的（桌面侧）** —— 随包形象要保 MToon 需另找可分发的 VRM 1.0（交拍板）／非 Windows 真实现（待有对应平台机器）／麦克风 webview 面＝tauri 2.12 刀／VR 眼镜实拍（待硬件）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3CFB（㳻）** —— 桌面端水位 U+3CF0 之上的候选窗逐枚双查 ⇒ 取**最高双零**；落笔前 verify＝字形 0／串 0 ⇒ CLEAN；字形由码位算。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— 取号闸（落笔后）＝**自己占自己**（落笔前字形 0／串 0 ⇒ CLEAN；U+3CFB 字形 **6**／串 **4**）｜台账三闸 EXIT=0 ｜新闸普通跑绿＋自检 4/4 ｜YAML 61 个零违规 ｜闸分母对账零违规 ｜闸纪律新闸零命中 ｜主检出 `fetch --check` 6/6 全绿。
+
 **Updated**: 2026-12-22 (㳰 **「桌面端 USB 摄像头档位枚举 ＋ 原生麦克风录制 ＋ VR 眼镜配置面——三件真实现」** —— 本条与父仓同日 **U+3D5F（㵟）** 为同一刀，桌面端那一侧的落点与读数记这里；评估／多平台形状的完整叙述见父仓同日条.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=desktop | source=同父仓 U+3D5F（用户逐字「桌面端识别不了usb摄像头」＋「麦克风也完成了吗」＋「VR眼镜的配置能否也做一下」＋「不允许虚假」） | 改动=**shadow-desktop**〔**新** `src-tauri/src/camera/` 三件套＋`mic.rs`＋`vr_glasses.rs`＋`examples/camera_probe.rs`｜改 `video_source.rs`（`enumerate_uvc` 翻真＋`camera_capture`＋`camera_formats`＋`RawDeviceInfo` camelCase＋platformPath）｜改 `lib.rs`（注册 mic＋camera_formats＋vr_glasses）｜改 `voice-button.tsx`／`LongConversationBar.tsx`（录音换 Rust 面）｜改 `videoSourceStore.ts`（＋`enumerateLocal`＋档位补拉）｜改 `AvailableDeviceRow.tsx`（档位摘要行）｜改 `ConversationPage.tsx`（拍照换 Rust 面）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜只加闸 | 读数=见 ③ | status=active | supersedes=none

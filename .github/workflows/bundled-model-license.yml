@@ -1,0 +1,55 @@
+name: Bundled Model License
+
+# ⚠️ **独立成文件**（2026-12-20 相机/模型许可那一刀）—— 理由与
+# `desktop-pet-window.yml` 同一把尺：**`ci.yml` 是共享文件** ⇒ ⇒ 并行会话
+# 在飞 ⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面零共享。
+#
+# 这一道闸守的是「**随包的东西允许再分发吗**」——
+# 能加载 ≠ 能随包分发（2026-12-20 实测：随包那份 VRM 1.0 自己写着
+# `allowRedistribution: false` ⇒ 打进 NSIS 包＝再分发＝违反它自己的许可）。
+#
+# ⚠️ 「随包模型」那份文件在 **gitignore 之外**（仓外资源）⇒ ⇒ CI 上那一格
+#   判不了 ⇒ ⇒ 本 workflow 的闸**退出码 2＝判不了**（不是红）；R1–R4
+#   （fetch 按字节判许可／出包必过那道门／发行链拉取／清单自洽）在 CI 上
+#   **可判** ⇒ ⇒ 判据族分两档写清了。
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  bundled-model-license:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖所有真跑的闸 ⇒ ⇒ 结论落到
+      #   同一份记录里 ⇒ ⇒ 收尾一步汇总成带分母的读数。
+      # ⚠️ 落在仓根会污染被测面（顶层对账闸会当场判红）⇒ ⇒ 用 RUNNER_TEMP。
+      # ⚠️ 落盘路径**不能**用表达式上下文（job 级 env 里不可用 ⇒ ⇒ 整个
+      #   workflow 文件会被拒绝加载 ⇒ ⇒ run 零 job 失败）。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # ⚠️ 闸步**必须**经由判读通道（`run-gate-once.mjs`）⇒ ⇒ 否则它的结论
+      #   没人收（分母对账闸会判这条 workflow「没登记」⇒ ⇒ 新增即错）。
+      - name: Bundled model license check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-bundled-model-license.mjs
+
+      - name: Bundled model license check (self-test)
+        run: node scripts/check-bundled-model-license.mjs --self-test
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 带分母的读数
+      #   （真判 N ｜ 判不了 K ｜ 红 M）⇒ ⇒ 「判不了」不当红（它不是「有问题」）
+      #   ⇒ ⇒ 但也不当绿（它不是「没问题」）⇒ ⇒ 缺口留在视野里。
+      # ⚠️ `if: always()` ⇒ ⇒ 闸红的时候分母照样在。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report
