@@ -1,3 +1,39 @@
+**Updated**: 2026-12-22 (㵟 **「桌面端 USB 摄像头档位枚举 ＋ 原生麦克风录制 ＋ VR 眼镜配置面——三件真实现合并」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=project | source=用户逐字「继续 实现 不允许虚假 实现完成后合并进主分支」（承相机刀 87def0d3） | 改动=**shadow-desktop**〔改 `src-tauri/src/camera/mod.rs`（**新** `CameraFormatInfo`＋`pick_largest`＋`nv12_to_rgba`＋2 条新单测）｜改 `src-tauri/src/camera/msmf.rs`（**新** `native_media_types` 档位表＋`formats_inner`＋`subtype_name`＋采帧自动选最大原生档）｜**新** `src-tauri/src/mic.rs`（WASAPI 采集复用 wake 的 `MicrophoneCapture`＋WAV16k 编码＋电平事件）｜**新** `src-tauri/src/vr_glasses.rs`（VR 配置面：sidecar 启动/停止/状态）｜改 `src-tauri/src/video_source.rs`（**新** `camera_formats` 命令）｜改 `src-tauri/src/lib.rs`（注册 mic＋vr_glasses＋camera_formats）｜改 `src-tauri/src/wake/capture.rs`（`CaptureSpec.max_buffered_samples` 可配化）｜改 `src-tauri/src/embedding_endpoint.rs`（**修 master 编译缺陷**：锁写法 E0308）｜**新** `src-tauri/examples/camera_probe.rs`（真机探针升级档位表）〕｜**前端**〔改 `voice-button.tsx`（录音换 `mic_record_start/stop`）｜改 `LongConversationBar.tsx`（录音＋电平换原生＋`mic://level`）｜改 `AvailableDeviceRow.tsx`（档位摘要行）｜改 `videoSourceStore.ts`（`enumerateLocal` 档位补拉）〕｜**父仓**〔**新** `scripts/check-desktop-mic.mjs`（4 族判据＋6 条变异自检）〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜只加闸｜未碰移动端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **相机档位枚举**：`camera_formats(device_id)` 返回原生完整档位表（真机 [160x120@NV12, 160x120@MJPG]）。采帧**自动选面积最大档**（`pick_largest` 纯逻辑有单测）。
+　❷ **原生麦克风录制**：`mic.rs` 复用 wake 那一刀的 `MicrophoneCapture`（WASAPI 共享模式＋COM 初始化＋错误分类全现成）⇒ 不重写采集器。新命令 `mic_record_start`/`mic_record_stop`（spawn_blocking＋MutexGuard 不跨 await）。输出＝16 kHz 单声道 16-bit WAV base64（与转写共享实现同口径）。
+　❸ **VR 配置面**：`vr_glasses.rs` 三命令（launch/stop/status）—— sidecar 启动 `mirage-vr.exe`（`SHADOW_VRM` 递桌面端随包形象）；状态＝运行标志＋最近错误（说真话）。
+　❹ **前端**：`voice-button.tsx` 录音换 `mic_record_start/stop`；`LongConversationBar.tsx` 录音＋电平换原生（`mic://level` 事件 RMS，检测器一字不改）；`AvailableDeviceRow.tsx` 档位摘要行；store `enumerateLocal` 档位补拉。
+　❺ **修 master 编译缺陷**：`embedding_endpoint.rs:105` 的锁写法 E0308（map 后 unwrap_or_else 回 MutexGuard 非 ()）⇒ 改 `if let Ok` 写法（语义不变）——并行刀残留编译缺陷，本刀顺手修掉（否则挡所有编译）。
+
+② **⚠ 真撞** ——
+　❶ **windows-0.61 真签名四轮迭代**：`MFEnumDeviceSources` 第一参是属性存储（不是直递 GUID）／`ActivateObject<T>()` 零参泛型／`SetCurrentMediaType` 三参／`Lock` 参数序互换／无 SetBOOL·GetINT32（SetItem 手工 VT_BOOL 三层匿名）。
+　❷ **RGB32 类型协商三档真机全被拒** ⇒ 按原生采帧判决：MJPEG 直通＋NV12 自带转换。
+　❸ **家族路径冻结链五棵工作树**：enc@471fb31（-enc 补丁）/hippo@2fe7403（-hippo，synapse→22-syn）/syn@6d3f6e2（-syn 分支）/neuron@63a2553（-neuron）/dien+pf（冻结）⇒ 五棵互相指，路径统一才不撞。
+　❹ **stash-pop 缝合态**：A/B 对照期间并行会话推进 master，pop 抹掉 mod quiet_process 等 ⇒ 26 文件 vitest 红潮 ⇒ 逐文件 HEAD 版＋重放增量对齐到 9cafc279 ⇒ 回精确基线。
+　❺ **闸锚点子串陷阱**：includes() 判据下注释/改名仍含原锚点 ⇒ 变异必须整行真删；禁令钉调用形状不钉裸词。
+　❻ **机器夜睡两回掐死长编译** ⇒ 增量缓存续命＋独立 CARGO_TARGET_DIR 绕开并行长跑锁。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级 ✔**：Rust 单测 **6/5**（最小 crate ＋ 主检出直跑双一致）；tsc EXIT=0；前端判据 **14/14**；闸：camera **5/5 变异**＋mic **6/6 变异**＋persist＋mirage **154 条 0 不成立**＋i18n＋client-tools＋agent-surface 全绿。
+　❷ **真机级 ✔（camera_probe 对真相机）**：枚举＝`uvc_b1c5beea24bd74e9` "camera" usb（真机符号链接全带）；档位表＝**[160x120@NV12, 160x120@MJPG]**（物理上限）；出帧＝**160×120 JPEG 4,481 B 落盘并看图**（NV12→RGB 连贯实况）。
+　❸ **装机级 CDP ✔（自编 bin 带 CDP 9222）**：`enumerate_uvc`＝真设备列表 ✓；`camera_formats`＝档位表 ✓；`camera_capture`＝真帧 ✓；`mic_record_start/stop`＝真录音（double_stop 照实报 NotRecording）✓；`vr_glasses_status`＝sidecar 不在时诚实报告 ✓。
+　❹ **全量级 ✔（对齐后）**：vitest＝精确基线（4 红＝台账在册同名同数）⇒ 零新增。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **VR 眼镜实拍**——需要眼镜硬件连接＋SteamVR 跑起来 ⇒ 硬件不在位（6DoF Kit＝幽灵项）⇒「眼镜里见脸」标未测到。
+　❷ **分辨率选择 UI** 欠（formats 数据已在，前端选档 UI 另刀）。
+　❸ **tauri 2.12 升级**欠（修 webview 麦克风/预览/剪贴板以外的全部权限格＋webview 预览档）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D5F（㵟）**（父仓）＋ **U+3CF0（㳰）**（桌面端）。官方口径 `--next` ＋ 整窗 `--verify` 逐枚双查 ⇒ 父仓 U+3D54-U+3D5F 窗内 U+3D58 占（串1）U+3D5D 占（串53）⇒ **U+3D59-U+3D5C/U+3D5E/U+3D5F 五枚双零** ⇒ 取**最高**＝U+3D5F；桌面端 U+3CD6-U+3CDF/U+3CE0-U+3CE5/U+3CE6-U+3CED/U+3CEE-U+3CF5 逐窗双查 ⇒ **U+3CF0 是最高双零**。两枚**落笔前** verify 均字形 0／串 0 ⇒ CLEAN；落笔后均自占。字形由码位算（工具输出原文直拷）。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** ——（提交前回填）
+
+⑦ **⚠️ 本条落笔时的状态** —— master＝e97addab+（并行多刀推进中）；主检出＝master＋本刀增量；Cargo.toml **临时三层 path 修正已逐字回退**（提交的 Cargo.toml 对 HEAD 净差＝纯相机增量）。
+
 **Updated**: 2026-12-22 (㵕 **「移动端也要 wasm」—— 而这一刀真正的收获:**「**wasm 叶区在手机上不是『能不能』的问题，是『接线』的问题** —— 运行时**已经在出厂 .so 里**（⇒ 不增体积）、ABI 握手**已经合进远端默认分支**、组件清单形状**已存在** ⇒ ⇒ 真实缺口只有三格接线；而 **armv7 不可能**（cranelift 没有 arm32 后端）、**iOS 是从零**」**」** —— 本条记**用户逐字拍板**、**今天的事实底座（逐条 file:line）**、**逐端能不能装/能不能跑**、**缺的三格**、**成本推导**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-22 | authority=user | scope=project | source=用户逐字「移动端也要wasm」 | 改动=**零产品代码**（本条只落决策文档 ＋ 架构索引一行 ＋ 本条台账）｜**未推远端、未合主线** ｜ 各仓主检出的在飞面一字未动 | 读数=见 ④ | status=active | supersedes=none

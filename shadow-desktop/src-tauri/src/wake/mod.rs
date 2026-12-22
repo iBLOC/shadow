@@ -23,7 +23,9 @@
 
 pub mod core;
 mod asr;
-mod capture;
+/// **采集面** —— `pub(crate)`：麦克风刀（crate::mic）复用同一只 WASAPI 面
+/// （COM 初始化／错误分类现成），不想复制一份采集器。
+pub(crate) mod capture;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -271,6 +273,8 @@ fn worker_loop(app: AppHandle, options: WakeOptions, stop: Arc<AtomicBool>) {
     let spec = CaptureSpec {
         device_id: options.device_id.clone(),
         platform_path: options.platform_path.clone(),
+        // 唤醒那一族沿 30 秒默认（只关心最近一段）
+        max_buffered_samples: 0, // 0 ＝ run() 里回落到默认档
     };
 
     let mut capture = match MicrophoneCapture::open(spec) {

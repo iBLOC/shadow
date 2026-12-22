@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 
 import { LongConversationBar } from '../LongConversationBar';
 import { AsrTranscribeError } from '@/lib/asrFailure';
-import { VoiceEndpointDetector, type AmplitudeMeter } from '@/lib/voiceEndpointDetector';
+import { VoiceEndpointDetector } from '@/lib/voiceEndpointDetector';
 import { transcribeBlobToText } from '@/lib/voiceTranscribe';
 
 /**
@@ -17,6 +17,11 @@ import { transcribeBlobToText } from '@/lib/voiceTranscribe';
  * ⇒ ⇒ 钉的是四件事：❶ **客户端 VAD 判「说完」⇒ 自动结束这一段**；
  * ❷ **附件照常**（图片：相册 ＋ 拍照）；❸ **视频对话照常**；
  * ❹ **转写完直接发出去**（长对话里**没有**输入框可填）。
+ *
+ * ⚠️ **2026-12-21 麦克风刀**：录音与电平**换原生面**（`mic_record_start`/
+ * `mic_record_stop` ＋ `mic://level` 事件）——webview 的 getUserMedia 在
+ * wry 0.55.1 下恒被拒 ⇒ ⇒ 判据的替身从「假 MediaRecorder／假流」换成
+ * 「假 invoke／假事件」，**语义不变**（VAD 自动停／转写直发／说真话）。
  */
 
 vi.mock('react-i18next', () => ({
@@ -39,71 +44,52 @@ vi.mock('@/lib/voiceTranscribe', () => ({
   transcribeBlobToText: vi.fn(async () => '转写出来了'),
 }));
 
-/** **假 MediaRecorder**（真浏览器那套在 jsdom 里没有）。 */
-class FakeMediaRecorder {
-  static instances: FakeMediaRecorder[] = [];
-  ondataavailable: ((e: { data: { size: number } }) => void) | null = null;
-  onstop: (() => void) | null = null;
-  state = 'inactive';
-  started = false;
+const mockInvoke = vi.hoisted(() => vi.fn());
+const mockListen = vi.hoisted(() => vi.fn());
 
-  constructor(
-    readonly stream: unknown,
-    readonly options?: { mimeType?: string },
-  ) {
-    FakeMediaRecorder.instances.push(this);
-  }
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: (...args: unknown[]) => mockInvoke(...args),
+}));
 
-  start(_timeslice?: number) {
-    this.started = true;
-    this.state = 'recording';
-  }
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: (...args: unknown[]) => mockListen(...args),
+}));
 
-  stop() {
-    this.state = 'inactive';
-    this.onstop?.();
-  }
-}
-
-/** 假麦克风流。 */
-const fakeStream = { getTracks: () => [{ stop: vi.fn() }] };
-
-/** 假振幅表 —— 判据那一路靠它喂能量。 */
-let meterListener: ((level: number) => void) | null = null;
-const fakeMeter: AmplitudeMeter = {
-  subscribe(onLevel) {
-    meterListener = onLevel;
-    return () => {
-      meterListener = null;
-    };
-  },
-  stop() {},
-};
+/** 假电平订阅 —— 判据那一路靠它喂 RMS（`mic://level` 的替身）。 */
+let levelListener: ((level: number) => void) | null = null;
 
 /** 可控的假时钟（毫秒）。 */
 let clockNow = 0;
 
-// ⚠️ 桩必须在**每个用例之前**装上 —— 装在 afterEach 里 ⇒ ⇒ 第一个用例
-// 跑的时候 navigator.mediaDevices **还不存在** ⇒ ⇒ 录器根本没建起来
-// ⇒ ⇒ 失败长得像「产品坏了」。
 beforeEach(() => {
   clockNow = 0;
-  meterListener = null;
-  FakeMediaRecorder.instances = [];
-  Object.defineProperty(navigator, 'mediaDevices', {
-    value: {
-      getUserMedia: vi.fn(async () => fakeStream),
-    },
-    configurable: true,
-    writable: true,
+  levelListener = null;
+  mockInvoke.mockReset();
+  mockListen.mockReset();
+  // ⚠️ 默认两条命令都成功；stop 回一份形状对的 WAV（内容不进断言——
+  //    转写那一步是 mock 的）。
+  mockInvoke.mockImplementation((cmd: string) => {
+    if (cmd === 'mic_record_start') return Promise.resolve(undefined);
+    if (cmd === 'mic_record_stop')
+      return Promise.resolve({ wavB64: 'c2hhZG93', sampleRate: 16000, seconds: 1.2 });
+    return Promise.resolve(undefined);
   });
-  vi.stubGlobal('MediaRecorder', FakeMediaRecorder);
+  mockListen.mockImplementation(
+    (_event: string, handler: (event: { payload: number }) => void) =>
+      Promise.resolve(() => {
+        levelListener = null;
+      }).then((unlisten) => {
+        // ⚠️ 真事件的回调收 **event 对象**（.payload）⇒ 替身也要包一层，
+        //    不然 pushLevel 递的裸数会被组件读成 undefined。
+        levelListener = (level: number) => handler({ payload: level });
+        return unlisten;
+      }),
+  );
 });
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
-  vi.unstubAllGlobals();
 });
 
 function renderBar(overrides: Partial<React.ComponentProps<typeof LongConversationBar>> = {}) {
@@ -123,7 +109,6 @@ function renderBar(overrides: Partial<React.ComponentProps<typeof LongConversati
       onCapturePhoto={onCapturePhoto}
       onToggleVideo={onToggleVideo}
       createDetector={() => new VoiceEndpointDetector({ now: () => clockNow })}
-      createMeter={() => fakeMeter}
       {...overrides}
     />,
   );
@@ -135,22 +120,22 @@ function renderBar(overrides: Partial<React.ComponentProps<typeof LongConversati
 function pushLevel(level: number) {
   act(() => {
     clockNow += 100;
-    meterListener?.(level);
+    levelListener?.(level);
   });
 }
 
 describe('LongConversationBar —— 长对话条（桌面端）', () => {
-  it('❶ 点大钮 ⇒ 开始录；再点 ⇒ 结束这一段 ⇒ 转写完**直接发出去**', async () => {
+  it('❶ 点大钮 ⇒ 开始录（原生 mic_record_start）；再点 ⇒ 停录（mic_record_stop）⇒ 转写完**直接发出去**', async () => {
     const { onTranscribed } = renderBar();
 
     fireEvent.click(screen.getByLabelText('voice.startRecording'));
     await waitFor(() => {
-      expect(FakeMediaRecorder.instances).toHaveLength(1);
+      expect(mockInvoke).toHaveBeenCalledWith('mic_record_start');
     });
-    expect(FakeMediaRecorder.instances[0].started).toBe(true);
 
     fireEvent.click(screen.getByLabelText('voice.stopRecording'));
     await waitFor(() => {
+      expect(mockInvoke).toHaveBeenCalledWith('mic_record_stop');
       expect(onTranscribed).toHaveBeenCalledWith('转写出来了');
     });
   });
@@ -160,7 +145,7 @@ describe('LongConversationBar —— 长对话条（桌面端）', () => {
 
     fireEvent.click(screen.getByLabelText('voice.startRecording'));
     await waitFor(() => {
-      expect(FakeMediaRecorder.instances).toHaveLength(1);
+      expect(levelListener).not.toBeNull();
     });
 
     // 说话 600 ms ⇒ ⇒ 之后静音 900 ms ⇒ ⇒ 端点到了。
@@ -171,7 +156,7 @@ describe('LongConversationBar —— 长对话条（桌面端）', () => {
       expect(onTranscribed).toHaveBeenCalledWith('转写出来了');
     });
     // ⚠️ **自动**结束 ⇒ ⇒ 不许需要第二次点击。
-    expect(FakeMediaRecorder.instances[0].state).toBe('inactive');
+    expect(mockInvoke).toHaveBeenCalledWith('mic_record_stop');
   });
 
   it('❸ 附件照常：图片（相册）＋ 拍照 ⇒ ⇒ 同一份回调', () => {
@@ -204,7 +189,7 @@ describe('LongConversationBar —— 长对话条（桌面端）', () => {
 
     fireEvent.click(screen.getByLabelText('voice.startRecording'));
     await waitFor(() => {
-      expect(FakeMediaRecorder.instances).toHaveLength(1);
+      expect(levelListener).not.toBeNull();
     });
     fireEvent.click(screen.getByLabelText('voice.stopRecording'));
 
@@ -222,7 +207,7 @@ describe('LongConversationBar —— 长对话条（桌面端）', () => {
 
     fireEvent.click(screen.getByLabelText('voice.startRecording'));
     await waitFor(() => {
-      expect(FakeMediaRecorder.instances).toHaveLength(1);
+      expect(levelListener).not.toBeNull();
     });
     fireEvent.click(screen.getByLabelText('voice.stopRecording'));
 

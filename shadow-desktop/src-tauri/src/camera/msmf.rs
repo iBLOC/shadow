@@ -21,16 +21,17 @@
 
 use super::{
     nv12_to_rgba, rgb32_to_rgba, transport_of, CameraBackend, CameraDeviceInfo, CameraError,
-    CameraFrame, short_id,
+    CameraFormatInfo, CameraFrame, short_id,
 };
 use base64::Engine as _;
-use windows::core::PWSTR;
+use windows::core::{GUID, PWSTR};
 use windows::Win32::Media::MediaFoundation::{
     MFCreateAttributes, MFCreateSourceReaderFromMediaSource, MFEnumDeviceSources, MFShutdown,
     MFStartup, MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME,
     MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
     MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK,
     MF_MT_FRAME_SIZE, MF_MT_SUBTYPE, MEDIASUBTYPE_MJPG, MEDIASUBTYPE_NV12, MEDIASUBTYPE_RGB32,
+    MEDIASUBTYPE_YUY2,
     MFSTARTUP_NOSOCKET, IMFActivate, IMFAttributes, IMFSourceReader, MF_SOURCE_READERF_ERROR,
     MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING,
 };
@@ -59,6 +60,45 @@ struct RawDevice {
     activate: IMFActivate,
     symbolic_link: String,
     friendly_name: String,
+}
+
+/// 子类型 GUID ⇒ 短名（其余给十六进制，不猜）。
+fn subtype_name(g: &GUID) -> String {
+    if *g == MEDIASUBTYPE_MJPG {
+        "MJPG".into()
+    } else if *g == MEDIASUBTYPE_NV12 {
+        "NV12".into()
+    } else if *g == MEDIASUBTYPE_RGB32 {
+        "RGB32".into()
+    } else if *g == MEDIASUBTYPE_YUY2 {
+        "YUY2".into()
+    } else {
+        format!("subtype-{:032x}", u128::from(*g))
+    }
+}
+
+/// SourceReader 的**完整原生类型表**（索引循环到 MF_E_NO_MORE_TYPES 为止）。
+unsafe fn native_media_types(
+    reader: &IMFSourceReader,
+    stream: u32,
+) -> Result<Vec<super::CameraFormatInfo>, CameraError> {
+    let mut out = Vec::new();
+    for index in 0..64u32 {
+        let mt = match unsafe { reader.GetNativeMediaType(stream, index) } {
+            Ok(mt) => mt,
+            Err(_) => break, // 表尾（正常出口）
+        };
+        let packed = unsafe { mt.GetUINT64(&MF_MT_FRAME_SIZE) }.map_err(|e| {
+            CameraError::CaptureFailed(format!("MF_MT_FRAME_SIZE failed: {e}"))
+        })?;
+        let subtype = unsafe { mt.GetGUID(&MF_MT_SUBTYPE) }.unwrap_or_default();
+        out.push(super::CameraFormatInfo {
+            width: (packed >> 32) as u32,
+            height: packed as u32,
+            subtype: subtype_name(&subtype),
+        });
+    }
+    Ok(out)
 }
 
 unsafe fn list_activates() -> Result<Vec<RawDevice>, CameraError> {
@@ -155,6 +195,13 @@ impl CameraBackend for MfBackend {
         let _ = unsafe { MFShutdown() };
         res
     }
+
+    fn formats(&self, device_id: Option<&str>) -> Result<Vec<CameraFormatInfo>, CameraError> {
+        mf_startup()?;
+        let res = unsafe { self.formats_inner(device_id) };
+        let _ = unsafe { MFShutdown() };
+        res
+    }
 }
 
 impl MfBackend {
@@ -209,16 +256,34 @@ impl MfBackend {
         unsafe { reader.SetStreamSelection(stream, true) }.map_err(|e| {
             CameraError::CaptureFailed(format!("SetStreamSelection failed: {e}"))
         })?;
-        let native = unsafe { reader.GetCurrentMediaType(stream) }.map_err(|e| {
-            CameraError::CaptureFailed(format!("GetCurrentMediaType(native) failed: {e}"))
+
+        // ⚠️ **档位选择**：枚举全部原生类型 ⇒ 自动选**面积最大**的一档
+        //    （原生默认档常是 160×120 的最小档 ⇒ 采帧质量不可用——真机实测）。
+        //    选中的是**源自己的完整原生类型**（真机实测：完整原生类型可直接
+        //    SetCurrentMediaType；不完整类型／换子类型都会被拒 0xC00D36B4）。
+        let native_table = unsafe { native_media_types(&reader, stream) }?;
+        let chosen_index = super::pick_largest(
+            &native_table
+                .iter()
+                .map(|f| (f.width, f.height))
+                .collect::<Vec<_>>(),
+        )
+        .ok_or_else(|| {
+            CameraError::CaptureFailed("camera exposes no native media types".into())
         })?;
-        let packed = unsafe { native.GetUINT64(&MF_MT_FRAME_SIZE) }.map_err(|e| {
+        let chosen_mt = unsafe { reader.GetNativeMediaType(stream, chosen_index as u32) }.map_err(
+            |e| CameraError::CaptureFailed(format!("GetNativeMediaType(chosen) failed: {e}")),
+        )?;
+        unsafe { reader.SetCurrentMediaType(stream, None, &chosen_mt) }.map_err(|e| {
+            CameraError::CaptureFailed(format!("SetCurrentMediaType(native) failed: {e}"))
+        })?;
+        let packed = unsafe { chosen_mt.GetUINT64(&MF_MT_FRAME_SIZE) }.map_err(|e| {
             CameraError::CaptureFailed(format!("MF_MT_FRAME_SIZE failed: {e}"))
         })?;
         let width = (packed >> 32) as u32;
         let height = packed as u32;
 
-        let native_subtype = unsafe { native.GetGUID(&MF_MT_SUBTYPE) }.unwrap_or_default();
+        let native_subtype = unsafe { chosen_mt.GetGUID(&MF_MT_SUBTYPE) }.unwrap_or_default();
         // ⚠️ **按原生类型采帧，不做任何类型协商**（三档真机实测都被拒：
         // RGB32 不完整类型／RGB32 完整类型 0xC00D36B4／视频处理器属性
         // 0xC00D36BD）⇒ 支持的两族原生档：MJPEG（帧就是 JPEG，直通）与
@@ -314,5 +379,47 @@ impl MfBackend {
             label: chosen.friendly_name.clone(),
         };
         Ok(frame)
+    }
+
+    /// 该设备的原生档位表（与 capture 同一条点名逻辑）。
+    unsafe fn formats_inner(
+        &self,
+        device_id: Option<&str>,
+    ) -> Result<Vec<CameraFormatInfo>, CameraError> {
+        let devs = unsafe { list_activates()? };
+        let chosen = match device_id {
+            None => devs.first().ok_or_else(|| {
+                CameraError::CaptureFailed("no video capture device present".into())
+            })?,
+            Some(id) => devs
+                .iter()
+                .find(|d| short_id(&d.symbolic_link) == id)
+                .ok_or_else(|| {
+                    let available = devs
+                        .iter()
+                        .map(|d| format!("{} ({})", d.friendly_name, short_id(&d.symbolic_link)))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    CameraError::DeviceNotFound(format!("{id} — available: {available}"))
+                })?,
+        };
+        let source: windows::Win32::Media::MediaFoundation::IMFMediaSource = chosen
+            .activate
+            .ActivateObject()
+            .map_err(|e| {
+                CameraError::CaptureFailed(format!(
+                    "ActivateObject({}) failed: {e}",
+                    chosen.friendly_name
+                ))
+            })?;
+        let reader: IMFSourceReader =
+            unsafe { MFCreateSourceReaderFromMediaSource(&source, None::<&IMFAttributes>) }
+                .map_err(|e| {
+                    CameraError::CaptureFailed(format!(
+                        "MFCreateSourceReaderFromMediaSource failed: {e}"
+                    ))
+                })?;
+        let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+        unsafe { native_media_types(&reader, stream) }
     }
 }

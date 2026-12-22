@@ -16,6 +16,9 @@ export function AvailableDeviceRow({ device, onAdd }: AvailableDeviceRowProps) {
       <span className="text-sm">
         {device.label}
         {device.serial ? ` · serial ${device.serial}` : ''}
+        {device.formatsSummary ? (
+          <span className="block text-xs text-muted-foreground">{device.formatsSummary}</span>
+        ) : null}
       </span>
       <Button variant="ghost" size="sm" onClick={onAdd}>
         <Plus className="h-4 w-4 mr-1" />

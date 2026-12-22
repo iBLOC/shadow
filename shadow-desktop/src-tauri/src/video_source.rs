@@ -175,6 +175,19 @@ pub async fn camera_capture(
     .map_err(|e| crate::camera::CameraError::CaptureFailed(format!("task join failed: {e}")))?
 }
 
+/// 该设备的原生档位表（SourceReader 完整清单）—— 前端「可用设备」行展示 ＋
+/// 将来的选档 UI 都从这里取。`device_id` 为空 ＝ 第一台。
+#[tauri::command]
+pub async fn camera_formats(
+    device_id: Option<String>,
+) -> Result<Vec<crate::camera::CameraFormatInfo>, crate::camera::CameraError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::camera::backend().formats(device_id.as_deref())
+    })
+    .await
+    .map_err(|e| crate::camera::CameraError::CaptureFailed(format!("task join failed: {e}")))?
+}
+
 #[tauri::command]
 pub async fn probe_capabilities(_device_id: String) -> Result<SourceCapabilities, CommandError> {
     // Per Spec #1 architecture: capability probing happens in the

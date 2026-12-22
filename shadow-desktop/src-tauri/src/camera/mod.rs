@@ -99,6 +99,9 @@ pub trait CameraBackend: Send + Sync {
     fn enumerate(&self) -> Result<Vec<CameraDeviceInfo>, CameraError>;
     /// `device_id` 为空 ＝ 第一台（系统枚举序）；点名则按 [`CameraDeviceInfo::device_id`] 匹配。
     fn capture(&self, device_id: Option<&str>) -> Result<CameraFrame, CameraError>;
+    /// 该设备的原生档位表（SourceReader 的完整原生类型清单，面积降序不保证
+    /// ⇒ 前端排序交给 [`pick_largest`] 一族）。
+    fn formats(&self, device_id: Option<&str>) -> Result<Vec<CameraFormatInfo>, CameraError>;
 }
 
 #[cfg(target_os = "windows")]
@@ -187,6 +190,31 @@ pub fn rgb32_to_rgba(
         }
     }
     Ok(out)
+}
+
+/// 一档采集格式（`camera_formats` 的行；真机枚举自 SourceReader 的原生类型表）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CameraFormatInfo {
+    pub width: u32,
+    pub height: u32,
+    /// 子类型短名（"MJPG"／"NV12"／"RGB32"／其余给十六进制）。
+    pub subtype: String,
+}
+
+/// 从候选档里挑**面积最大**的那档（并列取先出现者）。
+/// 空列表返回 None —— 调用方照实报错，不许瞎猜默认。
+pub fn pick_largest(formats: &[(u32, u32)]) -> Option<usize> {
+    let mut best: Option<usize> = None;
+    let mut best_area: u64 = 0;
+    for (i, (w, h)) in formats.iter().enumerate() {
+        let area = u64::from(*w) * u64::from(*h);
+        if area > best_area {
+            best_area = area;
+            best = Some(i);
+        }
+    }
+    best
 }
 
 /// NV12 → RGBA（BT.601，相机标准未压缩档）。
@@ -284,6 +312,14 @@ mod tests {
         bottom_up.extend_from_slice(&red_bgra);
         let bu = rgb32_to_rgba(&bottom_up, 1, 2, 8).expect("bottom-up 解码");
         assert_eq!(td, bu, "两种行序必须解出同一张图");
+    }
+
+    #[test]
+    fn pick_largest_prefers_area_and_is_honest_on_empty() {
+        assert_eq!(pick_largest(&[]), None, "空表 ⇒ None（不许瞎猜默认档）");
+        assert_eq!(pick_largest(&[(160, 120), (1280, 720), (640, 480)]), Some(1), "面积最大者胜");
+        assert_eq!(pick_largest(&[(640, 480), (640, 480)]), Some(0), "并列取先出现者");
+        assert_eq!(pick_largest(&[(1920, 1080), (1280, 720)]), Some(0), "1080p > 720p");
     }
 
     #[test]

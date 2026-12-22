@@ -32,6 +32,18 @@ fn main() {
             d.transport,
             d.platform_path.as_deref().unwrap_or("")
         );
+        // 原生档位表（真机读数：相机到底有哪些档）
+        match backend.formats(Some(&d.device_id)) {
+            Ok(fmts) => {
+                let joined = fmts
+                    .iter()
+                    .map(|f| format!("{}x{}@{}", f.width, f.height, f.subtype))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                println!("FORMATS id={} n={} [{}]", d.device_id, fmts.len(), joined);
+            }
+            Err(e) => println!("FORMATS-FAILED id={} code={} msg={}", d.device_id, e.code(), e),
+        }
     }
     for d in &devs {
         match backend.capture(Some(&d.device_id)) {

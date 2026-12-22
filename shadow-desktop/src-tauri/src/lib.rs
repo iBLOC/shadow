@@ -57,11 +57,18 @@ mod recording;
 mod result_manager;
 mod task_path;
 mod encephalon_http;
+/// **原生麦克风录制** —— 复用 wake 的 WASAPI 采集面（COM/错误分类现成）。
+/// 为什么存在：webview 的 `getUserMedia({audio})` 在 wry 0.55.1 下恒被拒
+/// ⇒ 语音输入整条是死的 ⇒ 录音搬原生（与相机刀同构）。
+pub mod mic;
 /// **相机原生取像层** —— 多平台形状（Windows＝Media Foundation；其余平台诚实报
 /// 不支持）。为什么存在：webview 的 `getUserMedia` 在 wry 0.55.1（tauri 2.11.2
 /// 锁定）下恒被拒（PermissionRequested 只有剪贴板有人答）⇒ 相机这一格整体
 /// 搬到 Rust 原生。`pub` 只为例子探针（examples/camera_probe.rs）能直达。
 pub mod camera;
+/// **VR 眼镜配置面** —— 把数字人送进 HUAWEI VR Glass（经 SteamVR runtime）。
+/// sidecar 启动/停止/看状态；形象走 `SHADOW_VRM` 递给 mirage-vr。
+mod vr_glasses;
 mod video_source;
 /// **关键词唤醒**（2026-12-20）—— 原生侧：WASAPI 采集 ＋ 本地离线判定。
 ///
@@ -509,6 +516,8 @@ pub fn run() {
         ))
         .plugin(tauri_plugin_notification::init())
         .manage(app_state)
+        .manage(mic::MicState::default())
+        .manage(vr_glasses::VrGlassesState::default())
         .manage(global_keys_state.clone())
         .setup(move |app| {
             if let Err(e) = setup_tray(app) {
@@ -706,6 +715,12 @@ pub fn run() {
             video_source::push_thalamus,
             video_source::sync_health,
             video_source::camera_capture,
+            video_source::camera_formats,
+            mic::mic_record_start,
+            mic::mic_record_stop,
+            vr_glasses::vr_glasses_launch,
+            vr_glasses::vr_glasses_stop,
+            vr_glasses::vr_glasses_status,
             result_init,
             result_commit,
             result_history,

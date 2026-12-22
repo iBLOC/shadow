@@ -36,6 +36,20 @@ pub struct CaptureSpec {
     pub device_id: String,
     /// **平台原生路径**（WASAPI 的 endpoint id）—— **点名用**。
     pub platform_path: Option<String>,
+    /// **共享缓冲的样本上限**（超过丢最旧）。默认 30 秒（唤醒场景只关心
+    /// 最近一段）；语音钮那一族（2026-12-21 麦克风刀）会配更长的上限。
+    /// ⚠️ 不做成无上限——消费端卡住时内存无限涨＝另一格隐患。
+    pub max_buffered_samples: usize,
+}
+
+impl CaptureSpec {
+    /// 默认上限（30 秒 ＝ 唤醒那一族的既有口径）。
+    pub fn with_default_buffer() -> Self {
+        Self {
+            max_buffered_samples: SAMPLE_RATE as usize * 30,
+            ..Default::default()
+        }
+    }
 }
 
 /// **采集句柄** —— 开着一条后台线程，持续把样本塞进共享缓冲。
@@ -254,8 +268,15 @@ mod platform {
                     if !chunk.is_empty() {
                         let mut guard = buffer.lock().unwrap_or_else(|e| e.into_inner());
                         guard.extend_from_slice(&chunk);
-                        if guard.len() > MAX_BUFFERED_SAMPLES {
-                            let excess = guard.len() - MAX_BUFFERED_SAMPLES;
+                        // ⚠️ 上限**按调用方给的规格**（默认 30 秒；语音钮配更长）
+                        //    —— 超过丢最旧（消费端卡住时内存不无限涨的那一格）。
+                        let cap = if spec.max_buffered_samples == 0 {
+                            MAX_BUFFERED_SAMPLES
+                        } else {
+                            spec.max_buffered_samples
+                        };
+                        if guard.len() > cap {
+                            let excess = guard.len() - cap;
                             guard.drain(0..excess);
                         }
                     }

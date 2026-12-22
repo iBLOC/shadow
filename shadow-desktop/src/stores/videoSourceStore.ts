@@ -12,6 +12,8 @@ export interface RawDevice {
   deviceId: string;
   label: string;
   serial?: string;
+  /** 原生档位摘要（面积最大的三档，"宽×高"串；`camera_formats` 给的真数据）。 */
+  formatsSummary?: string;
 }
 
 export type SyncState = 'idle' | 'pushing' | 'stale';
@@ -115,7 +117,9 @@ export const useVideoSourceStore = create<VideoSourceState>()(
       },
 
       /** 本机设备枚举 —— `available` 段终于有生产者（2026-12-20 相机刀）。
-       *  ⚠️ 失败**写进 `localError`**（说真话），不许把失败吞成「没有设备」。 */
+       *  ⚠️ 失败**写进 `localError`**（说真话），不许把失败吞成「没有设备」。
+       *  ⚠️ 档位摘要逐台补拉（`camera_formats`）——单台失败只降级那一台的
+       *     摘要，不影响整表；**先齐后置**（一次 set，不让界面看半成品）。 */
       enumerateLocal: async () => {
         try {
           const devs = await invoke<
@@ -128,6 +132,24 @@ export const useVideoSourceStore = create<VideoSourceState>()(
               label: d.label,
               serial: d.serial ?? undefined,
             });
+          }
+          // 档位摘要（逐台；单台失败只降级那一台的摘要）
+          for (const [id, dev] of next) {
+            try {
+              const fmts = await invoke<{ width: number; height: number; subtype: string }[]>(
+                'camera_formats',
+                { deviceId: id },
+              );
+              const top = (fmts ?? [])
+                .slice()
+                .sort((a, b) => b.width * b.height - a.width * a.height)
+                .slice(0, 3)
+                .map((f) => `${f.width}×${f.height}`)
+                .join(' · ');
+              next.set(id, { ...dev, formatsSummary: top || undefined });
+            } catch {
+              // 该台摘要缺失 ≠ 整表失败（说真话的那格留给 localError，只管真错）
+            }
           }
           set({ available: next, localError: undefined });
         } catch (e) {

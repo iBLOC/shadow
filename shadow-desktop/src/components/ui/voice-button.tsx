@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Mic, MicOff, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { invoke } from '@tauri-apps/api/core';
 import { AsrTranscribeError, asrFailureText, type AsrFailureKind } from '@/lib/asrFailure';
 import { transcribeBlobToText } from '@/lib/voiceTranscribe';
 import { ttsService } from '@/lib/tts';
@@ -19,8 +20,7 @@ export function VoiceButton({ onTranscription, onError, disabled, className }: V
   const { t } = useTranslation();
   const [state, setState] = useState<RecordingState>('idle');
   const [recordingTime, setRecordingTime] = useState(0);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+  const recordingRef = useRef(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const startRecording = useCallback(async () => {
@@ -33,35 +33,10 @@ export function VoiceButton({ onTranscription, onError, disabled, className }: V
     // 读着一边打字 ⇒ ⇒ 突然没声＝另一种「失败长得像成功」）。
     ttsService.stop();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        audio: {
-          sampleRate: 16000,
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-        }
-      });
-
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: 'audio/webm;codecs=opus',
-      });
-
-      mediaRecorderRef.current = mediaRecorder;
-      chunksRef.current = [];
-
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          chunksRef.current.push(event.data);
-        }
-      };
-
-      mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
-        await processAudio(audioBlob);
-        stream.getTracks().forEach(track => track.stop());
-      };
-
-      mediaRecorder.start(100);
+      // ⚠️ **2026-12-21 换原生面**：webview 的 getUserMedia({audio}) 在
+      // wry 0.55.1 下恒被拒 ⇒ 录音走 Rust 的 WASAPI（`mic_record_start`）。
+      await invoke('mic_record_start');
+      recordingRef.current = true;
       setState('recording');
       setRecordingTime(0);
 
@@ -73,17 +48,6 @@ export function VoiceButton({ onTranscription, onError, disabled, className }: V
       onError?.(message);
     }
   }, [onError]);
-
-  const stopRecording = useCallback(() => {
-    if (mediaRecorderRef.current && state === 'recording') {
-      mediaRecorderRef.current.stop();
-      setState('processing');
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-    }
-  }, [state]);
 
   const processAudio = useCallback(async (audioBlob: Blob) => {
     try {
@@ -119,6 +83,28 @@ export function VoiceButton({ onTranscription, onError, disabled, className }: V
       setRecordingTime(0);
     }
   }, [onTranscription, onError, t]);
+
+  const stopRecording = useCallback(async () => {
+    if (!recordingRef.current || state !== 'recording') return;
+    recordingRef.current = false;
+    setState('processing');
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    try {
+      const r = await invoke<{ wavB64: string; sampleRate: number; seconds: number }>(
+        'mic_record_stop',
+      );
+      const audioBlob = await (await fetch(`data:audio/wav;base64,${r.wavB64}`)).blob();
+      await processAudio(audioBlob);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      onError?.(message);
+      setState('idle');
+      setRecordingTime(0);
+    }
+  }, [state, processAudio, onError]);
 
   useEffect(() => {
     return () => {

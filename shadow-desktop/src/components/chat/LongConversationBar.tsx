@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { Camera, Keyboard, Loader2, Mic, MicOff, Paperclip, Video, VideoOff } from 'lucide-react';
 
 import { ttsService } from '@/lib/tts';
-import {
-  VoiceEndpointDetector,
-  createWebAudioMeter,
-  type AmplitudeMeter,
-} from '@/lib/voiceEndpointDetector';
+import { VoiceEndpointDetector } from '@/lib/voiceEndpointDetector';
 import { AsrTranscribeError, asrFailureText, type AsrFailureKind } from '@/lib/asrFailure';
 import { transcribeBlobToText } from '@/lib/voiceTranscribe';
 
@@ -54,8 +52,6 @@ export interface LongConversationBarProps {
   disabled?: boolean;
   /** 缝：判据可注入 ⇒ ⇒ 判据不必拉真麦克风、不用真等时间。 */
   createDetector?: () => VoiceEndpointDetector;
-  /** 缝：振幅表可注入。 */
-  createMeter?: (stream: MediaStream) => AmplitudeMeter;
 }
 
 type Phase = 'idle' | 'recording' | 'processing';
@@ -70,7 +66,6 @@ export function LongConversationBar({
   onExit,
   disabled = false,
   createDetector,
-  createMeter,
 }: LongConversationBarProps) {
   const { t } = useTranslation();
 
@@ -83,11 +78,8 @@ export function LongConversationBar({
     createDetector ? createDetector() : new VoiceEndpointDetector(),
   );
   const heardRef = useRef(false);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const meterRef = useRef<AmplitudeMeter | null>(null);
+  const recordingRef = useRef(false);
   const unsubscribeRef = useRef<(() => void) | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
   /** 正在收尾（转写 ＋ 发送）⇒ ⇒ **不许重入**。 */
   const finishingRef = useRef(false);
   /** 停止这一段录制 —— **走 ref** ⇒ ⇒ 振幅那一路不必等它定义完
@@ -97,8 +89,6 @@ export function LongConversationBar({
   useEffect(() => {
     return () => {
       unsubscribeRef.current?.();
-      meterRef.current?.stop();
-      streamRef.current?.getTracks().forEach((track) => track.stop());
     };
   }, []);
 
@@ -118,24 +108,24 @@ export function LongConversationBar({
     }
   }, []);
 
-  /** 收掉麦克风（**不**含转写）。 */
+  /** 收掉电平订阅（**不**含转写；原生采集由 `mic_record_stop` 收）。 */
   const releaseMic = useCallback(() => {
     unsubscribeRef.current?.();
     unsubscribeRef.current = null;
-    meterRef.current?.stop();
-    meterRef.current = null;
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
   }, []);
 
-  /** **收掉这一段**（转写 → 送出去）。 */
+  /** **收掉这一段**（停录 ⇒ 转写 → 送出去）。 */
   const finishTurn = useCallback(async () => {
     if (finishingRef.current) return;
     finishingRef.current = true;
     try {
-      const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
-      chunksRef.current = [];
       releaseMic();
+      const recording = await invoke<{
+        wavB64: string;
+        sampleRate: number;
+        seconds: number;
+      }>('mic_record_stop');
+      const blob = await (await fetch(`data:audio/wav;base64,${recording.wavB64}`)).blob();
       const text = await transcribeBlobToText(blob);
       if (text) {
         await onTranscribed(text);
@@ -171,16 +161,10 @@ export function LongConversationBar({
     }
   }, [onError, onTranscribed, releaseMic, t]);
 
-  /** 停止这一段录制 ⇒ ⇒ 录器停 ⇒ ⇒ onstop 里转写。 */
+  /** 停止这一段录制 ⇒ ⇒ 原生侧停 ⇒ ⇒ 这一条里转写送出。 */
   const stopRecording = useCallback(() => {
     setPhase('processing');
-    const recorder = recorderRef.current;
-    recorderRef.current = null;
-    if (recorder && recorder.state !== 'inactive') {
-      recorder.stop();
-    } else {
-      void finishTurn();
-    }
+    void finishTurn();
   }, [finishTurn]);
 
   // ⚠️ 把「停止这一段」交给振幅那一路（它定义在前面 ⇒ ⇒ 只能后挂）。
@@ -201,31 +185,16 @@ export function LongConversationBar({
     ttsService.stop();
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          sampleRate: 16000,
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-        },
-      });
-      const recorder = new MediaRecorder(stream, {
-        mimeType: 'audio/webm;codecs=opus',
-      });
-      chunksRef.current = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunksRef.current.push(event.data);
-      };
-      recorder.onstop = () => {
-        void finishTurn();
-      };
-      recorder.start(100);
-      recorderRef.current = recorder;
-      streamRef.current = stream;
+      // ⚠️ **2026-12-21 换原生面**：webview 的 getUserMedia({audio}) 在
+      // wry 0.55.1 下恒被拒 ⇒ 录音与电平都走 Rust（`mic_record_start` ＋
+      // `mic://level` 事件——RMS 每 100ms 一拍，检测器一字不改）。
+      await invoke('mic_record_start');
+      recordingRef.current = true;
 
-      const meter = createMeter ? createMeter(stream) : createWebAudioMeter(stream);
-      meterRef.current = meter;
-      unsubscribeRef.current = meter.subscribe(onLevel);
+      const unlisten = await listen<number>('mic://level', (event) => {
+        onLevel(event.payload);
+      });
+      unsubscribeRef.current = unlisten;
 
       // ⚠️ **每次开录都把检测器归零** ⇒ ⇒ 上一段的噪声底不许漏进这一段。
       detectorRef.current.reset();
@@ -237,7 +206,7 @@ export function LongConversationBar({
       setError(message);
       onError?.(message);
     }
-  }, [createMeter, disabled, finishTurn, onError, onLevel, phase, stopRecording]);
+  }, [disabled, finishTurn, onError, onLevel, phase, stopRecording]);
 
   const busy = phase === 'processing';
 

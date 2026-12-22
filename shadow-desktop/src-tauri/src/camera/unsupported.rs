@@ -20,4 +20,11 @@ impl CameraBackend for UnsupportedBackend {
     fn capture(&self, _device_id: Option<&str>) -> Result<CameraFrame, CameraError> {
         Err(CameraError::UnsupportedPlatform(WHY.into()))
     }
+
+    fn formats(
+        &self,
+        _device_id: Option<&str>,
+    ) -> Result<Vec<super::CameraFormatInfo>, CameraError> {
+        Err(CameraError::UnsupportedPlatform(WHY.into()))
+    }
 }

@@ -92,7 +92,9 @@ function violationsIn(f) {
   need('videoSource', 'R2 枚举接 Rust 面', 'crate::camera::backend().enumerate()');
   need('videoSource', 'R2 采帧命令', 'pub async fn camera_capture', 'crate::camera::backend().capture(',
     'spawn_blocking');
-  need('libRs', 'R2 命令注册', 'video_source::camera_capture', 'pub mod camera;');
+  need('videoSource', 'R2 档位命令', 'pub async fn camera_formats', 'crate::camera::backend().formats(');
+  need('libRs', 'R2 命令注册', 'video_source::camera_capture', 'video_source::camera_formats', 'pub mod camera;');
+  need('cameraMsmf', 'R2 档位枚举', 'GetNativeMediaType');
   need('cargoToml', 'R2 依赖特性', 'Win32_Media_MediaFoundation', '"jpeg"', 'base64 = "0.22"');
 
   // R3 前端面 —— 采帧/拍照走 Rust 面（video 禁 getUserMedia；audio 例外不扫 voice-button）
@@ -157,9 +159,11 @@ const MUTATIONS = [
     expectIn: (v) => v.some((x) => x.startsWith('R2 枚举')),
   },
   {
-    name: '变异③ camera_capture 没注册（前端调一个不存在的命令）',
+    name: '变异③ camera_capture/camera_formats 没注册（前端调不存在的命令）',
     mutate: (f) => {
-      f.libRs = f.libRs.replace('video_source::camera_capture,', '');
+      f.libRs = f.libRs
+        .replace('video_source::camera_capture,', '')
+        .replace('video_source::camera_formats,', '');
     },
     expectIn: (v) => v.some((x) => x.startsWith('R2 命令注册')),
   },

@@ -1,3 +1,22 @@
+**Updated**: 2026-12-22 (㳰 **「桌面端 USB 摄像头档位枚举 ＋ 原生麦克风录制 ＋ VR 眼镜配置面——三件真实现」** —— 本条与父仓同日 **U+3D5F（㵟）** 为同一刀，桌面端那一侧的落点与读数记这里；评估／多平台形状的完整叙述见父仓同日条.)
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=desktop | source=同父仓 U+3D5F（用户逐字「桌面端识别不了usb摄像头」＋「麦克风也完成了吗」＋「VR眼镜的配置能否也做一下」＋「不允许虚假」） | 改动=**shadow-desktop**〔**新** `src-tauri/src/camera/` 三件套＋`mic.rs`＋`vr_glasses.rs`＋`examples/camera_probe.rs`｜改 `video_source.rs`（`enumerate_uvc` 翻真＋`camera_capture`＋`camera_formats`＋`RawDeviceInfo` camelCase＋platformPath）｜改 `lib.rs`（注册 mic＋camera_formats＋vr_glasses）｜改 `voice-button.tsx`／`LongConversationBar.tsx`（录音换 Rust 面）｜改 `videoSourceStore.ts`（＋`enumerateLocal`＋档位补拉）｜改 `AvailableDeviceRow.tsx`（档位摘要行）｜改 `ConversationPage.tsx`（拍照换 Rust 面）〕—— 未改任何版本号｜未增删任何端点｜未删任何闸｜只加闸 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面侧要点）** ——
+　❶ **camera/ 三件套**：平台无关类型＋trait＋cfg 分派（Windows MF 枚举＋采帧，MJPEG 直通＋NV12 自带转换）；非 Windows 诚实报错。
+　❷ **命令层**：`enumerate_uvc` 翻真＋`camera_capture`＋`camera_formats`（spawn_blocking）。
+　❸ **前端**：采帧器/拍照换 Rust 面；store `enumerateLocal`＋`localError`；卡片重扫＋档位摘要行；`mic_record_start/stop` 命令面。
+　❹ **VR 配置面**：sidecar 启动/停止/状态三命令。
+
+② **⚠ 读数（桌面侧）** ——
+　❶ **Rust 判据级 ✔**：单测 6/5（最小 crate＋主检出直跑双一致）。
+　❷ **真机级 ✔**：枚举 uvc_b1c5beea24bd74e9 "camera" usb；档位表 [160x120@NV12, 160x120@MJPG]；出帧 160×120 JPEG 落盘看图。
+　❸ **闸级 ✔**：新闸 camera（5/5 变异）＋mic（6/6 变异）接 ci.yml；persist 闸绿；mirage 154 条 0 不成立；tsc 0；前端 8/8＋store 4/4；全量 vitest 精确基线零新增。
+
+③ **⚠ 仍然欠着的（桌面侧）** —— 麦克风 webview 面（tauri 2.12 升级刀）／非 Windows 真实现／分辨率档 UI／装机级 mic UI 面（随下次出包）。
+
+④ **⚠️ 圈码** —— 本条占 **U+3CF0（㳰）** —— 桌面端逐窗双查取最高双零（父仓同条占 U+3D5F 㵟）；落笔前 verify＝字形 0／串 0 ⇒ CLEAN；字形由码位算。
+
 **Updated**: 2026-12-21 (㳔 **「设置 → 系统多了一张『应用信息』卡 —— 而这一刀真正的收获:**「**版本与构建事实的真相源各归各家 —— 界面永远不复制第二份**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=desktop | source=用户逐字「桌面端设置 系统中增加 当前应用版本 构建事件等信息」（同刀移动端那半见移动端台账） | 改动=**shadow-desktop 7 个文件**〔**新** `src-tauri/src/app_info.rs`（命令 `app_build_info` ＋ 纯函数 `format_utc` ＋ 3 条单测）｜**新** `src/components/settings/AboutCard.tsx` ＋ `__tests__/AboutCard.test.tsx`（3 用例）｜改 `src-tauri/build.rs`（编译期打 `SHADOW_BUILD_TIME`／`SHADOW_BUILD_COMMIT` 两枚 rustc-env；env 同名可覆盖；git 取不到 ⇒ 诚实 `unknown`）｜改 `src-tauri/src/lib.rs`（mod ＋ 注册 ⇒ 91 条命令）｜改 `src/pages/SettingsPage.tsx`（SystemSection 挂卡，更新检查之上）｜改 `src/i18n/{zh-CN,en-US}.json`（`settings.about` 7 键 ×2）〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸 | 读数=见 ③ | status=active | supersedes=none

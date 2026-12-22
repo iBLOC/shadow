@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { ttsService } from '@/lib/tts';
@@ -11,10 +11,17 @@ import { VoiceButton } from '../voice-button';
  * 钉的是**接缝**：点麦克风 ⇒ ⇒ 打断朗读；**且**打断必须**在开麦之前**
  * （麦克风一开就在收声音 ⇒ ⇒ 晚一步 ⇒ ⇒ 朗读被录进去 ⇒ ⇒ 用户的话被
  * 吞掉 ⇒ ⇒ 失败长得像成功）。
+ *
+ * ⚠️ **2026-12-21 麦克风刀**：录音**换原生面**（`mic_record_start`/
+ * `mic_record_stop`，Rust WASAPI）——webview 的 getUserMedia 在 wry 0.55.1
+ * 下恒被拒 ⇒ ⇒ 替身从「假 MediaRecorder／假流」换成「假 invoke」，
+ * **接缝语义不变**（打断仍在开麦之前、恰好一次、负控不碰不打断）。
  */
 
 // ⚠️ **顺序要看得见** —— 「打断在开麦之前」是承重那一格。
 const events = vi.hoisted(() => [] as string[]);
+
+const mockInvoke = vi.hoisted(() => vi.fn());
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -34,73 +41,38 @@ vi.mock('@/lib/tts', () => ({
   },
 }));
 
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: (...args: unknown[]) => mockInvoke(...args),
+}));
+
 vi.mock('@/lib/encephalonClient', () => ({
   encephalonClient: {
     transcribeAudio: vi.fn(async () => ({ text: '' })),
   },
 }));
 
-vi.mock('@/lib/audio', () => ({
-  bytesToBase64: vi.fn(() => ''),
-  webmToWav16k: vi.fn(async () => new Uint8Array()),
-}));
-
-/** **假 MediaRecorder**（真浏览器那套在 jsdom 里没有）。 */
-class FakeMediaRecorder {
-  static instances: FakeMediaRecorder[] = [];
-  ondataavailable: ((e: { data: { size: number } }) => void) | null = null;
-  onstop: (() => void) | null = null;
-  started = false;
-
-  constructor(
-    readonly stream: unknown,
-    readonly options?: { mimeType?: string },
-  ) {
-    FakeMediaRecorder.instances.push(this);
-  }
-
-  start(_timeslice?: number) {
-    this.started = true;
-  }
-
-  stop() {
-    this.onstop?.();
-  }
-}
-
-const originalMediaDevices = (navigator as any).mediaDevices;
-
-/** 装一套「麦克风真的能开」的假件。 */
-function installMic() {
-  const stream = { getTracks: () => [{ stop: vi.fn() }] };
-  const getUserMedia = vi.fn(async () => {
-    events.push('mic');
-    return stream;
+beforeEach(() => {
+  events.length = 0;
+  mockInvoke.mockReset();
+  mockInvoke.mockImplementation((cmd: string) => {
+    if (cmd === 'mic_record_start') {
+      events.push('mic');
+      return Promise.resolve(undefined);
+    }
+    if (cmd === 'mic_record_stop') {
+      return Promise.resolve({ wavB64: 'c2hhZG93', sampleRate: 16000, seconds: 1.0 });
+    }
+    return Promise.resolve(undefined);
   });
-  Object.defineProperty(navigator, 'mediaDevices', {
-    value: { getUserMedia },
-    configurable: true,
-    writable: true,
-  });
-  vi.stubGlobal('MediaRecorder', FakeMediaRecorder);
-  return getUserMedia;
-}
+});
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
-  events.length = 0;
-  FakeMediaRecorder.instances = [];
-  if (originalMediaDevices === undefined) {
-    delete (navigator as any).mediaDevices;
-  } else {
-    (navigator as any).mediaDevices = originalMediaDevices;
-  }
 });
 
 describe('VoiceButton — 语音输入打断朗读', () => {
-  it('❶ 点麦克风 ⇒ 打断朗读（恰好一次）', async () => {
-    installMic();
+  it('❶ 点麦克风 ⇒ 打断朗读（恰好一次）＋ 走原生开录', async () => {
     render(<VoiceButton onTranscription={() => {}} />);
 
     fireEvent.click(screen.getByRole('button'));
@@ -108,12 +80,11 @@ describe('VoiceButton — 语音输入打断朗读', () => {
     await waitFor(() => {
       expect(ttsService.stop).toHaveBeenCalledTimes(1);
     });
-    expect(FakeMediaRecorder.instances).toHaveLength(1);
-    expect(FakeMediaRecorder.instances[0].started).toBe(true);
+    expect(mockInvoke).toHaveBeenCalledWith('mic_record_start');
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
   });
 
   it('❷ 打断必须在**开麦之前**（麦克风一开就在收声音 ⇒ 晚一步就录进去了）', async () => {
-    installMic();
     render(<VoiceButton onTranscription={() => {}} />);
 
     fireEvent.click(screen.getByRole('button'));
@@ -126,7 +97,6 @@ describe('VoiceButton — 语音输入打断朗读', () => {
   });
 
   it('❸ 负控：不碰麦克风 ⇒ 不打断（只有语音输入才打断）', () => {
-    installMic();
     render(<VoiceButton onTranscription={() => {}} />);
 
     expect(ttsService.stop).not.toHaveBeenCalled();
