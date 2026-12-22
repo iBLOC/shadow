@@ -1,6 +1,6 @@
 **Updated**: 2026-12-22 (㴅 **「桌面客户端「大脑起不来」那一刀（桌面端那一侧）—— 运行时实际口优先 ＋ 出包必过内嵌前端门」** —— 本条与父仓同日 **U+3D87（㶇）** 为同一刀，桌面端那一侧的落点与读数记这里；完整叙述见父仓同日条.)
 
-> 信封：epoch=2026-12-22 | authority=measured | scope=desktop | source=同父仓 U+3D87（用户逐字「我新安装的桌面客户端大脑起不来」） | 改动=**shadow-desktop**〔改 `src/lib/brainEndpoint.ts`（形态分流＋构建期地址须 alive）｜**新** `src/lib/runtimeForm.ts`／`src/lib/buildTimeLiveness.ts`／`src/stores/encephalonConnection.ts`｜改 `src/stores/encephalonStore.ts`（复原错误分支出声）｜改 `src/components/AppInitializer.tsx`｜改 `src/lib/platform.ts`｜**新** `src-tauri/build_gate.rs`＋改 `src-tauri/build.rs`｜改 `src-tauri/src/logger.rs`｜判据：改 3 个测试文件＋**新** 2 个测试文件〕 | 读数=见 ③ | status=active | supersedes=none
+> 信封：epoch=2026-12-22 | authority=measured | scope=project | source=同父仓 U+3D87（用户逐字「我新安装的桌面客户端大脑起不来」） | 改动=**shadow-desktop**〔改 `src/lib/brainEndpoint.ts`（形态分流＋构建期地址须 alive）｜**新** `src/lib/runtimeForm.ts`／`src/lib/buildTimeLiveness.ts`／`src/stores/encephalonConnection.ts`｜改 `src/stores/encephalonStore.ts`（复原错误分支出声）｜改 `src/components/AppInitializer.tsx`｜改 `src/lib/platform.ts`｜**新** `src-tauri/build_gate.rs`＋改 `src-tauri/build.rs`｜改 `src-tauri/src/logger.rs`｜判据：改 3 个测试文件＋**新** 2 个测试文件〕 | 读数=见 ③ | status=active | supersedes=none
 
 ① **✅ 这一刀落了什么（桌面侧）** ——
 　❶ **界面那句「大脑起不来」是假的** —— 脑面**确实起来了**；前端探的是**构建期烧进去的死地址**（`http://127.0.0.1:60138`）⇒ ⇒ 它**赢过**运行时实际口 ⇒ ⇒ **失败长得像成功**。
@@ -29,6 +29,8 @@
 ⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— 取号闸（落笔后）＝**「自己占自己」**（U+3D05 字形 **6** ／ 串 **8**；落笔前 **0/0** ⇒ CLEAN）｜可读性闸 EXIT=0（三面各 **6/6**）｜码位闸 EXIT=0（三面各 **1254** 条两两不同 ＋ 注解一致）｜替换字符闸 EXIT=0（提交树面 **37** 处／登记 **37** 处 ⇒ 零违规；本刀对台账是**外科式插入** ⇒ 那几行坏字节**一字未动**）。
 
 ⑦ **⚠️ 补节（本条落笔后追加）—— 桌面端那一侧已合线并推远端** —— 提交 `a3ed953d`（代码）＋`e21c2279`（台账）｜master **快进** `84505513 → e21c2279`（reflog 无 forced-update）｜推送 `84505513..e21c2279  master -> master`（**零 force**）｜三处 sha 逐字一致＝`e21c22794af7861412d6d91224bc32501d1a56ff`｜祖先判定全 **EXIT=0**｜推出去的恰好两笔、都是本刀的。
+
+⑧ **⚠️ 补节（本条落笔后追加）—— 本条信封的 scope 订正** —— R2 的允许集合里**没有 `desktop`** ⇒ ⇒ 原先那条 `scope=desktop` **多出一条红**（基线 50 ⇒ ⇒ 本刀 51）⇒ ⇒ 已订正为 `scope=project` ⇒ ⇒ 回到 **50 ＝ 50**；同时间窗基线对照：`state-surface` **50/50 差异集为空**｜`failure-masking` **24/24 差异集为空** ⇒ ⇒ **零新增**。
 
 
 **Updated**: 2026-12-22 (㳻 **「随包模型的许可合规（桌面端那一侧）—— 出包必过的那道门」** —— 本条与父仓同日 **U+3D7F（㵿）** 为同一刀，桌面端那一侧的落点与读数记这里；完整叙述见父仓同日条.)
