@@ -78,6 +78,20 @@
 
 　❺ **补节（本条落笔后追加）** —— 落笔后那一遍取号闸读数 ＋ 真 CI 读回 ＋ 推送读回三处 sha 一致性
 
+　❺ **补节（本条落笔后追加）** ——
+
+　❶ **合并后那一遍取号闸读数** —— `node scripts/check-ledger-codepoint-take.mjs --verify U+3D6C U+3D67`（跑在**合并后**的树面上）⇒ ⇒ 本条那一枚**已被占用**：字形命中 **15** ／ 码位串命中 **15**（**5 处 × 每份 3/3** ＝ 本仓工作树／索引／提交树三面 ＋ 本刀隔离工作树那本 ＋ 主检出那本）｜负控＝闸自选的那一枚 ⇒ ⇒ 字形命中 **18** ／ 串 **24** ✔ ⇒ ⇒ 扫描器**不是恒零的假读数**｜水位那一枚命中 36／92（本条正文把它当水位与负控写了 ⇒ ⇒ 命中数上涨是**本条自己**造成的）｜退出码 1（两枚都已被占 ＝ **预期**，不是撞号）
+
+　❷ **真 CI 读回（远端 Actions）** —— 「替换字符扫描：坏字符不许进仓」job：**父提交 `42efc682` ＝ failure → 本次 `faa37c17` ＝ success** ⇒ ⇒ **红→绿**；全量 **52** 个 job 逐条对照：父次 **18 红** → 本次 **17 红** ⇒ ⇒ **差的正是这一个** ⇒ ⇒ **零新增红**（其余 17 红全是并发刀／历史存量：Dead Env Vars／E2E Typecheck／State Surface Governance／Unwired Gates／Embedding Model Handover／Speaker Attribution Gate／OpenUI Parity／CI／Desktop Test Assertions／Secret Plaintext／Leaf WASM Pilot／Baseline Rust-ification／Release E2E Coverage／Proactive Push／Neuron Android Benchmark Gates／Ledger Take Discipline／pages build and deployment）
+
+　❸ **纪律闸 A／B 同时间窗对照** —— 父提交工作树（`.worktrees/baseline-master-42efc682` @ `42efc682`）＝ **68 条违规（另有存量债 1 条）**；本刀合并后工作树（@ `faa37c17`）＝ **68 条违规（另有存量债 1 条）** ⇒ ⇒ **条数同 ＋ 违规集合逐条相同（双向差集为空）** ⇒ ⇒ **零新增**｜⚠️ 这道闸会随兄弟仓在飞面**时段漂移** ⇒ ⇒ 必须**同时间窗**两条一起跑才可比；本刀第一次跑的基线（`git archive` 干净导出树）**作废**——导出树不是 git 仓 ⇒ ⇒ 在飞检测 fail-closed ⇒ ⇒ 不可比
+
+　❹ **取号纪律闸归并（本刀零新增）** —— 提交树面 **148 条新增取号违例**（＝ master 基线同数）⇒ ⇒ 按**提交 sha** 归并：本刀的提交 `9aad0a7d` 在明细里**只以 ✅ 豁免（self-declared）形态出现**（3 处）⇒ ⇒ **无一条归属本刀的红色违例** ⇒ ⇒ 本刀**零新增**
+
+　❺ **推送读回** —— 直连一次性 `-c http.https://github.com.proxy=`、**零 force**、**只推 `master` 一条引用**：`42efc682..faa37c17 → master`（推送 EXIT=0）｜推后三处 sha **逐字一致**：本地 master ＝ `refs/remotes/origin/master` ＝ `git ls-remote origin refs/heads/master` ＝ `faa37c17e74ba37ba871a9fe99177e3368ee26cc`｜祖先判定：本次改动 `9aad0a7d`／父提交 `42efc682`／上一刀的 `3c5dcdff`／`8fa0c7d0` 对 master **全 EXIT=0**｜两个 gitconfig **原样未改**
+
+　❻ **在飞面与边界** —— 主检出 `git status --porcelain` ＝ 3 项 M（`Cargo.lock`／`Cargo.toml`／`src/mic.rs`）＋ 6 项未跟踪；本次快进**实际只触及 2 个文件**（`git diff --name-status 42efc682 faa37c17` 实读 ＝ `AGENTS.md` ＋ `state/replacement-char-baseline.json`）⇒ ⇒ **产品代码在飞面一字未碰**（`mic.rs` 那项 M 是并发刀在这期间落的，不是本刀）｜未创建 PR｜未发布 Pages｜未推 `master` 以外的引用｜未删除任何工作树（本刀新建的基线工作树 `baseline-master-42efc682` **留在原地**供复验）
+
 
 **Updated**: 2026-12-22 (㵷 **「脑仓里写死的脑面端口」—— 而这一刀真正的收获:**「**「地址未知」与「不可达」是两件事** —— 两者都 `reachable=false` ⇒ ⇒ 界面**本来就分不出来** ⇒ ⇒ 所以**没有地址**时必须说「**没有去探**」，而不是说「探了、不通」」** —— 本条记**落了什么**、**落笔前静态自查逮到的三处**、**取号**，以及**仍然欠着的**.)
 
