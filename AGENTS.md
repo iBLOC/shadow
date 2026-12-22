@@ -49,6 +49,12 @@
 
 　❸ **其它读数** —— `check-brain-route-surface` **退出码 2 ＝ 判不了**（产物 `libencephalon.so` 是 gitignore 盲区 ⇒ ⇒ 干净 checkout 没有 ⇒ ⇒ **不是判红**）；`check-brain-home-fallback` 那 1 条红是**脑仓主检出的在飞面**（别刀那 4 个文件）⇒ ⇒ **不是本刀引入**。
 
+⑨ **⚠️ 补节（本条落笔后追加）—— 脑仓那一笔已合线并推远端**（本节**取代**上面 ①❼ 与 ⑦❼ 那两句「脑仓仍在跑／未推」——那两句是**落笔当时**的状态）—— ❶ **编译级读数 ✔** —— `cargo check --offline -j 1` ⇒ ⇒ **CARGO_EXIT=0**，**零 error 行**（首次全量 **53m 20s**；随后增量复跑 **9.94 s** 复核同一条，退出码仍 0）⇒ ⇒ 脑仓 master 那一行 E0382 **已修** ⇒ ⇒ **整仓编得过**（唯一那条 warning 是 `unused_dependencies` 提示，与本刀无关）。
+
+　❷ **提交与推送** —— 提交＝`7272238`（**只碰 319 行**：`.load_module_from_bytes(&bytes)` ⇒ `.load_module_from_bytes(&binary.bytes)`；别刀在飞面的 274 行 `bytes.clone()` 变体**不**带进来）｜推送＝`42d897d..7272238  HEAD -> master`（直连一次性 `-c http.https://github.com.proxy=`，**零 force**）｜读回＝`refs/remotes/origin/master` ＝ `ls-remote origin refs/heads/master` ＝ `727223826cdf33e50d09ae0ac4db3d021ae11a0c`｜祖先判定＝`42d897d1`／`7272238` 对 origin/master 全 **EXIT=0**｜reflog＝`update by push`（**无 forced-update**）。
+
+　❸ **⚠️ 脑仓本地 `refs/heads/master` 故意没推进** —— 脑仓主检出的**在飞面**（别刀那 4 个文件 M）里 `src/lobes/mod.rs` 与上游那两个提交**碰过同一处** ⇒ ⇒ 快进本地 master 会让那个检出**把上游的改动回退掉** ⇒ ⇒ 本刀**只推远端**、不动那个检出 ⇒ ⇒ **三处 sha 里「本地 master」这一处故意不等于另两处**（另两处**逐字一致**）—— 这是**显式取舍**，不是漏推。
+
 
 **Updated**: 2026-12-22 (㵿 **「随包模型的许可合规 —— 而这一刀真正的收获:**「**『能加载』与『能随包分发』不是同一份文件 —— 那一刀真撞出来的形状是：两份模型的能力与许可**正好反向**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
