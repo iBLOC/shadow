@@ -1,3 +1,25 @@
+**Updated**: 2026-12-22 (㵖 **「同一段代码，两种周期」—— 而这一刀真正的收获:**「**频率不是常数，是判据的函数**：有没有本地模型 ⇒ 60 秒／没有 ⇒ 3600 秒 ⇒ ⇒ 成本约束变成了代码里的一枚**可判定的判据**」** —— 本条记**落了哪几处**、**权威来源定死在哪张面**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=project | source=用户逐字「60秒的组频率太高了模型成本太大只有在有本地模型的情况下才这样否则一个小时一次即可减少云端供应商成本」 | 改动=**prefrontal 仓**（隔离工作树 `feat/proactive-interval-adaptive-20261222`：**新** `src/proactive/interval.rs`（自适应判据本体）＋ 改 `src/reminder_pool/mod.rs`（周期不再是写死的 60）＋ 改 `src/server/{state,reminder_pool_handler,routes}.rs`（接上那张面 ＋ 新读面））＋**shadow 仓**（本工作树：改 `scripts/check-proactive-push.mjs`（15 → 19 条判据／15 → 19 枚变异）＋ 改 `docs/superpowers/architecture/2026-12-21-proactive-push-contract.md`（补 ⑧ 节）＋ 本条台账）｜**未改任何投递形态**（桌面端零改动）｜两仓**主检出的在飞面一字未碰**｜未合 main／master、未推远端 | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D56（㵖）。
+　❶ **同一段代码，两种周期** —— 用户逐字那条成本约束**变成了代码里的判据**：**这台大脑有本地模型 ⇒ 60 秒一轮／没有 ⇒ 3600 秒一轮**（⇒ ⇒ 云端供应商那一档自动降到一小时一轮 ⇒ ⇒ 少发不可多花钱）。
+　❷ **权威来源定死一个** —— **前额叶自己的「可用模型聚合面」**（provider 聚合，对外就是 OpenAI 兼容那张模型清单面）⇒ ⇒ 判据**只读这一张面**（**进程内**、零网络往返、**零模型调用**）⇒ ⇒ 判频率**不花钱**。
+　❸ **「本地引擎那类」与「云端 API 那类」** —— `ProviderType::Ollama`（本地引擎那一种）**或** base_url 是**回环**地址 ⇒ ⇒ 本地那档 **60 秒**；其余（厂商端点）⇒ ⇒ **3600 秒**；**归属不可判定**（provider 没有地址 ⇒ 它回落到「大脑那张面」，那台大脑背后是本地模型还是绑定的云服务**这张面看不出来**）⇒ ⇒ **按保守档处理**。
+　❹ **判据有缓存、代价有上限** —— 判定结果以那张面上**清单的指纹**为键**缓存** ⇒ ⇒ **清单变了才重判**（连日志都不多打一遍）；**env 显式设置**（`PREFRONTAL_REMINDER_POOL_INTERVAL_SECONDS`）⇒ ⇒ **人工覆盖优先** ⇒ ⇒ 判据**根本不跑**（连那张面都不读）。
+　❺ **读面说清依据** —— 每一轮读数（`GET /api/reminder_pool/rounds`）带**生效周期 ＋ 依据（哪张面／哪一刻判的／清单指纹）**；另有一张 `GET /api/reminder_pool/interval` 读**当前**生效值 ⇒ ⇒ 「为什么这一轮是一小时一轮」**可回溯**。
+　❻ **只改该改的 60 秒** —— 仓里其它 60 秒**一个都没改**（心跳／连接池空闲超时／压测工具超时／每分钟请求上限／大脑自己那个 scheduler／反思那一支的冷却）⇒ ⇒ 只有「**会触发评估并可能投递**」的那个循环受这条规则管（逐个理由见契约文档 ⑧❺）。
+　❼ **投递形态一字未动** —— 桌面端那侧零改动 ⇒ ⇒ 本刀只改**频率**。
+
+② **⚠ 闸（判据级，与产品改动同刀落地）** —— `scripts/check-proactive-push.mjs`：**15 → 19 条**判据 ＋ **15 → 19 枚**变异（**R16** 周期自适应（两档齐 ＋ 按判据选 ＋ env 可覆盖）／**R17** 判据走本地只读面 ＋ **零模型调用**／**R18** 指纹 ＋ 缓存 ＋ 零网络／**R19** 读面说清依据；变异：把「没有本地模型」那一档改回 60 秒／拿掉「回环＝本地引擎」的判据／拿掉缓存的指纹命中／在判据里塞一次模型调用）⇒ ⇒ 三类回归都被钉住：「**没有本地模型却仍按 60 秒跑**」「**有本地模型时不是 60 秒**」「**间隔来源读的是云端模型而不是本地模型**」＋「**不许每次 tick 多花一次模型调用**」。
+　❽ **前额叶那一面的落地标记换成本刀那一族**（`src/proactive/interval.rs` 里有 `LOCAL_INTERVAL_SECONDS`）⇒ ⇒ 合线之前主检出**故意**没有这一族 ⇒ ⇒ 「改前红」那一遍读到的就是**主检出**那一面（**不是恒绿的假读数**）。
+
+③ **⚠ 取号（官方口径：`--next` 定窗 ＋ 整窗逐枚 `--verify` 双查，落笔前那一遍作数）** —— 父仓水位之上取 **8 枚**候选 ⇒ ⇒ 逐枚双查（**字形 ＋ 码位串**，禁正则）⇒ ⇒ **三枚已被占用**（命中源：既有台账正文 ＋ **别的会话**的工作树副本 ⇒ ⇒ 「说过话」就是占号）⇒ ⇒ **五枚双零** ⇒ ⇒ 取**最高双零**一枚 ＝ 本条 **U+3D56（㵖）**（落笔前：字形 **0** ／ 码位串 **0** ⇒ ⇒ **CLEAN（真空闲）**）｜负控 ＝ **水位那一枚** ⇒ ⇒ 字形命中 **22** ／ 码位串命中 **36** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 本条正文除自己这一枚外**零处别的裸号**（写出来＝占号）｜落笔后那一遍 `--verify` 复查见补节。
+
+④ **⚠️ 读数（分档，不许用低档冒充高档）** —— ❶ **判据级（真跑）**：本工作树 `git archive` **干净导出**到临时目录（**不是**工作树直跑 —— 本机安全策略拦 `.worktrees` 路径上的命令）⇒ ⇒ **EXIT=0 ｜ 判据 19/19**（印 `PROACTIVE_PUSH 19/19`）｜❷ **变异自检（真跑）**：`--self-test` ⇒ ⇒ **EXIT=0 ｜ SELF_TEST 19/19**（19 枚逐条被逮，含本刀新增的那 4 枚）｜❸ **改前红（真跑）**：同一道闸读**改前那棵前额叶树**（`PROACTIVE_PREFRONTAL_DIR` 指主检出 ⇒ ⇒ 那一面**故意**没有本刀这一族）⇒ ⇒ **14/19，EXIT=1** —— 红的**正是** R04（新模块入册）＋ **R16/R17/R18/R19 四条新判据**｜❹ **落笔后 `--verify` 复查 ＋ 编译级／单测级 ＋ 台账三闸 ＋ 合线与推送**：见**补节**。
+
+⑤ **⚠️ 仍然欠着的（如实记）** —— 见**补节**（编译级／单测级／真机级「云端模型时真的一小时才跑一轮」那一格怎么验／台账三闸／合线与推送读数）。
+
 **Updated**: 2026-12-22 (㵟 **「桌面端 USB 摄像头档位枚举 ＋ 原生麦克风录制 ＋ VR 眼镜配置面——三件真实现合并」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=用户逐字「继续 实现 不允许虚假 实现完成后合并进主分支」（承相机刀 87def0d3） | 改动=**shadow-desktop**〔改 `src-tauri/src/camera/mod.rs`（**新** `CameraFormatInfo`＋`pick_largest`＋`nv12_to_rgba`＋2 条新单测）｜改 `src-tauri/src/camera/msmf.rs`（**新** `native_media_types` 档位表＋`formats_inner`＋`subtype_name`＋采帧自动选最大原生档）｜**新** `src-tauri/src/mic.rs`（WASAPI 采集复用 wake 的 `MicrophoneCapture`＋WAV16k 编码＋电平事件）｜**新** `src-tauri/src/vr_glasses.rs`（VR 配置面：sidecar 启动/停止/状态）｜改 `src-tauri/src/video_source.rs`（**新** `camera_formats` 命令）｜改 `src-tauri/src/lib.rs`（注册 mic＋vr_glasses＋camera_formats）｜改 `src-tauri/src/wake/capture.rs`（`CaptureSpec.max_buffered_samples` 可配化）｜改 `src-tauri/src/embedding_endpoint.rs`（**修 master 编译缺陷**：锁写法 E0308）｜**新** `src-tauri/examples/camera_probe.rs`（真机探针升级档位表）〕｜**前端**〔改 `voice-button.tsx`（录音换 `mic_record_start/stop`）｜改 `LongConversationBar.tsx`（录音＋电平换原生＋`mic://level`）｜改 `AvailableDeviceRow.tsx`（档位摘要行）｜改 `videoSourceStore.ts`（`enumerateLocal` 档位补拉）〕｜**父仓**〔**新** `scripts/check-desktop-mic.mjs`（4 族判据＋6 条变异自检）〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜只加闸｜未碰移动端 | 读数=见 ③ | status=active | supersedes=none

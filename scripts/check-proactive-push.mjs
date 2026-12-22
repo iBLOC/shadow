@@ -14,7 +14,11 @@
  * | **有评估器** | 前额叶那仓有 `src/proactive/evaluator.rs` ＋ 一份**穷尽**的抑制面枚举 |
  * | **抑制面穷尽** | 免打扰／时段／类型／置信／冷却／重复／每日上限／每轮上限 **八条**都在（不许「视情况而定」） |
  * | **静默语义** | 评估器里**零**投递调用 ⇒ ⇒ `Silent` ⇒ ⇒ 零投递（对齐 `HEARTBEAT_OK`） |
- * | **不另起定时器** | 那一族**零** `tokio::spawn`／`interval` ⇒ ⇒ 挂在**既有**的 60 秒循环上 |
+ * | **不另起定时器** | 那一族**零** `tokio::spawn`／`interval` ⇒ ⇒ 挂在**既有**那个循环上 |
+ * | **周期自适应** | 有本地模型 ⇒ **60 秒**／没有 ⇒ **3600 秒** ⇒ ⇒ 默认按判据选（不许写死） |
+ * | **判据只读本地** | 判据读**前额叶自己的可用模型聚合面** ⇒ ⇒ 零模型调用 ＋ 零网络往返 |
+ * | **判据有缓存** | 以**清单指纹**为键 ⇒ ⇒ 清单变了才重判（不许每个 tick 都重判） |
+ * | **读面说清依据** | 每一轮读数带**生效周期 ＋ 依据（哪张面／哪一刻判的）** |
  * | **旋钮可配** | 免打扰／活跃时段／冷却三档都有 env 旋钮 |
  * | **静默可回溯** | 轮次**落盘** ＋ 有读面（`/api/proactive/rounds`） |
  * | **反思不入热路径** | 前额叶**定时**调 `/api/reflect` ⇒ ⇒ 海马体的 ingest 路径**不许**回调前额叶 |
@@ -45,7 +49,7 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 15;
+export const RULE_COUNT = 19;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则）。 */
 export function hits(src, needle) {
@@ -237,7 +241,9 @@ export function collectSources(root = REPO_ROOT) {
 
   // ── 前额叶（兄弟仓） ─────────────────────────────────
   const pfDir = findRepo('prefrontal', root);
-  const pfRoot = pfDir ? findRepoWithMarker(pfDir, 'src/proactive/evaluator.rs', 'SuppressReason') : null;
+  // ⚠️ **落地标记＝本刀那一族**（`src/proactive/interval.rs` 里有 `LOCAL_INTERVAL_SECONDS`）
+  // ⇒ ⇒ 合线之前主检出**故意**没有这一族 ⇒ ⇒ 「改前红」那一遍读到的就是主检出那一面。
+  const pfRoot = pfDir ? findRepoWithMarker(pfDir, 'src/proactive/interval.rs', 'LOCAL_INTERVAL_SECONDS') : null;
   out.prefrontalFound = pfDir ? pfRoot : null;
   out.evaluator = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'evaluator.rs')) : null;
   out.pfMod = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'mod.rs')) : null;
@@ -245,6 +251,7 @@ export function collectSources(root = REPO_ROOT) {
   out.pfDelivery = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'delivery.rs')) : null;
   out.pfReflect = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'reflect.rs')) : null;
   out.pfSources = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'sources.rs')) : null;
+  out.pfInterval = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'interval.rs')) : null;
   out.pfSession = pfRoot ? readIfExists(join(pfRoot, 'src', 'session.rs')) : null;
   out.pool = pfRoot ? readIfExists(join(pfRoot, 'src', 'reminder_pool', 'mod.rs')) : null;
   out.pfHandler = pfRoot ? readIfExists(join(pfRoot, 'src', 'server', 'proactive_handler.rs')) : null;
@@ -330,6 +337,7 @@ export const RULES = [
         reflect: s.pfReflect,
         sources: s.pfSources,
         state: s.pfState,
+        interval: s.pfInterval,
       };
       const missing = Object.keys(files).filter((k) => !files[k]);
       if (missing.length > 0) return { ok: false, detail: '读不到：' + missing.join(', ') };
@@ -503,6 +511,78 @@ export const RULES = [
       return { ok: true, detail: '只产候选' };
     },
   },
+  {
+    id: 'R16',
+    title: '轮次周期自适应（有本地模型 ⇒ 60 秒／没有 ⇒ 3600 秒）',
+    check: (s) => {
+      if (!s.pfInterval) return { ok: false, detail: '读不到前额叶的 src/proactive/interval.rs' };
+      if (hits(s.pfInterval, 'LOCAL_INTERVAL_SECONDS: u64 = 60') === 0)
+        return { ok: false, detail: '「有本地模型」那一档不是 60 秒' };
+      if (hits(s.pfInterval, 'CLOUD_INTERVAL_SECONDS: u64 = 3600') === 0)
+        return { ok: false, detail: '「没有本地模型」那一档不是 3600 秒（那就是还在按 60 秒跑）' };
+      if (!s.pool) return { ok: false, detail: '读不到前额叶的 reminder_pool/mod.rs' };
+      const code = stripComments(s.pool);
+      if (hits(code, 'from_secs(60)') > 0)
+        return { ok: false, detail: '池子把 60 秒写死了（周期要自适应，不许写死）' };
+      if (hits(s.pool, 'effective_interval') === 0)
+        return { ok: false, detail: '池子没有用判出来的那个周期（判了也不接）' };
+      if (hits(s.pool, 'PREFRONTAL_REMINDER_POOL_INTERVAL_SECONDS') === 0)
+        return { ok: false, detail: '人工覆盖那一格（env）不见了' };
+      return { ok: true, detail: '两档齐 ＋ 按判据选 ＋ env 可覆盖' };
+    },
+  },
+  {
+    id: 'R17',
+    title: '判据走本地只读面（本地引擎那类；不许为判频率调模型）',
+    check: (s) => {
+      if (!s.pfInterval) return { ok: false, detail: '读不到前额叶的 src/proactive/interval.rs' };
+      const code = stripComments(s.pfInterval);
+      if (hits(code, 'ProviderType::Ollama') === 0)
+        return { ok: false, detail: '判据里没有「本地引擎那类」的判据' };
+      if (hits(code, 'is_loopback') === 0)
+        return { ok: false, detail: '判据里没有「回环地址＝本地引擎」的判据' };
+      if (hits(code, 'LocalEngine') === 0 || hits(code, 'CloudApi') === 0)
+        return { ok: false, detail: '判据没有把「本地引擎那类」与「云端 API 那类」分开（云端模型会被当成本地）' };
+      if (hits(code, 'ProviderRegistry') === 0)
+        return { ok: false, detail: '判据读的不是前额叶自己的可用模型聚合面' };
+      const banned = ['chat/completions', '/v1/chat', 'process_with_tools', 'get_agent'];
+      const found = banned.filter((b) => hits(code, b) > 0);
+      if (found.length > 0)
+        return { ok: false, detail: '判据里出现了模型调用面：' + found.join(', ') + '（判频率不许调模型）' };
+      return { ok: true, detail: '本地引擎那类判得出来 ＋ 零模型调用' };
+    },
+  },
+  {
+    id: 'R18',
+    title: '判据结果有缓存（清单变了才重判 ⇒ 不为判频率多花钱）',
+    check: (s) => {
+      if (!s.pfInterval) return { ok: false, detail: '读不到前额叶的 src/proactive/interval.rs' };
+      const code = stripComments(s.pfInterval);
+      if (hits(code, 'fingerprint') === 0)
+        return { ok: false, detail: '判据没有指纹（不知道清单变了没）' };
+      if (hits(code, 'cached') === 0)
+        return { ok: false, detail: '判据没有缓存（每个 tick 都会重判一遍）' };
+      if (hits(code, 'cached.fingerprint == fingerprint') === 0)
+        return { ok: false, detail: '缓存没有按指纹命中（清单没变也重判）' };
+      if (hits(code, 'reqwest') > 0)
+        return { ok: false, detail: '判据里有网络往返（判频率要花钱买网络）' };
+      return { ok: true, detail: '指纹 ＋ 缓存 ＋ 零网络' };
+    },
+  },
+  {
+    id: 'R19',
+    title: '读面说清当前生效间隔与依据（哪张面／哪一刻判的）',
+    check: (s) => {
+      if (!s.pool) return { ok: false, detail: '读不到前额叶的 reminder_pool/mod.rs' };
+      const fields = ['interval_seconds', 'interval_basis', 'interval_source', 'interval_decided_at'];
+      const missing = fields.filter((f) => hits(s.pool, f) === 0);
+      if (missing.length > 0) return { ok: false, detail: '轮次读数里少这几格：' + missing.join(', ') };
+      if (!s.pfRoutes) return { ok: false, detail: '读不到 routes.rs' };
+      if (hits(s.pfRoutes, '/api/reminder_pool/interval') === 0)
+        return { ok: false, detail: '没有「当前生效间隔」那张读面' };
+      return { ok: true, detail: '读数带依据 ＋ 有一张读面' };
+    },
+  },
 ];
 
 /** 跑全部判据。 */
@@ -628,6 +708,41 @@ export const MUTATIONS = [
     rule: 'R15',
     why: '在来源面里塞投递（绕过抑制面直接发）',
     apply: (s) => ({ ...s, pfSources: s.pfSources + '\n        let _ = deliver(&message);\n' }),
+  },
+  {
+    id: 'M16',
+    rule: 'R16',
+    why: '把「没有本地模型」那一档改回 60 秒（云端供应商费用又回来了）',
+    apply: (s) => ({
+      ...s,
+      pfInterval: s.pfInterval
+        .split('CLOUD_INTERVAL_SECONDS: u64 = 3600')
+        .join('CLOUD_INTERVAL_SECONDS: u64 = 60'),
+    }),
+  },
+  {
+    id: 'M17',
+    rule: 'R17',
+    why: '拿掉「回环＝本地引擎」的判据（云端模型会被当成本地模型）',
+    apply: (s) => ({ ...s, pfInterval: s.pfInterval.split('is_loopback').join('is_always_local') }),
+  },
+  {
+    id: 'M18',
+    rule: 'R18',
+    why: '拿掉缓存的指纹命中（每个 tick 都重判一遍）',
+    apply: (s) => ({
+      ...s,
+      pfInterval: s.pfInterval.split('cached.fingerprint == fingerprint').join('true'),
+    }),
+  },
+  {
+    id: 'M19',
+    rule: 'R17',
+    why: '在判据里塞一次模型调用（判频率变成要花钱）',
+    apply: (s) => ({
+      ...s,
+      pfInterval: s.pfInterval + '\n        let _ = client.post("/v1/chat/completions");\n',
+    }),
   },
 ];
 
