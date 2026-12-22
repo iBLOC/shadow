@@ -40,6 +40,13 @@
 
 ⑦ **⚠️ 本条落笔时的状态** —— 脑仓：master＝94b04d6（并行多刀推进中）；本刀在隔离工作树 `C:\Projects\iBLOC\encephalon-wt-natural-remind-20261222`（分支 `feat/natural-time-reminder-20261222`，基点＝94b04d6）⇒ ⇒ 主检出的在飞面（`src/api/lobe_runtime.rs`／`src/api/wasm_install.rs`／`src/lobes/mod.rs`／`tests/model_defaults_memory_fit.rs`）**一字未碰**；父仓：master＝84fd2594（另一把刀刚合）；本刀在隔离工作树 `C:\Projects\iBLOC\.worktrees\shadow-natural-remind-20261222`（分支 `feat/natural-time-reminder-20261222`）⇒ ⇒ 本条那一笔**已 rebase 到新 master 之上**（台账两条都留：新条在**前**，另一把刀那条在**后**）。
 
+⑧ **✅ 台账补节（本条已合线并推远端，2026-12-22）** ——
+　❶ **父仓（shadow）**：`--no-ff` 合线提交 ＝ **`8a93d799`**（双亲 `8dc82323` ＋ `50489776`）⇒ ⇒ **零冲突**（纯追加：ci.yml 12 行 ＋ AGENTS.md 43 行 ＋ 新闸 309 行 ＋ 报告文档 125 行）｜**三处 sha 逐字一致**：远端 `ls-remote origin refs/heads/master` ＝ 本地 `refs/heads/master` ＝ `refs/remotes/origin/master` ＝ **`8a93d799`**｜祖先判定：`50489776` → origin/master **EXIT=0**；`8dc82323` → origin/master **EXIT=0**｜推送走一次性直连（`-c http.https://github.com.proxy=`）、**只推默认分支那一条引用、零 force**、gitconfig 逐字未改。
+　❷ **脑仓（encephalon）**：合线提交 ＝ **`42d897d`**（双亲 `860c110` ＋ `94b04d6`）⇒ ⇒ 在**隔离工作树**里做（分支 `merge/natural-time-reminder-20261222`）⇒ ⇒ 已推上远端：`94b04d6..42d897d master -> master`（ff、零 force）｜祖先判定：`860c110` → origin/master **EXIT=0**；`94b04d6` → origin/master **EXIT=0**。
+　❸ **⚠️ 脑仓三处 sha 只有两处一致（本地 master 落后，而本刀不许动它）** —— 远端 master ＝ `refs/remotes/origin/master` ＝ 工作树分支 `merge/natural-time-reminder-20261222` ＝ **`42d897d`**；**但本地 `refs/heads/master` 仍停在 `94b04d6`** ⇒ ⇒ 原因：主检出 `C:\Projects\iBLOC\encephalon` 被**别刀的未提交改动**占着（4 个文件，其中 `src/lobes/mod.rs` 与本刀**同一文件**）⇒ ⇒ 本刀**不碰主检出**、**不移动 master 引用**（动了 ⇒ ⇒ 那把刀的工作树会凭空出现「我的改动被回退」的脏 diff）⇒ ⇒ **对齐归持有主检出的会话**，且**不是一句 ff 就够**（主检出的 `src/lobes/mod.rs` 是脏的 ⇒ ⇒ `git merge --ff-only origin/master` 会被拒）⇒ ⇒ **精确三步**：① 那 4 个文件的在飞面先落成一笔提交（或 `git stash push`）⇒ ⇒ ② `git merge --ff-only origin/master` ⇒ ⇒ ③ 把那一笔 rebase 到新尖端（或 `git stash pop`）。
+　❹ **合线读数（合线前当场复跑）**：判据级 —— 改后绿 **EXIT=0 ｜ 12/12**｜变异自检 **EXIT=0 ｜ 9/9**｜**改前红 EXIT=1 ｜ 29 条不成立**（对着脑仓 master `94b04d6` 的 `git archive` **干净导出** ⇒ ⇒ 不带别刀的未提交改动 ⇒ ⇒ 不是假读数）｜其余分档读数同 ③（整仓编译级／承载级／真机级仍**未测到**，欠账逐条在 ④）。
+　❺ **清理口径**：父仓工作树 `C:\Projects\iBLOC\.worktrees\shadow-natural-remind-20261222`（2.13 GiB）已合线并已推 ⇒ ⇒ **本刀把它删掉**（分支 `feat/natural-time-reminder-20261222` 一并删，**不丢任何东西** ⇒ ⇒ 两笔提交都在 master 里）｜脑仓工作树 `C:\Projects\iBLOC\encephalon-wt-natural-remind-20261222` **刻意留着** ⇒ ⇒ 里面存着**整仓编译所缺的增量缓存**（`target/` 8.94 GiB）＋ **最小 crate 夹具**（`probe-scratch/`）⇒ ⇒ 补那一次不限时编译**直接续跑**即可｜⚠️ 脑仓工作树里 `Cargo.lock` 有一处**未提交**的删改（我的 `cargo` 跑动产物：少了一行 `"wat"`）⇒ ⇒ **没进任何提交**（两笔提交与合线提交的 `Cargo.lock` 逐字等于 94b04d6）。
+
 
 **Updated**: 2026-12-22 (㵖 **「同一段代码，两种周期」—— 而这一刀真正的收获:**「**频率不是常数，是判据的函数**：有没有本地模型 ⇒ 60 秒／没有 ⇒ 3600 秒 ⇒ ⇒ 成本约束变成了代码里的一枚**可判定的判据**」** —— 本条记**落了哪几处**、**权威来源定死在哪张面**、**读数**，以及**仍然欠着的**.)
 

@@ -122,4 +122,15 @@ cargo test -p encephalon --lib --test task_natural_time_reminder
 
 ## 8. 合线与推送（sha 读数）
 
-（合线后回填 —— 见父仓 AGENTS.md 台账 U+3D6E 的补节。）
+| 仓 | 合线提交（`--no-ff`） | 双亲 | 远端 master | 本地 master | 祖先判定 |
+|---|---|---|---|---|---|
+| 父仓 `shadow` | `8a93d799` | `8dc82323` ＋ `50489776` | `8a93d799` | `8a93d799` | `50489776`／`8dc82323` → origin/master **EXIT=0** |
+| 脑仓 `encephalon` | `42d897d` | `860c110` ＋ `94b04d6` | `42d897d` | ⚠️ `94b04d6`（落后，见下） | `860c110`／`94b04d6` → origin/master **EXIT=0** |
+
+父仓**三处 sha 逐字一致**；脑仓**两处一致**（远端 ＝ `refs/remotes/origin/master` ＝ 工作树分支 `merge/natural-time-reminder-20261222` ＝ `42d897d`）。
+
+⚠️ **脑仓本地 `refs/heads/master` 仍停在 `94b04d6`**：主检出 `C:\Projects\iBLOC\encephalon` 被**别刀的未提交改动**占着（`src/lobes/mod.rs` 与本刀同一文件）⇒ ⇒ 本刀**不碰主检出**、**不移动 master 引用** ⇒ ⇒ 对齐归持有主检出的会话，三步：① 在飞面先落成一笔提交（或 `git stash push`）⇒ ⇒ ② `git merge --ff-only origin/master` ⇒ ⇒ ③ 把那一笔 rebase 到新尖端。
+
+推送口径：一次性直连（`-c http.https://github.com.proxy=`）、**只推默认分支那一条引用、零 force**、gitconfig 逐字未改。
+
+清理：父仓工作树已删（2.13 GiB）、父仓本刀分支已删；**脑仓工作树刻意留着**（整仓编译所缺的增量缓存 8.94 GiB ＋ 最小 crate 夹具）⇒ ⇒ 补编译读数时直接续跑。
