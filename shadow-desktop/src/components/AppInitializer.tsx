@@ -17,6 +17,17 @@ import {
 } from '../lib/brainStartupGate';
 import { getBrainFaceStatus, type BrainFaceStatus } from '../lib/brainFace';
 import { brainBaseUrlFromAddr } from '../lib/runtimeBrainAddr';
+// ⚠️⚠️ **构建期地址的探活**（2026-12-22 真机事故那一刀）——
+// ⇒ ⇒ 构建期地址是**构建那一刻**烧进去的 ⇒ ⇒ 运行时可能已经死了
+// ⇒ ⇒ 探不通 ⇒ ⇒ 这一格**永久作废** ⇒ ⇒ 落回**运行时实际口**
+// ⇒ ⇒ （结论的单一真源在 lib/buildTimeLiveness.ts ⇒ ⇒ 这一格只写它）。
+import {
+  getBuildTimeLiveness,
+  livenessOfProbe,
+  setBuildTimeLiveness,
+} from '../lib/buildTimeLiveness';
+import { isBuildTimeUrl } from '../lib/brainEndpoint';
+import { buildTimeEncephalonUrl } from '../lib/endpointDefaults';
 // ⚠️⚠️ **「有没有配好模型」这个判定现在只有一份实现。**
 // ⇒ ⇒ 这一页以前**自己抄了一份**（hasConfiguredModelsTauri / ...Web）⇒ ⇒
 // ⇒ ⇒ 于是「改了一边忘了另一边」⇒ ⇒ 同一个病、两处症状。
@@ -244,14 +255,40 @@ export function AppInitializer({ children }: AppInitializerProps) {
             useEncephalonStore.getState().setRuntimeBaseUrl(runtimeBase);
           }
         }
-        const conn = useEncephalonStore.getState().connection;
+        let conn = useEncephalonStore.getState().connection;
         // ⚠️ **探活带界**：它挂住 ⇒ ⇒ 循环**整个冻住** ⇒ ⇒ 「10 秒上界」
         // ⇒ ⇒ 根本轮不到检查 ⇒ ⇒ 脑若真起不来 ⇒ ⇒ 门**永远转圈**。
-        const probe = await probeBrain({
+        let probe = await probeBrain({
           baseUrl: conn.baseUrl,
           shadowKey: conn.apiKey,
           timeoutMs: BRAIN_PROBE_TIMEOUT_MS,
         });
+
+        // ⚠️⚠️ **构建期地址：**探不通就**永久作废**，**当场**落回运行时实际口
+        // （2026-12-22 真机事故那一刀）——
+        // ⇒ ⇒ 旧判据：构建期地址**赢过**运行时实际口 ⇒ ⇒ 一条死口
+        // ⇒ ⇒ 会**永远**盖住那台**活着**的脑 ⇒ ⇒ 界面判「大脑起不来」
+        // ⇒ ⇒ 而真脑好好地服务着（**失败长得像成功**）。
+        // ⇒ ⇒ 这里只探**一次**（「unknown」⇒ ⇒ 探过了就不探了）。
+        const buildTimeUrl = buildTimeEncephalonUrl();
+        if (
+          buildTimeUrl
+          && isBuildTimeUrl(conn.baseUrl, buildTimeUrl)
+          && getBuildTimeLiveness() === 'unknown'
+        ) {
+          // ⚠️ **这一发就是「构建期地址探活」** ⇒ ⇒ 结论落**单一真源**。
+          setBuildTimeLiveness(livenessOfProbe(probe));
+          if (getBuildTimeLiveness() === 'dead') {
+            // ⇒ ⇒ **当场重算**地址 ⇒ ⇒ 落回运行时实际口 ⇒ ⇒ 再探一次。
+            useEncephalonStore.getState().reconcileBaseUrl();
+            conn = useEncephalonStore.getState().connection;
+            probe = await probeBrain({
+              baseUrl: conn.baseUrl,
+              shadowKey: conn.apiKey,
+              timeoutMs: BRAIN_PROBE_TIMEOUT_MS,
+            });
+          }
+        }
         if (cancelled) return;
         const phase = brainStartupPhaseOf({ probe, face });
         setBrainPhase(phase);

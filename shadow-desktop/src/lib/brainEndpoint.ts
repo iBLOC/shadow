@@ -5,21 +5,35 @@
  *
  * ① **用户自己配的地址**（设置页里改的、持久化下来的）⇒ ⇒ **最优先**
  *    —— 用户配的地址**不许**被任何默认值盖掉。
- * ② **构建期 VITE_PREFRONTAL_URL** ⇒ ⇒ 次之
- *    —— web 形态**没有** sidecar ⇒ ⇒ 只能靠它指到真脑。
- * ③ **运行时实际端口**（Rust 侧 bind 成功后报上来的那个口）⇒ ⇒ 再次
- *    —— 桌面脑面绑的是 `127.0.0.1:0` ⇒ ⇒ 端口**运行时**才知道。
+ *    ⚠️ **例外只有一个**：那条地址**恰好就是构建期地址**、而它**已经探不通**
+ *    ⇒ ⇒ 它就不是「用户的选择」，是**构建那一刻烧进去的旧地址**
+ *    ⇒ ⇒ 运行时实际口**可以**接管它（这一格就是 ③ 的落点）。
+ * ② **按形态分流**（2026-12-22 真机事故那一刀）：
+ *    · **Tauri 形态**（桌面包，脑面**就在包里**，端口**运行时**才分配）
+ *      ⇒ ⇒ **运行时实际口**优先 ⇒ ⇒ **构建期地址**次之；
+ *    · **web 形态**（纯网页，**没有** sidecar ⇒ ⇒ 构建期地址是**唯一**入口）
+ *      ⇒ ⇒ **构建期地址**优先 ⇒ ⇒ **运行时实际口**次之。
+ * ③ **构建期地址必须探得通才用** —— 探不通 ⇒ ⇒ 这一格**永久作废**
+ *    ⇒ ⇒ 落回下一格（运行时实际口 ⇒ ⇒ 兜底端口 0）。
  * ④ **兜底** = `http://127.0.0.1:0`（**端口 0** ＝ 不可连）⇒ ⇒ 如实失败。
  *
- * ⚠️ **为什么 ③ 在 ② 之后**：构建期 VITE 是**构建者**显式指定的
- * ⇒ ⇒ 它赢过「本机那个随机口」是**尊重构建者** ⇒ ⇒ 而用户在设置里配的
- * ⇒ ⇒ 赢过一切 ⇒ ⇒ 三者的相对顺序**只在这里**写一次。
+ * ⚠️ **为什么 Tauri 形态要把运行时实际口提到构建期地址前面**
+ *   （2026-12-22 真机实测撞出来的根因）：
+ *   构建期地址是**构建那一刻**烧进去的 ⇒ ⇒ 到了运行时它**可能已经死了**
+ *   （实测：12-20 那台脑的随机口 60138 早已退场，而 12-22 的开发构建把它
+ *   **烧进了前端** ⇒ ⇒ 前端探一个**没人听的死口** ⇒ ⇒ 而真脑在运行时随机口
+ *   上好好地服务 ⇒ ⇒ 界面却判「大脑起不来」——**失败长得像成功**）。
+ *   ⇒ ⇒ 运行时实际口是**这台机器上这台脑此刻**的地址 ⇒ ⇒ 它必须赢。
+ *   ⇒ ⇒ 而 **web 形态不能这么排** —— 那边**没有** sidecar ⇒ ⇒ 构建期地址
+ *   是**唯一**能指到真脑的入口 ⇒ ⇒ 顺序反过来。
  *
  * ⚠️ **为什么 ④ 不带端口**：端口随机 ⇒ ⇒ 一个写死的端口**必然**有概率
- * 落在**别人的服务**上 ⇒ ⇒ 本机实测 60080 上就坐着一台**真的脑面**
- * ⇒ ⇒ 蒙端口 = 与陌生的大脑对话 ⇒ ⇒ 宁可**连不上**（界面说「问不到」）。
+ *   落在**别人的服务**上 ⇒ ⇒ 本机实测 60080 上就坐着一台**真的脑面**
+ *   ⇒ ⇒ 蒙端口 = 与陌生的大脑对话 ⇒ ⇒ 宁可**连不上**（界面说「问不到」）。
  *
  * ⚠️ **纯函数** ⇒ ⇒ 判据能脱离网络、脱离运行时直接钉。
+ *   探活是**异步**的 ⇒ ⇒ 塞不进这里 ⇒ ⇒ 结论放在**单一真源**
+ *   （`lib/buildTimeLiveness.ts`）⇒ ⇒ 这一格**只读**它。
  */
 
 import {
@@ -31,6 +45,8 @@ import {
   getRuntimeBrainAddr,
   type RuntimeBrainAddr,
 } from './runtimeBrainAddr';
+import { getBuildTimeLiveness } from './buildTimeLiveness';
+import { currentRuntimeForm, type RuntimeForm } from './runtimeForm';
 
 /** 解析地址时能拿到的全部输入。 */
 export interface BrainEndpointInput {
@@ -42,21 +58,82 @@ export interface BrainEndpointInput {
   runtimeAddr?: RuntimeBrainAddr | null;
   /** 构建期地址（一般由 buildTimeEncephalonUrl() 给出）。 */
   buildTimeUrl?: string | null;
+  /** 形态（默认按**当前运行时**判 —— 判据用时可显式钉住）。 */
+  form?: RuntimeForm;
+}
+
+/**
+ * 把一个地址**归一**成可比较的形状。
+ *
+ * ⚠️ **只对「同一台机器上的同一个地址」做等价判断** —— 所以：
+ *   · 协议与主机**大小写不敏感**（`HTTP://LOCALHOST` ≡ `http://localhost`）；
+ *   · 末尾的斜杠**不算差别**（`/api` ≡ `/api/`）；
+ *   · 路径**保持原样**（路径大小写**是**有意义的 ⇒ ⇒ 不许一起小写）。
+ */
+function normalizeUrlForCompare(raw: string | null | undefined): string {
+  const s = (raw ?? '').trim();
+  if (!s) return '';
+  const m = /^([a-z][a-z0-9+.-]*:\/\/)([^/?#]*)(.*)$/i.exec(s);
+  if (!m) return s.replace(/\/+$/, '');
+  const scheme = m[1].toLowerCase();
+  const host = m[2].toLowerCase();
+  const rest = m[3].replace(/\/+$/, '');
+  return `${scheme}${host}${rest}`;
+}
+
+/**
+ * 那条地址**是不是构建期地址**？
+ *
+ * ⚠️ **为什么要有这一格** —— 构建期地址是**构建那一刻**烧进去的
+ * ⇒ ⇒ 它**不是**用户的选择 ⇒ ⇒ 即便它被持久化成了「用户配的」
+ * ⇒ ⇒ 运行时实际口**也**要能接管它 ⇒ ⇒ 否则「构建期地址会**永久**盖掉
+ * 运行时活地址」那个缺陷就会从持久化那条路**绕回来**。
+ *
+ * ⚠️ **只认「同一条地址」** ⇒ ⇒ 用户配的**别的**地址（局域网、别的端口）
+ * ⇒ ⇒ 一律**不受**这一格影响 ⇒ ⇒ 「用户配的永远赢」那条规则原样保留。
+ */
+export function isBuildTimeUrl(
+  url: string | null | undefined,
+  buildTimeUrl?: string | null,
+): boolean {
+  const a = normalizeUrlForCompare(url);
+  const b = normalizeUrlForCompare(
+    buildTimeUrl ?? buildTimeEncephalonUrl() ?? '',
+  );
+  if (!a || !b) return false;
+  return a === b;
 }
 
 /** 按优先级解析出**真正要连**的 base URL。 */
 export function resolveBrainBaseUrl(input: BrainEndpointInput = {}): string {
   const user = (input.userUrl ?? '').trim();
-  if (input.userConfigured && user) return user;
-
   const buildTime = (input.buildTimeUrl ?? buildTimeEncephalonUrl() ?? '').trim();
-  if (buildTime) return buildTime;
 
   // ⚠️ **运行时地址从单一真源取** —— 没显式传 ⇒ ⇒ 用进程内缓存的那一份
   // ⇒ ⇒ （Rust 侧报上来的那个口）⇒ ⇒ 一处写、其它地方只读。
   const runtime = brainBaseUrlFromAddr(input.runtimeAddr ?? getRuntimeBrainAddr());
-  if (runtime) return runtime;
 
+  // ⚠️ **构建期地址探不通 ⇒ ⇒ 这一格永久作废** ⇒ ⇒ 落回下一格。
+  const buildTimeDead = getBuildTimeLiveness() === 'dead';
+
+  // ⚠️ **用户配的地址赢过一切** —— **例外只有一个**：它就是构建期地址、
+  // 而构建期地址**已经探不通** ⇒ ⇒ 那不是「用户的选择」，是**烧进去的旧地址**
+  // ⇒ ⇒ 运行时实际口**可以**接管它（这正是「探不通落回运行时实际口」）。
+  const userIsDeadBuildTime = buildTimeDead && isBuildTimeUrl(user, buildTime);
+  if (input.userConfigured && user && !userIsDeadBuildTime) return user;
+
+  const useBuildTime = Boolean(buildTime) && !buildTimeDead;
+
+  const form = input.form ?? currentRuntimeForm();
+  if (form === 'tauri') {
+    // ⚠️ **Tauri 形态：运行时实际口优先** —— 它是这台机器上这台脑**此刻**的地址。
+    if (runtime) return runtime;
+    if (useBuildTime) return buildTime;
+    return DEFAULT_ENCEPHALON_URL;
+  }
+  // ⚠️ **web 形态：没有 sidecar** ⇒ ⇒ 构建期地址是**唯一**入口 ⇒ ⇒ 它优先。
+  if (useBuildTime) return buildTime;
+  if (runtime) return runtime;
   return DEFAULT_ENCEPHALON_URL;
 }
 

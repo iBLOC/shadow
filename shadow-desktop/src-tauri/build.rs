@@ -30,7 +30,35 @@ fn utc_now_string() -> String {
     )
 }
 
+// ⚠️ **「内嵌前端在不在」那一格的实现住在 `build_gate.rs`**
+// ⇒ ⇒ 它**不依赖 tauri_build** ⇒ ⇒ 可以被 `rustc --test` 单独编、单独跑
+// ⇒ ⇒ 判据直接钉它 ⇒ ⇒ 而这里 `include!` **同一份** ⇒ ⇒ 一处写、两处读。
+// ⚠️ **为什么是 `#[path] mod` 而不是 `include!`** —— `include!` 把文件内容
+// ⇒ ⇒ 展开到调用点，而 `build_gate.rs` 开头是 `//!` **内层文档注释**
+// ⇒ ⇒ 内层文档注释只许出现在模块**文本开头** ⇒ ⇒ 经 `include!` 展开后
+// ⇒ ⇒ rustc 报 `E0753: expected outer doc comment` ⇒ ⇒ **整个 build.rs 编不过**
+// ⇒ ⇒ `#[path] mod` 是模块级挂载 ⇒ ⇒ `//!` 合法 ⇒ ⇒ 两边都编得过
+// ⇒ ⇒ 而**文件仍是同一份** ⇒ ⇒ 一处写、两处读 ⇒ ⇒ 不会漂。
+#[path = "build_gate.rs"]
+mod build_gate;
+
 fn main() {
+    // ⚠️ **闸的输入变了 ⇒ ⇒ 得重跑** —— 本文件打印了 `rerun-if-env-changed`
+    // ⇒ ⇒ 那会让 cargo **不再**按「包内任一文件变了就重跑」来触发
+    // ⇒ ⇒ ⇒ ⇒ 这里必须**显式**把 `build_gate.rs` 登记进去。
+    println!("cargo:rerun-if-changed=build_gate.rs");
+    // ⚠️ **先查内嵌前端在不在** —— 不在 ⇒ ⇒ release 档**编不出来**
+    // ⇒ ⇒ 而不是编出一个「能启动、界面却是别人的」的 exe。
+    // ⚠️ **判据在 `build_gate.rs` 里**（`rustc --test` 可单独跑）
+    // ⇒ ⇒ 这里用 `#[path] mod` 挂**同一份** ⇒ ⇒ 一处写、两处读 ⇒ ⇒ 不会漂。
+    let profile = std::env::var("PROFILE").unwrap_or_default();
+    let manifest_dir = std::path::PathBuf::from(
+        std::env::var("CARGO_MANIFEST_DIR")
+            .unwrap_or_else(|e| panic!("读不到 CARGO_MANIFEST_DIR（{}）⇒ ⇒ 判不了内嵌前端在不在", e)),
+    );
+    if let Err(msg) = build_gate::ensure_release_frontend_present(&profile, &manifest_dir) {
+        panic!("{}", msg);
+    }
     // Windows test binaries need the Common-Controls v6 side-by-side
     // dependency in their manifest. tauri-build embeds that manifest
     // into the `bin` target only, so `cargo test` exes load the plain

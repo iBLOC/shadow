@@ -15,18 +15,19 @@
 
 import { buildTimeEncephalonUrl } from './endpointDefaults';
 import { resolveBrainBaseUrl } from './brainEndpoint';
+// ⚠️ **形态判定下沉到叶子模块**（2026-12-22 真机事故那一刀）——
+// ⇒ ⇒ `lib/brainEndpoint.ts`（地址解析的唯一口径）**也要**判形态
+// ⇒ ⇒ 若它从本文件取 ⇒ ⇒ **循环依赖**（platform → brainEndpoint → platform）
+// ⇒ ⇒ 判定逻辑**只有一份**（两份 ⇒ ⇒ 漂移 ⇒ ⇒ 那正是本仓反复踩的坑）。
+import { isTauriForm } from './runtimeForm';
 
-declare global {
-  interface Window {
-    __TAURI_INTERNALS__?: unknown;
-    __TAURI__?: unknown;
-  }
-}
-
-export const isTauri = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  return Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
-};
+/**
+ * 现在是 Tauri 形态吗？
+ *
+ * ⚠️ **这一格是转发** —— 判定逻辑住在 `lib/runtimeForm.ts`（叶子模块）
+ * ⇒ ⇒ 一处写、其它地方只读。
+ */
+export const isTauri = (): boolean => isTauriForm();
 
 export const isWeb = (): boolean => !isTauri();
 

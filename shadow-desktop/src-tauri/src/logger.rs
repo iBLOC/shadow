@@ -101,13 +101,29 @@ pub fn log_startup_diagnostics() {
     tracing::info!(shadow_dir = %shadow_dir.display(), "Shadow 数据目录");
     tracing::info!(log_dir = %log_directory.display(), "日志目录");
 
-    // 检查关键目录是否存在
+    // ⚠️⚠️ **模型目录有两个落点**（2026-12-22 真机实测撞出来的那一格）——
+    //   ① **数据根**（shadow_data_dir()/models）—— 开发形态（数据在 AppData）；
+    //   ② **可执行文件同级**（<exe 所在目录>/models）—— **装包形态**
+    //      （实测日志里出现过「…/Shadow Desktop/models/anna.vrm」）。
+    // ⇒ ⇒ 以前**只**打数据根 ⇒ ⇒ 装包形态**永远 exists=false**
+    // ⇒ ⇒ 那一行日志**说的不是事实** ⇒ ⇒ **失败长得像成功**。
+    // ⇒ ⇒ 现在：**两处都打、各自标 exists** ⇒ ⇒ 读日志的人自己看得出来。
     let models_dir = shadow_dir.join("models");
     tracing::info!(
         models_dir = %models_dir.display(),
         exists = models_dir.exists(),
-        "模型目录"
+        "模型目录（数据根）"
     );
+    if let Some(exe_models_dir) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("models")))
+    {
+        tracing::info!(
+            models_dir = %exe_models_dir.display(),
+            exists = exe_models_dir.exists(),
+            "模型目录（可执行文件同级）"
+        );
+    }
 
     // 环境变量
     // Aliases: CORTEX_SKIP_NEURON / CORTEX_PORT kept for backwards

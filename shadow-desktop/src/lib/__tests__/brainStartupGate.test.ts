@@ -16,6 +16,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { brainStartupPhaseOf, brainStartupMessageOf } from '../brainStartupGate';
+import { resolveBrainBaseUrl } from '../brainEndpoint';
 import type { BrainProbeResult } from '../brainProbe';
 import type { BrainFaceStatus } from '../brainFace';
 
@@ -94,5 +95,30 @@ describe('门的判定 —— 四态', () => {
   it('⑪ Rust 说「口已占住、还没开始服务」（bound）⇒ 还在来 ⇒ **starting**', () => {
     expect(brainStartupPhaseOf({ probe: conn, face: face('bound') })).toBe('starting');
     expect(brainStartupPhaseOf({ probe: timeout, face: face('bound') })).toBe('starting');
+  });
+
+  // ⚠️⚠️ **2026-12-22 真机事故的承重那一格** ——
+  // 构建期地址（**死的**那条）赢过运行时实际口 ⇒ ⇒ 前端探一个**没人听**的口
+  // ⇒ ⇒ 脑面说「在监听」而那一跳问不到 ⇒ ⇒ 判 failed ⇒ ⇒ 界面说「大脑起不来」
+  // ⇒ ⇒ 而真脑**好好地服务着** ⇒ ⇒ **失败长得像成功**。
+  // ⇒ ⇒ 地址那一格修好之后 ⇒ ⇒ 前端探的是**运行时实际口** ⇒ ⇒ 答了 ⇒ ⇒ ready。
+  it('⑫ 探的是**对的那张面**（运行时实际口）⇒ ⇒ 脑面说「在监听」也只判 **ready**', () => {
+    const base = resolveBrainBaseUrl({
+      form: 'tauri',
+      buildTimeUrl: 'http://127.0.0.1:60138',
+      runtimeAddr: '127.0.0.1:63302',
+    });
+    // ⚠️ **承重** —— 探的必须是那个**活的**口，不是那条死口。
+    expect(base).toBe('http://127.0.0.1:63302');
+    expect(brainStartupPhaseOf({ probe: ok, face: face('listening') })).toBe('ready');
+
+    // ⚠️ **反向读数（负控）** —— 换成那条死口 ⇒ ⇒ 那一格**真的**判 failed。
+    // ⇒ ⇒ 这条负控证明上面那条不是「碰巧绿」。
+    const dead = resolveBrainBaseUrl({
+      form: 'tauri',
+      buildTimeUrl: 'http://127.0.0.1:60138',
+    });
+    expect(dead).toBe('http://127.0.0.1:60138');
+    expect(brainStartupPhaseOf({ probe: conn, face: face('listening') })).toBe('failed');
   });
 });

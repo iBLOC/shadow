@@ -2,7 +2,18 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { encephalonClient, type LobeInfo, type FlowMeta } from '../lib/encephalonClient';
 import { buildTimeEncephalonUrl } from '../lib/endpointDefaults';
-import { isUserConfiguredUrl, resolveBrainBaseUrl } from '../lib/brainEndpoint';
+import {
+  isBuildTimeUrl,
+  isUserConfiguredUrl,
+  resolveBrainBaseUrl,
+} from '../lib/brainEndpoint';
+import { getBuildTimeLiveness } from '../lib/buildTimeLiveness';
+// ⚠️ **复原与迁移的判定住在纯函数里**（2026-12-22 真机事故那一刀）——
+// ⇒ ⇒ 判据能**直接钉**它 ⇒ ⇒ 不再藏在 zustand 的回调里（那一格没人钉过）。
+import {
+  migrateEncephalonConnection,
+  resolveRehydratedConnection,
+} from './encephalonConnection';
 import { isUsableBrainAddr } from '../lib/runtimeBrainAddr';
 import { probeEngineTier, unknownEngineTier, type EngineTier } from '../lib/engineTierProbe';
 
@@ -67,6 +78,19 @@ interface EncephalonState {
    * ⚠️ **端口 0 ⇒ ⇒ 不动**（那不是「还没绑上」的形状 ⇒ ⇒ 拿它去连是连 0 号口）。
    */
   setRuntimeBaseUrl: (url: string) => void;
+  /**
+   * 按**当前形态 ＋ 探活结论**重算一次 base URL 并写回。
+   *
+   * ⚠️ **为什么要有这一格**（2026-12-22 真机事故那一刀）：
+   *   构建期地址是**构建那一刻**烧进去的 ⇒ ⇒ 运行时可能已经死了
+   *   ⇒ ⇒ 探不通 ⇒ ⇒ 那一格**永久作废** ⇒ ⇒ 地址必须**当场**重算
+   *   ⇒ ⇒ 落回**运行时实际口** ⇒ ⇒ 而不是继续拿那个死口一轮轮地探。
+   *
+   * ⚠️ **用户真的配过的地址不受影响** —— 重算走的是
+   *   `resolveBrainBaseUrl` ⇒ ⇒ 用户那一格仍然赢 ⇒ ⇒ 这一格**只**在
+   *   「当前地址就是**探不通的构建期地址**」时才会换。
+   */
+  reconcileBaseUrl: () => string;
   refreshStatus: () => Promise<void>;
   refreshLobes: () => Promise<void>;
   refreshFlows: () => Promise<void>;
@@ -152,7 +176,19 @@ export const useEncephalonStore = create<EncephalonState>()(
         //   旧默认族（回环 ＋ 旧端口）**从来不是**用户配的 ⇒ ⇒ 即便持久化里写着
         //   `userConfigured: true`（旧判据认不出 `localhost` 那种拼法 ⇒ 把它洗白了）
         //   ⇒ ⇒ 运行时端口**必须**接管 ⇒ ⇒ 否则界面永远停在「正在启动大脑…」。
-        if (state.connection.userConfigured && isUserConfiguredUrl(state.connection.baseUrl)) return;
+        // ⚠️⚠️ **构建期地址探不通 ⇒ ⇒ 它不是「用户的选择」** ⇒ ⇒ 运行时口**可以**接管
+        //   （2026-12-22 真机事故那一刀）—— 旧判据只看「用户配过没有」
+        //   ⇒ ⇒ 一条**探不通的构建期地址**被持久化成 userConfigured:true 时
+        //   ⇒ ⇒ 运行时实际口**接管不了** ⇒ ⇒ 界面永远停在「正在启动大脑…」
+        //   ⇒ ⇒ 而大脑**其实已经起来了**（失败长得像成功）。
+        const currentIsDeadBuildTime =
+          getBuildTimeLiveness() === 'dead'
+          && isBuildTimeUrl(state.connection.baseUrl, buildTimeEncephalonUrl());
+        if (
+          state.connection.userConfigured
+          && !currentIsDeadBuildTime
+          && isUserConfiguredUrl(state.connection.baseUrl)
+        ) return;
         if (state.connection.baseUrl === url) return;
         encephalonClient.setBaseUrl(url);
         // ⚠️ **接管了就把它标回「不是用户配的」** —— 否则落盘时又被当成用户配置
@@ -160,6 +196,33 @@ export const useEncephalonStore = create<EncephalonState>()(
         set((s) => ({
           connection: { ...s.connection, baseUrl: url, userConfigured: false },
         }));
+      },
+
+      reconcileBaseUrl: () => {
+        const state = get();
+        const current = state.connection.baseUrl;
+        // ⚠️ **这一格是不是「探不通的构建期地址」** —— 是 ⇒ ⇒ 它**不是**用户的选择
+        //   ⇒ ⇒ 重算之后要把 userConfigured **标回 false** ⇒ ⇒ 否则下一轮
+        //   运行时实际口**接管不了**它（那一格会挡住接管）。
+        const currentIsDeadBuildTime =
+          getBuildTimeLiveness() === 'dead'
+          && isBuildTimeUrl(current, buildTimeEncephalonUrl());
+        const effective = resolveBrainBaseUrl({
+          userUrl: current,
+          userConfigured: state.connection.userConfigured,
+          buildTimeUrl: buildTimeEncephalonUrl(),
+        });
+        if (effective !== current) {
+          encephalonClient.setBaseUrl(effective);
+          set((s) => ({
+            connection: {
+              ...s.connection,
+              baseUrl: effective,
+              userConfigured: currentIsDeadBuildTime ? false : s.connection.userConfigured,
+            },
+          }));
+        }
+        return effective;
       },
 
       setApiKey: (apiKey) => {
@@ -264,29 +327,15 @@ export const useEncephalonStore = create<EncephalonState>()(
       // ⚠️ **version 2** —— 端口随机化那一刀（2026-12-10）
       // ⇒ ⇒ 旧持久化值里的地址是**上一轮的端口** ⇒ ⇒ 认出来 ⇒ ⇒ 换掉。
       version: 3,
-      migrate: (persisted, version) => {
-        // ⚠️ **v3 已经是「判据重算过」的形态** ⇒ ⇒ 原样带回（只补齐缺的那几格）。
-        if (version >= 3) return persisted as EncephalonState;
-        // ⚠️ **旧值**：connection.baseUrl 是写死 60080 的那个默认值
-        // ⇒ ⇒ 那**不是**用户配的 ⇒ ⇒ userConfigured = false
-        // ⇒ ⇒ ⇒ 迁移后由**运行时实际端口**接管。
-        const old = persisted as { connection?: { baseUrl?: string; apiKey?: string } };
-        const baseUrl = old?.connection?.baseUrl ?? '';
-        // ⚠️⚠️ **v1 / v2 ⇒ ⇒ 一律用判据重算** —— **不许沿用**持久化里那一格。
-        //   ⇒ ⇒ 那一格可能被**旧判据洗白**过（旧判据只认 `127.0.0.1` 一种拼法
-        //   ⇒ ⇒ `localhost` 那种被认成「用户配的」）⇒ ⇒ 沿用它 ⇒ ⇒
-        //   旧默认族被当成用户配置 ⇒ ⇒ 运行时端口接管不了 ⇒ ⇒ 「大脑起不来」。
-        const userConfigured = isUserConfiguredUrl(baseUrl);
-        return {
-          connection: {
-            // ⚠️ **不是用户配的 ⇒ ⇒ 连地址一起清掉** —— 那是**上一轮的端口**
-            // ⇒ ⇒ ⇒ 留着就是连一个**没人听的旧口**。
-            baseUrl: userConfigured ? baseUrl : '',
-            apiKey: old?.connection?.apiKey ?? '',
-            userConfigured,
-          },
-        } as unknown as EncephalonState;
-      },
+      // ⚠️ **迁移的判定在纯函数里**（`./encephalonConnection.ts`）——
+      // ⇒ ⇒ 「v1/v2 ⇒ v3 重算 userConfigured」＋「构建期地址不算用户配置」
+      // ⇒ ⇒ 两格都在那儿 ⇒ ⇒ 判据**直接钉**（以前这一格藏在回调里 ⇒ ⇒ 没人钉过）。
+      migrate: (persisted, version) => ({
+        connection: migrateEncephalonConnection(
+          (persisted as { connection?: unknown })?.connection,
+          version,
+        ),
+      }) as unknown as EncephalonState,
       // ⚠️ **只有「用户自己配的」地址才落盘** —— 运行时实际端口**每次启动
       // ⇒ ⇒ 都不一样 ⇒ ⇒ 落盘就成了一具**尸体**（上一轮的端口）⇒ ⇒ 复原时
       // ⇒ ⇒ 连的是**没人听的旧口**⇒ ⇒ **失败长得像成功**。
@@ -302,22 +351,28 @@ export const useEncephalonStore = create<EncephalonState>()(
       // ⇒ client 永远停在构造时的默认值（兜底地址、无 key）
       // ⇒ 用户改过地址或配过 key 的话，**重启后全部失效**，
       // 而 store 里看着是对的（最迷惑的那种坏法）。
-      onRehydrateStorage: () => (state) => {
+      onRehydrateStorage: () => (state, error) => {
+        // ⚠️ **出错那一格不许装作没事**（2026-12-22 真机事故那一刀）——
+        // ⇒ ⇒ zustand 走的是错误分支（`state` 是 undefined）⇒ ⇒ 旧写法
+        // ⇒ ⇒ **静默 return** ⇒ ⇒ 地址停在**上一轮的端口**上 ⇒ ⇒
+        // ⇒ ⇒ 界面永远停在「正在启动大脑…」⇒ ⇒ 而大脑**其实已经起来了**
+        // ⇒ ⇒ **失败长得像成功** ⇒ ⇒ 现在**出声**。
+        if (error) {
+          console.error('[encephalon-store] 持久化复原失败 ⇒ ⇒ 地址保持原样（不猜）', error);
+          return;
+        }
         if (!state) return;
         // ⚠️ **复原后按优先级重算一次** —— 旧值可能是**上一轮的端口**
         // ⇒ ⇒ 认出来（不是用户配的）⇒ ⇒ 换成当前该用的那个。
-        const effective = resolveBrainBaseUrl({
-          userUrl: state.connection.baseUrl,
-          userConfigured: state.connection.userConfigured,
-          buildTimeUrl: buildTimeEncephalonUrl(),
-        });
-        encephalonClient.setBaseUrl(effective);
-        encephalonClient.setApiKey(state.connection.apiKey);
-        if (effective !== state.connection.baseUrl) {
+        // ⚠️ **判定在纯函数里**（`./encephalonConnection.ts`）⇒ ⇒ 判据直接钉。
+        const effective = resolveRehydratedConnection(state.connection);
+        encephalonClient.setBaseUrl(effective.baseUrl);
+        encephalonClient.setApiKey(effective.apiKey);
+        if (effective.baseUrl !== state.connection.baseUrl) {
           // ⚠️ **用 store 自己的 setState** —— `onRehydrateStorage` 的回调
           // ⇒ ⇒ 拿不到创建时的 `set` ⇒ ⇒ 闭包里那份是 undefined。
           useEncephalonStore.setState((s) => ({
-            connection: { ...s.connection, baseUrl: effective },
+            connection: { ...s.connection, baseUrl: effective.baseUrl },
           }));
         }
       },
