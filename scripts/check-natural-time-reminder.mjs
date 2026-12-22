@@ -33,23 +33,37 @@
  * 摘掉上面任何一条 ⇒ ⇒ **编译照样过** ⇒ ⇒ 唯一的证据是**形状** ⇒ ⇒
  * 而这一族的病根恰恰是「**编得过、跑得起来、结果全错**」。
  *
- * ## ⚠️ **读的是哪一份内容**（2026-12-22 家族教训）
+ * ## ⚠️ **读的是哪一份内容**（2026-12-22 家族教训 ＋ 当天返工第二刀）
  *
- * 本闸读的是**工作树**（不是某个 ref 的内容）⇒ ⇒ 所以它必须**说清自己读了
- * 哪一份** ⇒ ⇒ 打印两个仓根 ⇒ ⇒ 「在别处跑出来的绿」与「在这里跑出来的绿」
- * 不会混成同一个东西。
+ * ⚠️ **默认路径判的是兄弟仓「默认分支的尖端修订」**（`origin/master` →
+ * `origin/main` → `origin/HEAD`，用 `git show` 读 blob）⇒ ⇒ 不是它的
+ * **工作树**。
+ * ⇒ ⇒ **为什么**：纪律闸调闸的方式是 `node <repo>/scripts/check-xxx.mjs
+ * --self-test` ⇒ ⇒ **不带参数、不改 cwd** ⇒ ⇒ 走默认路径；本机脑仓主检出的
+ * 工作树**落后一版**（被别刀的未提交改动占着 ⇒ ⇒ 本刀不许动它）⇒ ⇒ 旧版源码
+ * ⇒ ⇒ R1–R11 全红 ⇒ ⇒ `--self-test` 0/9 ⇒ ⇒ 纪律闸判「闸自己坏了」。
+ * ⇒ ⇒ **判「那一版」才是本闸要判的东西**（CI 上检出那一版 ＝ 同一个 commit）。
+ * ⇒ ⇒ 显式 `--encephalon=<dir>` ⇒ ⇒ 判那个目录的**工作树**（指哪判哪）；
+ * 显式 `--ref=<rev>` ⇒ ⇒ 判兄弟仓的那一版（**改前红**就是这么量的）。
+ *
+ * ⚠️ **读不到 ⇒ ⇒ 判不了（退出码 2），不许退化成「判红」** —— 三个 ref 都
+ * 解析不到 ⇒ ⇒ 回落到工作树；仍读不到 ⇒ ⇒ 退出码 2。
+ *
+ * ⇒ ⇒ 所以它**必须说清自己读了哪一份** ⇒ ⇒ 打印两个仓根 ＋ **判的是哪一版**。
  *
  * ## 用法
  *
- *   node scripts/check-natural-time-reminder.mjs                    # 判
- *   node scripts/check-natural-time-reminder.mjs --self-test        # 自检（对抗式变异）
+ *   node scripts/check-natural-time-reminder.mjs                    # 判（默认：兄弟仓默认分支尖端）
+ *   node scripts/check-natural-time-reminder.mjs --self-test        # 自检（对抗式变异 ＋ 判不了路径）
  *   node scripts/check-natural-time-reminder.mjs --root=<dir>       # 指定 shadow 仓根
- *   node scripts/check-natural-time-reminder.mjs --encephalon=<dir> # 指定大脑仓根
+ *   node scripts/check-natural-time-reminder.mjs --encephalon=<dir> # 指定大脑仓根（判它的**工作树**）
+ *   node scripts/check-natural-time-reminder.mjs --ref=<rev>        # 指定大脑仓的某一版
  *
  * 退出码：**0 绿 / 1 红 / 2 判不了**（读不到源 ⇒ ≠ 没问题）。
  */
 
 import { readFileSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -68,6 +82,93 @@ function readIfExists(p) {
 
 function isDir(p) {
   try { return statSync(p).isDirectory(); } catch { return false; }
+}
+
+/**
+ * ⚠️ **默认家族根是怎么定的**（2026-12-22 返工第二刀）：
+ *   ① `LEDGER_FAMILY_ROOT` 环境变量（显式优先）；
+ *   ② 仓根的上一级／上一级的上一级／上一级的上一级的上一级
+ *      —— **哪一个下面有一个叫 `encephalon` 的目录**就是家族根；
+ *   ③ 都没有 ⇒ ⇒ 退回「仓根的上一级」（⇒ ⇒ 兄弟仓读不到 ⇒ ⇒ 退出码 2「判不了」）。
+ * ⇒ ⇒ 于是**默认调用**（纪律闸 `node scripts/check-xxx.mjs --self-test` 就是这么调的：
+ *    **不带任何参数、不改 cwd**）**能自己定位到兄弟仓**，不靠传参。
+ */
+
+/** 兄弟仓默认分支的尖端修订（按序取第一个能解析的）。 */
+export const DEFAULT_BRANCH_REFS = ['origin/master', 'origin/main', 'origin/HEAD'];
+
+/** 跑一条 git 命令；跑不成（没 git／不是仓／ref 不在）⇒ ⇒ 返回 null。 */
+function git(repo, args) {
+  try {
+    return execFileSync('git', ['-C', repo, ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** 这个 ref 在这个仓里解得开吗？解得开 ⇒ ⇒ 返回它的 sha。 */
+export function refExists(repo, ref) {
+  const out = git(repo, ['rev-parse', '--verify', '--quiet', ref + '^{commit}']);
+  return out === null ? null : out.trim();
+}
+
+/** 读某个 ref 下的一个文件（读不到 ⇒ ⇒ null ⇒ ⇒ 「判不了」而不是「判红」）。 */
+export function readAtRef(repo, ref, relPath) {
+  const out = git(repo, ['show', ref + ':' + relPath]);
+  return out === null ? null : out;
+}
+
+/**
+ * 大脑那一面要判的六个文件（相对兄弟仓根）。
+ * ⚠️ **成表** ⇒ ⇒ 读「工作树」与读「某个 ref」两条路**不许各写一遍**（否则必漂）。
+ */
+export const BRAIN_FILES = [
+  ['taskStore', 'src/lobes/task_store.rs'],
+  ['apiError', 'src/api/error.rs'],
+  ['prefrontalApi', 'src/api/prefrontal.rs'],
+  ['shadowApi', 'src/api/shadow.rs'],
+  ['tasksAdmin', 'src/api/tasks_admin.rs'],
+  ['lobesMod', 'src/lobes/mod.rs'],
+];
+
+/**
+ * ⚠️ **判的是哪一份**（2026-12-22 返工第二刀的真根因，readWorld 的兄弟）：
+ *   纪律闸是怎么调这道闸的 ⇒ ⇒ `node <repo>/scripts/check-xxx.mjs --self-test`
+ *   ⇒ ⇒ **不带任何参数、不改 cwd** ⇒ ⇒ 走的就是**默认路径**。
+ *   而「默认路径」原来判的是兄弟仓的**工作树** ⇒ ⇒ 本机脑仓主检出的工作树
+ *   **落后一版**（`94b04d6` —— 主检出被别刀的未提交改动占着 ⇒ ⇒ 本刀不许动它）
+ *   ⇒ ⇒ 闸读到的是**旧一版源码** ⇒ ⇒ R1–R11 全红 ⇒ ⇒ `--self-test` 0/9
+ *   ⇒ ⇒ 纪律闸判「闸自己坏了」（D2 `self-test-broken`）＋ 连带一条
+ *   `debt-missing` ⇒ ⇒ **本刀自己新增 2 条违规**。
+ *
+ * ⇒ ⇒ **修法（走 (A) 的加强版：把「定位仓」升级成「定位那一版」）**：
+ *   默认路径**按仓名在家族根下定位兄弟仓**（定位仓这件事原来就对）
+ *   ⇒ ⇒ **把判定面锚到那个仓的默认分支尖端修订**
+ *   （`origin/master` → `origin/main` → `origin/HEAD`，用 `git show` 读 blob）
+ *   ⇒ ⇒ 本机读到的是**当前那一版**（含本刀的改动），CI 上读到的是**检出那一版**
+ *   （两者同一个 commit）⇒ ⇒ **判据语义一个字没放宽**。
+ *
+ *   ⚠️ **读不到 ⇒ ⇒ 判不了（退出码 2），不许退化成「判红」**：
+ *   · 三个 ref 都解析不到 ⇒ ⇒ 回落到**工作树**（本地在飞面照样能判）；
+ *   · 判的那一版里文件不在 ⇒ ⇒ **判不了**（退出码 2）；
+ *   ⇒ ⇒ 「兄弟仓读不到」**永远不会**被当成「那个仓没这个功能」。
+ */
+export function judgePlan(opts, encephalon) {
+  if (!encephalon) return null;
+  // ① 显式指定了 ref ⇒ ⇒ 就判那一版（显式 ⇒ 指哪判哪）。
+  if (opts.ref) return { kind: 'ref', ref: opts.ref, label: opts.ref };
+  // ② 显式指定了兄弟仓目录 ⇒ ⇒ 判那个目录的**工作树**（显式 ⇒ 指哪判哪）。
+  if (opts.encephalon) return { kind: 'tree', label: '工作树' };
+  // ③ 默认路径 ⇒ ⇒ 判兄弟仓**默认分支的尖端修订**（读不到 ⇒ ⇒ 回落到工作树）。
+  for (const ref of DEFAULT_BRANCH_REFS) {
+    const sha = refExists(encephalon, ref);
+    if (sha) return { kind: 'ref', ref, sha, label: ref + '@' + sha.slice(0, 7) };
+  }
+  return { kind: 'tree', label: '工作树' };
 }
 
 /** 家族根 —— 兄弟仓（大脑）在它下面。 */
@@ -97,16 +198,20 @@ export function readWorld(opts) {
   const w = {
     encephalon,
     shadowRoot: opts.shadowRoot,
+    judged: null,
     taskStore: null, apiError: null, prefrontalApi: null,
     shadowApi: null, tasksAdmin: null, lobesMod: null, mobileClient: null,
   };
   if (encephalon) {
-    w.taskStore = readIfExists(join(encephalon, 'src', 'lobes', 'task_store.rs'));
-    w.apiError = readIfExists(join(encephalon, 'src', 'api', 'error.rs'));
-    w.prefrontalApi = readIfExists(join(encephalon, 'src', 'api', 'prefrontal.rs'));
-    w.shadowApi = readIfExists(join(encephalon, 'src', 'api', 'shadow.rs'));
-    w.tasksAdmin = readIfExists(join(encephalon, 'src', 'api', 'tasks_admin.rs'));
-    w.lobesMod = readIfExists(join(encephalon, 'src', 'lobes', 'mod.rs'));
+    const plan = judgePlan(opts, encephalon);
+    w.judged = plan ? plan.label : null;
+    if (plan) {
+      for (const [key, rel] of BRAIN_FILES) {
+        w[key] = plan.kind === 'ref'
+          ? readAtRef(encephalon, plan.ref, rel)
+          : readIfExists(join(encephalon, ...rel.split('/')));
+      }
+    }
   }
   w.mobileClient = readIfExists(join(
     opts.shadowRoot, 'shadow-mobile', 'lib', 'services', 'encephalon', 'encephalon_client.dart',
@@ -166,6 +271,20 @@ export function violationsIn(w) {
   v.push(...need(w, 'mobileClient', 'R12 移动端族表',
     'case 4000:', 'FailureKind.invalidInput'));
   return v;
+}
+
+/**
+ * 判定三态：**绿 / 红 / 判不了**。
+ * ⚠️ 「读不到」**不是**「没问题」⇒ ⇒ 单独一档 ⇒ ⇒ 退出码 2。
+ * ⚠️ 「读到的不是那一版」也算**判不了**，不许当成「那个仓没这个功能」。
+ */
+export function verdictOf(world) {
+  const missing = REQUIRED.filter((k) => !world[k]);
+  if (missing.length) return { verdict: 'cannot-judge', missing, violations: [] };
+  const violations = violationsIn(world);
+  return violations.length
+    ? { verdict: 'red', missing: [], violations }
+    : { verdict: 'ok', missing: [], violations: [] };
 }
 
 /** 变异清单 —— 每一条**恰好**让一条判据变红。 */
@@ -246,10 +365,11 @@ export const MUTATIONS = [
 ];
 
 function parseArgs(argv) {
-  const opts = { shadowRoot: resolve(dirname(fileURLToPath(import.meta.url)), '..'), encephalon: null };
+  const opts = { shadowRoot: resolve(dirname(fileURLToPath(import.meta.url)), '..'), encephalon: null, ref: null };
   for (const a of argv) {
     if (a.startsWith('--root=')) opts.shadowRoot = resolve(a.slice('--root='.length));
     else if (a.startsWith('--encephalon=')) opts.encephalon = resolve(a.slice('--encephalon='.length));
+    else if (a.startsWith('--ref=')) opts.ref = a.slice('--ref='.length);
   }
   return opts;
 }
@@ -259,18 +379,18 @@ const REQUIRED = ['taskStore', 'apiError', 'prefrontalApi', 'shadowApi', 'tasksA
 if (!process.argv.includes('--self-test')) {
   const opts = parseArgs(process.argv.slice(2));
   const w = readWorld(opts);
-  const missing = REQUIRED.filter((k) => !w[k]);
-  if (missing.length) {
-    console.error(`[check-natural-time-reminder] ❌ 判不了 —— 读不到：${missing.join(', ')}`);
-    console.error(`[check-natural-time-reminder]    读的仓根：shadow=${opts.shadowRoot}  encephalon=${w.encephalon ?? '(没找到)'}`);
+  const v = verdictOf(w);
+  // ⚠️ **说清读的是哪一份内容**（家族教训：工作树直跑 ≠ 某个 ref 的内容）。
+  console.error(`[check-natural-time-reminder] 读的仓根：shadow=${opts.shadowRoot}  encephalon=${w.encephalon ?? '(没找到)'}`);
+  console.error(`[check-natural-time-reminder] 判的是：${w.judged ?? '(没找到判面)'}`);
+  if (v.verdict === 'cannot-judge') {
+    console.error(`[check-natural-time-reminder] ❌ 判不了 —— 读不到：${v.missing.join(', ')}`);
+    console.error(`[check-natural-time-reminder]    ⚠️ 读不到 ≠ 那个仓没这个功能 ⇒ ⇒ 不许当成「判红」（退出码 2）`);
     process.exit(2);
   }
-  // ⚠️ **说清读的是哪一份内容**（家族教训：工作树直跑 ≠ 某个 ref 的内容）。
-  console.error(`[check-natural-time-reminder] 读的仓根：shadow=${opts.shadowRoot}  encephalon=${w.encephalon}`);
-  const v = violationsIn(w);
-  if (v.length) {
-    console.error(`[check-natural-time-reminder] ❌ ${v.length} 条不成立：`);
-    for (const line of v) console.error('  · ' + line);
+  if (v.verdict === 'red') {
+    console.error(`[check-natural-time-reminder] ❌ ${v.violations.length} 条不成立：`);
+    for (const line of v.violations) console.error('  · ' + line);
     process.exit(1);
   }
   console.log(`[check-natural-time-reminder] ✔ 自然时间的提醒面全部成立（${RULE_COUNT}/${RULE_COUNT} 条判据）`);
@@ -280,9 +400,11 @@ if (!process.argv.includes('--self-test')) {
 // ── 自检：对抗式变异（每条**恰好**红一条判据） ─────────────────────────────
 const opts = parseArgs(process.argv.slice(2));
 const base = readWorld(opts);
-const missing = REQUIRED.filter((k) => !base[k]);
-if (missing.length) {
-  console.error(`[check-natural-time-reminder] ❌ 判不了 —— 读不到：${missing.join(', ')}`);
+const baseVerdict = verdictOf(base);
+if (baseVerdict.verdict === 'cannot-judge') {
+  console.error(`[check-natural-time-reminder] ❌ 判不了 —— 读不到：${baseVerdict.missing.join(', ')}`);
+  console.error(`[check-natural-time-reminder]    读的仓根：shadow=${opts.shadowRoot}  encephalon=${base.encephalon ?? '(没找到)'}`);
+  console.error(`[check-natural-time-reminder]    ⚠️ 读不到 ≠ 那个仓没这个功能 ⇒ ⇒ 退出码 2「本机判不了」（纪律闸不判红）`);
   process.exit(2);
 }
 let caught = 0;
@@ -305,5 +427,14 @@ if (bad) {
   console.error(`[check-natural-time-reminder] ❌ 自检 ${caught}/${MUTATIONS.length}（${bad} 条没咬住）`);
   process.exit(1);
 }
-console.log(`[check-natural-time-reminder] ✔ 自检 ${caught}/${MUTATIONS.length} —— 每条变异都恰好被逮住`);
+// ⚠️ **「判不了」这一档也要被自检覆盖**：纪律闸把退出码 2 当「本机判不了」⇒ ⇒ 不算违规
+//    ⇒ ⇒ 但**不许**因此把「读不到 ⇒ 判红」这条退路留着 ⇒ ⇒ 自检必须能证明它走的是 2。
+const emptyWorld = { ...base };
+for (const k of REQUIRED) emptyWorld[k] = null;
+const emptyVerdict = verdictOf(emptyWorld);
+if (emptyVerdict.verdict !== 'cannot-judge' || emptyVerdict.missing.length !== REQUIRED.length) {
+  console.error(`[check-natural-time-reminder] ❌ 「读不到 ⇒ 判不了（退出码 2）」这一档没被覆盖：空面判成了 ${emptyVerdict.verdict}`);
+  process.exit(1);
+}
+console.log(`[check-natural-time-reminder] ✔ 自检 ${caught}/${MUTATIONS.length} —— 每条变异都恰好被逮住 ＋ 判不了路径 1/1（读不到 ⇒ 退出码 2，不许退化成判红）`);
 process.exit(0);
