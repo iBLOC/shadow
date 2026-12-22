@@ -1738,6 +1738,27 @@
 
 ⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`scripts/check-ledger-codepoint-take.mjs --verify U+3CC0`，**落笔后**那一遍）⇒ ⇒ 判「已被占用」⇒ ⇒ 那是**自己占自己**（落笔前那一遍是 字形 0／串 0 ⇒ ⇒ CLEAN）｜❷ **撞号闸**（`scripts/check-ledger-codepoints.mjs`）⇒ ⇒ **EXIT=0**｜❸ **可读性闸**（`scripts/check-ledger-readability.mjs`）⇒ ⇒ **EXIT=0**｜❹ **端脑残留闸** ⇒ ⇒ **EXIT=0（6/6，2327 文件）**｜❺ **跨仓 legacy 闸** ⇒ ⇒ **EXIT=0（17 仓逐仓残留 0 处）**｜❻ **本条落笔时的状态** —— 父仓 master ＝ **78221c52**（本条**未提交、未推**，只落隔离工作树）｜工作树＝`C:\Projects\iBLOC\shadow\.worktrees\endbrain-ui-doc-recheck-20261219`（分支 `chore/endbrain-ui-doc-recheck-20261219`）｜主检出的在飞面（34 个文件，含 `AGENTS.md` 与主题那一刀）**逐字节未动**。
 
+**补节（承 U+3CC0（㳀））—— 这一刀已合线并推远端（合线 2026-12-19 16:19；本节 2026-12-22 收口核对）** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=project | source=本条的合线／推送／清理读数 ＋ 收口核对 | 读数=见下 | status=active | supersedes=none
+
+❶ **合线读数** —— 合线提交 **`612cc419`**（＝「merge(台账): 端脑 UI 与文档面复查留痕（㳀 三笔之二）」；**--no-ff、双亲保留**＝`4a33ed97`（master 当时尖端）＋ `d98a7216`（本刀提交））⇒ ⇒ **零冲突**、**纯追加 211 行／零删除**（`AGENTS.md` 36 行 ＋ 盘点文档 175 行）⇒ ⇒ 合线时刻 **2026-12-19 16:19:30 ＋0800**。
+
+❷ **推送读数** —— **shadow** 只推 **`master` 这一条引用**（直连一次性 `-c http.https://github.com.proxy=`、**零 force**）⇒ ⇒ 推后**三处 sha 逐字一致**：本地 `refs/heads/master` ＝ `refs/remotes/origin/master` ＝ `git ls-remote origin refs/heads/master` ＝ **`023d37eb`**（`023d37ebe455b2b5afb930b5f98cbed16f78d98c`）｜**祖先判定**（本刀提交 `d98a7216` 是已推提交的祖先）**EXIT=0**；合线提交 `612cc419` 同为已推提交的祖先 **EXIT=0**。
+
+❸ **清理读数** —— 本刀工作树 `.worktrees/endbrain-ui-doc-recheck-20261219` **已不在盘上**；本地分支 `chore/endbrain-ui-doc-recheck-20261219` **已删** ⇒ ⇒ 「工作区干净 ＋ 已在远端默认分支」两条都成立 ⇒ ⇒ 本刀**零残留**。
+
+❹ **⚠️ 据实更正（只追加、不改写前文）** —— 本条 ⑥❻ 那句「父仓 master ＝ 78221c52（本条**未提交、未推**，只落隔离工作树）」与盘点文档 L4 那句「**未合 master、未推远端**」、文档 §5❹ 那句「**本刀未推任何远端**」**都是落笔时刻（2026-12-19 13:3x）的事实** ⇒ ⇒ 已被上面 ❶❷❸ 三条取代（已合 `612cc419`／已推 `023d37eb`／零残留）⇒ ⇒ **不改写那三句**（台账只追加不改写；盘点文档是带日期的史证档）⇒ ⇒ **以本节为准**。
+
+❺ **闸读数（收口时在 master `023d37eb` 上复跑；口径＝干净工作树，理由见 ❻❷）** —— ❶ **端脑残留闸** ⇒ ⇒ **EXIT=0**（判据 **7/7** 通过／**2849** 个文件／判据内白名单「**15 条都在成立**」）｜❷ **跨仓 legacy 闸**（仓根）⇒ ⇒ **EXIT=0**（**全绿**：**18 个仓／2338 个文件**）｜❸ **shadow 自有 legacy 闸** ⇒ ⇒ **EXIT=1（存量红，改前改后逐条相同）**：仓根 **残留 3 处**（＝`check-endbrain-residue.mjs:8` ＋ `endbrain-residue-registry.mjs:12-13`＝**判据族必须保留的那三行**）＋ 桌面端 **残留 3 处**（＝`src-tauri/src/encephalon_http.rs:932` 的 `CORTEX_NEURON_URL` 旧拼法 ＋ vendor README 的 ARM「Cortex A7」CPU 架构名）＋ 顶层对账 **2 处缺口**（`landing`／`.gitattributes`）＋ 移动端 **残留 0 处**（615 文件／6 目标）｜❹ **台账三闸** ⇒ ⇒ 撞号 **EXIT=0**（三面各 **1246** 条条目：码位两两不同 ＋ 注解与真实码位一致）＋ 可读性 **EXIT=0**（三面各 **6/6**）｜❺ 本节落笔并合线后复跑 ⇒ ⇒ **逐条相同** ⇒ ⇒ **零新增**。
+
+❻ **⚠️ 收口时撞到的三件真事（如实记）** ——
+　❶ **闸已经从 6 族长到 7 族（R7），而本刀交回的盲区面已经补进扫描面** —— 2026-12-21 那把刀给端脑残留闸加了 **R7（英文 `endbrain` 标识符族＋模块路径族）**，并把 **`shadow-esp32/app`／`shadow-mobile/android`／`shadow-mobile/integration_test`／`shadow-mobile/tool`／`shadow-mobile/scripts`／`shadow-desktop/scripts`** 这些**本刀交回的盲区面补进了扫描面** ⇒ ⇒ 本刀交回的清单**落了地**（英文标识符族今天有人判了）｜⚠️ 但那些面上**只有 R2／R7**，**R1（中文措辞）不在** ⇒ ⇒ **那 145 处中文残留仍是欠账**（那一刀自己写明「措辞属 B1 批次 ⇒ ⇒ 本刀范围不含 ⇒ ⇒ 登记为欠账」）。
+　❷ **口径（在主检出里跑这道闸是错的）** —— 主检出里有 `shadow-mobile/.dart_tool`（**429.8 MB** 依赖源码树）⇒ ⇒ 实测第一遍**跑了 4 分钟不出结果**（台账早记过「主检出里跑实扫会崩／45 分钟」）⇒ ⇒ **换口径：在干净工作树里跑**（`shadow` ＝ 那棵工作树）⇒ ⇒ 30 秒内出真读数｜⚠️ 同一棵工作树里，我的接续笔记 `RESUME.md`（**未跟踪**、写着「端脑」二字）**把 R6 判红了 1 条**（R6 的面＝仓根 `.md` 排除史证族 ⇒ ⇒ **未跟踪的 `.md` 也进面**）⇒ ⇒ 按家族既定解法**挪进 `.local/`**（R6 排除规则含 `(^|/)\.local(/|$)`）⇒ ⇒ 复跑**恢复 7/7 全绿**｜⚠️ 同一份笔记**还让顶层对账多出 1 处缺口**（未跟踪文件也算顶层条目）⇒ ⇒ 挪走后**回到 2 处**（`landing`／`.gitattributes`）｜⚠️ **诚实记一句**：这 2 条红**是本刀自己造的**（不是家族存量）⇒ ⇒ 已修并复绿。
+　❸ **编译纪律：本刀零编译** —— 本刀只动文档 ⇒ ⇒ **编译级不适用**（纯文档刀不许借机开编）｜实测本机**总内存 15.91 GiB／空闲仅 0.65 GiB**，且另有 **cargo×2 ＋ rustc×1** 在编 ⇒ ⇒ 「全局只允许一把刀在编」这条纪律正被别的刀占着 ⇒ ⇒ 本刀**不开编**、只跑 node 闸。
+
+❼ **⚠️ 本刀仍然欠着的（如实记）** —— ❶ 史证档案 3939 行里的「端脑」仍可见（要 banner ⇒ 另开一刀）｜❷ 扩面后的那些面上**中文措辞仍未判**（145 处，R1 不在那些面上）⇒ ⇒ 归 B1 批次｜❸ `synapse/src/tenant.rs:144` 的活代码标识符归「代码层」那一刀｜❹ `fixtures/release/coverage-matrix.json` 的 6 个 `feature` 标签交回｜❺ **真 CI 未跑**（本刀只动文档 ⇒ CI 上那一格只有闸；本地三道闸读数为绿，但 GitHub Actions 那一次未实跑）｜❻ **真机级未测到**（不涉及设备面）。
+
 **Updated**: 2026-12-19 (㲺 **「两端明暗档加了「跟随系统」并设为默认 —— 而这一刀真正的收获:**「**『选项在界面上』不等于『选项成立』 —— 三态要同时成立四件事：默认是它、跟到底、选了固定档记得住、模型那条路也走得通**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-19 | authority=measured | scope=project | source=用户逐字「桌面端和移动端除了深色和浅色默认应该是跟随系统 两端增加这跟随系统这个选项 并且作为默认值」| 改动=**桌面端**〔改 `src/stores/themeStore.ts`（`Theme` 加 `system` ＋ `DEFAULT_THEME` 改 `system` ＋ `SYSTEM_DARK_QUERY` ＋ `resolveTheme`／`systemPrefersDark` ＋ 派生值 `resolvedTheme`（不落盘）＋ `matchMedia` change 监听 ＋ `partialize`／`merge`）｜改 `index.html`（首帧引导按同一条规矩问系统）｜改 `src/components/AstryxThemeProvider.tsx`（递解析后的那一档）｜改 `src/pages/SettingsPage.tsx`（第三个按钮）｜改 `src/lib/clientTools.ts`（`set_theme` ＋`system`）｜改 `src/i18n/zh-CN.json` ＋ `en-US.json`（＋`settings.followSystem`）｜**新** `tests/support/system-theme.ts`（可翻面的系统偏好替身）｜改判据 4 份 ＋ **新** `src/components/__tests__/AstryxThemeProvider.test.tsx`〕｜**移动端**〔改 `lib/services/app_config_service.dart`（`themeMode` 落盘）｜改 `lib/providers/theme_provider.dart`（构造时同步读盘 ＋ `setThemeMode` 落盘）｜改 `lib/widgets/settings/appearance_section.dart`（「跟随系统」用自己的键）｜改 `lib/services/client_tools/client_tool_registry.dart` ＋ `lib/providers/chat_provider.dart`（`set_theme` ＋`system`，与桌面端逐字同形）｜改 `lib/l10n/app_zh.arb` ＋ `app_en.arb`（＋`settingsThemeModeSystem`）＋ 重生成 `lib/generated/l10n/*`｜**新** `test/unit/theme_mode_persistence_test.dart`｜改判据 3 份〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜未改弱任何既有闸｜未碰 neuron｜未碰脑仓｜未提交、未推（只落工作树）| 读数=见 ③ | status=active | supersedes=none
