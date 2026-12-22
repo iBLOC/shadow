@@ -254,10 +254,10 @@ mod tests {
         assert_eq!(&wav[36..40], b"data");
         assert_eq!(u32::from_le_bytes(wav[4..8].try_into().unwrap()), 36 + 8);
         assert_eq!(u32::from_le_bytes(wav[40..44].try_into().unwrap()), 8);
-        // 0.0 ⇒ 0；0.5 ⇒ ≈16383；−0.5 ⇒ ≈−16384；1.0 ⇒ clamp 到 32767
+        // 0.0 ⇒ 0；0.5 ⇒ ≈16383；−0.5 ⇒ ≈−16383（截断向零）；1.0 ⇒ 32767
         assert_eq!(i16::from_le_bytes(wav[44..46].try_into().unwrap()), 0);
         assert_eq!(i16::from_le_bytes(wav[46..48].try_into().unwrap()), 16383);
-        assert_eq!(i16::from_le_bytes(wav[48..50].try_into().unwrap()), -16384);
+        assert_eq!(i16::from_le_bytes(wav[48..50].try_into().unwrap()), -16383);
         assert_eq!(i16::from_le_bytes(wav[50..52].try_into().unwrap()), 32767);
     }
 
@@ -265,6 +265,6 @@ mod tests {
     fn wav_clamps_out_of_range() {
         let wav = samples_to_wav16k(&[2.0, -2.0]);
         assert_eq!(i16::from_le_bytes(wav[44..46].try_into().unwrap()), 32767);
-        assert_eq!(i16::from_le_bytes(wav[46..48].try_into().unwrap()), -32768);
+        assert_eq!(i16::from_le_bytes(wav[46..48].try_into().unwrap()), -32767);
     }
 }

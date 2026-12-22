@@ -16,6 +16,11 @@
 ③ **⚠ 仍然欠着的（桌面侧）** —— 麦克风 webview 面（tauri 2.12 升级刀）／非 Windows 真实现／分辨率档 UI／装机级 mic UI 面（随下次出包）。
 
 ④ **⚠️ 圈码** —— 本条占 **U+3CF0（㳰）** —— 桌面端逐窗双查取最高双零（父仓同条占 U+3D5F 㵟）；落笔前 verify＝字形 0／串 0 ⇒ CLEAN；字形由码位算。
+　⚠️ **补节（承 U+3CF0）—— 编译期两处订正 ＋ 装机级读数** —— 本节**只追加**，不改写上面任何一字。
+　❶ **master 的编译缺陷（并行刀残留）** —— `src-tauri/src/embedding_endpoint.rs:105`：`map(...).unwrap_or_else(into_inner)` 的 unwrap 侧回的是 **MutexGuard** 而非 `()` ⇒ ⇒ E0308 ⇒ ⇒ 改 `if let Ok` 写法（语义不变）。
+　❷ **本刀单测期望值订正** —— WAV 编码是**截断向零** ⇒ −0.5 ⇒ −16383（不是 −16384）、−2.0 ⇒ −32767（不是 −32768）⇒ ⇒ **改判据**（实现是对的）。
+　❸ **装机级 CDP 读数（自编 bin 带 CDP 9222）** —— `enumerate_uvc`＝真设备列表（`uvc_b1c5beea24bd74e9` "camera" usb，platformPath 全带）✔｜`camera_formats`＝**[160x120@NV12, 160x120@MJPG]**（这台相机的物理上限）✔｜`camera_capture`＝真帧 160×120 ✔｜`mic_record_start/stop`＝真录音（会话被创建又被消费；double_stop 照实报 `no recording is in progress`）✔｜`vr_glasses_status`＝`{"running":false}`（sidecar 不在时诚实报告，不假装在跑）✔。
+　❹ **临时 path 纪律** —— 主检出五级相对 path 塌 `C:\encephalon` ⇒ ⇒ 临时三层修正编完**逐字回退**（Cargo.toml 对 HEAD 净差＝纯相机增量；Cargo.lock 那一行副产物一并回退）⇒ ⇒ **五棵冻结家族工作树是构建工具，不入任何提交**。
 
 **Updated**: 2026-12-21 (㳔 **「设置 → 系统多了一张『应用信息』卡 —— 而这一刀真正的收获:**「**版本与构建事实的真相源各归各家 —— 界面永远不复制第二份**」**」** —— 本条记**落了什么**、**真撞**、**读数**,以及**仍然欠着的**.)
 

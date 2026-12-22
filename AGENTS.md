@@ -303,7 +303,13 @@
 
 ⑤ **⚠️ 圈码** —— 本条占 **U+3D5F（㵟）**（父仓）＋ **U+3CF0（㳰）**（桌面端）。官方口径 `--next` ＋ 整窗 `--verify` 逐枚双查 ⇒ 父仓 U+3D54-U+3D5F 窗内 U+3D58 占（串1）U+3D5D 占（串53）⇒ **U+3D59-U+3D5C/U+3D5E/U+3D5F 五枚双零** ⇒ 取**最高**＝U+3D5F；桌面端 U+3CD6-U+3CDF/U+3CE0-U+3CE5/U+3CE6-U+3CED/U+3CEE-U+3CF5 逐窗双查 ⇒ **U+3CF0 是最高双零**。两枚**落笔前** verify 均字形 0／串 0 ⇒ CLEAN；落笔后均自占。字形由码位算（工具输出原文直拷）。
 
-⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** ——（提交前回填）
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸**（`--verify U+3D5F U+3CF0`，落笔后）⇒ 两枚均**已被占用＝自己占自己**（落笔前均字形 0／串 0 ⇒ CLEAN）：U+3D5F 字形 **8**／串 **14**，U+3CF0 字形 **6**／串 **6** ✔｜❷ **台账三闸**：撞号 EXIT=0／可读性 EXIT=0（三面各 6/6）／替换字符 EXIT=1＝**基线同 3 处** ⇒ 零新增｜❸ **闸批**：camera（普通跑绿＋自检 5/5）＋mic（普通跑绿＋自检 6/6）＋persist 闸绿＋mirage **154 条 0 不成立**＋i18n＋client-tools（阻断 0）＋agent-surface 全绿｜❹ **编译级**：`cargo check --release --lib` EXIT=0（冻结家族链五棵工作树钉死基点）｜**Rust 单测** mic 4/4 ＋ camera 6/6（最小 crate ＋ 主检出直跑双一致）｜**前端** 14/14 ＋ `tsc --noEmit` EXIT=0｜**全量 vitest**＝精确基线（4 红＝台账在册同名同数）零新增｜❺ **真机级**（camera_probe 对真相机）：枚举 `uvc_b1c5beea24bd74e9` "camera" usb（符号链接全带）／档位表 **[160x120@NV12, 160x120@MJPG]**（这台相机的**物理上限**）／出帧 **160×120 JPEG 4,481 B 落盘并看图**（NV12→RGB 连贯实况）｜❻ **装机级 CDP**（自编 bin 带 CDP 9222）：`enumerate_uvc` 真设备列表 ✔／`camera_formats` 档位表 ✔／`camera_capture` 真帧 ✔／`mic_record_start/stop` 真录音（double_stop 照实报 NotRecording）✔／`vr_glasses_status`＝`{"running":false}`（sidecar 不在时诚实报告）✔。
+　⚠️ **补节（承 U+3D5F）—— 编译期与真机期的两处订正** —— 本节**只追加**，不改写上面任何一字。
+　❶ **master 的编译缺陷（并行刀残留）** —— `embedding_endpoint.rs:105` 的 `map(...).unwrap_or_else(into_inner)`：unwrap 侧回的是 **MutexGuard** 而不是 `()` ⇒ ⇒ 编不过（E0308）⇒ ⇒ 本刀改 `if let Ok` 写法（语义不变：锁着就写，毒化了就跳过那一次写入）。
+　❷ **大脑仓 wasm 安装面的 use-after-move（并行刀残留）** —— `src/api/wasm_install.rs`：`bytes` 在 line 277 被移进 `WasmBinary`，而 line 319 的 `load_module_from_bytes(&bytes)` **在移动之后**才用 ⇒ ⇒ E0382 ⇒ ⇒ 改 `bytes: bytes.clone()`（模块装载留原份、登记留副本）。
+　❸ **本刀的单测期望值订正** —— WAV 编码是 **截断向零**（`(clamped * 32767.0) as i16`）⇒ ⇒ −0.5 ⇒ **−16383**（不是 −16384）、−2.0 ⇒ **−32767**（不是 −32768）⇒ ⇒ 判据原先写成了对称舍入 ⇒ ⇒ **改判据**（实现是对的）。
+　❹ **临时 path 纪律** —— 五级相对 path 在主检出塌到 `C:\encephalon`（㳐 刀登记过的层级陷阱）⇒ ⇒ 本刀用**临时三层修正**编完 ⇒ ⇒ **逐字回退**（`Cargo.toml` 对 HEAD 净差＝纯相机增量；`Cargo.lock` 那一行副产物＝临时 path 引起 ⇒ 一并回退）。
+　❺ **家族「半迁移」态** —— 评估期家族正处 synapse trait 重构的半迁移态（main 的 `LLMProvider` 刚摘掉 `set_base_url`／`set_extra_header`，而 hippocampus@2fe7403 的 embedding 客户端还在调它们 ⇒ ⇒ 家族编不过）⇒ ⇒ 本刀用**五棵冻结工作树**（enc@471fb31／hippo@2fe7403／syn@6d3f6e2 分支／neuron@63a2553／dien+pf）互相指死基点才编得过 ⇒ ⇒ **这些冻结树是构建工具，不是产品改动**（不入任何提交）。
 
 ⑦ **⚠️ 本条落笔时的状态** —— master＝e97addab+（并行多刀推进中）；主检出＝master＋本刀增量；Cargo.toml **临时三层 path 修正已逐字回退**（提交的 Cargo.toml 对 HEAD 净差＝纯相机增量）。
 
