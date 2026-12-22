@@ -1,3 +1,46 @@
+**Updated**: 2026-12-22 (㵮 **「自然时间的提醒」—— 而这一刀真正的收获:**「**『中午』不是提醒的格式错误，是提醒的时刻** —— 自然时间是**绝对时刻**，硬塞进「提前 N 分钟」那个**相对量**里就会**静默错**（提醒时刻落在截止时间之后时，那个整数**根本表达不了**）」**」** —— 本条记**根因归哪一层**、**改了什么**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=project | source=用户逐字「我中午要去理发，还要给车充电，记得中午提醒我」（整轮 502，提醒一个都没建出来） | 改动=**脑仓**〔改 `src/lobes/task_store.rs`（**新** `RemindTiming`＋`parse_remind_timing`＋`parse_natural_at`＋`looks_like_clock`＋`reminder_is_due`＋`ReminderConfig.remind_at`＋`format_shanghai`）｜改 `src/api/error.rs`（**新** `invalid_input`／`parse_struct_error`／`status_for_code`／`humanize_error`——后两个从 `api/shadow.rs` **搬来同住**）｜改 `src/api/prefrontal.rs`（原生分支按**码**映射状态码，不再一律 5022）｜改 `src/api/shadow.rs`（流式面把结构化错误**还原成一句人话**）｜改 `src/api/tasks_admin.rs`（REST 面同样还原人话）｜改 `src/lobes/mod.rs`（**转发层不许把下游 4xx 塌成 5022**）｜**新** `tests/task_natural_time_reminder.rs`（8 条：解析器级 ＋ REST 面级 ＋ 对话面级）〕｜**父仓**〔**新** `scripts/check-natural-time-reminder.mjs`（12 条判据＋9 条变异自检）｜改 `.github/workflows/ci.yml`（接进 CI）｜本条台账〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜只加闸｜**没碰移动端客户端**（只借它那张族表做判据）｜**没碰前额叶仓**（依据见 ①❶） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D6E（㵮）。
+　❶ **根因归哪一层：脑仓 `encephalon` 的 `src/lobes/task_store.rs`（**不是前额叶仓**）** —— 依据三条：**① 报错字符串逐字来自那里**（`parse_remind_before` 只认 `<N>min`／`<N>h`，其余一律 `Err`）；**② `remind_before` 的语义所有者只有它**（落库形状 `ReminderConfig` ＋ 触发窗口 `get_tasks_needing_reminder` 都在这一层）；**③ 前额叶仓 `prefrontal/src/reminder_pool/` 只消费已经算好的 `remind_before_minutes: i64`，从不接触用户原话** ⇒ ⇒ 它**拿不到**「中午」⇒ ⇒ 在那一层解析**物理上不可能**。⇒ ⇒ 判定口径＝**与 `due_time` 的解析同层同族**（`parse_due_time_at`／`parse_clock` 就在隔壁）⇒ ⇒ 与用户倾向的「前额叶」不同，**按实读更正**。
+　❷ **自然时间解析**（新）：`parse_remind_timing` 一个入口吃两种形态 —— **相对**（`30min`／`2h`，**旧口径一个字没改**，仍以截止时间为基准）＋ **绝对**（`中午`／`晚上8点`／`明早9点`／`今晚7点半`／`30分钟后`）。绝对形态按 **Asia/Shanghai** 解析到**下一个**发生时刻（今天已过 ⇒ ⇒ 落到明天）。
+　❸ **时区为什么是固定 +08:00**：Asia/Shanghai 自 1991 年起没有夏令时 ⇒ ⇒ 固定偏移与 IANA 时区**逐字等价** ⇒ ⇒ 不必给脑仓加 `chrono-tz` 那条依赖边（`Cargo.toml` 里只有 `chrono`）⇒ ⇒ **零新增依赖**。
+　❹ **绝对时刻另存一格**：`ReminderConfig.remind_at: Option<DateTime<Utc>>`（`serde(default, skip_serializing_if)`）⇒ ⇒ **旧快照读得进**（向后兼容）＋ **相对形态的 JSON 一个字都不多**（老客户端读到的形状不变）⇒ ⇒ 触发面 `reminder_is_due` **有 `remind_at` 就以它为准**，没有才走旧的相对窗口。
+　❺ **认不得 ⇒ ⇒ 一句人话**：`没听懂提醒时间『X』，请说成『12:30』『30分钟后』或『提前30分钟』` ⇒ ⇒ 且它是**结构化错误**（`STRUCT_ERROR|4000|…|`）⇒ ⇒ api 层按**码**映射 ⇒ ⇒ **400**（码 4000 ＝ 移动端 `FailureKind.invalidInput` 那一格）⇒ ⇒ **不再裸 502**。
+　❻ **转发层不许塌 4xx**：`forward_to_prefrontal` 收到下游 **4xx** ⇒ ⇒ **原样升级成结构化错误**（不再包成 `prefrontal returned 502 Bad Gateway: …`）⇒ ⇒ 上层（`api/shadow.rs`）按码映射 ⇒ ⇒ 用户看见的是「没听懂…」，不是「502」。
+
+② **⚠ 真撞** ——
+　❶ **`parse_clock` 是宽松的**（在自由文本里找「点」并取它前面的数字）⇒ ⇒ 「两小时后提醒我」会被读成 02:00 ⇒ ⇒ 那是**静默的时间错** ⇒ ⇒ 补了一道**整串形状校验**（`looks_like_clock`）⇒ ⇒ 不像钟点就报「没听懂」。
+　❷ **「今晚／明晚」省了「上」** ⇒ ⇒ `parse_clock` 的时段换算只认「晚上」⇒ ⇒ 「明晚8点」会落成 08:00 ⇒ ⇒ 补了四个**日前缀**（`明早`／`明晨`／`明晚`／`今晚`，各带隐含时段）⇒ ⇒ 「明晚8点」＝20:00。
+　❸ **相对量与绝对量塞不进同一个整数** ⇒ ⇒ 「提前 0 分钟」的窗口是**空的**（`now >= due && now < due` 恒假）⇒ ⇒ 所以绝对形态**另存一格**（不是负数、不是 0）。
+　❹ **移动端流式面只拿到一串文本**（AG-UI 的 `RUN_ERROR`）⇒ ⇒ 结构化标记会**原样**糊到用户脸上 ⇒ ⇒ 流式面与 REST 面**都要**过 `humanize_error`。
+　❺ **`parse_struct_error`／`status_for_code` 原本是 `api/shadow.rs` 的私有函数** ⇒ ⇒ 前额叶那个面要用它 ⇒ ⇒ 搬进 `api/error.rs` **同住**（生产者与消费者不许两份，否则必漂）。
+　❻ **脑仓的冷构建比窗口长**（wasmtime／datafusion／candle…）⇒ ⇒ 两次前台编译（`cargo test` 58 分钟、`cargo check` 58 分钟）都被掐断 ⇒ ⇒ 改走**最小 crate 直跑**（下面 ③❸）。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级 ✔**：新闸 `check-natural-time-reminder.mjs` —— **改前红**（对着未改的脑仓 master：EXIT=1，**29 条不成立**）／**改后绿**（EXIT=0，**12/12** 条判据成立）／**变异自检 9/9**（EXIT=0，每条变异**恰好**红一条判据）✔。
+　❷ **语法级 ✔**：`rustfmt --edition 2024 --emit stdout` 解析 6 个改过的 Rust 文件 ＋ 新测试文件 ⇒ ⇒ **EXIT=0**（语法面）。
+　❸ **编译级（最小 crate 直跑）✔**：让一个**最小 crate 原样 `#[path]` 包含真实的 `src/lobes/task_store.rs`**（**不是复制**）＋ **逐字**搬进 `api/error.rs` 的四个新函数 ⇒ ⇒ **EXIT=0 ｜ 33/33 单测全过**（31 条任务库单测——含本刀新增 8 条：自然时间／落到明天／中文提示／绝对窗口／相对窗口不变／落库留绝对时刻／拒绝而不是回落／相对形态不回退——＋ 2 条结构化错误↔状态码↔人话的断言）⇒ ⇒ 解析面、触发面、错误映射面**类型面 ＋ 行为面**一次验完｜⚠️ 那是**裁剪档**，**不是整仓**。
+　❹ **整仓编译级 —— 未测到**：脑仓冷构建在本机窗口内跑不完 ⇒ ⇒ 两次前台（`cargo test -p encephalon --lib --test task_natural_time_reminder`、`cargo check -p encephalon --lib --tests`，各 58 分钟）**都被掐断**（增量缓存留在工作树的 `target/`，8.94 GiB）⇒ ⇒ **缺什么**：一次不限时的同款命令 ⇒ ⇒ 补测条件：`cargo`／`rustc` ＝ 0 且空闲内存 ≥ 2048 MB，前台串行 `-j 1`。
+　❺ **承载级（真 HTTP 面）—— 未测到**（要整仓编译）：`tests/task_natural_time_reminder.rs` **8 条**已写好（解析器级 3 ＋ REST 面级 3 ＋ 对话面级 2）⇒ ⇒ **待整仓编译后跑**；它钉的是「真起 HTTP 面」那一格（自然时间建得出来／错是 400＋人话／对话面**不是** 502）。
+　❻ **真机级 —— 未测到**：移动端真机那一轮对话要装机（APK 未出）⇒ ⇒ 「手机上说『中午提醒我』整轮不失败」这一格**未测到**。
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ **整仓编译级／承载级读数**（条件如 ③❹）⇒ ⇒ 这条**不补齐就不算「编译级绿」**。
+　❷ **api 层那四个调用点的类型面未验**（`api/prefrontal.rs`／`api/shadow.rs`／`api/tasks_admin.rs`／`lobes/mod.rs`）—— ⇒ ⇒ 它们只**逐行复核过** ＋ 用的是仓里既有的同款写法 ⇒ ⇒ 整仓编译一次即可消掉。
+　❸ **`task_update` 那一面没动**（它认不得的 status／priority 仍会塌 502）—— 本条按范围纪律**只修提醒这一条链路** ⇒ ⇒ 要扩是下一刀。
+　❹ **口径差**：`due_time` 那一格用的是**本机时区**，提醒这一格用 **Asia/Shanghai** ⇒ ⇒ 两格**一致但不是同一套代码** ⇒ ⇒ 将来要统一口径是另刀。
+　❺ **「重复提醒」（`repeat: daily/weekly`）仍旧不重复响**（既有语义，本条未动）。
+　❻ **本地 master 的 ff 归持有主检出的会话**：脑仓主检出被别刀的未提交改动占着（`src/lobes/mod.rs` 等 4 个文件）⇒ ⇒ 本刀**不碰主检出** ⇒ ⇒ 合线提交在隔离工作树里做好并**推上远端** ⇒ ⇒ 本地 `refs/heads/master` 仍停在旧尖端 ⇒ ⇒ 持有者一句 `git merge --ff-only origin/master` 即可对齐。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D6E（㵮）**（父仓）。官方口径 `--next` ＋ 整窗逐枚 `--verify` 双查 ⇒ ⇒ 窗内最高那一枚**已被占**（别的刀说过话 ⇒ ⇒ **占用即占号**）⇒ ⇒ 取**次高**那一枚双零 ＝ **U+3D6E**（字形 0／码位串 0 ⇒ ⇒ **CLEAN 真空闲**）｜负控 ＝ 水位那一枚 ⇒ ⇒ 字形与码位串**都命中** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜落笔后复 verify ⇒ ⇒ 持有者**只有本条自己** ⇒ ⇒ **零撞号**。字形由码位算（工具输出原文直拷）。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— 落笔后 `--verify U+3D6E` ⇒ ⇒ 字形命中 6／码位串 6 ⇒ ⇒ 持有者**只有本条自己**（本仓工作树面 ＋ 隔离工作树那一份，各 3 处）⇒ ⇒ **零撞号**｜台账三闸：码位两两不同 **零违规**（工作树面 1246 条条目）｜可读性 **6/6**（三面）｜替换字符 **3 处** ＝ **与未改的基线逐字同 3 处**（2 处 AGENTS.md ＋ 1 处 `lan_shared/client.rs`，**既有欠账**）⇒ ⇒ 本刀**零新增红**｜闸覆盖闸 **零违规**（57 个 workflow）｜闸纪律闸：本刀的新闸**已接进 CI**（`run-gate-once` ＋ 自检步 ＋ 该 job 有分母汇总步）⇒ ⇒ 纪律 D1–D5 成立；该闸在**基线**上就有 66 条**别的闸**的既有 `not-wired-into-ci` 缺口 ⇒ ⇒ 本刀那道闸**不在**红名单里 ⇒ ⇒ **零新增**。
+
+⑦ **⚠️ 本条落笔时的状态** —— 脑仓：master＝94b04d6（并行多刀推进中）；本刀在隔离工作树 `C:\Projects\iBLOC\encephalon-wt-natural-remind-20261222`（分支 `feat/natural-time-reminder-20261222`，基点＝94b04d6）⇒ ⇒ 主检出的在飞面（`src/api/lobe_runtime.rs`／`src/api/wasm_install.rs`／`src/lobes/mod.rs`／`tests/model_defaults_memory_fit.rs`）**一字未碰**；父仓：master＝84fd2594（另一把刀刚合）；本刀在隔离工作树 `C:\Projects\iBLOC\.worktrees\shadow-natural-remind-20261222`（分支 `feat/natural-time-reminder-20261222`）⇒ ⇒ 本条那一笔**已 rebase 到新 master 之上**（台账两条都留：新条在**前**，另一把刀那条在**后**）。
+
+
 **Updated**: 2026-12-22 (㵖 **「同一段代码，两种周期」—— 而这一刀真正的收获:**「**频率不是常数，是判据的函数**：有没有本地模型 ⇒ 60 秒／没有 ⇒ 3600 秒 ⇒ ⇒ 成本约束变成了代码里的一枚**可判定的判据**」** —— 本条记**落了哪几处**、**权威来源定死在哪张面**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=用户逐字「60秒的组频率太高了模型成本太大只有在有本地模型的情况下才这样否则一个小时一次即可减少云端供应商成本」 | 改动=**prefrontal 仓**（隔离工作树 `feat/proactive-interval-adaptive-20261222`：**新** `src/proactive/interval.rs`（自适应判据本体）＋ 改 `src/reminder_pool/mod.rs`（周期不再是写死的 60）＋ 改 `src/server/{state,reminder_pool_handler,routes}.rs`（接上那张面 ＋ 新读面））＋**shadow 仓**（本工作树：改 `scripts/check-proactive-push.mjs`（15 → 19 条判据／15 → 19 枚变异）＋ 改 `docs/superpowers/architecture/2026-12-21-proactive-push-contract.md`（补 ⑧ 节）＋ 本条台账）｜**未改任何投递形态**（桌面端零改动）｜两仓**主检出的在飞面一字未碰**｜未合 main／master、未推远端 | 读数=见 ④ | status=active | supersedes=none

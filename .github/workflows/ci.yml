@@ -195,6 +195,18 @@ jobs:
       - name: Error code parity gate check (self-test)
         run: node shadow/scripts/check-error-code-parity.mjs --self-test
 
+      # 自然时间提醒闸 —— 「记得中午提醒我」不能又变成 502。
+      # ⚠️ 它判 **大脑**（任务库的时间解析 ＋ 前额叶转发面 ＋ api 的错误映射）
+      #    ＋ **移动端那张族表** ⇒ ⇒ 必须在本 job（本 job 已 checkout 大脑）。
+      # ⚠️ 十二条里 T4（时区钉死 Asia/Shanghai）／T5（绝对时刻另存一格：旧档读得进、
+      #    老 JSON 不变）／T9（转发层不许塌下游 4xx）／T12（4000 ⇒ invalidInput）
+      #    是**安全阀** —— 摘掉它们编译照样过 ⇒ ⇒ 唯一的证据是**形状**。
+      - name: Natural time reminder gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-natural-time-reminder.mjs
+
+      - name: Natural time reminder gate check (self-test)
+        run: node shadow/scripts/check-natural-time-reminder.mjs --self-test
+
       # 读面租户闸 —— 「读错了桶」不许长得像「没有记忆」。
       # ⚠️ 它判 **大脑**（`src/api/hippocampus_public.rs` ＋ `src/hippo_store.rs`
       #    ＋ 那条行为级 e2e）⇒ ⇒ 必须在本 job（本 job 已 checkout 大脑）。
