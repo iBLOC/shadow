@@ -1,3 +1,36 @@
+**Updated**: 2026-12-22 (㶏 **「B1+B2 那一刀（**文档面**）—— 而这一刀真正的收获:**「**代码面早被合掉了 —— 真正还欠着的，是**文档面**还在讲旧世界**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=project | source=用户逐字「修 B1+B2（shadow 仓）」 | 改动=**父仓**〔改 `README.md`（根：去掉「大脑 :60080」那句旧口径）｜改 `shadow-desktop/README.md`（纯 Web 那段＋目录树里的 bind 口＋地址优先级那一段 ⇒ ⇒ 全部改成**已提交**口径；**新**一条「出包前必须先有前端产物」）｜改 `shadow-desktop/web/README.md`（默认口那一行＋示例＋nginx 那五条 proxy_pass ⇒ ⇒ 60080 归零）｜**新** `scripts/check-brain-endpoint-docs.mjs`（4 条判据＋4 枚变异自检）｜**新** `.github/workflows/brain-endpoint-docs.yml`（独立成文件 ⇒ ⇒ 接线面零共享）〕｜**零产品代码改动**｜未改任何既有闸的判据代码｜未碰兄弟仓 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **先说清「修 B1+B2」的第一件事**：**代码面早就修完了** —— 并发刀 `a3ed953d`（㶇）已把「运行时实际口优先 ＋ 构建期地址探不通就作废 ＋ release 档缺内嵌前端 ⇒ 编译期就红」合线并推远端（`git merge-base --is-ancestor a3ed953d HEAD` ⇒ **EXIT=0**）⇒ ⇒ 这一刀**不是重做** ⇒ ⇒ 是**独立复核 ＋ 补还欠着的那一面**。
+　❷ **独立复核读数（我自己跑的，不是抄台账）**：桌面端 5 个判据文件 `vitest run` ⇒ **45/45 全绿**；`src-tauri/build_gate.rs` 的 `rustc --test` ⇒ **4/4 全绿**；store 侧 `setRuntimeBaseUrl`／`reconcileBaseUrl` 逐行读过 ⇒ ⇒ 真会把地址从死口切到运行时口 ⇒ ⇒ 并把 `userConfigured` 标回 false（不然下一轮又回死循环）。
+　❸ **真正欠着的是文档面**：三份**现状真相源**文档还在讲旧世界 —— 根 `README.md` 留「大脑 :60080」（1 处）；`shadow-desktop/README.md` 说「纯 Web 需要另有大脑在 127.0.0.1:60080」「宿主起面：bind :60080」「默认地址 = buildTimeEncephalonUrl() ?? 60080（构建期 → 运行时 → 默认值）」（3 处）；`shadow-desktop/web/README.md` 把 60080 写成「桌面 sidecar 的默认口」＋ nginx 五条 proxy_pass 全指 60080（10 处）⇒ ⇒ **合计 14 处写死的旧口** ⇒ ⇒ 而端口随机化之后那些口**一个都不存在** ⇒ ⇒ 读者照着文档做 ⇒ ⇒ 连自己那张脑面在哪个口都找不到 ⇒ ⇒ **失败长得像成功**。
+　❹ **改法（全部改成已提交口径）**：地址链＝**用户自己配的** →（Tauri 形态）**运行时实际口** → **构建期 VITE_PREFRONTAL_URL**（web 形态它优先）→ 兜底 `http://127.0.0.1:0`（**端口 0 ＝ 不可连**）；构建期地址**探不通就永久作废**；web 侧 nginx 示例改用 `$BRAIN_FACE_PORT` 示意「填实际口」。
+　❺ **显式钉子（闸）**：**新** `scripts/check-brain-endpoint-docs.mjs` —— R1 退役口 60080 在三份现状真相源文档里**零容忍**｜R2 桌面端 README 的地址模型锚点（`127.0.0.1:0`／`运行时实际`／`VITE_PREFRONTAL_URL`）｜R3 web README 的「端口 0 ＝ 不可连」锚点｜R4 出包门那句（「内嵌前端」＋「pnpm build」）在位；**新** `.github/workflows/brain-endpoint-docs.yml`（**独立成文件** ⇒ ⇒ 共享的 `ci.yml` 零改动；闸步经判读通道 ＋ 有落盘步 ＋ 有分母汇总）。
+
+② **⚠ 真撞** ——
+　❶ **「修 B1+B2」的第一反应是去改代码** —— 而代码**早就改完了** ⇒ ⇒ 真撞＝**同一件事被两把刀同时做** ⇒ ⇒ 若不先 `git log` ＋ `merge-base --is-ancestor` 就动手 ⇒ ⇒ 会**重做一遍**并**覆盖掉别人的在飞面**。
+　❷ **内存见底时全树闸不能连跑** —— 实测空闲内存掉到 **0.51 GiB**（别的刀在编 Tauri 家族升级）⇒ ⇒ 第一版「四个闸的基线＋改后连跑」**900 s 超时** ⇒ ⇒ 改成只跑必须的那一次 ⇒ ⇒ **闸的读数要分档取，不许拿内存换读数**。
+　❸ **`--minWorkers` 在 vitest 5 里不存在** —— 第一版复跑判据用了 `--maxWorkers=1 --minWorkers=1` ⇒ ⇒ CACError ⇒ ⇒ 去掉即可。
+　❹ **「文档面零容忍 60080」有个坑**：`ARCHITECTURE.md` 里那两处 60080 是**史证**（2026-10-30 那次断链的记述，且明写「今天已闭环」）⇒ ⇒ 闸的受管面**只取现状真相源三份** ⇒ ⇒ 带日期的决策记录**不碰**（改了就是把历史改假）。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **新闸普通跑** ⇒ ⇒ **绿**（EXIT 0）。
+　❷ **新闸自检** ⇒ ⇒ **4/4**（四枚变异逐条被逮：写回 60080／摘掉「运行时实际」／摘掉 web 的端口 0 口径／摘掉出包门那句）。
+　❸ **负控（拿 master 的旧文档喂给新闸）** ⇒ ⇒ **红 8 条（EXIT 1）** ⇒ ⇒ 尺子**不是恒零的假读数** ✔。
+　❹ **既有闸**：`check-gate-tally-coverage` **零违规（60 个 workflow）** ✔｜`check-endbrain-residue` **7/7 绿（2861 文件）** ✔｜`check-e2e-encephalon-wiring` **零违规** ✔｜`check-readme-claims` **EXIT 0** ✔｜`check-yaml-valid` **62 个 YAML 零违规** ✔｜`check-dead-env-vars` 红 ⇒ ⇒ 清单里**无本刀新增项**（本刀零新增环境变量）。
+　❺ **判据级（前端＋闸门）** —— 桌面端 5 个判据文件 **45/45 全绿** ＋ `build_gate.rs` **4/4 全绿** ⇒ ⇒ **B1/B2 代码面复跑仍绿**。
+　❻ **真机级 —— 未测到**（本刀**零产品代码改动**；真机那格要**重编整包**才有意义 ⇒ ⇒ 见 ④❶）。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **用户手上那份装好的客户端仍是修复前的包**（12-22 03:00 装的那份）⇒ ⇒ 要真验到「大脑起不来」消失，**必须重编整包并重装** ⇒ ⇒ 那要占编译窗口（另一把 Tauri 家族升级刀在跑 ⇒ ⇒ **一次只开一把**）⇒ ⇒ **须用户拍板**。
+　❷ **用户 17:4x 双击的具体入口**（装位件 vs 本地 release exe）—— Prefetch 被关、UserAssist 未取到 ⇒ ⇒ 只能由用户确认。
+　❸ **那台跑着的本地构建（pid 22436）仍是修复前的 exe** ⇒ ⇒ 僵尸 dev server 已处置 ⇒ ⇒ 它现在**连前端都吃不到** ⇒ ⇒ 重编重启之前，那个窗口还是坏的。
+　❹ **`ARCHITECTURE.md` 里那两处 60080 是史证** ⇒ ⇒ **故意留着**（改了就是把历史改假）⇒ ⇒ 闸的受管面不含它。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D8F（㶏）** —— 父仓水位 U+3D87 之上的候选窗 U+3D88…U+3D8F 逐枚双查（字形 ＋ 码位串）⇒ ⇒ U+3D8B 已被占（串 33）⇒ ⇒ **U+3D8F 双零**（字形 0／串 0）⇒ ⇒ 取**最高**双零；负控＝水位那一枚 U+3D87 ⇒ ⇒ 字形 21／串 35 ✔（扫描器不是恒零的假读数）。
+
 **Updated**: 2026-12-22 (㶇 **「桌面客户端「大脑起不来」那一刀 —— 而这一刀真正的收获:**「**界面那句「大脑起不来」是假的 —— 大脑起来了，前端探的是一条已经死掉的地址**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=用户逐字「我新安装的桌面客户端大脑起不来」＋《20261222-桌面客户端大脑起不来-根因诊断.md》 | 改动=**父仓**〔改 `shadow-desktop/src/lib/brainEndpoint.ts`（**形态分流**：Tauri 形态把「运行时实际口」提到「构建期地址」之前；构建期地址须**探得通才用**）｜**新** `shadow-desktop/src/lib/runtimeForm.ts`（形态判定的唯一实现）｜**新** `shadow-desktop/src/lib/buildTimeLiveness.ts`（探活结论的单一真源）｜**新** `shadow-desktop/src/stores/encephalonConnection.ts`（复原/迁移判定搬进纯函数）｜改 `shadow-desktop/src/stores/encephalonStore.ts`（`onRehydrateStorage` 错误分支**出声**）｜改 `shadow-desktop/src/components/AppInitializer.tsx`（探不通 ⇒ ⇒ 当场重算地址）｜改 `shadow-desktop/src/lib/platform.ts`（转发形态判定，去重一份）｜**新** `shadow-desktop/src-tauri/build_gate.rs`＋改 `shadow-desktop/src-tauri/build.rs`（release 档缺内嵌前端 ⇒ ⇒ **编译期就红**）｜改 `shadow-desktop/src-tauri/src/logger.rs`（`models_dir` 两处都打、各自标 exists）｜判据：改 3 个测试文件＋**新** 2 个测试文件〕｜**脑仓**（另仓另刀）：`src/api/wasm_install.rs:319` `.load_module_from_bytes(&bytes)` ⇒ `.load_module_from_bytes(&binary.bytes)`（`bytes` 已被 move 进 `WasmBinary` ⇒ ⇒ 整仓编不过） | 读数=见 ③ | status=active | supersedes=none

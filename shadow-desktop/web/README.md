@@ -25,14 +25,14 @@ pnpm dev:web              # http://localhost:5173
 
 | Build-time env | Default | Effect |
 |---|---|---|
-| `VITE_PREFRONTAL_URL` | `http://127.0.0.1:60080` | Override the backend URL the web UI talks to. ⚠️ **名字是历史遗留** —— 它指的是**大脑/脑面**（不是「前额叶」）；没设时回落到 `127.0.0.1:60080`（桌面 sidecar 的默认口），**没有「同源」这回事**。 |
+| `VITE_PREFRONTAL_URL` | `http://127.0.0.1:0`（**端口 0 ＝ 不可连**） | Override the backend URL the web UI talks to. ⚠️ **名字是历史遗留** —— 它指的是**大脑/脑面**（不是「前额叶」）；没设时回落到 `http://127.0.0.1:0`（**没有「桌面 sidecar 的默认口」那回事** —— 桌面端那张面是**系统当场分配的随机口**），**没有「同源」这回事**。 |
 
 Set it at build time:
 ```bash
-VITE_PREFRONTAL_URL=http://my-host:60080 pnpm build:web
+VITE_PREFRONTAL_URL=http://my-host:18080 pnpm build:web   # ⚠️ 端口填**你那台脑面的实际口**（桌面端那档是随机口）
 ```
 
-⚠️ **没有同源兜底**：不设这个变量、也没有在设置页里改过地址 ⇒ 网页会一直打 `127.0.0.1:60080`（= 用户自己机器上那个口，通常没人听）⇒ ⇒ 部署网页版**必须**显式指一个真脑。
+⚠️ **没有同源兜底**：不设这个变量、也没有在设置页里改过地址 ⇒ ⇒ 网页会一直打 `http://127.0.0.1:0`（**端口 0 ＝ 不可连**）⇒ ⇒ 部署网页版**必须**显式指一个真脑。
 
 ## Deployment
 
@@ -74,23 +74,25 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
-    # Brain-face reverse-proxy ⚠️ 端口是 **60080**（脑面），
+    # Brain-face reverse-proxy ⚠️ 端口是**脑面的实际口** ——
+    # 桌面端那档是**系统当场分配的随机口** ⇒ ⇒ 部署时按实际填
+    # （下面用 $BRAIN_FACE_PORT 示意 ⇒ ⇒ 填成真实口）。
     # 不是 8082 —— 8082 现在是独立大脑服务器（encephalon-server）的口，
     # prefrontal 自己的默认口也已经搬到 18083。
     location /api/ {
-        proxy_pass http://localhost:60080;
+        proxy_pass http://localhost:$BRAIN_FACE_PORT;
     }
     location /v1/ {
-        proxy_pass http://localhost:60080;
+        proxy_pass http://localhost:$BRAIN_FACE_PORT;
     }
     location /shadow/ {
-        proxy_pass http://localhost:60080;
+        proxy_pass http://localhost:$BRAIN_FACE_PORT;
     }
     location /hippocampus/ {
-        proxy_pass http://localhost:60080;
+        proxy_pass http://localhost:$BRAIN_FACE_PORT;
     }
     location /.well-known/ {
-        proxy_pass http://localhost:60080;
+        proxy_pass http://localhost:$BRAIN_FACE_PORT;
     }
 }
 ```
