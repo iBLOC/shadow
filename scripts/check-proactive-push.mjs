@@ -49,7 +49,15 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 19;
+export const RULE_COUNT = 22;
+
+/**
+ * **去掉全部空白** —— 「逐字钉死」那一族判据要能跨换行/缩进匹配
+ * （⇒ ⇒ 判据盯的是**那两行本身**，不是它们的排版）。
+ */
+export function normalize(src) {
+  return (src || '').replace(/\s+/g, '');
+}
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则）。 */
 export function hits(src, needle) {
@@ -241,9 +249,10 @@ export function collectSources(root = REPO_ROOT) {
 
   // ── 前额叶（兄弟仓） ─────────────────────────────────
   const pfDir = findRepo('prefrontal', root);
-  // ⚠️ **落地标记＝本刀那一族**（`src/proactive/interval.rs` 里有 `LOCAL_INTERVAL_SECONDS`）
-  // ⇒ ⇒ 合线之前主检出**故意**没有这一族 ⇒ ⇒ 「改前红」那一遍读到的就是主检出那一面。
-  const pfRoot = pfDir ? findRepoWithMarker(pfDir, 'src/proactive/interval.rs', 'LOCAL_INTERVAL_SECONDS') : null;
+  // ⚠️ **落地标记＝本刀那一族**（`src/proactive/interval.rs` 里有 `NeuronLeg`）
+  // ⇒ ⇒ 合线之前主检出**故意**没有这一族 ⇒ ⇒ 「改前红」那一遍读到的就是主检出那一面
+  //    （显式 `PROACTIVE_PREFRONTAL_DIR` 指过去即可 ⇒ ⇒ 那一遍读到的是旧口径）。
+  const pfRoot = pfDir ? findRepoWithMarker(pfDir, 'src/proactive/interval.rs', 'NeuronLeg') : null;
   out.prefrontalFound = pfDir ? pfRoot : null;
   out.evaluator = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'evaluator.rs')) : null;
   out.pfMod = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'mod.rs')) : null;
@@ -252,6 +261,7 @@ export function collectSources(root = REPO_ROOT) {
   out.pfReflect = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'reflect.rs')) : null;
   out.pfSources = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'sources.rs')) : null;
   out.pfInterval = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'interval.rs')) : null;
+  out.pfNeuronLeg = pfRoot ? readIfExists(join(pfRoot, 'src', 'proactive', 'neuron_leg.rs')) : null;
   out.pfSession = pfRoot ? readIfExists(join(pfRoot, 'src', 'session.rs')) : null;
   out.pool = pfRoot ? readIfExists(join(pfRoot, 'src', 'reminder_pool', 'mod.rs')) : null;
   out.pfHandler = pfRoot ? readIfExists(join(pfRoot, 'src', 'server', 'proactive_handler.rs')) : null;
@@ -513,7 +523,7 @@ export const RULES = [
   },
   {
     id: 'R16',
-    title: '轮次周期自适应（有本地模型 ⇒ 60 秒／没有 ⇒ 3600 秒）',
+    title: '轮次周期自适应（neuron 本地推理 ⇒ 60 秒／否则 ⇒ 3600 秒）',
     check: (s) => {
       if (!s.pfInterval) return { ok: false, detail: '读不到前额叶的 src/proactive/interval.rs' };
       if (hits(s.pfInterval, 'LOCAL_INTERVAL_SECONDS: u64 = 60') === 0)
@@ -533,23 +543,29 @@ export const RULES = [
   },
   {
     id: 'R17',
-    title: '判据走本地只读面（本地引擎那类；不许为判频率调模型）',
+    title: '判据走 neuron 的腿面（「本地模型」＝neuron 本地推理出来的那一枚）',
     check: (s) => {
       if (!s.pfInterval) return { ok: false, detail: '读不到前额叶的 src/proactive/interval.rs' };
+      if (!s.pfNeuronLeg) return { ok: false, detail: '读不到前额叶的 src/proactive/neuron_leg.rs（腿面那一族不在）' };
       const code = stripComments(s.pfInterval);
-      if (hits(code, 'ProviderType::Ollama') === 0)
-        return { ok: false, detail: '判据里没有「本地引擎那类」的判据' };
-      if (hits(code, 'is_loopback') === 0)
-        return { ok: false, detail: '判据里没有「回环地址＝本地引擎」的判据' };
-      if (hits(code, 'LocalEngine') === 0 || hits(code, 'CloudApi') === 0)
-        return { ok: false, detail: '判据没有把「本地引擎那类」与「云端 API 那类」分开（云端模型会被当成本地）' };
-      if (hits(code, 'ProviderRegistry') === 0)
-        return { ok: false, detail: '判据读的不是前额叶自己的可用模型聚合面' };
+      const legCode = stripComments(s.pfNeuronLeg);
+      if (hits(code, 'NeuronLeg') === 0)
+        return { ok: false, detail: '判据里没有「neuron 腿」这一格（本地与否还没落到 neuron 那条腿上）' };
+      if (hits(legCode, 'leg_of') === 0)
+        return { ok: false, detail: '腿面没有 leg_of（宿主注入的那一格不在）' };
+      if (hits(legCode, 'NeuronLegProbe') === 0)
+        return { ok: false, detail: '腿面没有定义注入面（前额叶不许依赖 neuron ⇒ ⇒ 只能宿主注入）' };
+      // ⚠️ **旧口径不许回来** —— 「引擎像本地」≠「neuron 本地推理」。
+      const old = ['ProviderType::Ollama', 'is_loopback', 'LocalEngine', 'CloudApi'];
+      const back = old.filter((t) => hits(code, t) > 0);
+      if (back.length > 0)
+        return { ok: false, detail: '判据里又出现了旧口径的判据：' + back.join(', ') + '（引擎像本地 ≠ neuron 本地推理 ⇒ ⇒ 云端模型会被当成本地）' };
+      // ⚠️ **不许为判频率调模型**。
       const banned = ['chat/completions', '/v1/chat', 'process_with_tools', 'get_agent'];
       const found = banned.filter((b) => hits(code, b) > 0);
       if (found.length > 0)
         return { ok: false, detail: '判据里出现了模型调用面：' + found.join(', ') + '（判频率不许调模型）' };
-      return { ok: true, detail: '本地引擎那类判得出来 ＋ 零模型调用' };
+      return { ok: true, detail: '腿面由宿主注入 ＋ 两步判定 ＋ 零模型调用' };
     },
   },
   {
@@ -563,8 +579,10 @@ export const RULES = [
       if (hits(code, 'cached') === 0)
         return { ok: false, detail: '判据没有缓存（每个 tick 都会重判一遍）' };
       if (hits(code, 'cached.fingerprint == fingerprint') === 0)
-        return { ok: false, detail: '缓存没有按指纹命中（清单没变也重判）' };
-      if (hits(code, 'reqwest') > 0)
+        return { ok: false, detail: '缓存没有按指纹命中（模型或腿没变也重判）' };
+      // ⚠️ **腿面那一族也不许有网络往返**（它由宿主注入 ⇒ ⇒ 判据自己不许发请求）。
+      const legCode = s.pfNeuronLeg ? stripComments(s.pfNeuronLeg) : '';
+      if (hits(code, 'reqwest') > 0 || hits(legCode, 'reqwest') > 0)
         return { ok: false, detail: '判据里有网络往返（判频率要花钱买网络）' };
       return { ok: true, detail: '指纹 ＋ 缓存 ＋ 零网络' };
     },
@@ -581,6 +599,53 @@ export const RULES = [
       if (hits(s.pfRoutes, '/api/reminder_pool/interval') === 0)
         return { ok: false, detail: '没有「当前生效间隔」那张读面' };
       return { ok: true, detail: '读数带依据 ＋ 有一张读面' };
+    },
+  },
+  {
+    id: 'R20',
+    title: '两档逐腿钉死（本地腿 ⇒ 60 秒／云腿 ⇒ 3600 秒）',
+    check: (s) => {
+      if (!s.pfInterval) return { ok: false, detail: '读不到前额叶的 src/proactive/interval.rs' };
+      const n = normalize(stripComments(s.pfInterval));
+      if (!n.includes('NeuronLeg::Local=>LOCAL_INTERVAL_SECONDS'))
+        return { ok: false, detail: '「neuron 本地腿」没有钉到 60 秒那一档（本地模型会被误判成「没有本地模型」⇒ ⇒ 掉到 3600 秒）' };
+      if (!n.includes('NeuronLeg::Cloud=>CLOUD_INTERVAL_SECONDS'))
+        return { ok: false, detail: '「neuron 云腿」没有钉到 3600 秒那一档（云端模型会按 60 秒跑 ⇒ ⇒ 供应商费用失控）' };
+      return { ok: true, detail: '两条腿各自钉在一行上（两个方向都逮得住）' };
+    },
+  },
+  {
+    id: 'R21',
+    title: '判不出 ⇒ ⇒ 保守档 3600 秒（不许因为读不到就便宜）',
+    check: (s) => {
+      if (!s.pfInterval) return { ok: false, detail: '读不到前额叶的 src/proactive/interval.rs' };
+      const n = normalize(stripComments(s.pfInterval));
+      if (!n.includes('UNDECIDABLE_INTERVAL_SECONDS:u64=CLOUD_INTERVAL_SECONDS'))
+        return { ok: false, detail: '「判不出」那一档没有钉在 3600 秒上（读不到就便宜 ⇒ ⇒ 供应商费用放大 60 倍）' };
+      if (!n.includes('None=>(UNDECIDABLE_INTERVAL_SECONDS,IntervalBasis::Undecidable,'))
+        return { ok: false, detail: '「判不出」那一格没有走保守档（腿面没接／那一枚不在目录里 ⇒ ⇒ 必须 3600 秒）' };
+      return { ok: true, detail: '判不出 ⇒ 3600 秒 ＋ Undecidable' };
+    },
+  },
+  {
+    id: 'R22',
+    title: '「前额叶配置的那一枚模型」这一格在（不许退回「有没有本地 provider」）',
+    check: (s) => {
+      if (!s.pfInterval) return { ok: false, detail: '读不到前额叶的 src/proactive/interval.rs' };
+      if (!s.pool) return { ok: false, detail: '读不到前额叶的 reminder_pool/mod.rs' };
+      const code = stripComments(s.pfInterval);
+      const pool = stripComments(s.pool);
+      if (hits(code, 'configured_model') === 0)
+        return { ok: false, detail: '判据里没有「前额叶配置的那一枚模型」这一格（那就退化成「有没有本地 provider」）' };
+      if (hits(code, 'leg_of') === 0)
+        return { ok: false, detail: '判据没有拿「配置的那一枚」去问腿面（两段判定链断了）' };
+      if (hits(pool, 'configured_model') === 0)
+        return { ok: false, detail: '池子没有把「配置的那一枚」接上判据' };
+      if (hits(pool, 'attach_configured_model') === 0)
+        return { ok: false, detail: '池子没有「配置的那一枚」的注入口（宿主接不进来）' };
+      if (hits(pool, 'attach_neuron_leg_probe') === 0)
+        return { ok: false, detail: '池子没有腿面的注入口（宿主接不进来 ⇒ ⇒ 永远判不出）' };
+      return { ok: true, detail: '配置的模型 → 腿面 → 两档' };
     },
   },
 ];
@@ -723,8 +788,11 @@ export const MUTATIONS = [
   {
     id: 'M17',
     rule: 'R17',
-    why: '拿掉「回环＝本地引擎」的判据（云端模型会被当成本地模型）',
-    apply: (s) => ({ ...s, pfInterval: s.pfInterval.split('is_loopback').join('is_always_local') }),
+    why: '把旧口径（引擎像本地）塞回判据（云端模型会被当成本地模型）',
+    apply: (s) => ({
+      ...s,
+      pfInterval: s.pfInterval + '\n        let _ = info.provider_type == ProviderType::Ollama;\n',
+    }),
   },
   {
     id: 'M18',
@@ -742,6 +810,59 @@ export const MUTATIONS = [
     apply: (s) => ({
       ...s,
       pfInterval: s.pfInterval + '\n        let _ = client.post("/v1/chat/completions");\n',
+    }),
+  },
+  {
+    id: 'M20',
+    rule: 'R20',
+    why: '方向一：把「neuron 云腿」那一档改成 60 秒（云端模型按 60 秒跑 ⇒ ⇒ 供应商费用失控）',
+    apply: (s) => ({
+      ...s,
+      pfInterval: s.pfInterval
+        .split('NeuronLeg::Cloud => CLOUD_INTERVAL_SECONDS,')
+        .join('NeuronLeg::Cloud => LOCAL_INTERVAL_SECONDS,'),
+    }),
+  },
+  {
+    id: 'M21',
+    rule: 'R20',
+    why: '方向二：把「neuron 本地腿」那一档改成 3600 秒（本地模型被误判成「没有本地模型」）',
+    apply: (s) => ({
+      ...s,
+      pfInterval: s.pfInterval
+        .split('NeuronLeg::Local => LOCAL_INTERVAL_SECONDS,')
+        .join('NeuronLeg::Local => CLOUD_INTERVAL_SECONDS,'),
+    }),
+  },
+  {
+    id: 'M22',
+    rule: 'R21',
+    why: '「判不出」那一格改按 60 秒跑（读不到就便宜 ⇒ ⇒ 供应商费用放大 60 倍）',
+    apply: (s) => ({
+      ...s,
+      pfInterval: s.pfInterval
+        .split('UNDECIDABLE_INTERVAL_SECONDS,')
+        .join('LOCAL_INTERVAL_SECONDS,'),
+    }),
+  },
+  {
+    id: 'M23',
+    rule: 'R21',
+    why: '把「判不出」那一档的常量改成 60 秒（保守档没了）',
+    apply: (s) => ({
+      ...s,
+      pfInterval: s.pfInterval
+        .split('UNDECIDABLE_INTERVAL_SECONDS: u64 = CLOUD_INTERVAL_SECONDS')
+        .join('UNDECIDABLE_INTERVAL_SECONDS: u64 = LOCAL_INTERVAL_SECONDS'),
+    }),
+  },
+  {
+    id: 'M24',
+    rule: 'R22',
+    why: '拿掉「前额叶配置的那一枚模型」这一格（退化成「有没有本地 provider」）',
+    apply: (s) => ({
+      ...s,
+      pfInterval: s.pfInterval.split('configured_model').join('the_model'),
     }),
   },
 ];
