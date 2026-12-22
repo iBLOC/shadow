@@ -6,9 +6,9 @@
 　❶ **中间站取消，三仓一步到 52.0.0** —— 用户逐字「wasmtime 不是直接升级到52吗」⇒ ⇒ 51.0.2 不做中间站（它对我方净破坏面为 0 ⇒ ⇒ 只多一次随后作废的全量重编）⇒ ⇒ 三仓声明 `"50"` → `"52"`（caret `^50` 范围到 51 就封顶 ⇒ ⇒ 不改声明，锁文件解析不到 52）。
 　❷ **锁文件整族重解到 52 世代** —— wasmtime-family 每仓 **37 个包**同组换代（三仓逐仓同一组，无一例外）。
 　❸ **源码级破坏面命中 1 条，且是放宽** —— `Instance::get_memory` 的参数从 `impl AsContextMut` 改成 `impl AsContext` ⇒ ⇒ 我方 4 处调用点（synapse `src/wasm/runtime.rs` 两处、mcp-wasm `tests/wasm_host.rs` 两处）**源码一行未改**就编过 ⇒ ⇒ 那 4 处字节逐字未动。
-　❹ **synapse 的 target 裁剪表未改，且在 52 下仍然成立** —— cranelift-codegen 0.139.0（52 对应版）的 `src/isa/` 清单与 0.137.3 **逐字相同**（pulley_shared／riscv64／s390x／aarch64／x64，仍**没有** arm32、没有 x86 32 位）⇒ ⇒ 32 位端仍走 `LookupError::Unsupported` ⇒ ⇒ 裁剪表的存在理由原样成立 ⇒ ⇒ 只把同一条注释里那个 cranelift 版本号改成实测的 0.139.0（**只改版本号，不改任何判据**）。
+　❹ **synapse 的 target 裁剪表未改，且在 52 下仍然成立** —— cranelift-codegen 0.139.0（52 对应版）的 `src/isa/` 清单与 0.137.3 **逐字相同**（**六个子目录**：aarch64／pulley_shared／riscv64／s390x／unwind／x64，仍**没有** arm32、没有 x86 32 位）⇒ ⇒ 32 位端仍走 `LookupError::Unsupported` ⇒ ⇒ 裁剪表的存在理由原样成立 ⇒ ⇒ 只把同一条注释里那个 cranelift 版本号改成实测的 0.139.0（**只改版本号，不改任何判据**）。
 　❺ **`rust-version` 抬 1.97 → 1.98** —— wasmtime 52 的 MSRV 是 1.98 ⇒ ⇒ 声明 1.97 是假账（synapse 一处、encephalon 两处）｜**mcp-wasm 本仓没有该声明 ⇒ 本刀不加**（没有可订正的假账，不顺手引入新声明）。
-　❻ **锁文件的连带变更全部可证是 52 逼出来的** —— 逐条试钉回旧版**全部被 cargo 当场驳回**（要求方都指到 wasmtime 52 或其子树）⇒ ⇒ 零顺手升级。
+　❻ **锁文件的连带变更全部可证是 52 逼出来的** —— 本刀实跑**逐条试钉回旧版全部被 cargo 当场驳回**（要求方都指到 wasmtime 52 或其子树）⇒ ⇒ 零顺手升级｜⚠️ **口径**：这一步是**交回件口径**（独立复核刀因不许编译，**未能独立复现**）⇒ ⇒ 另有**依赖边可查的间接证据**（复核刀独立查得）：wasmtime-internal-cache 52.0.0 ← directories／zstd；wasmtime 52.0.0 ← serde_json ^1.0.157；cranelift-codegen 0.139.0 ← regalloc2 ^0.15.4；dirs-sys 0.5.0 ← option-ext／redox_users；**旧锁里 wasmtime-internal-cache 50.0.3 用的是 dirs-sys-next** ⇒ ⇒ 两路证据同向 ⇒ ⇒ 零顺手升级成立。
 
 ② **⚠ 真撞** ——
 　❶ **家族把兄弟仓按绝对路径钉死** —— diencephalon／prefrontal／hippocampus-core／hippocampus-server 四本清单在**主检出**里都写着 `C:\Projects\iBLOC\synapse` 的绝对路径（committed 状态其实是相对路径，那几处绝对路径是别的刀的本机改写）⇒ ⇒ 脑仓要编 52，它整条路径依赖链都得看见 52 的 synapse ⇒ ⇒ 本刀在 `C:\Projects\iBLOC\wt52\` 一个暂存根里摆齐三仓工作树 ＋ 兄弟仓的 detached 工作树（committed 状态的相对路径在暂存根里自然闭合）⇒ ⇒ 一个字的夹带都没有，也没碰任何主检出。
@@ -18,12 +18,12 @@
 
 ③ **⚠ 读数与权威等级** ——
 　❶ **编译级 —— 三仓各 `cargo check --offline -j 1` EXIT=0**：synapse 21m43s（增量复跑 3.15s）｜encephalon 9m47s（增量复跑 9.93s）｜mcp-wasm 38.03s（增量复跑 0.57s）｜mcp-wasm 另加 `--all-targets` **EXIT=0**（7m35s）—— 那一遍才真编到 wasmtime 52 的测试面（那 4 处调用点）｜三仓既有 warning 数不变（本刀零新增 warning）。
-　❷ **锁文件 —— 每仓 wasmtime-family 37 个包同组换代**：13 个 cranelift 0.137.3→0.139.0；2 个 pulley 50.0.3→52.0.0；wasmtime 本体 ＋ environ ＋ 11 个 internal 50.0.3→52.0.0；9 个 wasm-tools 系 → 0.264.0｜**包级增删**：synapse **+3／−2**（总 493→494）、encephalon **+1／−2**（1464→1463）、mcp-wasm **+3／−8**（164→159）｜连带那几组（directories 6.0.0／dirs-sys 0.5.0／option-ext 0.2.0／redox_users 0.5／regalloc2 0.15.4／serde_json 1.0.157／zstd 0.14.5 三件套）逐条有 wasmtime 52 的「required by」链，钉回旧版全被驳回。
+　❷ **锁文件 —— 每仓 wasmtime-family 37 个包同组换代**（⚠️ **「37」只在把 wasm-compose／wast／wat／wit-component／wit-parser 一并计入时成立**：按 wasmtime｜cranelift｜pulley｜wasm-tools｜wasmparser｜wasm-encoder｜wasmprinter｜wasm-smith｜wasm-mutate｜wasm-metadata **那十个前缀**逐个数，只有 **32 个**；那 **5 个**（wasm-compose／wast／wat／wit-component／wit-parser）不在那十个前缀里 ⇒ ⇒ 37 ＝ 32 ＋ 5；三仓**逐字同一组、同一版本**）：13 个 cranelift 0.137.3→0.139.0；2 个 pulley 50.0.3→52.0.0；wasmtime 本体 ＋ environ ＋ 11 个 internal 50.0.3→52.0.0；**wasm-tools 系 7 个 → 0.264.0**（wasm-compose／wasm-encoder／wasm-metadata／wasmparser／wasmprinter／wit-component／wit-parser）＋ **wast ＝ 264.0.0**、**wat ＝ 1.264.0**（这两个**不是** 0.264.0 形式）｜**包级增删**：synapse **+3／−2**（总 493→494）、encephalon **+1／−2**（1464→1463）、mcp-wasm **+3／−8**（164→159）｜连带那几组（directories 6.0.0／dirs-sys 0.5.0／option-ext 0.2.0／redox_users 0.5／regalloc2 0.15.4／serde_json 1.0.157／zstd 0.14.5 三件套）逐条有 wasmtime 52 的「required by」链（依赖边见 ①❻）⇒ ⇒ **零顺手升级成立**。
 　❸ **产品源码零改动（diff 统计自证）** —— 三仓 `git diff --stat` 只碰清单与锁文件：synapse 清单 6 增 6 删｜encephalon 清单 6 增 6 删｜mcp-wasm 清单 4 增 1 删 ⇒ ⇒ **源码 0 行**（三仓的 `src/` 一字未碰）。
 　❹ **版本实钉** —— 三仓 `cargo tree -p wasmtime --offline --depth 0` ⇒ ⇒ **wasmtime v52.0.0** ×3。
 
 ④ **⚠ 仍然欠着的（如实记）** ——
-　❶ **Ubuntu 机（现 rustc 1.97.0）编不过这三仓** —— 声明抬到 1.98 之后，那台机必须先升 1.100.x（家族另有那把刀在办）⇒ ⇒ 本刀只负责把声明改诚实，**不负责抬那台机**。
+　❶ **Ubuntu 机不是「编不过」，是「没测到」** —— 独立复核刀实读：192.168.31.170 默认 stable ＝ **rustc/cargo 1.100.1**（commit 20ddd0171，2026-11-25）⇒ ⇒ 声明抬到 1.98 在 1.100.1 上**不构成障碍**（⚠️ 本条先前那句「现 rustc 1.97.0」是**错的**：1.97.0 在那台机上找不到任何落盘来源）⇒ ⇒ 实情＝**本刀在那台机上的编译级读数未测到**（不是编不过）｜⚠️ 那台机上跑取件／编译命令**一律带 `bash -lc` 前缀**（它的非交互 shell 只认 `$BASH_ENV`，且 daemon 重启也不保证继承镜像变量）。
 　❷ **桌面端 wasmtime 20 老线未动**（跨 32 个版本）⇒ ⇒ 按纪律另立刀，不夹带。
 　❸ **真机端到端（脑仓里真跑 wasm）未测到** —— 本刀只到编译级。
 　❹ **三仓主检出的在飞面一字未碰** —— synapse 那处本机 path 改写、encephalon 四个文件的别刀在飞面 ⇒ ⇒ 本刀**只推远端、不动那些检出**；本地默认分支与远端的差距在报告里逐仓列清。
@@ -31,11 +31,18 @@
 ⑤ **⚠️ 圈码** —— 本条占 **U+3D97（㶗）** —— 官方口径 `--next` 定窗（父仓水位之上的 8 枚候选）＋ 整窗**逐枚**双查（字形 ＋ 码位串，禁正则）⇒ ⇒ 窗内 **8 枚全双零**（字形 0／串 0 ⇒ ⇒ CLEAN 真空闲）⇒ ⇒ 取**最高**的那一枚双零；负控＝水位那一枚 ⇒ ⇒ 字形命中 **12** ／ 码位串命中 **24** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜字形由码位算出（工具输出原文直拷），不凭手打｜扫面＝家族根 `C:\Projects\iBLOC` Depth 7 ＝ 268 本 AGENTS.md ＋ 本仓三面。
 
 ⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** ——
-　❶ **取号闸（落笔后）＝「自己占自己」，零撞号** —— 官方家族根扫面（274 本 AGENTS.md ＋ 本仓三面）⇒ ⇒ 本条那一枚**已被占用**：字形命中 **4** ／ 码位串命中 **2**；命中源逐条查清**全是本刀自己**（本工作树那本 AGENTS.md 的工作树面 ＋ 同一份的绝对路径副本）⇒ ⇒ **零撞号**；负控＝水位那一枚 ⇒ ⇒ 字形 **15** ／ 串 **30** ✔ ⇒ ⇒ 扫描器**不是恒零的假读数**。
+　❶ **取号闸（落笔后）＝「自己占自己」，零撞号** —— **第一次落笔后**那一遍：官方家族根扫面（274 本 AGENTS.md ＋ 本仓三面）⇒ ⇒ 本条那一枚**已被占用**：字形命中 **4** ／ 码位串命中 **2**；命中源逐条查清**全是本刀自己**（本工作树那本 AGENTS.md 的工作树面 ＋ 同一份的绝对路径副本）⇒ ⇒ **零撞号**；负控＝水位那一枚 ⇒ ⇒ 字形 **15** ／ 串 **30** ✔ ⇒ ⇒ 扫描器**不是恒零的假读数**｜**本次订正后**那一遍（工作树已清理 ⇒ 扫面收窄）见 ⑦❸。
 　❷ **可读性闸 EXIT=0** —— 三面各 **6/6** 条判据零违规。
-　❸ **码位闸 EXIT=0** —— 三面各 **1257 / 1256 / 1256** 条条目（码位两两不同 ＋ 注解与真实码位一致）；基线集里的既存撞号 **48** 条（豁免，出处＝基线 commit b26af295）＋「引用有歧义」234 处（基线继承的 R1 债）⇒ ⇒ 本条**不重复红**。
-　❹ **替换字符闸 EXIT=0** —— 本刀对父仓台账是**外科式插入**（`git diff --numstat` ＝ **33 增 / 0 删**）⇒ ⇒ 那几行既有坏字节**一字未动**。
+　❸ **码位闸 EXIT=0** —— 三面各 **1257** 条条目（码位两两不同 ＋ 注解与真实码位一致；⚠️ 第一次落笔时记的「1257／1256／1256」是**提交前**那一遍的读数，提交后三面同为 1257）；基线集里的既存撞号 **48** 条（豁免，出处＝基线 commit b26af295）＋「引用有歧义」234 处（基线继承的 R1 债）⇒ ⇒ 本条**不重复红**。
+　❹ **替换字符闸 EXIT=0** —— **第一次落笔**对父仓台账是**外科式插入**（`git diff --numstat` ＝ **38 增 / 0 删**；⚠️ 本条先前写的「33 增 / 0 删」是**错的**，实测 38/0 —— `git show --stat cfe55e54` 与 `git diff --numstat fa8507f9 f9b33f31 -- AGENTS.md` 两路一致）⇒ ⇒ **本次订正只改本条那几行**（改行 ＋ 增行）⇒ ⇒ 那几行既有坏字节**一字未动**（闸实测：检出 37 处 ／ 基线登记 37 处，EXIT=0）。
 　❺ **三仓编译级与锁文件读数** —— 见 ③：synapse 21m43s／encephalon 9m47s／mcp-wasm 38.03s，各带一次增量复跑；mcp-wasm 另加 `--all-targets` EXIT=0（那一遍才真编到 wasmtime 52 的测试面）。
+⑦ **⚠️ 合线证据（四个提交号 ＋ 三处 sha ＋ 祖先／零 force）** ——
+　❶ **四个合线提交号**：synapse `a46a743`／encephalon `9effdf5`／mcp-wasm `dcb89e7`／shadow 台账 `f9b33f31`（本条那一次台账合线）。
+　❷ **「本地分支／origin／ls-remote 三处 sha 逐字一致」的实情** —— **mcp-wasm 与 shadow 成立**（本地默认分支 ＝ origin ＝ `git ls-remote` 逐字一致）；**synapse 与 encephalon 的本地默认分支是故意没快进**（那两处主检出的在飞面一字未碰 ⇒ ⇒ 不能在检出里合线）⇒ ⇒ 本地 master 停在合线前（synapse `c5ec400`、encephalon `94b04d61`）⇒ ⇒ 二者**都是 origin 的祖先**（`git merge-base --is-ancestor master origin/master` **EXIT=0**）⇒ ⇒ **只是落后，无分叉、无 force**（本刀那两笔合线是在本地分支之外做的，本地分支从那时起没再动过）｜⚠️ **口径**：那两处本地默认分支**故意不等于**远端尖端，是显式取舍，**不是漏推**。
+　❸ **祖先判定 EXIT=0** —— 四个合线提交各自对对应 origin 尖端 `merge-base --is-ancestor` **EXIT=0**｜**本次订正后**再跑一遍取号闸：官方家族根扫面（家族根 Depth 7 ＝ 268 本 AGENTS.md ＋ 本仓三面）⇒ ⇒ 本条那一枚**仍是「自己占自己」**：字形命中 **10** ／ 码位串命中 **5**；命中源逐条查清**全是本刀自己** ⇒ ⇒ **零撞号、不改号**；负控＝水位那一枚 ⇒ ⇒ 字形 **15** ／ 串 **30** ✔ ⇒ ⇒ 扫描器**不是恒零的假读数**。
+　❹ **零 force** —— 本刀四次推送的 reflog **只有 "update by push"**（三仓与父仓均无 forced-update）｜⚠️ **但 encephalon 的 `refs/remotes/origin/master` 上另有一条 2026-09-25 02:21:11 的 `fetch: forced-update`**（`origin/master@{71}`）⇒ ⇒ 那是**三个月前的旧事、与本刀无关**（本刀那一笔是 update by push）⇒ ⇒ 本刀**零 force**。
+　❺ **只含本刀提交** —— 四仓推出去的尖端各自只比推前多出本刀的提交（synapse：产品 ＋ 台账 ＋ 合线三笔；encephalon：产品 ＋ 合线两笔；mcp-wasm：产品 ＋ 合线两笔；shadow：台账 ＋ 合线两笔）⇒ ⇒ **零夹带**（桌面端 wasmtime 20 老线、A2-0x、其它跨主版本项一律未动）。
+
 **Updated**: 2026-12-22 (㶏 **「B1+B2 那一刀（**文档面**）—— 而这一刀真正的收获:**「**代码面早被合掉了 —— 真正还欠着的，是**文档面**还在讲旧世界**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=用户逐字「修 B1+B2（shadow 仓）」 | 改动=**父仓**〔改 `README.md`（根：去掉「大脑 :60080」那句旧口径）｜改 `shadow-desktop/README.md`（纯 Web 那段＋目录树里的 bind 口＋地址优先级那一段 ⇒ ⇒ 全部改成**已提交**口径；**新**一条「出包前必须先有前端产物」）｜改 `shadow-desktop/web/README.md`（默认口那一行＋示例＋nginx 那五条 proxy_pass ⇒ ⇒ 60080 归零）｜**新** `scripts/check-brain-endpoint-docs.mjs`（4 条判据＋4 枚变异自检）｜**新** `.github/workflows/brain-endpoint-docs.yml`（独立成文件 ⇒ ⇒ 接线面零共享）〕｜**零产品代码改动**｜未改任何既有闸的判据代码｜未碰兄弟仓 | 读数=见 ③ | status=active | supersedes=none
