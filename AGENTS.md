@@ -227,6 +227,16 @@
 　❷ **脑仓未合线、未推远端**（整仓编译读数未取到 ⇒ 见 ④❹）。
 　❸ **未改任何版本号**｜**未增删任何端点**｜**未删任何闸**｜**只加闸**。
 　❹ **主检出的在飞面一字未碰** —— 脑仓主检出另有别的刀的在飞改动（`src/api/lobe_runtime.rs` / `src/api/wasm_install.rs` / `src/lobes/mod.rs` / `tests/model_defaults_memory_fit.rs`）⇒ ⇒ 本刀**不在主检出做任何 checkout／merge／reset**；且 `src/lobes/mod.rs` 与本刀**重叠** ⇒ ⇒ 合线必须走**干净工作树**再推，主检出的 `master` ref **留给持有主检出的会话**去快进。
+
+⑦ **⚠️ 补节（本条落笔后追加）—— 脑仓已合线并推远端；整仓编译级读数到手** ——
+　❶ **整仓（默认 features ＝ 生产配置）编译级 ✔** —— `cargo check --manifest-path <工作树>\Cargo.toml -p encephalon --lib --offline -j 1` ⇒ ⇒ **EXIT=0（零 error；50 warnings）** ⇒ ⇒ **整仓编得过**｜⚠️ 这一档是**冷编**（本机**没有任何热依赖缓存**：最大的那份 target 8.94 GiB 里 8.6 GiB 全在 `debug\build`（build-script 产物），**没有 `deps`／`.fingerprint`**；`.local\*` 下各 target 的 `deps` 也全被清空）⇒ ⇒ **逐轮前台跑**（每轮 ≤ 290s，`-j 1`／内存宽时 `--jobs 2`；`CARGO_PROFILE_DEV_DEBUG=0` 压内存；**开 incremental**，否则被掐断就从头再来）。
+　❷ **⚠️ 中途撞到一个**既有缺陷**（不是本刀引入）** —— `src/api/wasm_install.rs:319` 的 `&bytes`：2026-12-21 那把 wasm-install 刀把 `bytes` **move** 进 `WasmBinary` 后又借它 ⇒ ⇒ `E0382` ⇒ ⇒ **master 编不过** ⇒ ⇒ 上游已用 **`7272238`** 修好并推远端 ⇒ ⇒ 本刀分支**以 `origin/master` 为基线重放**（本地那笔重复的修复已弃）⇒ ⇒ **合线后的树里这一行取的是上游那笔**。
+　❸ **裁剪档（`--no-default-features`）的读数** —— 10 条错 ⇒ ⇒ **9 条是裁剪档缺 `flow`／`hippocampus`／`ziti` 模块**（feature 门控，**不是缺陷**）＋ **1 条就是上面那个 `wasm_install`** ⇒ ⇒ **本刀改动的五个文件零错误**（逐条按文件核对过：`src/neuron_addr.rs`／`src/a2a/skill_router.rs`／`src/api/system_status.rs`／`src/lobes/mod.rs`／`src/lib.rs`）。
+　❹ **闸在合线后的树上复跑** —— 脑面端口闸 **EXIT=0**（386 个 .rs；登记 1 处；测试夹具 44 处豁免）｜自检 **EXIT=0（6/6）**｜脑仓残留闸 **EXIT=0（残留 0 处 / 402 文件）**。
+　❺ **合线与推送读数** —— 脑仓 `master` ＝ **`f67b10a`**（`--no-ff`；双亲 ＝ `7272238` ＋ `13a260f`）｜直连一次性推、**零 force**、只推默认分支那一条引用（`7272238..f67b10a  HEAD -> master`）⇒ ⇒ **三处 sha 逐字一致**（本地合并提交 ＝ `refs/remotes/origin/master` ＝ `git ls-remote` ＝ `f67b10adc6f2b1c85a6805bf5481a7c7011e0d65`）⇒ ⇒ **祖先判定 EXIT=0**（`833d027`／`13a260f`／`7272238` 三条皆为祖先）。
+　❻ **⚠️ 脑仓主检出的 `master` 故意没推进** —— 主检出有别刀在飞改动 ⇒ ⇒ 本刀**不在主检出做任何 checkout／merge／reset** ⇒ ⇒ 合线在**干净工作树**里做（`encephalon-wt-merge-brain-60080-20261222`）⇒ ⇒ 主检出的 `master` ref **留给持有主检出的会话**去快进（家族惯例）。
+　❼ **整仓单测档（`cargo test -p encephalon --lib`）：未取到（如实记）** —— 它要**真出码**（不是 metadata）⇒ ⇒ `lance`／`candle`／`datafusion` 那几棵大 crate 逐轮累积（编到 `lance v14.0.3` 那一步）⇒ ⇒ **单测级仍欠一次整仓跑**；已拿到的替身读数＝**最小 crate 直跑 EXIT=0 ｜ 5/5 单测全过**（原样 `#[path]` 包含真实的 `src/neuron_addr.rs`）＋ **语法级 PARSE_OK 5/5**。
+
 **Updated**: 2026-12-22 (㵯 **「叶区 WASM 试点第一刀 —— 而这一刀真正的收获:**「**『低频』这句话今天还没有数据 ⇒ ⇒ 所以这一刀不是「把叶区 wasm 化」，是「先把『低频』从口号变成可机判」**」** —— 本条记**落了什么**、**ABI 现状判定**、**候选清单与第一个 WASM 化叶区**、**闸三态读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=事项「叶区 WASM 化与端脑去留」第一刀（A 档两格：频次埋点 ＋ ABI 握手落地）＋ 用户逐字「完成测试就合并推送高效迭代」 | 改动=**三仓各一支分支**〔**shadow**：新判据闸 `scripts/check-leaf-wasm-pilot.mjs`（13 条判据 ＋ 13 枚对抗式变异自检）＋ 新 CI workflow `.github/workflows/leaf-wasm-pilot.yml` ＋ 新架构件 `docs/superpowers/architecture/2026-12-22-leaf-wasm-pilot-a-frequency-and-abi.md` ＋ 本台账条｜**synapse**：新 `src/lobe/frequency.rs`（230 行，频次观测面）＋ `src/lobe/mod.rs` 导出 ＋ 本台账条（跨仓同号）｜**encephalon**：三处真实派发 seam 接线（`src/flow/adapter/lobe_dispatch.rs`／`src/lobes/mod.rs`／`src/api/shadow.rs`）＋ 新读数端点 `src/api/lobe_frequency.rs`（`GET /api/encephalon/admin/lobes/frequency`）＋ `src/api/mod.rs` 接线 ＋ **安装面顺序修复**（`src/api/wasm_install.rs`：握手提到落库之前）〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**三仓主检出的在飞面一字未碰** | 读数=见 ④ | status=active | supersedes=none
