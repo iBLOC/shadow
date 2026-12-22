@@ -1,8 +1,8 @@
-**Updated**: 2026-12-22 (㵗 **「移动端也要 wasm」—— 而这一刀真正的收获:**「**wasm 叶区在手机上不是『能不能』的问题，是『接线』的问题** —— 运行时**已经在出厂 .so 里**（⇒ 不增体积）、ABI 握手**已经合进远端默认分支**、组件清单形状**已存在** ⇒ ⇒ 真实缺口只有三格接线；而 **armv7 不可能**（cranelift 没有 arm32 后端）、**iOS 是从零**」**」** —— 本条记**用户逐字拍板**、**今天的事实底座（逐条 file:line）**、**逐端能不能装/能不能跑**、**缺的三格**、**成本推导**，以及**仍然欠着的**.)
+**Updated**: 2026-12-22 (㵕 **「移动端也要 wasm」—— 而这一刀真正的收获:**「**wasm 叶区在手机上不是『能不能』的问题，是『接线』的问题** —— 运行时**已经在出厂 .so 里**（⇒ 不增体积）、ABI 握手**已经合进远端默认分支**、组件清单形状**已存在** ⇒ ⇒ 真实缺口只有三格接线；而 **armv7 不可能**（cranelift 没有 arm32 后端）、**iOS 是从零**」**」** —— 本条记**用户逐字拍板**、**今天的事实底座（逐条 file:line）**、**逐端能不能装/能不能跑**、**缺的三格**、**成本推导**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-22 | authority=user | scope=project | source=用户逐字「移动端也要wasm」 | 改动=**零产品代码**（本条只落决策文档 ＋ 架构索引一行 ＋ 本条台账）｜**未推远端、未合主线** ｜ 各仓主检出的在飞面一字未动 | 读数=见 ④ | status=active | supersedes=none
 
-① **✅ 这一刀落了什么** —— 本条占 U+3D57（㵗）。复核件（`2026-12-21-leaf-wasm-pilot-recheck.md`）里「移动端要不要支持 wasm 组件」那一格**已由用户拍板：要** ⇒ ⇒ 本条把那一格从「待拍板」变成「有落点」。
+① **✅ 这一刀落了什么** —— 本条占 U+3D55（㵕）。复核件（`2026-12-21-leaf-wasm-pilot-recheck.md`）里「移动端要不要支持 wasm 组件」那一格**已由用户拍板：要** ⇒ ⇒ 本条把那一格从「待拍板」变成「有落点」。
 　❶ **一句话结论** —— Android arm64 **能做且运行时已在产物里**（不增体积）｜Android armv7 **不可能**（cranelift-codegen 0.137.3 无 arm32 后端，2026-10-29 已定不做）｜iOS **从零新建整条 Rust 链**（家族无 iOS 脑仓构建档、无 Podfile）⇒ ⇒ 建议拆两笔：Android arm64 先行 ＋ iOS 另立项。
 　❷ **⚠️ 据实更正复核件的两条前提**（**不改史证**，更正只写本条与新决策件 `2026-12-22-leaf-wasm-mobile-support.md`）：① 「移动端不开 hippocampus ⇒ ⇒ 没有组件落盘通道」**已被发布链事实推翻**（出厂档位＝`mobile-memory`：`shadow/scripts/build-android-ci.sh:50-51`、`shadow/.github/workflows/release.yml:679`、`encephalon/Cargo.toml` 的 `mobile-memory` 段 ⇒ 组件字节的真相源海马体 blob 在移动端**可达**）；② 「ABI 版本握手仍未做」**已过期**（`synapse/src/wasm/abi.rs:28/31`、`synapse/src/wasm/runtime.rs:64/471`；synapse 侧 `b32f7c0` 已在 `refs/remotes/origin/master` ⇒ 祖先判定 **EXIT=0**）。
 　❸ **⚠️ 移动端源码里没有平台分叉** ⇒ ⇒ `encephalon/src` 全树搜 `target_os = "android"`／`target_arch = "aarch64"`／`target_arch = "arm"` **零命中**；`encephalon/src/wasm` 内 `cfg(target_*)` **零命中** ⇒ ⇒ 移动端跑的是**同一套 Rust 代码**（靠 feature 档裁依赖）⇒ ⇒ 「移动端要 wasm」**不需要新写平台分支**，缺的是接线。
