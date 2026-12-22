@@ -1,0 +1,94 @@
+name: Embedding Model Handover
+
+# ⚠️ **它守的是什么** —— 「**记忆／向量检索真跑**」第二层那一族。
+#
+#   `scripts/check-embedding-model-handover.mjs`（**6 条判据 ＋ 6 枚对抗式变异
+#   自检**）—— 钉的是 2026-12-22 真机实测读到的因果链：
+#     · **「缺席」≠「变更」** —— 递交向量端点时**没带**模型名 ⇒ ⇒ **不许**把
+#       「用哪枚向量模型」那一格擦成空（擦掉 ⇒ ⇒ provider 回落兜底名 ⇒ ⇒
+#       上游 404 ⇒ ⇒ 静默回落 hash-bag ⇒ ⇒ 索引被另一个空间的向量污染）；
+#     · **没有被告知用哪一枚模型时，不许拿兜底名去问上游**（那一族自己的兜底
+#       空间两侧同款 ⇒ ⇒ 索引不混空间）；
+#     · **桌面端模型那一格必须「粘」**（这轮查不到就沿用上一枚 ⇒ ⇒ 擦掉之后
+#       再也补不回来那一族不许复现）；
+#     · **检索面必须报全部命中通道**（旧写法只报「第一个命中的那一格」⇒ ⇒
+#       同时被关键词与向量找到的记忆永远报 Keyword ⇒ ⇒ **失败长得像成功**）；
+#     · **桌面端这条链的记忆库必须写时就带向量**（热层默认开着 ⇒ ⇒ 写回包
+#       embedding:null ＋ 刚写进去的记忆语义搜不到）；
+#     · **冷分支写入必须先问 provider**（问不到才兜底 ⇒ ⇒ 写入侧与查询侧
+#       同一把尺子）。
+#
+# ⚠️ **为什么单独成文件**（与 `wasm-abi-handshake.yml` 同理）—— `ci.yml` 是
+#   **共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ **接线面零共享**。
+#   纪律闸 D4「闸必须接进 CI」认的是**任何一个** workflow ⇒ ⇒ 这一格照样成立。
+#
+# ⚠️ **它是跨仓闸** —— 海马体仓在**兄弟仓**里 ⇒ ⇒ CI 上要把那个仓也 checkout
+#   出来 ⇒ ⇒ 否则**判不了**（退出码 2）⇒ ⇒ 不许把「读不到」当成「没问题」。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  embedding-model-handover:
+    name: Embedding Model Handover
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # ⚠️ **兄弟仓都是私有仓** ⇒ ⇒ 默认 GITHUB_TOKEN **检不出来** ⇒ ⇒ 必须走 PAT。
+      #   ⚠️ **家族既有口径**（ci.yml / door-policy.yml / wasm-abi-handshake.yml
+      #   全部用 `secrets.IBLOC_TOKEN`）⇒ ⇒ 本文件照抄那一族。
+      IBLOC_TOKEN: ${{ secrets.IBLOC_TOKEN }}
+    steps:
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      # ⚠️ **必须显式要求那把钥匙** —— 缺它 ⇒ ⇒ 兄弟仓检不出来 ⇒ ⇒ 这一格
+      #   「判不了」⇒ ⇒ 当场说真话（红），不许静默跳过、也不许退化成「绿」。
+      - name: Require cross-repo token
+        env:
+          IBLOC_TOKEN: ${{ secrets.IBLOC_TOKEN }}
+        run: |
+          if [ -z "$IBLOC_TOKEN" ]; then
+            echo "::error::secrets.IBLOC_TOKEN is not configured."
+            echo "::error::The embedding model handover gate checks out the hippocampus sibling repo."
+            echo "::error::Add a PAT with read access as the IBLOC_TOKEN repository secret."
+            exit 1
+          fi
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      # ⚠️ **兄弟仓** —— 少一个就**判不了**。
+      - name: Checkout hippocampus
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/hippocampus
+          path: hippocampus
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ `--strict`：退出码**原样透传** ⇒ ⇒ 「判不了」（退出码 2）也阻断。
+      - name: Embedding model handover check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-embedding-model-handover.mjs
+
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）。
+      - name: Embedding model handover check (self-test)
+        run: node scripts/check-embedding-model-handover.mjs --self-test
+
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

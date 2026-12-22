@@ -17,6 +17,8 @@ fn main() {
     // ⚠️ **必须在大脑起来之前指好落点** —— 大脑的 `TaskStore::new()`
     // 在构造时就把库读出来 ⇒ ⇒ 指晚了，前面那些任务就白建了。
     point_the_encephalon_at_a_task_file();
+    // ⚠️ **记忆库这一条链：桌面端写时就带向量**（热层关掉）—— 见下面那一条。
+    point_the_hippocampus_at_write_time_vectors();
     shadow_desktop_lib::run()
 }
 
@@ -46,6 +48,28 @@ fn point_the_encephalon_at_a_task_file() {
         return;
     };
     std::env::set_var("ENCEPHALON_TASKS_FILE", path);
+}
+
+/// **桌面端这条链上的记忆库：写时就带向量**（热层关掉）。
+///
+/// ⚠️ **为什么桌面端要关掉热层**（2026-12-22 真机实测的读数）：
+/// 热层（`HIPPOCAMPUS_HOT_ENABLED`，默认开）把新写的记忆**先放成文本**、
+/// 等晋升时再批量算向量 ⇒ ⇒ 三个后果，每一个都在用户脸上：
+///   ① **写回包的 `embedding` 是 null**（向量还没算）⇒ ⇒ 读数像「没算」；
+///   ② **向量通道只搜冷层** ⇒ ⇒ **刚写进去的记忆语义搜不到**；
+///   ③ 晋升那一刻算出来的向量可能落在**兜底空间**里（模型那一格还没接上时）
+///      ⇒ ⇒ **索引里混进另一个空间的向量** ⇒ ⇒ 真向量永远匹配不上。
+///
+/// 桌面端是**人工节奏**（一次一条记忆）⇒ ⇒ 热层省下的那点 provider 调用在这
+/// 里没有意义，而上面三条每一条都在用户脸上。
+/// ⇒ ⇒ 脑服务那条**批量灌入**的路**照旧开着**热层（那里才需要它）。
+///
+/// ⚠️ **运维显式指定的赢**（与任务库那一条同规矩）。
+fn point_the_hippocampus_at_write_time_vectors() {
+    if std::env::var_os("HIPPOCAMPUS_HOT_ENABLED").is_some() {
+        return;
+    }
+    std::env::set_var("HIPPOCAMPUS_HOT_ENABLED", "off");
 }
 
 #[cfg(test)]

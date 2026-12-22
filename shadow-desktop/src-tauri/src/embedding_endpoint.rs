@@ -47,7 +47,14 @@ impl EmbeddingEndpointSync {
         let Some(base) = crate::brain_face::runtime_base_url() else {
             return Err("the brain face is not up yet".to_string());
         };
-        let model = self.current_embedding_model(client, &base).await;
+        // ⚠️ **模型那一格是「粘」的**（2026-12-22 真机实测的根因）——
+        // 这一轮没查到模型名 ⇒ ⇒ **不许把它递成 null** ⇒ ⇒ 沿用上一次递过去的
+        // 那一枚 ⇒ ⇒ 否则「擦掉 ⇒ ⇒ provider 回落兜底名 ⇒ ⇒ 上游 404 ⇒ ⇒
+        // ⇒ ⇒ 静默回落 hash-bag」这一族会**每 3 秒复现一次**。
+        let model = match self.current_embedding_model(client, &base).await {
+            Some(model) => Some(model),
+            None => self.last_model(),
+        };
         let endpoint = PushedEndpoint {
             base: base.clone(),
             model: model.clone(),
@@ -64,6 +71,18 @@ impl EmbeddingEndpointSync {
             }
         }
         self.set_embedding_model(client, &base, model.as_deref()).await
+    }
+
+    /// **上一次递过去的那枚模型**（这一轮没查到时的沿用值）。
+    ///
+    /// ⚠️ **「不知道」≠「不要这一枚」** ⇒ ⇒ 沿用上一枚（**粘**）。
+    /// 擦掉的后果真机实测得到过：provider 回落到兜底名 ⇒ ⇒ 上游 404 ⇒ ⇒
+    /// ⇒ ⇒ 静默回落 hash-bag ⇒ ⇒ 索引被另一个空间的向量污染。
+    fn last_model(&self) -> Option<String> {
+        match self.last.lock() {
+            Ok(slot) => slot.clone().and_then(|p| p.model),
+            Err(poisoned) => poisoned.into_inner().clone().and_then(|p| p.model),
+        }
     }
 
     /// **把「用哪枚向量模型」写进那一格 slot** —— 它终于有主人在改了。

@@ -75,7 +75,18 @@ interface HippocampusMemory {
 interface HippocampusSearchResult {
   memory: HippocampusMemory;
   score: number;
+  /**
+   * **主导的那一格**（对这条命中的分数贡献最大的那格）。
+   *
+   * ⚠️ 2026-12-22：旧服务端只报「第一个命中的那一格」⇒ ⇒ 一条同时被关键词
+   * 与向量找到的记忆**永远**报 Keyword ⇒ ⇒ **向量通道的贡献看不见**。
+   */
   source: 'Keyword' | 'Vector' | 'Graph';
+  /**
+   * **所有**命中这条记忆的通道（并集，按贡献降序）——
+   * ⚠️ 2026-12-22 新增（服务端新增字段）⇒ ⇒ 老服务端没有这一格时是 undefined。
+   */
+  sources?: Array<'Keyword' | 'Vector' | 'Graph'>;
 }
 
 /** 请求侧的 dimension 取值（小写）。 */
