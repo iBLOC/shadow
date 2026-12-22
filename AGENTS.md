@@ -70,7 +70,7 @@
 
 　❶ **取号闸** —— `node scripts/check-ledger-codepoint-take.mjs --verify U+3D6C`（**落笔后**那一遍）⇒ ⇒ **已被本条占用**：字形命中 **12** ／ 码位串命中 **12**（**落笔那一遍**＝ 隔离工作树那侧 4 份文件 × 每份 3 处字形／3 处码位串；**合并后**那一遍的逐处读数见补节 ⑥❺）｜**落笔前**那一遍是 字形 **0** ／ 码位串 **0** ⇒ ⇒ CLEAN（见 ⑤）｜负控＝水位那一枚 U+3D67 ⇒ ⇒ 字形命中 **31** ／ 串 **48** ✔
 
-　❷ **改后六闸读数** —— 替换字符闸 **EXIT=0**（检出 37 处 ／ 登记 **37** 处 ／ **未登记 0 处**）｜撞号闸 **EXIT=0**（三面各 **1249** 条条目零违规）｜可读性闸 **EXIT=0**（三面各 6/6）｜闸纪律闸 **EXIT=1 ＝ 68 条违规**（另有存量债 1 条）＝ **与基线同数** ⇒ ⇒ **零新增**｜落地页措辞闸 **EXIT=0（12/12 族绿）**｜mirage 接线闸 **EXIT=0（154 条判据 0 条不成立）**
+　❷ **改后六闸读数** —— 替换字符闸 **EXIT=0**（检出 37 处 ／ 登记 **37** 处 ／ **未登记 0 处**）｜撞号闸 **EXIT=0**（三面各 **1247** 条条目零违规）｜可读性闸 **EXIT=0**（三面各 6/6）｜闸纪律闸 **EXIT=1 ＝ 68 条违规**（另有存量债 1 条）＝ **与基线同数** ⇒ ⇒ **零新增**｜落地页措辞闸 **EXIT=0（12/12 族绿）**｜mirage 接线闸 **EXIT=0（154 条判据 0 条不成立）**
 
 　❸ **本刀落笔时的状态** —— 隔离工作树 `C:\Projects\iBLOC\shadow\.worktrees\fix-replacement-chars-20261222`（分支 `fix/replacement-chars-20261222`，基点＝master `023d37eb`）｜改动面＝**2 个文件**（`state/replacement-char-baseline.json` ＋ `AGENTS.md`）｜**零产品代码改动**｜未推 master 以外的任何引用
 
@@ -79,6 +79,43 @@
 　❺ **补节（本条落笔后追加）** —— 落笔后那一遍取号闸读数 ＋ 真 CI 读回 ＋ 推送读回三处 sha 一致性
 
 
+**Updated**: 2026-12-22 (㵷 **「脑仓里写死的脑面端口」—— 而这一刀真正的收获:**「**「地址未知」与「不可达」是两件事** —— 两者都 `reachable=false` ⇒ ⇒ 界面**本来就分不出来** ⇒ ⇒ 所以**没有地址**时必须说「**没有去探**」，而不是说「探了、不通」」** —— 本条记**落了什么**、**落笔前静态自查逮到的三处**、**取号**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=project | source=用户逐字「开下一刀清 skill_router 那处」＋ 事项「shadow 大脑面端口随机化」 | 改动=**脑仓**（隔离工作树 `C:\Projects\iBLOC\encephalon-wt-brain-60080-20261222`，分支 `fix/brain-60080-20261222`，基线 `94b04d6`）：**新** `src/neuron_addr.rs`（「neuron 在哪儿」的**唯一**口径 ＋ 5 条单测）｜改 `src/lib.rs`（`pub mod neuron_addr;`）｜改 `src/lobes/mod.rs`（三处默认端点改走那口径）｜改 `src/a2a/skill_router.rs`（`native_neuron_url` 返回 `Option<String>` ＋ **五个**调用点如实说「地址未知」＋ 常量 `NEURON_ENDPOINT_UNKNOWN`）｜改 `src/api/system_status.rs`（`neuron_base()` 返回 `Option` ＋ 「没有去探」那一档）｜**新** `scripts/check-no-hardcoded-brain-port.mjs`（脑面端口闸 ＋ 6 枚变异自检）｜改 `.github/workflows/ci.yml`（接进 CI 一步）｜改 `tests/lobe_store.rs`（夹具改用保留域名 `http://lobe.invalid:80`）｜改 `CHANGELOG.md`（一条 Fixed）｜**本条台账**（落**父仓**那本：脑仓**没有**自己的 `AGENTS.md`）—— 未改任何版本号｜未增删任何端点｜未删任何闸｜只加闸｜**桌面端零改动**｜**移动端零改动**｜**shadow 仓的产品代码零改动**｜**脑仓主检出的在飞面一字未碰** | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D77（㵷）。
+　❶ **清的是五处「把 neuron 的地址回落成写死端口」的产品代码** —— 实读脑仓 master（`94b04d6`）确认：`src/lobes/mod.rs` 的 `NativeLobeRegistry` **三个构造器**（`empty()` ／ `with_temporal_and_agents_and_tasks()` 的 `default_url` ＋ 同一构造器的 `default_openai_base_url`）／`src/a2a/skill_router.rs` 的 `native_neuron_url()`（**用户点名的那处**）／`src/api/system_status.rs` 的 `neuron_base()` ⇒ ⇒ 五处全部回落成 `http://localhost:60080`。
+　❷ **为什么它是真缺陷（不是风格问题）** —— 桌面客户端的脑面绑的是**系统当场分配的随机口**（`shadow-desktop/src-tauri/src/encephalon_http.rs` 的 `BIND_ADDR = 127.0.0.1:0`）｜移动端 App 的口由宿主分配｜独立脑走 `--port 8082` ⇒ ⇒ **三种形态里 60080 都没有东西在听** ⇒ ⇒ 叶区→LLM 那一跳 connection refused（**而且不报错**）⇒ ⇒ 「大脑内部状态」那一页的自探每次都等满 5 秒超时 ⇒ ⇒ 界面只看见「没回答／neuron 不可达」⇒ ⇒ **失败长得像成功**。
+　❸ **新的唯一口径（新文件 `src/neuron_addr.rs`）** —— 「neuron 在哪儿」只有**两级来源、没有第三级**：① **宿主显式发布**的地址（`ENCEPHALON_NEURON_URL`；旧拼法 `CORTEX_NEURON_URL` / `CORTEX_NEURE_URL` 由 `config::env_compat` 兜着 ⇒ ⇒ 与桌面端发布的那个**对得上**）② **这台大脑自己真实绑定的那个口**（宿主 bind 完写回 `bind.http`，见 `state::note_bound_address` ⇒ ⇒ 它同时把真地址写进 `api::voice` 的进程级槽）③ **都没有 ⇒ `None`** ⇒ ⇒ 调用方**如实说「地址未知」** ⇒ ⇒ **不许拿一个猜的地址顶上去**。
+　❹ **五个调用点改成「如实说」** —— `native_neuron_url` 返回 `Option<String>`；两个 `send_streaming_message`、两个 `send_task`、`build_lobe_client_with` 五处不再拿猜的地址去连 ⇒ ⇒ 没有地址时回**原话**（常量 `NEURON_ENDPOINT_UNKNOWN`：「neuron endpoint unknown — the host published none and this brain has not written down its own bound address yet」）。
+　❺ **⚠️ 「地址未知」与「不可达」必须分开说（这一刀真正的收获）** —— 两者都 `reachable=false` ⇒ ⇒ 界面**本来就分不出来** ⇒ ⇒ 所以 `system_status` 专门给了第三档：「**没有去探**」（hint 明写「宿主没有发布 ENCEPHALON_NEURON_URL，而这台大脑还没写下自己真实绑定的地址 ⇒ 大脑**没有去探**（这不是「探了不可达」）」）⇒ ⇒ 否则用户永远只看见「neuron 不可达」⇒ ⇒ **失败长得像成功**。
+　❻ **闸与 CI（显式钉子）** —— 新闸 `scripts/check-no-hardcoded-brain-port.mjs`：扫 `src/` ＋ `tests/` 的 `.rs` ⇒ ⇒ **先抹注释**（自己写扫描器：`"http://…"` 里的 `//` 是 URL 的一部分 ⇒ ⇒ 正则会误判）⇒ ⇒ **产品代码**里出现 `60080` 必须登记在 `ALLOWED` 里并写清理由（按**文件 ＋ 代码片段**匹配 ⇒ ⇒ 挪行不炸、换地方就红）⇒ ⇒ **测试代码**按口径豁免**且处数会被打印出来**（不是悄悄放过）⇒ ⇒ `--self-test` **六枚变异**（含「真实产品文件被塞进写死端口⇒红」与「白名单被移除⇒红」两枚，防判据自欺）｜接进 `.github/workflows/ci.yml`（`Brain port check`）。
+
+② **⚠️ 落笔前静态自查逮到的三处（编译窗口一直没开 ⇒ ⇒ 逐处静态过 diff ⇒ ⇒ 反而逮到了三处编译级就会炸的问题）** ——
+　❶ **既有单测按旧签名断言 ⇒ 编译不过** —— `src/a2a/skill_router.rs` 的 `native_neuron_url_prefers_the_registry_over_the_environment` 仍写 `assert_eq!(url, configured)` ⇒ ⇒ 新签名是 `Option<String>` ⇒ ⇒ `Option<String>` vs `String` ⇒ ⇒ **`cargo test` 编不过** ⇒ ⇒ 改成 `url.as_deref()` 与 `Some(configured.as_str())` 比。
+　❷ **`current_url()` 的「实时回落」是多余的 ⇒ ⇒ 撤回** —— 第一版给它加过「存值空 ⇒ 现查」⇒ ⇒ 但宿主 bind 完**本来就会把真地址写进存值**（`state::note_bound_address` ⇒ `point_lobes_at_neuron` ⇒ 逐个 `reconfigure`）⇒ ⇒ 回落多余；而它让「`reconfigure` 返回的旧值」与「当前值」变成**两个口径** ⇒ ⇒ 既有单测 `reconfigure_swaps_url_in_place` 会因进程级全局而**互相干扰**（脆弱）⇒ ⇒ 这一格回到**纯粹存值**，回落只留在**最后一跳**那一处。
+　❸ **陈旧注释与 CHANGELOG 会骗下一个读代码的人** —— `src/lib.rs` 的文档注释仍把默认端点写成「`http://localhost:60080`」；`CHANGELOG.md` 仍写「`current_url()` 改成空则现查」⇒ ⇒ 两处**如实更正** ⇒ ⇒ **交付件不许与代码不一致**。
+
+③ **⚠️ 取号（官方口径：`--next` 定窗 ＋ 整窗逐枚 `--verify` 双查，落笔前那一遍作数）** —— 父仓台账**水位 U+3D6F** ⇒ ⇒ 官方 `--next` 给的候选窗＝**它之上的 8 枚**（U+3D70…U+3D77）⇒ ⇒ 逐枚双查（**字形 ＋ 码位串**，禁正则；扫家族根 `C:\Projects\iBLOC` Depth 7 ＝ 222 本 AGENTS.md ＋ 本仓三面）⇒ ⇒ 窗内**最高**的一枚 **U+3D77（㵷）双零**（字形 **0** ／ 码位串 **0**）⇒ ⇒ **CLEAN（真空闲）**｜负控 ＝ 水位那一枚 **U+3D6F** ⇒ ⇒ 字形命中 **24** ／ 码位串命中 **56** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜**本条落在父仓那本**（脑仓**没有**自己的 `AGENTS.md`）｜字形由码位算出（`String.fromCodePoint(0x3D77)`），不凭手打。
+
+④ **⚠️ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级（真跑）**：脑面端口闸主流程 **EXIT=0**（扫 385 个 .rs；登记 **1** 处＝`src/config/bind.rs` 的 `DEFAULT_HTTP_PORT` 常量 —— 独立脑的默认 bind 端口，**不是端点**；测试夹具 **44** 处按口径豁免**且处数被打印出来**）｜闸自检 **EXIT=0（6/6）**｜脑仓残留闸 `check-legacy-residue.mjs` **EXIT=0（残留 0 处 / 401 文件）**。
+　❷ **语法级（真跑）**：`rustfmt --edition 2024 --emit stdout` 解析 5 个改过的 `.rs` ⇒ ⇒ **PARSE_OK 5/5**（三处修正落地后再跑一次 ⇒ ⇒ 仍 **3/3**）。
+　❸ **编译级（最小 crate 直跑 ✔ —— ⚠️ 裁剪档，不是整仓）**：一个**最小 crate 原样 `#[path]` 包含**真实的 `src/neuron_addr.rs`（**不是复制**）＋ 只把两个跨模块依赖（`config::env_compat` / `api::voice::embedded_neuron_base`）换成桩 ⇒ ⇒ **EXIT=0 ｜ 5/5 单测全过**（宿主发布的那份赢 ／ 宿主没说话就用自己真实绑定的口 ／ 两个来源都没有 ⇒ `None`（**永不回落猜的端口**）／ 空串不算地址 ／ 尾斜杠去掉）。
+　❹ **整仓编译级／单测级：未测到（如实记）** —— 本机**内存见底**（空闲 0.43–2.53 GiB 波动）且**另一把刀同时在跑** `cargo test --release --lib mic`（shadow-desktop 那一侧）⇒ ⇒ 按家族纪律（「任何 cargo 编译全局只许一把刀在编」「低于 2 GiB 不开编」）本刀**没有开整仓编译** ⇒ ⇒ **按「编译未测到不许带红合主线」，脑仓本轮不合 master、不推远端**（改动**已提交在隔离工作树**：`f52cb41` ＋ `d0dcc0a`）｜⚠️ 本机最大的一份 encephalon target（8.94 GiB）里 **8.6 GiB 全在 `debug\build`（build-script 产物）**，**没有 `deps` / `.fingerprint`** ⇒ ⇒ **热缓存不可复用** ⇒ ⇒ 冷编躲不掉。
+　❺ **CI 级：未测到** —— 脑仓**未推远端** ⇒ ⇒ 新 workflow 的远端读数要等合线推远端之后才有。
+
+⑤ **⚠️ 仍然欠着的（如实记）** ——
+　❶ **整仓 `cargo check -p encephalon --lib` ＋ `cargo test -p encephalon --lib` 两次读数** —— 缺的数据＝两个 EXIT 码与输出｜补测条件＝`cargo`/`rustc` ＝ 0 且空闲内存 ≥ 2 GiB 时，前台 `-j 1` 跑（`CARGO_PROFILE_DEV_DEBUG=0` 压内存；冷编 ⇒ 分轮，每轮 ≤ 280s）｜⇒ ⇒ 补完后这一刀才允许**合线 ＋ 推远端**（三处 sha 逐字一致 ＋ 祖先判定 EXIT=0）。
+　❷ **闸只扫 `.rs`** —— `tests/e2e_test.sh`（shell）里还有 `TELENCEPHALON_URL="http://localhost:60080"` ⇒ ⇒ 那是**独立脑默认口**的测试脚本 ⇒ ⇒ 不在本刀口径内（闸的口径＝「产品代码」）｜⇒ ⇒ **闸不覆盖非 `.rs`**，如实记下。
+　❸ **「地址未知」那一档的界面文案** —— 后端已分开说（「没有去探」）⇒ ⇒ **客户端那一页怎么呈现**不在本刀范围（本刀只改脑仓）。
+　❹ **真机级（桌面端随机口那一跳真连上）未测到** —— 缺的数据＝一次真机跑（桌面端起脑 → 叶区→LLM 那一跳**连的是随机口**）｜⇒ ⇒ 那是上一刀（桌面端地址）那一侧的读数。
+
+⑥ **⚠️ 本刀边界** ——
+　❶ **只改脑仓**（隔离工作树）｜**桌面端零改动**｜**移动端零改动**｜**shadow 仓的产品代码零改动**（本条只写父仓台账）。
+　❷ **脑仓未合线、未推远端**（整仓编译读数未取到 ⇒ 见 ④❹）。
+　❸ **未改任何版本号**｜**未增删任何端点**｜**未删任何闸**｜**只加闸**。
+　❹ **主检出的在飞面一字未碰** —— 脑仓主检出另有别的刀的在飞改动（`src/api/lobe_runtime.rs` / `src/api/wasm_install.rs` / `src/lobes/mod.rs` / `tests/model_defaults_memory_fit.rs`）⇒ ⇒ 本刀**不在主检出做任何 checkout／merge／reset**；且 `src/lobes/mod.rs` 与本刀**重叠** ⇒ ⇒ 合线必须走**干净工作树**再推，主检出的 `master` ref **留给持有主检出的会话**去快进。
 **Updated**: 2026-12-22 (㵯 **「叶区 WASM 试点第一刀 —— 而这一刀真正的收获:**「**『低频』这句话今天还没有数据 ⇒ ⇒ 所以这一刀不是「把叶区 wasm 化」，是「先把『低频』从口号变成可机判」**」** —— 本条记**落了什么**、**ABI 现状判定**、**候选清单与第一个 WASM 化叶区**、**闸三态读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=事项「叶区 WASM 化与端脑去留」第一刀（A 档两格：频次埋点 ＋ ABI 握手落地）＋ 用户逐字「完成测试就合并推送高效迭代」 | 改动=**三仓各一支分支**〔**shadow**：新判据闸 `scripts/check-leaf-wasm-pilot.mjs`（13 条判据 ＋ 13 枚对抗式变异自检）＋ 新 CI workflow `.github/workflows/leaf-wasm-pilot.yml` ＋ 新架构件 `docs/superpowers/architecture/2026-12-22-leaf-wasm-pilot-a-frequency-and-abi.md` ＋ 本台账条｜**synapse**：新 `src/lobe/frequency.rs`（230 行，频次观测面）＋ `src/lobe/mod.rs` 导出 ＋ 本台账条（跨仓同号）｜**encephalon**：三处真实派发 seam 接线（`src/flow/adapter/lobe_dispatch.rs`／`src/lobes/mod.rs`／`src/api/shadow.rs`）＋ 新读数端点 `src/api/lobe_frequency.rs`（`GET /api/encephalon/admin/lobes/frequency`）＋ `src/api/mod.rs` 接线 ＋ **安装面顺序修复**（`src/api/wasm_install.rs`：握手提到落库之前）〕—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**三仓主检出的在飞面一字未碰** | 读数=见 ④ | status=active | supersedes=none
@@ -173,6 +210,15 @@
 　❸ **⚠️ 脑仓三处 sha 只有两处一致（本地 master 落后，而本刀不许动它）** —— 远端 master ＝ `refs/remotes/origin/master` ＝ 工作树分支 `merge/natural-time-reminder-20261222` ＝ **`42d897d`**；**但本地 `refs/heads/master` 仍停在 `94b04d6`** ⇒ ⇒ 原因：主检出 `C:\Projects\iBLOC\encephalon` 被**别刀的未提交改动**占着（4 个文件，其中 `src/lobes/mod.rs` 与本刀**同一文件**）⇒ ⇒ 本刀**不碰主检出**、**不移动 master 引用**（动了 ⇒ ⇒ 那把刀的工作树会凭空出现「我的改动被回退」的脏 diff）⇒ ⇒ **对齐归持有主检出的会话**，且**不是一句 ff 就够**（主检出的 `src/lobes/mod.rs` 是脏的 ⇒ ⇒ `git merge --ff-only origin/master` 会被拒）⇒ ⇒ **精确三步**：① 那 4 个文件的在飞面先落成一笔提交（或 `git stash push`）⇒ ⇒ ② `git merge --ff-only origin/master` ⇒ ⇒ ③ 把那一笔 rebase 到新尖端（或 `git stash pop`）。
 　❹ **合线读数（合线前当场复跑）**：判据级 —— 改后绿 **EXIT=0 ｜ 12/12**｜变异自检 **EXIT=0 ｜ 9/9**｜**改前红 EXIT=1 ｜ 29 条不成立**（对着脑仓 master `94b04d6` 的 `git archive` **干净导出** ⇒ ⇒ 不带别刀的未提交改动 ⇒ ⇒ 不是假读数）｜其余分档读数同 ③（整仓编译级／承载级／真机级仍**未测到**，欠账逐条在 ④）。
 　❺ **清理口径**：父仓工作树 `C:\Projects\iBLOC\.worktrees\shadow-natural-remind-20261222`（2.13 GiB）已合线并已推 ⇒ ⇒ **本刀把它删掉**（分支 `feat/natural-time-reminder-20261222` 一并删，**不丢任何东西** ⇒ ⇒ 两笔提交都在 master 里）｜脑仓工作树 `C:\Projects\iBLOC\encephalon-wt-natural-remind-20261222` **刻意留着** ⇒ ⇒ 里面存着**整仓编译所缺的增量缓存**（`target/` 8.94 GiB）＋ **最小 crate 夹具**（`probe-scratch/`）⇒ ⇒ 补那一次不限时编译**直接续跑**即可｜⚠️ 脑仓工作树里 `Cargo.lock` 有一处**未提交**的删改（我的 `cargo` 跑动产物：少了一行 `"wat"`）⇒ ⇒ **没进任何提交**（两笔提交与合线提交的 `Cargo.lock` 逐字等于 94b04d6）。
+
+⑨ **✅ 台账补节（第二刀：闸本身的返工 · 已合线并推远端，2026-12-22）** ——
+　❶ **⚠️ 先更正本条 ⑥ 段那一处读法** —— ⑥ 段写的「闸纪律闸…本刀**零新增**」**是错的**（把「尾部三条像存量」当成了「零新增」）⇒ ⇒ 实情：改前基线 **66 条** → 改后 **68 条**，多的正好 **2 条**，且那 2 条**逐字命中本条自己那道新闸**（`natural-time-reminder` 的 `self-test-broken` ＋ 连带一条 `debt-missing`）⇒ ⇒ **本刀自己新增了 2 条纪律违规** ⇒ ⇒ 按「只追加不改写」，⑥ 段**一字未动**，在此据实更正 ⇒ ⇒ 判「某刀是否引入新增红」**必须**以全量明细按闸名逐条归并为准 ＋ 用改前/改后总数之差交叉验证（差值应 ＝ 该刀新增条数），**不许**只看尾部几条、**不许**只报总数。
+　❷ **根因（已复现）** —— 纪律闸调闸的方式是 `node <repo>/scripts/check-xxx.mjs --self-test`（**不带参数、不改 cwd**）⇒ ⇒ 走的就是**默认路径**；而默认路径原来判的是兄弟仓的**工作树** ⇒ ⇒ 本机脑仓主检出的工作树**落后一版**（`94b04d6` —— 主检出被别刀的未提交改动占着 ⇒ ⇒ 本刀不许动它）⇒ ⇒ 读到**旧一版源码** ⇒ ⇒ R1–R11 全红 ⇒ ⇒ `--self-test` **0/9** ⇒ ⇒ D2 判「闸自己坏了」＋ 连带 `debt-missing` ⇒ ⇒ **2 条**。
+　❸ **修法（走 (A) 的加强版：把「定位仓」升级成「定位那一版」）** —— 「定位仓」原本就对（它**找到了** `C:\Projects\iBLOC\encephalon`，打印「读的仓根…」可见）⇒ ⇒ 缺口在「定位**那一版**」⇒ ⇒ **默认路径把判定面锚到该仓默认分支尖端修订**（`origin/master` → `origin/main` → `origin/HEAD`，用 `git show` 读 blob；三个 ref 都解析不到 ⇒ ⇒ 回落**工作树**；仍读不到 ⇒ ⇒ **退出码 2「判不了」**）⇒ ⇒ 本机读到的是**当前那一版**（含本刀的脑仓改动 `42d897d`），CI 上读到的是**检出那一版**（同一个 commit）⇒ ⇒ **判据 R1–R12 一个字未改**（变的是「读哪一版」，不是「判什么」）｜**读不到 ≠ 那个仓没这个功能 ⇒ ⇒ 判不了 ≠ 判红**这条语义**原样保住**｜另加 `--ref=<rev>`（显式判某一版 ⇒ ⇒ 「改前红」现在可原地复现）与 `--self-test` 里的**判不了路径覆盖**（空面必须判成「判不了」，不许退化成判红）。
+　❹ **修版闸四档读数（全部在仓内路径跑）** —— 默认调用（**不带参数**）**EXIT=0 ｜ 12/12**，自报「判的是：origin/master@42d897d」（**自己定位**到兄弟仓尖端修订，未靠传参）｜`--self-test` **EXIT=0 ｜ 变异 9/9 ＋ 判不了路径 1/1**｜改前红 `--ref=94b04d6` **EXIT=1 ｜ 29 条不成立**｜负控 `--ref=<不存在>` **EXIT=2**、`--encephalon=<不存在>` **EXIT=2**、`--encephalon=<落后的脑仓主检出工作树>` **EXIT=1**（显式指哪判哪）。
+　❺ **纪律闸全量（主检出·native 布局·合线后）** —— **68 → 66**，**差 2**；**逐条归并**（落全量明细后按闸名归并 ＋ 改前/改后总数交叉验证）：改后明细里 `natural-time-reminder` 命中数 ＝ **0**、`neuron-accel-chain` 命中数 ＝ **0**；**只在改前出现**的恰为本刀那 2 条（`self-test-broken` ＋ `debt-missing`），**只在改后出现**的 **0 条** ⇒ ⇒ **链闭上** ⇒ ⇒ ⚠️ 另在**工作树**里跑过一次（总数也是 68、我的那 2 条已消失、但冒出 `neuron-accel-chain` 的 2 条）⇒ ⇒ 已归因：该闸源码在本刀前后**逐字相同**，主检出下 `--self-test` **EXIT=0**、工作树下 **EXIT=1**（stderr 明写「读不到 desktop 的 manifest ⇒ ⇒ 判不了」＝**镜像布局**差异）⇒ ⇒ **与本刀无关：未认领、未登记存量债、未改纪律闸判据语义**。
+　❻ **合线与推送（父仓）** —— `--no-ff` 合线提交 ＝ **`97eb7890`**（双亲 `9b0b40e6` ＋ `72a78030`）⇒ ⇒ 零冲突（**仅** `scripts/check-natural-time-reminder.mjs` 一个文件 **+159／−28**；主检出那 2 个脏文件 ＋ 6 个未跟踪全是别刀在飞面，**一字未碰**）｜**三处 sha 逐字一致**：本地 `refs/heads/master` ＝ `refs/remotes/origin/master` ＝ `git ls-remote origin master` ＝ **`97eb7890`**｜祖先判定：`9b0b40e6` → master **EXIT=0**；`72a78030` → origin/master **EXIT=0**｜reflog 里 `forced-update` **0 条**｜推送走一次性直连（`-c http.https://github.com.proxy=`）、**只推默认分支那一条引用、零 force**、gitconfig 逐字未改。
+　❼ **仍欠（如实记）** —— 自然时间提醒的**整仓编译级／承载级／真机级读数仍未测到**：缺什么数据 ＝ 空闲内存 ≥ 2048 MB 且 `cargo`／`rustc` ＝ 0 时跑**不限时**的 `cargo test -p encephalon --lib --test task_natural_time_reminder`（本机实测空闲 **0.81 GiB**、另有 **6 个** cargo/rustc 在跑 ⇒ ⇒ 本轮不开编）｜**脑仓本地 `refs/heads/master` 仍停在 `94b04d6`**（远端 `42d897d`）⇒ ⇒ 仍归持有主检出的会话按 ⑧❸ 的三步对齐（本刀不动它）｜**脑仓工作树刻意保留**（整仓编译所缺的 8.94 GiB 增量缓存 ＋ 最小 crate 夹具）。
 
 
 **Updated**: 2026-12-22 (㵖 **「同一段代码，两种周期」—— 而这一刀真正的收获:**「**频率不是常数，是判据的函数**：有没有本地模型 ⇒ 60 秒／没有 ⇒ 3600 秒 ⇒ ⇒ 成本约束变成了代码里的一枚**可判定的判据**」** —— 本条记**落了哪几处**、**权威来源定死在哪张面**、**读数**，以及**仍然欠着的**.)
