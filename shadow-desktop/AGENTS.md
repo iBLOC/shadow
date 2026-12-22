@@ -1,3 +1,32 @@
+**Updated**: 2026-12-22 (㴏 **「B1+B2 那一刀（**桌面端那一侧**：文档面）—— 完整叙述见父仓同日 **U+3D8F（㶏）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=project | source=同父仓 U+3D8F（用户逐字「修 B1+B2（shadow 仓）」） | 改动=**shadow-desktop**〔改 `README.md`（纯 Web 那段＋目录树里的 bind 口＋地址优先级那一段＋**新**出包门那条）｜改 `web/README.md`（默认口那一行＋示例＋nginx 五条 proxy_pass）〕｜**零产品代码改动** | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **代码面早被合掉**（并发刀 `a3ed953d`）⇒ ⇒ 这一刀补的是**文档面**：`shadow-desktop/README.md` 3 处 ＋ `shadow-desktop/web/README.md` 10 处 **写死的 60080** 全部改成**已提交**口径（用户配的 → Tauri 形态运行时实际口 → 构建期地址 → 兜底 `http://127.0.0.1:0` ＝ 不可连）；并**新**一条「出包前必须先有前端产物（缺内嵌前端 ⇒ 编译期就红 ⇒ 先跑 pnpm build）」。
+　❷ **新闸** `../scripts/check-brain-endpoint-docs.mjs`（4 条判据 ＋ 4 枚变异自检）＋ **新** `../.github/workflows/brain-endpoint-docs.yml`（独立成文件 ⇒ ⇒ 共享 ci.yml 零改动）。
+
+② **⚠ 真撞（桌面侧）** ——
+　❶ 「修 B1+B2」＝ 同一件事被两把刀同时做 ⇒ ⇒ 不先 `merge-base --is-ancestor` 就动手 ⇒ ⇒ 会重做并覆盖在飞面。
+　❷ 内存 0.51 GiB 时全树闸连跑 900 s 超时 ⇒ ⇒ 闸的读数要分档取，不许拿内存换读数。
+
+③ **⚠ 读数（桌面侧）** ——
+　❶ **判据级**：5 个判据文件 **45/45 全绿** ＋ `build_gate.rs` **4/4 全绿**（复跑，仍绿）。
+　❷ **新闸**：普通跑绿 ＋ 自检 **4/4** ＋ 负控（master 旧文档）**红 8 条 EXIT 1** ⇒ ⇒ 尺子不是恒零的假读数。
+　❸ **既有闸**：闸分母对账零违规（60 workflow）／端脑残留 7/7 绿（2861 文件）／README 措辞闸 EXIT 0／YAML 62 个零违规／e2e 接线闸零违规。
+　❹ **真机级 —— 未测到**（本刀零产品代码改动；真机那格要重编整包 ⇒ ⇒ 见 ④❶）。
+
+④ **⚠ 仍然欠着的（桌面侧）** ——
+　❶ 用户手上那份装好的客户端仍是修复前的包 ⇒ ⇒ 要真验到「大脑起不来」消失，**必须重编整包并重装** ⇒ ⇒ 须用户拍板（且编译窗口一次只开一把）。
+　❷ 本地 release 那个 pid 22436 仍是修复前的 exe ⇒ ⇒ 重编重启前那个窗口还是坏的。
+　❸ `ARCHITECTURE.md` 那两处 60080 是**史证** ⇒ ⇒ 故意留着（改了就是把历史改假）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D0F（㴏）** —— 桌面端水位 U+3D05 之上的候选窗 U+3D06…U+3D0F 逐枚双查（字形 ＋ 码位串）⇒ ⇒ U+3D0B 已被占（串 32）⇒ ⇒ **U+3D0F 双零**（字形 0／串 0）⇒ ⇒ 取**最高**双零；负控＝水位那一枚 U+3D05 ⇒ ⇒ 字形 21／串 42 ✔。
+
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数（桌面侧）** —— 取号闸（落笔后）＝**「自己占自己」**（U+3D0F 字形 **4** ／ 串 **6**；落笔前 0/0 ⇒ CLEAN）｜可读性闸 EXIT=0（三面各 **6/6**）｜码位闸 EXIT=0（三面各 **1254** 条零违规）｜替换字符闸 EXIT=0（对本刀是外科式插入 29/0 ⇒ ⇒ **零删除**）｜闸纪律闸**零新增**（改后 68 ＝ 基线 68）｜新闸：普通跑绿 ＋ 自检 **4/4** ＋ 负控（master 旧文档）**红 8 条 EXIT 1**｜判据级：vitest **45/45** ＋ build_gate **4/4**。
+
+
 **Updated**: 2026-12-22 (㴅 **「桌面客户端「大脑起不来」那一刀（桌面端那一侧）—— 运行时实际口优先 ＋ 出包必过内嵌前端门」** —— 本条与父仓同日 **U+3D87（㶇）** 为同一刀，桌面端那一侧的落点与读数记这里；完整叙述见父仓同日条.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=同父仓 U+3D87（用户逐字「我新安装的桌面客户端大脑起不来」） | 改动=**shadow-desktop**〔改 `src/lib/brainEndpoint.ts`（形态分流＋构建期地址须 alive）｜**新** `src/lib/runtimeForm.ts`／`src/lib/buildTimeLiveness.ts`／`src/stores/encephalonConnection.ts`｜改 `src/stores/encephalonStore.ts`（复原错误分支出声）｜改 `src/components/AppInitializer.tsx`｜改 `src/lib/platform.ts`｜**新** `src-tauri/build_gate.rs`＋改 `src-tauri/build.rs`｜改 `src-tauri/src/logger.rs`｜判据：改 3 个测试文件＋**新** 2 个测试文件〕 | 读数=见 ③ | status=active | supersedes=none

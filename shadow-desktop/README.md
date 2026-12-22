@@ -33,7 +33,7 @@ pnpm dev:web       # 纯 Web / PWA 构建的开发服务器
 
 > `pnpm tauri dev` 需要**与本仓同级**的兄弟仓目录。桌面 crate 现在**只直接 path 依赖两个**：`../encephalon` 与 `../synapse`；大脑 / 海马体 / 叶区 / neuron 由 `encephalon` **传递**引入（`../encephalon` 那条 path 依赖在**大脑仓**的 `Cargo.toml` 里）⇒ ⇒ 但 `encephalon` 自己又 path 依赖 `../neuron` 与 `../prefrontal` ⇒ ⇒ **这两个也得在同级**（少一个就编不过）。它们是**本地 path 依赖**（不是 crates.io / git）。
 >
-> 纯 Web 构建没有 sidecar，需要另有大脑在 `127.0.0.1:60080` 提供服务（地址可用构建期 `VITE_PREFRONTAL_URL` 覆盖 ⇒ 注意那个名字是历史遗留，它指的是**大脑**不是前额叶）。
+> 纯 Web 构建**没有 sidecar**（那张脑面不在包里）⇒ ⇒ 必须**显式指一台真脑**：构建期 `VITE_PREFRONTAL_URL`（⚠️ 名字是历史遗留，它指的是**大脑/脑面**不是前额叶），或在设置页里改地址 ⇒ ⇒ **没有同源兜底**，也**没有默认口** —— 兜底是 `http://127.0.0.1:0`（**端口 0 ＝ 不可连**）。
 
 ## 目录
 
@@ -52,7 +52,7 @@ shadow-desktop/
 ├── src-tauri/              Rust 侧（**与前端同一个进程**，不是独立 sidecar 进程）
 │   └── src/
 │       ├── lib.rs            启动：boot 嵌入式大脑 + spawn 那张面
-│       ├── encephalon_http.rs  宿主起面：bind :60080 + serve `brain_face.router`
+│       ├── encephalon_http.rs  宿主起面：bind 127.0.0.1:0（系统当场分配的随机口）＋ serve `brain_face.router`
 │       ├── computer_use.rs   宿主 RPA（鼠标 / 键盘 / Windows UI Automation）
 │       ├── provider_manager.rs / model_store.rs   模型与供应商
 │       ├── mcp_catalog.rs / feishu_mcp/            MCP 目录与飞书 MCP
@@ -65,7 +65,7 @@ shadow-desktop/
 
 ## 通信
 
-前端**只**跟**大脑那张面**说话（`src/lib/encephalonClient.ts`）；默认地址在 `src/stores/encephalonStore.ts`：`buildTimeEncephalonUrl() ?? 'http://127.0.0.1:60080'`（构建期 `VITE_PREFRONTAL_URL` → 运行时设置 → 默认值）。
+前端**只**跟**大脑那张面**说话（`src/lib/encephalonClient.ts`）；地址的**唯一口径**在 `src/lib/brainEndpoint.ts`：**用户自己配的** →（Tauri 形态）**运行时实际口**（Rust 侧 bind 成功后报上来的那个，系统当场分配）→ **构建期 `VITE_PREFRONTAL_URL`**（web 形态没有 sidecar ⇒ ⇒ 它优先）→ 兜底 `http://127.0.0.1:0`（**端口 0 ＝ 不可连**）。⚠️ 构建期地址是**构建那一刻烧进去**的 ⇒ ⇒ 运行时可能已经死了 ⇒ ⇒ 它**探不通就永久作废**（`src/lib/buildTimeLiveness.ts`）⇒ ⇒ 那条死口不许盖住运行时那个活口。
 
 | 场景 | 端点 |
 |---|---|
@@ -99,6 +99,7 @@ shadow-desktop/
 - 设计 token 与导航是**生成物**：改 `../design-tokens.json` 或 `../agent-surface.json` 之后要跑 `node ../scripts/gen_tokens.mjs` / `node ../scripts/gen_nav.mjs` —— CI 会查漂移。
 - 主题色派生算法（`deriveAccentTones`）与移动端是**同一套规则**，契约快照在 `../scripts/accent-tones.fixture.json`，两端各断言一次。
 - 不要在客户端引入直连推理的代码路径 —— `node ../scripts/check-brain-chain.mjs` 会拦（`Brain chain check`）。
+- **出包前必须先有前端产物**：release 档缺**内嵌前端**（`shadow-desktop/dist/index.html`）⇒ ⇒ **编译期就红**（`src-tauri/build_gate.rs`）⇒ ⇒ 先跑 `pnpm build`；否则编出来的 exe 会回落 devUrl ⇒ ⇒ 运行时加载**别人**的前端。
 
 ## 相关
 

@@ -39,7 +39,7 @@
    │    └─ 记忆面     /hippocampus/*   ← 海马体（大脑 boot 时建的那份状态）
    │
    ├─ 大脑 encephalon ＝ **组件**：只提供路由与方言，
-   │    **自己不起 http-server**（「大脑 :60080」这种说法是错的）
+   │    **自己不起 http-server**（说它「自带一个口」是错的 —— 那张面由宿主起）
    │    └─ 叶区 temporal / prefrontal / parietal（大脑内的 native lobe）
    │
    └─ neuron ＝ **router-only**：推理面挂在脑面根上，不再自己监听端口
