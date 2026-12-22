@@ -23,6 +23,10 @@
 
 ⑤ **⚠️ 圈码** —— 本条占 **U+3D0F（㴏）** —— 桌面端水位 U+3D05 之上的候选窗 U+3D06…U+3D0F 逐枚双查（字形 ＋ 码位串）⇒ ⇒ U+3D0B 已被占（串 32）⇒ ⇒ **U+3D0F 双零**（字形 0／串 0）⇒ ⇒ 取**最高**双零；负控＝水位那一枚 U+3D05 ⇒ ⇒ 字形 21／串 42 ✔。
 
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数（桌面侧）** —— 取号闸（落笔后）＝**「自己占自己」**（U+3D0F 字形 **4** ／ 串 **6**；落笔前 0/0 ⇒ CLEAN）｜可读性闸 EXIT=0（三面各 **6/6**）｜码位闸 EXIT=0（三面各 **1254** 条零违规）｜替换字符闸 EXIT=0（对本刀是外科式插入 25/0 ⇒ ⇒ **零删除**）｜闸纪律闸**零新增**（改后 68 ＝ 基线 68）｜新闸：普通跑绿 ＋ 自检 **4/4** ＋ 负控（master 旧文档）**红 8 条 EXIT 1**｜判据级：vitest **45/45** ＋ build_gate **4/4**。
+
+
 **Updated**: 2026-12-22 (㴅 **「桌面客户端「大脑起不来」那一刀（桌面端那一侧）—— 运行时实际口优先 ＋ 出包必过内嵌前端门」** —— 本条与父仓同日 **U+3D87（㶇）** 为同一刀，桌面端那一侧的落点与读数记这里；完整叙述见父仓同日条.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=同父仓 U+3D87（用户逐字「我新安装的桌面客户端大脑起不来」） | 改动=**shadow-desktop**〔改 `src/lib/brainEndpoint.ts`（形态分流＋构建期地址须 alive）｜**新** `src/lib/runtimeForm.ts`／`src/lib/buildTimeLiveness.ts`／`src/stores/encephalonConnection.ts`｜改 `src/stores/encephalonStore.ts`（复原错误分支出声）｜改 `src/components/AppInitializer.tsx`｜改 `src/lib/platform.ts`｜**新** `src-tauri/build_gate.rs`＋改 `src-tauri/build.rs`｜改 `src-tauri/src/logger.rs`｜判据：改 3 个测试文件＋**新** 2 个测试文件〕 | 读数=见 ③ | status=active | supersedes=none
