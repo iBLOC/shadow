@@ -1,3 +1,30 @@
+**Updated**: 2026-12-25 (㸐 **「内置小程序运行时（dimina）第一轮取证与方案 —— 而这一刀真正的收获:**「**许可是最便宜的门槛，沙箱才是最贵的那道**」**」** —— 本条记**取证到了什么**、**结论是什么**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-25 | authority=measured | scope=project | source=事项「shadow 内置小程序运行时」＋ 用户逐字「计划引入开源项目 https://github.com/didi/dimina 做内置小程序同时兼容客户端和桌面端支持导入小程序包管理回头会做小程序市场便于分享 小程序拥有执行海马体内本体网络增删改查的能力 拥有调用agent层的能力联网能力所有能力都需要用户授权 场景是用户通过建立自己的本体往往需要界面来直观的看到业务流转情况…带有编译器 后续在桌面端补齐小程序打包编译能力使用边车模式应该可以外挂node 后续还会引入一个编码agent完成闭环」 | 改动=**父仓**（新文档 `docs/superpowers/architecture/2026-12-22-miniapp-runtime-dimina-feasibility.md` ＋ 取证件三件 ＋ 本台账条）—— **产品代码一个字未改**｜取证读数取自 **2026-12-22**（上游快照 `8c50055e`／2026-12-21）｜未合 master／未推远端（落隔离工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-miniapp-runtime-20261222` 分支 `feat/miniapp-runtime-20261222`，基点已重基到 `0b84e958`） | 读数=见 ⑥ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3E10（㸐）。
+　❶ **只取证 ＋ 只写文档** —— dimina 的真身（许可／宿主／包格式／编译器／维护状态）＋ 我方四个面（桌面嵌入面／移动嵌入面／本体 CRUD／agent／出网／授权／模型分类）全部**实读**，落成一份 73 KB 方案文档 ＋ 三件取证件（LICENSE 逐字副本 ＋ 事实快照 JSON ＋ 上游文档逐字节选）。
+　❷ **上游是 Apache-2.0** ⇒ ⇒ **能商用、能二次分发、不用改协议、不用开放我们的源码**；代价三条（随包附 LICENSE 副本 ＋ 改了要标注 ＋ 保留归属声明）＋ 一条禁令（**不许用它的商标**）。
+　❸ **上游自己带 Tauri 2 插件** ⇒ ⇒ 桌面端不是「能不能」而是「多贵」：`tauri-plugin-dimina` 1.9.4 现成，官方给的接法就是 `bundle.resources` ＋ Rust 注册插件 ⇒ ⇒ 与我们 `vr_glasses.rs`／`acp_dispatch.rs` 同型。
+　❹ **⚠️ 但上游自陈「不是沙箱」** ⇒ ⇒ 「逐项授权」上游**一件也没做**（无权限模型、无域名清单、无 CPU/内存配额）⇒ ⇒ 授权闸必须**宿主自建**，而且**必须逐个覆盖内置实现**（否则授权弹层是假的）。
+　❺ **上游不签包** ⇒ ⇒ 市场分享的签名与信任模型**全部自建**（上游文档逐字把签名推给宿主）。
+
+② **⚠ 三条路线（人日量级＝估算，不是实测读数）** —— ① 真运行时嵌入（桌面 8–12 ＋ 移动 10–15 ＋ 桥接/授权 8–12 ⇒ **≈26–39 人日**）｜② Web 路线（桌面 6–9 ＋ 移动 3–5 ＋ 桥接/授权 6–9 ⇒ **≈15–23 人日**）｜③ 混合（桌面 12–17 ＋ 移动 3–5 ＋ 共用 8–12 ⇒ **≈23–34 人日**）｜**推荐 ③**：桌面端走真运行时（插件现成，边际成本在编译器边车 ＋ 授权闸）、移动端先走 Web（`webview_flutter` 已装，且本体 CRUD／agent／联网三条能力在 Web 侧一样拿得到）、授权闸是**共投资产**先做不吃亏。
+
+③ **⚠ 我方四能力的接口清单（文件＋行号，逐条见文档 §3）** —— ❶ **本体 CRUD**：`hippocampus-server/src/lib.rs:996-1052`（14 条本体路由）＋ `handlers_ontology.rs:103-128`（写形状 ＋ 分页 ＋ 批量）＋ `auth.rs:13-19,385-442`（三种鉴权模式 ＋ 写方法要写权限 ＋ 租户绑定）⇒ ⇒ **给小程序只发按 appId 限权的 static token，绝不发 admin token**；❷ **agent 调用**：`encephalon/src/api/shadow.rs:86-124`（`/shadow/v1/*`）＋ `shadow.rs:804-857`（`SendMessageRequest.capability_modes`：注释逐字「Knowing is not granting」）＋ 客户端 `shadow-desktop/src/lib/encephalonClient.ts:2027-2232` ⇒ ⇒ **宿主代发**（小程序不能拿 shadow key）；❸ **联网**：**没有集中插桩点**（各仓各自 new `reqwest::Client`；唯一守卫 `synapse/src/wasm/host_http.rs` 只管 wasm 来宾的一个 ABI import）⇒ ⇒ 小程序必须走**宿主自己的受管通道**（还要拦 SSRF 到本机大脑口）；❹ **授权**：移动端**有一整套**（`AuthorizationMode{ask,full,off}` ＋ `CapabilityPolicyStore` ＋ 三层串联 ＋ Allow/Deny 卡 ＋ 逐项授权列表），**桌面端没有**（桌面端的 `capability*` 是「模型能力档」不是设备授权）⇒ ⇒ **要扩 `Capability × appId` 两维**。
+
+④ **⚠ 边车 compiler ＋ 市场分享的前置（方案 §5.3／§5.4）** —— ❶ **边车 node**：`dmcc` 要 node ≥ 22.22.3 ⇒ ⇒ 随包发一份 node.exe ＋ **vendor 整棵依赖树**（`oxc-parser` 有 `binding-win32-x64-msvc`；`esbuild`／`sass` 未核）⇒ ⇒ **不执行 `npx`**（会联网查 registry）⇒ 改成直接调 vendor 目录的 `dist/bin/index.js`；启动面照抄 `quiet_process.rs`（**子进程唯一收口** ＋ Windows 不弹黑窗）；❷ **包格式**：桌面端导入**编译产物目录**（`importApp` ＋ Tauri 权限 `dimina:allow-import`），移动端是 **Dimina ZIP**（根目录「**至少**」含三个文件 ⇒ ⇒ **我们可以在包里加 `shadow-manifest.json`**）⇒ ⇒ **能力清单随包走可行**；❸ **信任模型**：官方市场签／作者自签／未签名三档 ＋ Ed25519 签清单 ＋ payload sha256 ＋ 安装前四步校验（验签→哈希→结构→原子发布）＋ 未签名包**全部能力默认「每次询问」**。
+
+⑤ **⚠ 首个可交付切面** —— 「**导入一个小程序包 → 宿主里跑起来 → 调一次本体 CRUD → 逐项授权弹层 → 结果可视化**」，**仅桌面端**，工作量 **6–9 人日**；前置缺口 7 条（runtime 取件通道／WebView2 版本兼容／许可证归档动作／首次把 `.exe` 进 Tauri 资源面（含签名与公证）／按 appId 限权凭据／授权扩两维／**必须先覆盖内置 `wx.request`**）。
+
+⑥ **⚠️ 读数（分档，不许用低档冒充高档）** —— ❶ **判据级（外部实读）**：LICENSE 逐字 11 615 字节（取证件副本 **SHA256 与上游逐字一致**）｜仓 4 270 文件／HEAD `8c50055e`（2026-12-21）｜API 快照 star 992／fork 117／open issue 37／pushed 2026-12-21T12:21Z｜npm（npmmirror）`@dimina/compiler` 1.5.2 ＋ `@dimina/desktop-sdk` 1.9.4（均 2026-12-21 发布）｜crates.io `tauri-plugin-dimina` 1.9.4。❷ **判据级（我方实读）**：四路只读取证（本仓桌面＋移动＋授权面／海马体本体面／家族八仓的 agent＋出网＋模型分类面），全部带 path:line 与逐字引用。❸ **编译级／单测级：未测到**（遵纪律：全局只允许一把刀在编，本刀不开编译）⇒ ⇒ **本刀不产生任何编译级结论**。❹ **运行时级：未测到**（dimina 没装、没编、没启动过）。
+
+⑦ **⚠ 未测到（19 条，逐条见文档 §7）** —— dimina 运行时没跑过｜`dmcc build` 没在 Windows 跑过｜`esbuild`／`sass` 的 win32-x64 二进制未核｜离线包体积未量｜**桌面 runtime 的 Release 附件列表未取到**（api.github.com 经镜像失败 ＋ `releases` 页面经 `gh-proxy.com` 拿到的是代理落地页）｜WebView2 版本兼容未测｜Android SDK 未 vendor／未编 QuickJS／minSdk 24→26 连带影响未知｜按 appId 限权凭据未设计完｜扩展 Bridge 与覆盖 `wx.request` 未实跑｜无沙箱风险未量化｜fork 生态未查｜star/fork 是单次快照｜A2UI 与小程序同屏冲突未验｜签名方案未实现｜本刀零编译零单测｜`@dimina/generator` 未发 npm（API 形状只从文档读到）｜桌面运行时存储目录约定未实读全。
+
+⑧ **⚠ 边界与交付位置** —— 本条**只记取证与文档** ⇒ ⇒ **产品代码一个字未改**（新增的只有 1 份方案文档 ＋ 3 件取证件 ＋ 本台账条）｜落在隔离工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-miniapp-runtime-20261222`（分支 `feat/miniapp-runtime-20261222`，基点已重基到 `0b84e958`）｜**未合 master、未推远端**（合线与推送按约定交回主对话）｜各仓主检出的在飞面一字未碰。
+
+⑨ **⚠️ 圈码（两次改占 ＋ 删除声明独占一行）** —— 本条**初占 U+3D55**：落笔前逐枚双查取窗内最高双零，落笔后官方 `--verify` 复查**当场判「已被占用」**（命中源＝本条自己两处 ＋ **另一把在飞刀**（工作树 `leaf-wasm-mobile`）的同一枚）⇒ ⇒ **真撞号**（两把刀各自基于同一 master 水位独立取号）⇒ ⇒ 改占 **U+3D54**；**该枚现已作废** —— 家族收口刀的合线预演实读父仓水位已被推进到 **U+3E08**（在飞刀 `ab-post-20261225` 占了那一枚）⇒ ⇒ U+3D54 属**回填历史空洞** ⇒ ⇒ 闸判红 `A-backfill-hole` ⇒ ⇒ 按纪律在**水位之上**重新取号：官方窗口 **U+3E09…U+3E10** 逐枚双查，取**最高**的双零枚 ＝ **U+3E10（㸐）**（落笔前实读：字形 **0** ／ 码位串 **0** ⇒ CLEAN；负控＝水位那枚字形 31 ／ 串 91 ⇒ 扫描器不是恒零的假读数）｜⚠️ **U+3D55 与 U+3D54 均不属本条**（前者归在飞的那把刀，后者已作废）—— 本行即**删除声明**；本条正文此后**只写 U+3E10**。
+
 **Updated**: 2026-12-24 (㷰 **「动作库退不出去 —— 而这一刀真正的收获:**「**进得来的页面，必须自己给退出口 —— 打包端没有浏览器后退键**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-24 | authority=measured | scope=project | source=用户 2026-12-24 21:0x 逐字三问「动作库无法退出到上一层」「设置中的视频源和设备是不是有点冲突」「ip摄像头视频源如何添加」 | 改动=**shadow-desktop 6 文件**〔`src/pages/MotionLibraryPage.tsx`｜`src/pages/SettingsPage.tsx`｜`src/pages/__tests__/MotionLibraryPage.test.tsx`｜**新** `src/pages/__tests__/SettingsPage.section.test.tsx`｜`src/i18n/zh-CN.json`｜`src/i18n/en-US.json`〕＋**父仓 1 文件**〔`scripts/check-mirage-desktop.mjs`〕＝ **7 文件／＋233／−16** —— **零 Rust 改动**｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none

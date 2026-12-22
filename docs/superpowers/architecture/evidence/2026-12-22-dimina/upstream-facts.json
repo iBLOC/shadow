@@ -1,0 +1,160 @@
+{
+  "note": "dimina 外部取证的实测事实快照。所有值均来自 2026-12-22 的实读（国内镜像），未做任何推测。",
+  "upstream": {
+    "repo": "https://github.com/didi/dimina",
+    "default_branch": "main",
+    "snapshot_commit": "8c50055ea074e58e3bc5b6915c71248beb954f0f",
+    "snapshot_commit_date": "2026-12-21T20:20:44+08:00",
+    "snapshot_commit_subject": "feat(web): update Wi-Fi status icon to use concentric filled bands and adjust SVG structure",
+    "file_count": 4270,
+    "total_bytes": 40494435,
+    "license_spdx": "Apache-2.0",
+    "license_file_bytes": 11615,
+    "root_notice_file_present": false,
+    "stars": 992,
+    "forks": 117,
+    "watchers": 21,
+    "open_issues": 37,
+    "created_at": "2025-04-24T07:05:53Z",
+    "pushed_at": "2026-12-21T12:21:09Z",
+    "archived": false,
+    "metadata_source": "api.github.com via gh-proxy.com mirror (single snapshot, U14)"
+  },
+  "packages": {
+    "@dimina/compiler": { "version": "1.5.2", "license": "Apache-2.0", "published": "2026-12-21T11:22:25.756Z", "bin": { "dmcc": "dist/bin/index.js" }, "engines": { "node": ">=22.22.3" }, "source": "https://registry.npmmirror.com" },
+    "@dimina/desktop-sdk": { "version": "1.9.4", "next": "1.9.4-beta.4", "license": "Apache-2.0", "published": "2026-12-21T11:54:53.519Z", "source": "https://registry.npmmirror.com" },
+    "@dimina/fe-container-sdk": { "version": "1.9.4", "license": "Apache-2.0", "note": "工作区包，仓内 fe/packages/container-sdk" },
+    "@dimina/generator": { "published": false, "note": "npmmirror 返回 404；仓内工作区包 fe/packages/generator（U18）" },
+    "tauri-plugin-dimina": { "version": "1.9.4", "license": "Apache-2.0", "published": "2026-12-21T11:53:27.934461Z", "downloads": 86, "registry": "crates.io" }
+  },
+  "runtime_composition": {
+    "compiler": "TypeScript/Node (vite build), workspace fe/packages/compiler",
+    "desktop_host": "Go (MyGo), desktop/main.go",
+    "desktop_logic_engine": "Web Worker (inside system WebView)",
+    "android_logic_engine": "QuickJS (android/engine_qjs, third_party/quickjs)",
+    "ios_logic_engine": "JavaScriptCore (iOS/dimina, Swift Package)",
+    "harmony_logic_engine": "QuickJS",
+    "web_logic_engine": "Web Worker",
+    "view_layer": "Android WebView / WKWebView / Harmony WebView / desktop WebView2",
+    "wasm": "WAMR (third_party/wamr, Apache-2.0)"
+  },
+  "third_party": [
+    { "path": "third_party/quickjs", "upstream": "QuickJS (Fabrice Bellard / Charlie Gordon)", "license": "MIT-style permissive" },
+    { "path": "third_party/quickjs-debugger", "license": "MIT-style permissive" },
+    { "path": "third_party/wamr", "license": "Apache-2.0 (contains MIT/BSD/CC0 sublicenses)" }
+  ],
+  "package_formats": {
+    "desktop_import": "Dimina 编译产物目录（含 main/app-config.json 与 main/logic.js）；限制 256 MiB / 20000 文件；拒绝符号链接；不直接执行源码或 wxapkg",
+    "mobile_install": "Dimina ZIP；根目录至少含 config.json + main/app-config.json + main/logic.js；config.json = {appId,name,path,versionCode,versionName}",
+    "signature": "上游不签包；唯一包级校验是更新 manifest 里可选的 sha256；上游文档原文要求宿主自建签名校验"
+  },
+  "desktop_sdk": {
+    "crates": ["tauri-plugin-dimina", "@dimina/desktop-sdk (node)", "Qt CMake 源码", "Dimina.Desktop (.NET)"],
+    "tauri_commands": ["start", "open", "windows", "set_diagnostics_enabled", "get_diagnostics_json", "focus", "close", "close_all", "import", "dispose"],
+    "tauri_default_permissions": ["allow-start", "allow-open", "allow-focus", "allow-close", "allow-close-all", "allow-windows", "allow-dispose", "allow-set-diagnostics-enabled", "allow-get-diagnostics-json"],
+    "extra_permission_for_import": "dimina:allow-import",
+    "runtime_requirement": "Windows 需 WebView2 Runtime；Linux 需 GTK3 + WebKitGTK 4.1；macOS 保留完整 .app",
+    "release_asset_naming": "dimina-desktop-sdk-{version}-{os}-{arch}.tar.gz (Windows 为 .zip) + SHA256SUMS-desktop.txt",
+    "release_list_fetched": false,
+    "release_fetch_note": "api.github.com 经镜像多次失败；releases 页面经 gh-proxy.com 取到的是代理落地页（U5）"
+  },
+  "build_toolchain_for_source_build": {
+    "go": "1.27.3+",
+    "node": "22.22.3+",
+    "pnpm": "12.28.0+",
+    "rust": "stable (BLE helper)；接入方不需要安装 Rust",
+    "windows_extra": "MSVC toolchain"
+  },
+  "compiler_native_deps_windows": {
+    "oxc-parser": { "version": "0.163.0", "win32_x64_binding": "@oxc-parser/binding-win32-x64-msvc", "verified": true },
+    "esbuild": { "verified": false, "note": "U3" },
+    "sass": { "verified": false, "note": "U3" }
+  },
+  "our_side_evidence": {
+    "desktop": {
+      "tauri_version": "~2.11",
+      "registered_plugins": 7,
+      "has_shell_plugin": false,
+      "has_external_bin": false,
+      "bundle_targets": "all",
+      "nsis_install_mode": "currentUser",
+      "bundle_resources_count": 10,
+      "bundle_resources_exe_count": 0,
+      "sidecar_precedent": "src-tauri/src/vr_glasses.rs (mirage-vr.exe + SHADOW_VR_SIDECAR + taskkill)",
+      "process_choke_point": "src-tauri/src/quiet_process.rs (CREATE_NO_WINDOW on Windows)",
+      "stdio_ipc_precedent": "src-tauri/src/acp_dispatch.rs (synapse::acp::AcpClient; opencode acp / mcode acp)",
+      "webview_surfaces": ["src-tauri/src/preview_window.rs (WebviewWindowBuilder + WebviewUrl::External)", "src-tauri/src/inline_preview.rs (Window::add_child, needs unstable)"],
+      "iframe_route": "rejected in-repo (preview_window.rs:10-16); grep iframe in src = 0 hits",
+      "node_in_repo": false,
+      "pnpm_store_in_repo": false
+    },
+    "mobile": {
+      "flutter_sdk": "^3.13.0",
+      "webview_dep": "webview_flutter 4.13.0 (only one; no flutter_inappwebview)",
+      "abis": ["arm64-v8a"],
+      "min_sdk": 24,
+      "ndk_version": "30.0.14904198",
+      "channel_prefix": "com.ibloc.shadow/",
+      "registered_channels": 14,
+      "ios_code_present": true,
+      "ios_app_delegate_lines": 818
+    },
+    "hippocampus": {
+      "server": "axum (hippocampus-server)",
+      "ontology_routes": 14,
+      "ontology_route_span": "hippocampus-server/src/lib.rs:996-1052",
+      "graph_route_span": "hippocampus-server/src/lib.rs:1053-1080",
+      "pagination": "triples: offset+limit (snake_case); graph list: limit only (default 50); no cursor/page",
+      "batch_endpoints": ["/import", "/ingest", "/templates/{id}/ingest"],
+      "no_bulk_triple_write": true,
+      "no_put_or_patch": true,
+      "auth_modes": ["none", "static (HIPPOCAMPUS_AUTH_TOKENS=token:tenant)", "jwt"],
+      "write_methods_need_write_grant": true,
+      "no_admin_token_on_ontology": true
+    },
+    "agent_surface": {
+      "primary": "encephalon /shadow/v1/* (encephalon/src/api/shadow.rs:86-124)",
+      "auth": "require_shadow_key middleware",
+      "capability_modes_field": "SendMessageRequest.capability_modes (shadow.rs:804-857)",
+      "desktop_client": "shadow-desktop/src/lib/encephalonClient.ts:2027-2232",
+      "other_faces": ["prefrontal /api/a2a, /api/chat/completions, /api/tools/{name}/execute", "synapse /api/a2a", "neuron /v1/chat/completions (capability provider, not agent face)"]
+    },
+    "egress": {
+      "central_interception_point": false,
+      "only_guard": "synapse/src/wasm/host_http.rs :: guard_url (wasm guests only, one ABI import)",
+      "network_policy_enum": "encephalon/src/wasm/runtime.rs:9-48 (DenyAll / AllowLoopback / AllowEgress{allowed_hosts})",
+      "allowlist_grep_in_business_repos": 0
+    },
+    "authorization": {
+      "mobile": {
+        "modes": ["ask", "full", "off"],
+        "store_key": "capabilityModes",
+        "default": "ask (fail-closed on parse failure)",
+        "files": ["shadow-mobile/lib/services/capabilities/capability.dart", "shadow-mobile/lib/providers/capability_policy_provider.dart", "shadow-mobile/lib/services/capabilities/capability_declaration.dart", "shadow-mobile/lib/providers/chat_provider.dart:2048,2225,2261", "shadow-mobile/lib/widgets/chat/tool_call_card.dart:228-246", "shadow-mobile/lib/widgets/settings/capability_grants_section.dart"]
+      },
+      "desktop": {
+        "per_capability_authorization": false,
+        "grep_hits": 0,
+        "note": "capabilityDefaults = model capability tiers (llm/asr/tts/vad), NOT device authorization",
+        "approval_cards": ["shadow-desktop/src/components/chat/ToolApprovalCard.tsx", "shadow-desktop/src/components/chat/BookkeepingCard.tsx"]
+      },
+      "dimension_gap": "现有授权是全局一维（capability → mode），小程序需要 Capability × appId 两维"
+    },
+    "neuron_categories": {
+      "file": "neuron/src/models/category.rs",
+      "contract": "neuron.models.categories/1",
+      "route": "/v1/models/categories (neuron/src/server/mod.rs:100-101)",
+      "closed_vocabulary": true,
+      "verdict": "不为「小程序运行沙箱」加格 —— 那是模型类型/可用性分类，与运行时无关；小程序能力词表另立"
+    },
+    "existing_plugin_systems": {
+      "a2ui": "shadow/a2ui/catalogs/v1/catalog.json (1 file, 2 components) + shadow-desktop/src/lib/a2uiProtocol.ts (626 lines) — declarative UI protocol, NOT a code runtime",
+      "acp": "src-tauri/src/acp_dispatch.rs — external exe + stdio IPC for coding agents",
+      "mcp_catalog": "src-tauri/src/mcp_catalog.rs:39 — static catalog only (comment: 不是能力)",
+      "lan_grants": "src-tauri/src/lan_shared/capability.rs:19 + src/lib/lanSharedClient.ts:109 — device-to-device grants",
+      "wasm_host": "synapse/src/wasm/ (7 files) — separate guest-code lane",
+      "mini_program_prior_art": "none (grep miniprogram|小程序|dimina = 0 hits in the whole repo)"
+    }
+  },
+  "unverified": ["U1","U2","U3","U4","U5","U6","U7","U8","U9","U10","U11","U12","U13","U14","U15","U16","U17","U18","U19"]
+}
