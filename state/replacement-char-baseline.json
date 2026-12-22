@@ -1,10 +1,10 @@
 {
   "schema": "ibloc/replacement-char-baseline@1",
-  "note": "既存的替换字符（U+FFFD）登记。**登记 ≠ 认可** —— 这些是历史欠账，原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改。豁免键 ＝ 文件路径 + | + 行内容指纹（**不含行号** ⇒ ⇒ 台账插入不误判；那一行被改过 ⇒ ⇒ 指纹失配 ⇒ ⇒ 判红、必须显式重新评审）。｜⚠️ **2026-12-10 销账** —— 两处基线键对应的行**已被修好**（`scripts/check-failure-masking.mjs`／`shadow-mobile/lib/widgets/settings/ziti_settings_group.dart`）⇒ ⇒ 从基线里移除；另两处（`scripts/check-gemma2-baseline-parity.mjs`／`scripts/probe-device-app-vad.ps1`）是**原字可还原**（git 历史 ＋ 上下文）⇒ ⇒ **已代改、不再登记** ⇒ ⇒ 当前登记 34 处 ＝ 提交树面实扫 34 处，逐条对齐（2026-12-13 并入「基准刷新」那一支：真机原始报告的 24 处坏字节**随报告入库** ⇒ ⇒ 一并登记；master 2026-12-10 已销账的那两处**保持销账** ⇒ ⇒ 不再登记）。",
+  "note": "既存的替换字符（U+FFFD）登记。**登记 ≠ 认可** —— 这些是历史欠账，原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改。豁免键 ＝ 文件路径 + | + 行内容指纹（**不含行号** ⇒ ⇒ 台账插入不误判；那一行被改过 ⇒ ⇒ 指纹失配 ⇒ ⇒ 判红、必须显式重新评审）。｜⚠️ **2026-12-10 销账** —— 两处基线键对应的行**已被修好**（`scripts/check-failure-masking.mjs`／`shadow-mobile/lib/widgets/settings/ziti_settings_group.dart`）⇒ ⇒ 从基线里移除；另两处（`scripts/check-gemma2-baseline-parity.mjs`／`scripts/probe-device-app-vad.ps1`）是**原字可还原**（git 历史 ＋ 上下文）⇒ ⇒ **已代改、不再登记** ⇒ ⇒ 当前登记 34 处 ＝ 提交树面实扫 34 处，逐条对齐（2026-12-13 并入「基准刷新」那一支：真机原始报告的 24 处坏字节**随报告入库** ⇒ ⇒ 一并登记；master 2026-12-10 已销账的那两处**保持销账** ⇒ ⇒ 不再登记）｜⚠️ **2026-12-22 显式登记 3 处未登记的替换字符**（父仓台账 2 处 ＋ 桌面端局域网共享运行期文案 1 处）⇒ ⇒ 逐处实读过「原字能否还原」⇒ ⇒ **引入提交那一版就已经是坏的**（`cf3c7505`／`40cd4ec5`／`6e9326b9`）＋ 家族全树 30+ 份副本逐份实测都是同样 3 个 FFFD ⇒ ⇒ **原字不可还原** ⇒ ⇒ 按本闸写明的机制「只登记、不代改」**显式登记成存量债** ⇒ ⇒ 登记后 **37 处检出全部在账上** ⇒ ⇒ 闸由红转绿；**这三处的坏字节一个都没动**（历史条目正文与运行期文案都逐字未改）。",
   "discoveredAt": "2026-11-10T19:21:22.440Z",
   "discoveredBy": "scripts/check-replacement-chars.mjs --emit-baseline（读提交树面）",
-  "updatedAt": "2026-12-08T18:31:53.771Z",
-  "updatedBy": "2026-12-09 登记 reports-neuron-android 的 24 处（真机原始报告的坏字节）—— 逐处登记，不整文件豁免；2026-12-13 并线时与 master 那 10 条对齐（补记 24 条真机报告 ＋ 保持 2 条已销账的不登记）",
+  "updatedAt": "2026-12-22T04:17:01.274Z",
+  "updatedBy": "2026-12-22 显式登记 3 处未登记的替换字符（父仓台账 2 处 ＋ 桌面端局域网共享文案 1 处）—— 逐处实读引入提交确认「原字不可还原」⇒ ⇒ 只登记、不代改 ⇒ ⇒ 登记后 37 处检出全部在账上",
   "byKey": {
     ".github/actions/ibloc-siblings/action.yml|3612e62e2d914f2a": {
       "count": 1,
@@ -21,10 +21,20 @@
       "chars": 3,
       "note": "父仓台账的历史条目正文 ⇒ ⇒ 原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改"
     },
+    "AGENTS.md|3f0316c10ad5cd18": {
+      "count": 1,
+      "chars": 3,
+      "note": "父仓台账的历史条目正文（「保路径」那一条）⇒ ⇒ 原字符已丢、不可还原（引入提交 40cd4ec5 那一版就已经是坏的）⇒ ⇒ 只登记、不代改"
+    },
     "AGENTS.md|6b49e4f34248c151": {
       "count": 1,
       "chars": 2,
       "note": "父仓台账的历史条目正文 ⇒ ⇒ 原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改"
+    },
+    "AGENTS.md|a2878c8e9c1ffc10": {
+      "count": 1,
+      "chars": 3,
+      "note": "父仓台账的历史条目正文（U+34C5 那条 ❷「预算的第一版是双算」）⇒ ⇒ 原字符已丢、不可还原（引入提交 cf3c7505 那一版就已经是坏的）⇒ ⇒ 只登记、不代改"
     },
     "AGENTS.md|ac3c20718c77f512": {
       "count": 1,
@@ -170,6 +180,11 @@
       "count": 1,
       "chars": 2,
       "note": "历史欠账（注释）⇒ ⇒ 原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改"
+    },
+    "shadow-desktop/src-tauri/src/lan_shared/client.rs|c184b9dab78ec4b8": {
+      "count": 1,
+      "chars": 2,
+      "note": "运行期文案（桌面端局域网共享的配对码错误提示）⇒ ⇒ 原字符已丢、不可还原（引入提交 6e9326b9 那一版就已经是坏的；275862e6／425ff53a 两版同串）⇒ ⇒ 只登记、不代改"
     },
     "shadow-desktop/src/lib/__tests__/prefrontalClientAddress.test.ts|3e24098a135992e3": {
       "count": 1,
