@@ -1,0 +1,112 @@
+name: Leaf WASM Pilot
+
+# ⚠️ **它守的是什么** —— 「叶区 WASM 试点·第一刀（A 档两格）」那一族。
+#
+#   · `scripts/check-leaf-wasm-pilot.mjs`（**13 条判据 ＋ 13 枚对抗式变异自检**）
+#     钉的是两件事：
+#     · **A 族（7 条）：不兼容组件不许被静默接受** ——
+#       握手本体在位／两档不兼容可判（缺导出 ＋ 版本不符）／装载前接线／值段接线／
+#       **安装面先握手后落库**（不兼容镜像一个字节都写不进 DB 与 fs mirror）／
+#       拒绝可读（400 ＋ 一句人话）／客侧过得了握手；
+#     · **B 族（6 条）：没有埋点/频率数据却宣称某叶区低频** ——
+#       频次面在位／频次面导出／频次面记四件事（次数／最近一次时间／
+#       最近一次耗时／累计耗时）／**接线在三处真实派发 seam**（不许只在测试里）／
+#       读数面存在且挂进 router／
+#       **每条低频断言都带读数来源，或显式标注「未测到 ＋ 缺什么数据」**。
+#
+# ⚠️ **为什么单独成文件**（与 `wasm-abi-handshake.yml` 同理）——
+#   `ci.yml` 是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ **接线面零共享**。
+#   纪律闸 D4「闸必须接进 CI」认的是**任何一个** workflow。
+#
+# ⚠️ **它是跨仓闸** —— 频次面在 synapse／三处接线与读数端点在 encephalon／
+#   客侧组件在 mcp-wasm ⇒ ⇒ CI 上要把那三个仓 checkout 出来
+#   ⇒ ⇒ 否则**判不了**（退出码 2）⇒ ⇒ **不许把「读不到」当成「没问题」**。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  leaf-wasm-pilot:
+    name: Leaf WASM Pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # ⚠️ **兄弟仓都是私有仓** ⇒ ⇒ 默认 GITHUB_TOKEN **检不出来** ⇒ ⇒ 必须走 PAT。
+      #   ⚠️ **家族既有口径**（ci.yml / door-policy.yml / wasm-abi-handshake.yml
+      #   全部用 `secrets.IBLOC_TOKEN`）⇒ ⇒ 本文件照抄那一族。
+      IBLOC_TOKEN: ${{ secrets.IBLOC_TOKEN }}
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖**所有**真跑的闸。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      # ⚠️ **必须显式要求那把钥匙** —— 缺它 ⇒ ⇒ 三个兄弟仓检不出来 ⇒ ⇒ 这一格
+      #   「判不了」⇒ ⇒ 当场说真话（红），不许静默跳过、也不许退化成「绿」。
+      - name: Require cross-repo token
+        env:
+          IBLOC_TOKEN: ${{ secrets.IBLOC_TOKEN }}
+        run: |
+          if [ -z "$IBLOC_TOKEN" ]; then
+            echo "::error::secrets.IBLOC_TOKEN is not configured."
+            echo "::error::The Leaf WASM pilot gate checks out three sibling repos"
+            echo "::error::(synapse / mcp-wasm / encephalon) and they are private."
+            echo "::error::Add a PAT with read access as the IBLOC_TOKEN repository secret."
+            exit 1
+          fi
+
+      # ⚠️ **fetch-depth: 0** —— 闸的基点是**钉死的常量**（史证边界）
+      #   ⇒ ⇒ 那个 commit 对象必须在本地 ⇒ ⇒ 默认的浅克隆**读不到**
+      #   ⇒ ⇒ 闸会退出码 2「判不了」（那不是红，是没验成）⇒ ⇒ 必须全量取历史。
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # ⚠️ **三个兄弟仓** —— 这一族跨仓判 ⇒ ⇒ 少一个就**判不了**。
+      - name: Checkout synapse
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/synapse
+          path: synapse
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout mcp-wasm
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/mcp-wasm
+          path: mcp-wasm
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout encephalon
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/encephalon
+          path: encephalon
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ `--strict`：退出码**原样透传** ⇒ ⇒ 「判不了」（退出码 2）也阻断。
+      - name: Leaf WASM pilot check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-leaf-wasm-pilot.mjs -- --synapse synapse --encephalon encephalon --mcp-wasm mcp-wasm
+
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）。
+      - name: Leaf WASM pilot check (self-test)
+        run: node scripts/check-leaf-wasm-pilot.mjs --self-test --synapse synapse --encephalon encephalon --mcp-wasm mcp-wasm
+
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report
