@@ -329,7 +329,7 @@ i18n 键完备 EXIT=0（1460/1460）｜台账可读性 EXIT=0（三面 6/6）｜
 | 那个 60 秒 | 改没改 | 理由 |
 |---|---|---|
 | 提醒池那个循环（`src/reminder_pool/mod.rs`） | ✅ **改了** | 唯一「**会触发评估并可能投递**」的循环 ⇒ ⇒ 受这条规则管 |
-| 大脑自己的 60 秒 scheduler（`telencephalon/src/lobes/scheduler.rs`，**另一个仓**） | ❌ 没改 | 那是**大脑**的提醒推进节奏，不是本仓的评估循环 ⇒ ⇒ 本刀**不越界**改兄弟仓 |
+| 大脑自己的 60 秒 scheduler（`encephalon/src/lobes/scheduler.rs`，**另一个仓**；`check_interval_seconds: 60`） | ❌ 没改 | 那是**大脑**的提醒推进节奏，不是本仓的评估循环 ⇒ ⇒ 本刀**不越界**改兄弟仓 |
 | 共振发布器心跳（`src/resonance/publisher.rs` 的 `heartbeat_interval`） | ❌ 没改 | 心跳＝**保活** ⇒ 不触发评估、不投递 ⇒ ⇒ 不在成本面上 |
 | Neon 连接池空闲超时（`src/persistence/neon.rs`） | ❌ 没改 | 连接池参数，不是循环 |
 | shadow-bench 的 HTTP 超时（`src/bin/shadow-bench.rs`） | ❌ 没改 | 压测工具的超时 |
