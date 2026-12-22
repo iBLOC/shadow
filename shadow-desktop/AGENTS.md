@@ -1,3 +1,34 @@
+**Updated**: 2026-12-22 (㴅 **「桌面客户端「大脑起不来」那一刀（桌面端那一侧）—— 运行时实际口优先 ＋ 出包必过内嵌前端门」** —— 本条与父仓同日 **U+3D87（㶇）** 为同一刀，桌面端那一侧的落点与读数记这里；完整叙述见父仓同日条.)
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=desktop | source=同父仓 U+3D87（用户逐字「我新安装的桌面客户端大脑起不来」） | 改动=**shadow-desktop**〔改 `src/lib/brainEndpoint.ts`（形态分流＋构建期地址须 alive）｜**新** `src/lib/runtimeForm.ts`／`src/lib/buildTimeLiveness.ts`／`src/stores/encephalonConnection.ts`｜改 `src/stores/encephalonStore.ts`（复原错误分支出声）｜改 `src/components/AppInitializer.tsx`｜改 `src/lib/platform.ts`｜**新** `src-tauri/build_gate.rs`＋改 `src-tauri/build.rs`｜改 `src-tauri/src/logger.rs`｜判据：改 3 个测试文件＋**新** 2 个测试文件〕 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（桌面侧）** ——
+　❶ **界面那句「大脑起不来」是假的** —— 脑面**确实起来了**；前端探的是**构建期烧进去的死地址**（`http://127.0.0.1:60138`）⇒ ⇒ 它**赢过**运行时实际口 ⇒ ⇒ **失败长得像成功**。
+　❷ **地址优先级改成按形态分流** —— Tauri 形态：**运行时实际口**提到构建期地址**之前**；web 形态保持原序（那边没有 sidecar ⇒ ⇒ 构建期地址是唯一入口）。构建期地址还要**探得通才用**（`alive = 服务端答了`，401/404/503 也算活；connection/timeout 才算死）。
+　❸ **「构建期地址」不是用户的选择** —— 探不通时运行时实际口可接管它；用户配的**别的**地址照旧永远赢（负控已钉）。
+　❹ **出包必过「内嵌前端在不在」那道门** —— `src-tauri/build_gate.rs`（新）：release 档缺 `dist/index.html` ⇒ ⇒ 编译期红（错话带 `pnpm build`）；`build.rs` 用 `#[path] mod` 挂同一份实现 ⇒ ⇒ 一处写、两处读。
+　❺ **日志说真话** —— `models_dir` 两处都打（数据根 ＋ exe 同级）、各自标 exists ⇒ ⇒ 装包形态的模型不再**永远 exists=false**。
+
+② **⚠ 真撞（桌面侧）** ——
+　❶ `include!` ⇒ ⇒ **`E0753`**（内层文档注释经宏展开后不在模块开头）⇒ ⇒ 整个 build.rs 编不过 ⇒ ⇒ 改 `#[path] mod`。
+　❷ 判据函数名带 `**`／全角括号 ⇒ ⇒ Rust 标识符不认 ⇒ ⇒ 改英文 snake_case（与本仓既有判据同惯例）。
+　❸ `join("..")` 不归一 ⇒ ⇒ 闸自己的对照格会假红 ⇒ ⇒ 改 `parent()`。
+　❹ build.rs 打过 `rerun-if-env-changed` ⇒ ⇒ cargo 不再按包内变化重跑 ⇒ ⇒ 必须显式 `rerun-if-changed=build_gate.rs`。
+
+③ **⚠ 读数（桌面侧）** ——
+　❶ **判据级** —— 8 个测试文件 ⇒ **103/103 全绿**（含负控：死口不许赢／活着仍用它／用户配的别的地址不受影响）。
+　❷ **闸自身** —— `rustc --test build_gate.rs` ⇒ **4/4 全绿**。
+　❸ **编译级（真路径三情形）** —— A 绿／B **红**（exit 101，错话含「内嵌前端」与 `pnpm build`）／C 绿。
+　❹ **构建级** —— `pnpm build` EXIT 0（`dist/` 已出；gitignore 盲区 ⇒ ⇒ **不入提交**）。
+　❺ **真机级 —— 未测到**（未出包未装机；用户 17:4x 双击的具体入口待用户确认）。
+
+④ **⚠ 仍然欠着的（桌面侧）** —— 僵尸 dev server（pid 42612）**未擅自杀**（**须用户拍板**）／真机端到端未测／每次出包前仍要先 `pnpm build`（现在由闸在编译期拦）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D05（㴅）** —— 桌面端水位 U+3CFB 之上的候选窗逐枚双查 ⇒ 取**最高双零**；字形由码位算。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— 取号闸（落笔后）＝**「自己占自己」**（U+3D05 字形 **6** ／ 串 **8**；落笔前 **0/0** ⇒ CLEAN）｜可读性闸 EXIT=0（三面各 **6/6**）｜码位闸 EXIT=0（三面各 **1254** 条两两不同 ＋ 注解一致）｜替换字符闸 EXIT=0（提交树面 **37** 处／登记 **37** 处 ⇒ 零违规；本刀对台账是**外科式插入** ⇒ 那几行坏字节**一字未动**）。
+
+
 **Updated**: 2026-12-22 (㳻 **「随包模型的许可合规（桌面端那一侧）—— 出包必过的那道门」** —— 本条与父仓同日 **U+3D7F（㵿）** 为同一刀，桌面端那一侧的落点与读数记这里；完整叙述见父仓同日条.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=desktop | source=同父仓 U+3D7F（随包模型许可合规；用户逐字「继续处理欠账」） | 改动=**shadow-desktop**〔改 `src-tauri/tauri.conf.json`（`beforeBuildCommand` 加 `node ../scripts/fetch-bundled-models.mjs --check` ⇒ **任何出包路径**都过那道门；**dev 不受影响**——它走 `beforeDevCommand`）〕｜**本机状态**（`src-tauri/resources/` 是 gitignore 盲区 ⇒ **不入提交**）：随包 `models/anna.vrm` 换成**可分发的**那份（CC0／7,744,412 B／sha `8694D2A0…`）＋补齐 `models/vad/silero-vad/silero_vad.onnx` | 读数=见 ③ | status=active | supersedes=none

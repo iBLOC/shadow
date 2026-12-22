@@ -1,3 +1,47 @@
+**Updated**: 2026-12-22 (㶇 **「桌面客户端「大脑起不来」那一刀 —— 而这一刀真正的收获:**「**界面那句「大脑起不来」是假的 —— 大脑起来了，前端探的是一条已经死掉的地址**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=project | source=用户逐字「我新安装的桌面客户端大脑起不来」＋《20261222-桌面客户端大脑起不来-根因诊断.md》 | 改动=**父仓**〔改 `shadow-desktop/src/lib/brainEndpoint.ts`（**形态分流**：Tauri 形态把「运行时实际口」提到「构建期地址」之前；构建期地址须**探得通才用**）｜**新** `shadow-desktop/src/lib/runtimeForm.ts`（形态判定的唯一实现）｜**新** `shadow-desktop/src/lib/buildTimeLiveness.ts`（探活结论的单一真源）｜**新** `shadow-desktop/src/stores/encephalonConnection.ts`（复原/迁移判定搬进纯函数）｜改 `shadow-desktop/src/stores/encephalonStore.ts`（`onRehydrateStorage` 错误分支**出声**）｜改 `shadow-desktop/src/components/AppInitializer.tsx`（探不通 ⇒ ⇒ 当场重算地址）｜改 `shadow-desktop/src/lib/platform.ts`（转发形态判定，去重一份）｜**新** `shadow-desktop/src-tauri/build_gate.rs`＋改 `shadow-desktop/src-tauri/build.rs`（release 档缺内嵌前端 ⇒ ⇒ **编译期就红**）｜改 `shadow-desktop/src-tauri/src/logger.rs`（`models_dir` 两处都打、各自标 exists）｜判据：改 3 个测试文件＋**新** 2 个测试文件〕｜**脑仓**（另仓另刀）：`src/api/wasm_install.rs:319` `.load_module_from_bytes(&bytes)` ⇒ `.load_module_from_bytes(&binary.bytes)`（`bytes` 已被 move 进 `WasmBinary` ⇒ ⇒ 整仓编不过） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **先说清「大脑起不来」是假的** —— 实测：脑面**确实起来了**（Rust 侧报「在监听」），界面那句「大脑起不来」来自前端**探了一条死地址**：构建期地址（`VITE_PREFRONTAL_URL`）是**构建那一刻烧进去的** ⇒ ⇒ 运行时可能已经死了 ⇒ ⇒ 而它**赢过**运行时实际口 ⇒ ⇒ 前端每秒探一个**没人听**的口 ⇒ ⇒ **失败长得像成功**。实测那条死口＝`http://127.0.0.1:60138`（12-20 那台脑的系统随机口，早已退场；供给者是 12-20 起一直挂着的僵尸 Vite dev server，pid 42612，占 `::1:1420`）。
+　❷ **前端地址优先级改成「按形态分流」**（`src/lib/brainEndpoint.ts`）—— **Tauri 形态**：用户配的 → **运行时实际口** → 构建期地址（须 alive）→ 端口 0；**web 形态**：用户配的 → 构建期地址（须 alive）→ 运行时实际口 → 端口 0。**为什么 web 不反过来**：那边**没有** sidecar ⇒ ⇒ 构建期地址是**唯一**能指到真脑的入口。
+　❸ **构建期地址要「探得通才用」** —— 结论放单一真源（`src/lib/buildTimeLiveness.ts`）：`ok/http ⇒ alive`（401/404/503 也算**活着**：服务端答了）／`connection/timeout ⇒ dead`；**「读不出来」不许当「可以」**。
+　❹ **「构建期地址」不是「用户的选择」** —— 即便它被持久化成了用户配的，**探不通时**运行时实际口也能接管它；而用户配的**别的**地址（局域网、别的端口）照旧**永远赢**。
+　❺ **出包必过「内嵌前端在不在」那道门** —— `src-tauri/build_gate.rs`（新）：release 档缺 `dist/index.html` ⇒ ⇒ **编译期就红**，错话里带「内嵌前端」与 `cd shadow-desktop && pnpm build`；`build.rs` 用 `#[path] mod` 挂**同一份**实现 ⇒ ⇒ 一处写、两处读 ⇒ ⇒ 不会漂；debug 档不拦（开发形态走 devUrl 是正常的）。
+　❻ **日志说真话** —— `src-tauri/src/logger.rs` 的 `models_dir` 现在**两处都打**（数据根 ＋ exe 同级）**各自标 exists** ⇒ ⇒ 装包形态的模型（在 exe 旁边）不再**永远 exists=false**。
+　❼ **脑仓那一行已改并单独成笔**（另仓另刀）—— `src/api/wasm_install.rs:319`：`&bytes` ⇒ ⇒ `&binary.bytes`；已提交在脑仓隔离工作树（`7272238`）⇒ ⇒ **编译级读数在跑** ⇒ ⇒ 那一笔**未**合线推远端（等读数绿）。
+
+② **⚠ 真撞** ——
+　❶ **`include!` 会把整个 build.rs 编炸** —— 我第一版写的是 `include!("build_gate.rs")` ⇒ ⇒ rustc 报 **`E0753: expected outer doc comment`**（`build_gate.rs` 开头的 `//!` 内层文档注释**经宏展开后**不再位于模块文本开头）⇒ ⇒ **整个 build.rs 编不过** ⇒ ⇒ 改 `#[path = "build_gate.rs"] mod build_gate;` ⇒ ⇒ 两边都编得过。
+　❷ **Rust 标识符不认 `**`、空格与全角括号** —— 判据函数名 `fn debug_档**不拦**（…）` ⇒ ⇒ `rustc --test` 编不过（17 个 error）⇒ ⇒ 改成**英文 snake_case**（与桌面端 `src-tauri/src` 里既有判据同惯例）。
+　❸ **`join("..")` 不做路径归一** —— 原写法让 dist 落点变成 `…/src-tauri/../dist` ⇒ ⇒ 闸**自己**那条对照格会**假红** ⇒ ⇒ 改 `manifest_dir.parent().join("dist")`。
+　❹ **build.rs 打过 `rerun-if-env-changed` ⇒ ⇒ cargo 不再按「包内任一文件变了就重跑」触发** ⇒ ⇒ 闸的输入变了却不会重跑 ⇒ ⇒ 必须**显式** `cargo:rerun-if-changed=build_gate.rs`。
+　❺ **`cargo check` 会自动改 `Cargo.lock`** —— 脑仓那次把 `wat` 那条 **dev-dependency 边**摘掉了 ⇒ ⇒ 那是**锁文件归一**、**不是**这一刀的改动 ⇒ ⇒ **不入提交**（留在工作树里，不带进本刀）。
+　❻ **脑仓主检出的在飞面正好压在同一文件上** —— 别刀改的是**另一行**（274 行 `bytes: bytes.clone()` 变体）⇒ ⇒ 两方案**可共存**；但那个检出**有别人的在飞内容** ⇒ ⇒ **推进本地 master 会毁掉它**（上游那两个提交碰过 `src/lobes/mod.rs`）⇒ ⇒ 本刀**只推远端**、不动那个检出。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级 ✔** —— 桌面端 8 个测试文件 ⇒ **103/103 全绿**（含负控：构建期地址指向**死口** ⇒ ⇒ 必须落回运行时口；构建期地址**活着** ⇒ ⇒ 仍用它；用户配的**别的**地址不受影响）。
+　❷ **判据级（闸自身）✔** —— `build_gate.rs` 的 `rustc --test` ⇒ **4/4 全绿**（debug 不拦／release 缺 dist 就红／release 有 dist 就绿／dist 落点与 `tauri.conf.json` 一致）。
+　❸ **编译级（真路径三情形）✔** —— 由**真实 `build.rs`** 派生的探针：**A** release ＋ 真实 `src-tauri`（dist 在位）⇒ ⇒ 绿（exit 0）；**B** release ＋ 无 dist ⇒ ⇒ **红**（exit 101，错话含「内嵌前端」与 `pnpm build`）；**C** debug ＋ 无 dist ⇒ ⇒ 绿（debug 不拦）。
+　❹ **构建级（前端）✔** —— `pnpm build`（`tsc -b` ＋ `vite build`）⇒ ⇒ EXIT 0（6945 模块／built in 7.44s）⇒ ⇒ `shadow-desktop/dist/` 已出（`dist` 是 gitignore 盲区 ⇒ ⇒ **不入提交**）。
+　❺ **编译级（脑仓）—— 在跑** ⇒ ⇒ `cargo check --offline -j 1` 首次全量编依赖树（wasmtime／aws-lc／datafusion 系）⇒ ⇒ **本条落笔时**尚未取得 ⇒ ⇒ 那一笔**未**合线推远端。
+　❻ **真机级 —— 未测到** —— 原因：① 用户 17:4x 双击的具体入口（**装位件** vs **本地 release exe**）只能由用户确认（Prefetch 被关、UserAssist 未取到）⇒ ⇒ 本刀**不阻塞**；② 装包形态／本地 release exe 都要**重编重装**才能验；③ 本机**只有 Windows** ⇒ ⇒ 非 Windows 面（macOS AVFoundation／Linux V4L2）**未测到**。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **脑仓那一笔的编译级读数** —— 在跑 ⇒ ⇒ 绿了才合线推远端。
+　❷ **那台僵尸 Vite dev server（pid 42612，占 `::1:1420`）** —— 按指令**未擅自杀** ⇒ ⇒ 它仍在 ⇒ ⇒ 本机任何 dev 形态仍会加载**它**的前端（烧着 `VITE_PREFRONTAL_URL=http://127.0.0.1:60138`）⇒ ⇒ 精确处置（**须用户拍板**）：`Get-NetTCPConnection -LocalPort 1420` 定位 pid 42612 后停止该 node 进程。
+　❸ **真机端到端** —— 出包（`pnpm build` ＋ `pnpm tauri build`）＋ 装包 ⇒ ⇒ 「大脑起不来」那句界面话**必须消失** —— 本刀**未测到**（未出包、未装机）。
+　❹ **`dist/` 不入仓** ⇒ ⇒ **每次出包前都要先 `pnpm build`** ⇒ ⇒ 现在由 `build_gate.rs` 在**编译期**拦住 ⇒ ⇒ 但「人忘了先 build」的**运行期**读数仍未测。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D87（㶇）** —— 官方口径 `--next` 定窗（父仓水位 U+3D7F／候选 U+3D80…U+3D87）＋ 整窗**逐枚**双查（字形 ＋ 码位串，禁正则）⇒ ⇒ **8 枚全双零** ⇒ ⇒ 取**最高**＝本条占的那枚；负控＝水位那一枚 U+3D7F ⇒ ⇒ 字形命中 **12** ／ 码位串命中 **20** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜桌面端那一条占 **U+3D05（㴅）**（桌面端水位 U+3CFB／候选 U+3CFC…U+3D05；U+3D00…U+3D04 **已被占用** ⇒ ⇒ 取最高双零＝U+3D05）。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** —— ❶ **取号闸（落笔后）＝「自己占自己」** —— U+3D87 字形命中 **6** ／ 码位串命中 **8**；U+3D05 字形命中 **6** ／ 码位串命中 **8**（落笔前两枚**字形 0／串 0** ⇒ ⇒ CLEAN）｜负控＝水位那一枚 U+3D7F ⇒ ⇒ 字形 **12** ／ 串 **24** ✔ ⇒ ⇒ 扫描器**不是恒零的假读数**。
+　❷ **可读性闸** EXIT=0 —— 三面各 **6/6** 条判据零违规。
+　❸ **码位闸** EXIT=0 —— 三面各 **1254** 条条目（码位两两不同 ＋ 注解与真实码位一致）；基线集里的既存撞号 **48** 条（豁免，出处＝基线 commit b26af295）。
+　❹ **替换字符闸** EXIT=0 —— 提交树面检出 **37** 处／共 **89** 个／基线登记 **37** 处 ⇒ ⇒ **零违规**；本刀对两本台账是**外科式插入**（`git diff --numstat` ＝ 40/0 与 31/0，**零删除**）⇒ ⇒ 那几行坏字节**一字未动** ⇒ ⇒ 登记项逐条对得上。
+　❺ **提交** —— 产品代码那一笔＝`a3ed953d`（15 个文件）＋ 台账这一笔（本条，两本台账各一条）。
+
+
 **Updated**: 2026-12-22 (㵿 **「随包模型的许可合规 —— 而这一刀真正的收获:**「**『能加载』与『能随包分发』不是同一份文件 —— 那一刀真撞出来的形状是：两份模型的能力与许可**正好反向**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=承相机/麦克风/VR 那一刀登记的欠账⑤「`avatar-bundled-assets.json` 清单过时……交主对话拍板」＋ 用户逐字「继续处理欠账」 | 改动=**父仓**〔改 `scripts/fetch-bundled-models.mjs`（**新** `vrmRedistributionMeta`＋`redistributionAllowed`：按**文件自己写的字段**判「允许随包再分发」——`allowRedistribution`／`avatarPermission`／`commercialUsage` 三条缺一不可；「已在位且 sha 对得上」与「刚下载完」**两条路径**都过这一关；认不出 meta ⇒ 判**不允许**（不许「读不出来就算可以」））｜改 `shadow-desktop/src-tauri/tauri.conf.json`（`beforeBuildCommand` 加 `node ../scripts/fetch-bundled-models.mjs --check` ⇒ **任何出包路径**都过那道门；**dev 不受影响**——它走 `beforeDevCommand`）｜**新** `scripts/check-bundled-model-license.mjs`（5 族判据＋4 条变异自检）｜**新** `.github/workflows/bundled-model-license.yml`（独立成文件——`ci.yml` 是共享文件、并行会话在飞 ⇒ ⇒ 接线面零共享；闸步经判读通道＋落盘步＋tally 汇总）〕 —— 未改任何产品版本号｜未删任何闸｜只加闸｜未碰移动端 | 读数=见 ③ | status=active | supersedes=none
