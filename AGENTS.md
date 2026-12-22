@@ -291,6 +291,18 @@
 　❷ **语法级（真跑）**：`rustfmt --edition 2021` 解析本刀改过的 6 个 `.rs` ⇒ ⇒ **PARSE_OK 6/6**（`reminder_pool/mod.rs` ＋ `reminder_pool/tests.rs` **rustfmt 干净**；`server/state.rs` 只剩**既有**排版差异 ⇒ ⇒ 本刀那几行干净）⇒ ⇒ ⚠️ **不等于编译过**（真编译未测到，见 ❻❶）。
 　❸ **纪律闸全量**：见**补节②**（同一时间窗 A/B 两条一起跑 ＋ 明细按闸名逐条归并 ＋ 总数之差交叉验证）。
 
+**补节②（承 U+3D56（㵖））—— 落笔后读数：纪律闸全量 ＋ 台账三闸 ＋ 提交态复跑** —— 本节**只追加**，不改写上面任何一字。
+
+> 信封：epoch=2026-12-22 | authority=measured | scope=project | source=本刀的落笔后读数 | 读数=见下 | status=active | supersedes=none
+
+❶ **⚠️ 纪律闸全量（同时间窗 A/B 两条一起跑 ＋ 明细按闸名逐条归并）** —— A＝改前（shadow master 主检出，15:35–15:50）⇒ ⇒ **EXIT=1 ／ 67 条**（no-self-test 11／no-reading-in-wired 10／no-cannot-judge-exit 1／self-test-broken 3／not-wired-in-to-ci 9／debt-missing 33）｜B＝改后（本工作树，15:50–16:05）⇒ ⇒ **EXIT=1 ／ 69 条**（self-test-broken 4／debt-missing 34，其余同数）⇒ ⇒ **差 2 条** ⇒ ⇒ 逐条归并 ⇒ ⇒ **只落在 `neuron-accel-chain` 这一道闸**（`self-test-broken` ＋ `debt-missing`）⇒ ⇒ **本刀那道闸（`proactive-push`）命中 0 条**（A 里自检 **19/19**、B 里自检 **24/24** 全绿）⇒ ⇒ 那 2 条**不是本刀引入**：❶ 那道闸读的是**兄弟仓的 Cargo 清单**（`cargo metadata --offline`）⇒ ⇒ 与本刀改的 3 个文件（AGENTS.md／契约文档／闸脚本）**无一相干**；❷ **同一时间窗内别的刀**把 `shadow-desktop/src-tauri/Cargo.toml` 改了（mtime **16:04:10**，正落在本刀的 B 窗口里）并合进 master（`548a6019`）⇒ ⇒ 那道闸的自检因此翻红（它自己的输出：`g29 self-test: 读不到 desktop 的 manifest ⇒ ⇒ 判不了`）⇒ ⇒ **此刻在 master 主检出上复跑同一道闸仍是红的**（EXIT=1，与工作树**逐字相同**）⇒ ⇒ ⇒ ⇒ **本刀零新增红**（总数之差 ＝ 明细之差 ＝ 2 条，且那 2 条归属别的刀）。
+
+❷ **⚠️ 台账三闸（改后 工作树 vs 改前 基线，同口径）** —— **圈码闸 EXIT=0**（三面各 **1250 条**条目、零违规 ⇒ ⇒ 与基线**同数** ⇒ ⇒ 本刀**未新取号** ⇒ ⇒ 零新增）｜**可读性闸 EXIT=0**（三面各 **6/6**）｜**替换字符闸 EXIT=0**（检出 **37 处** ／ 共 **89 个** ／ 登记 **37 处** ⇒ ⇒ 与基线**逐字同数**）⇒ ⇒ 三闸**零新增**。
+
+❸ **⚠️ 提交态复跑（提交 `3dbfb3a4` 之后，同一条命令）** —— **改后绿 EXIT=0 ／ PROACTIVE_PUSH 22/22**｜**改前红 EXIT=1 ／ 18/22**｜**变异自检 EXIT=0 ／ SELF_TEST 24/24** ⇒ ⇒ 与落笔前那一遍**逐字同读数**（⇒ ⇒ 不是「提交前绿、提交后红」那族漂移）。
+
+❹ **⚠️ 提交与边界** —— **prefrontal**：`99aae7e`（分支 `feat/neuron-leg-interval-20261222`，隔离工作树 `C:\Projects\iBLOC\prefrontal\.worktrees\neuron-leg-interval-20261222`；6 文件 ＋542／−278）｜**shadow**：`3dbfb3a4`（闸 ＋ 契约文档）＋ `f61753a9`（补节①）＋ 本补节②（分支 `feat/proactive-neuron-leg-20261222`，隔离工作树 `C:\Projects\iBLOC\shadow\.worktrees\proactive-neuron-leg-20261222`）｜**未合 main／master、未推远端**（合线与推送等主对话一句）｜**两仓主检出的在飞面一字未碰**（prefrontal 的 `M Cargo.toml` ＋ shadow 的 `M src/mic.rs` ＋ 六未跟踪，原样）｜⚠️ **本刀的 diff 有删除**（`interval.rs` 旧口径那几行 ＋ 旧单测 ＋ `ProviderKind` 的导出）⇒ ⇒ 那是**换口径本身**要求的（旧口径被 R17 禁 ⇒ ⇒ 留着就是两个口径并存 ⇒ ⇒ 判据会说谎）⇒ ⇒ **台账那本只追加、零删除** ✔｜⚠️ **本刀期间 shadow master 被别的刀推进**（`619f668f` → `548a6019`）⇒ ⇒ 本刀工作树的基点仍是 `619f668f` ⇒ ⇒ **合线时需先 rebase／ff**。
+
 **Updated**: 2026-12-22 (㵟 **「桌面端 USB 摄像头档位枚举 ＋ 原生麦克风录制 ＋ VR 眼镜配置面——三件真实现合并」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=用户逐字「继续 实现 不允许虚假 实现完成后合并进主分支」（承相机刀 87def0d3） | 改动=**shadow-desktop**〔改 `src-tauri/src/camera/mod.rs`（**新** `CameraFormatInfo`＋`pick_largest`＋`nv12_to_rgba`＋2 条新单测）｜改 `src-tauri/src/camera/msmf.rs`（**新** `native_media_types` 档位表＋`formats_inner`＋`subtype_name`＋采帧自动选最大原生档）｜**新** `src-tauri/src/mic.rs`（WASAPI 采集复用 wake 的 `MicrophoneCapture`＋WAV16k 编码＋电平事件）｜**新** `src-tauri/src/vr_glasses.rs`（VR 配置面：sidecar 启动/停止/状态）｜改 `src-tauri/src/video_source.rs`（**新** `camera_formats` 命令）｜改 `src-tauri/src/lib.rs`（注册 mic＋vr_glasses＋camera_formats）｜改 `src-tauri/src/wake/capture.rs`（`CaptureSpec.max_buffered_samples` 可配化）｜改 `src-tauri/src/embedding_endpoint.rs`（**修 master 编译缺陷**：锁写法 E0308）｜**新** `src-tauri/examples/camera_probe.rs`（真机探针升级档位表）〕｜**前端**〔改 `voice-button.tsx`（录音换 `mic_record_start/stop`）｜改 `LongConversationBar.tsx`（录音＋电平换原生＋`mic://level`）｜改 `AvailableDeviceRow.tsx`（档位摘要行）｜改 `videoSourceStore.ts`（`enumerateLocal` 档位补拉）〕｜**父仓**〔**新** `scripts/check-desktop-mic.mjs`（4 族判据＋6 条变异自检）〕 —— 未改任何版本号｜未增删任何端点｜未删任何闸｜只加闸｜未碰移动端 | 读数=见 ③ | status=active | supersedes=none
