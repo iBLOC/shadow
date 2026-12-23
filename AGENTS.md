@@ -22,7 +22,7 @@
 　❼ **落笔前双查把 8 枚候选里的 5 枚毙了** —— 父仓水位 U+3DAF 之上的 8 枚里 U+3DB0（码位串 2）／U+3DB4／U+3DB5／U+3DB6／U+3DB7 **都被兄弟刀占过**（三个工作树的 AGENTS.md：`feat-auto-20261223-fe6773e7`／`feat-task-reminder-field-20261223`／`feat-mobile-error-inventory-20261223`）⇒ ⇒ 双零只剩 U+3DB1／U+3DB2／U+3DB3 ⇒ ⇒ 取窗内**最高**的那枚双零 ＝ **U+3DB3**；负控 U+3DAF ⇒ 字形 37／码位串 87 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔。
 
 ③ **⚠ 读数（分档 ＋ 不许用低档冒充高档）** ——
-　❶ **静态检查级（Dart 类型面）** —— `flutter analyze --no-pub`（`shadow-mobile/`）⇒ ⇒ **改后 100 issues found**；**同一条命令的改前基线（主检出＝HEAD 同一份代码 ＋ 同一批依赖）＝ 100 issues found** ⇒ ⇒ **零新增**；本刀碰到的 17 个文件（含 4 个新文件 ＋ 2 个测试文件）**逐条零命中** ⇒ ⇒ 零 error ＋ 零 info ＋ 零 warning。⚠️ 口径：只判 Dart 侧；本刀**零 Rust 改动** ⇒ ⇒ **不抢 Rust 编译窗**。
+　❶ **静态检查级（Dart 类型面）** —— `flutter analyze --no-pub`（`shadow-mobile/`）⇒ ⇒ **改后 100 issues found**；**同一条命令的改前基线（主检出＝HEAD 同一份代码 ＋ 同一批依赖）＝ 100 issues found** ⇒ ⇒ **零新增**；本刀碰到的 19 个文件（含 4 个新文件 ＋ 2 个测试文件 ＋ 台账 ＋ 架构件；**其中 17 个 Dart 文件**逐条零命中） ⇒ ⇒ 零 error ＋ 零 info ＋ 零 warning。⚠️ 口径：只判 Dart 侧；本刀**零 Rust 改动** ⇒ ⇒ **不抢 Rust 编译窗**。
 　❷ **单测级** —— `flutter test --no-pub test/unit/error_exit_test.dart test/widget/error_toast_host_test.dart` ⇒ ⇒ **15/15 EXIT=0**（10 单测 ＋ 5 widget）｜单测那 10 条：装宿主前暂存／装上排空／空消息不弹／后端抛错不连坐／卸宿主只卸自己／暂存上限／失败**驻留**（`duration == Duration.zero`）＋**可关**／中性 3 秒／**连点排队**（可见 5 ＋ 排队 3）／待显示超上限丢最旧（最新那条还在队列里）｜widget 那 6 条：❶**没有 Scaffold／Navigator／Overlay 的裸树也能弹**（专证「不依赖页面上下文」）❷`ErrorReporter.notify` 弹的是新出口 ＋ **没有 SnackBar** ❸**过了 10 秒也不许自己走** ❹**连点排队**：可见 5 条 ＋ 关掉一条第 6 条顶上 ❺**关闭按钮就在那张卡上** ❻宿主没装 ⇒ ⇒ 退回旧行为（不静默）。
 　❸ **闸级 ＋ 全量套件（回归面）** —— 逐闸退出码见 ⑥｜**全量套件**：`flutter test --no-pub`（`shadow-mobile/`）⇒ ⇒ **EXIT=0 ／ 2198 过 ／ 17 跳过 ／ 0 失败**（11:04 跑完）｜⚠️ 与**首轮**对照：首轮 **2187 过 ／ 17 跳过 ／ 11 失败** ⇒ ⇒ 2187＋11＝2198 **分毫不差** ⇒ ⇒ 那 11 条（`error_reporter_test`／`capability_grants_section_test` ×2／`conversation_screen_test` …）被「退路」修好了 ＋ **零新增回归**。
 　❹ **真机级 —— 未测到（如实记 ＋ 不是「测不过」）** —— 缺什么数据：① 真机 APK 上失败提示的**实际观感**（右下角 ＋ 组件库样式 ＋ 驻留 ＋ 可关）；② 右下角 toast 与**底部停泊区那两张卡**（语音告警卡／「没存上」横幅）**是否叠在一起**（两族都在底部）—— 这一格**只能真机看** ＋ 静态读数替代不了；③ 宿主在 ⇒ ⇒ 新出口／宿主不在 ⇒ ⇒ 退路那条分界在真机上的表现。｜补测条件＝编 APK（需 Rust 侧编 `.so` ⇒ ⇒ **排队等 Rust 编译窗**）＋ 装机 ＋ `adb` 实测｜本机 `adb` 当前未连设备。
@@ -73,7 +73,7 @@
 　❹ **闸的自检一度是恒零的假读数** —— 第一版 `check()` 只 return 不收集 ⇒ ⇒ `--self-test` 读数 **0/0**（看着绿、其实一条没跑）⇒ ⇒ 当场改成「收进数组」＋ 末尾加一条**元判据：自检条数不许为 0** ⇒ ⇒ 改后 **11/11**。
 
 ③ **⚠ 读数（分档，不许用低档冒充高档）**
-　❶ **编译级（Dart 类型面 ＝ 借用检查器）** —— `flutter analyze --no-pub`（`shadow-mobile/`）⇒ ⇒ **零 error**（101 条既存 info／warning ＝ 既有债）｜本刀碰到的 **7 个产品文件零 issue**（第一遍有 1 条 `curly_braces_in_flow_control_structures` ⇒ 当场改掉）｜⚠️ 只判 Dart 侧；本刀**零 Rust 改动** ⇒ ⇒ 不抢 Rust 编译窗。
+　❶ **编译级（Dart 类型面 ＝ 借用检查器）** —— `flutter analyze --no-pub`（`shadow-mobile/`）⇒ ⇒ **零 error**（100 条既存 info／warning ＝ 既有债）｜本刀碰到的 **10 个文件（7 个产品 ＋ 3 个测试）零 issue**（第一遍有 1 条 `curly_braces_in_flow_control_structures` ⇒ 当场改掉）｜⚠️ 只判 Dart 侧；本刀**零 Rust 改动** ⇒ ⇒ 不抢 Rust 编译窗。
 　❷ **单测级（真跑）** —— `flutter test --no-pub`（`test/unit/asr_engine_test.dart` ＋ `test/unit/brain_model_source_test.dart` ＋ `test/widget/voice_notice_card_test.dart`）⇒ ⇒ **121/121 全绿**｜新增 13 条（单测 6 ＋ provider 4 ＋ widget 3）｜⚠️ 首次跑 widget ❸′ 红过一次（广播流的监听器在**微任务**里跑、它 setState 的重建要**下一帧** ⇒ 少泵一帧就看不见）⇒ ⇒ 加一帧后绿。
 　❸ **闸级** —— `node scripts/check-mobile-asr-stale-failure.mjs` ⇒ ⇒ **8/8，EXIT=0**｜`--self-test` ⇒ ⇒ **11/11，EXIT=0**（含「掏空源 ⇒ 不许零红」＋ 元判据）。
 　❹ **真机级 —— 未测到（如实记，不是「测不过」）** —— 缺：① 真机 APK 上「配好 ASR 后那条告警收掉」的实际渲染；② 改档那一瞬间屏上那块是否当场收掉；③ 关掉之后换页／冷启是否不再回来。补测条件＝**开 Windows 开发者模式**（否则插件 symlink 那一步被拦 ⇒ 出不了 APK）＋ 装机 ＋ `adb` 实测（本机 `adb` 当前未连设备）。
