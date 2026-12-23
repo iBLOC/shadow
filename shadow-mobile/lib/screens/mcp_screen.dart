@@ -295,9 +295,8 @@ class _ServerCard extends ConsumerWidget {
                       .read(mcpNotifierProvider.notifier)
                       .toggle(server);
                   // 成功不响（start 是同步跑完握手的，清单已刷新成真相）；
-                  // 失败必须出声 —— 大脑原话直接进 SnackBar。
+                  // 失败必须出声 —— 大脑原话直接进错误出口（右下角、驻留）。
                   if (error != null && context.mounted) {
-                    ScaffoldMessenger.of(context).removeCurrentSnackBar();
                     ErrorReporter.notify(
                       context,
                       tag: 'mcp_screen',
@@ -359,7 +358,6 @@ class _ServerCard extends ConsumerWidget {
                   .deleteServer(server['id'] as String? ?? '');
               if (context.mounted) Navigator.pop(dialogContext);
               if (error != null && context.mounted) {
-                ScaffoldMessenger.of(context).removeCurrentSnackBar();
                 ErrorReporter.notify(
                   context,
                   tag: 'mcp_screen',
@@ -533,7 +531,6 @@ class _AddServerDialogState extends State<_AddServerDialog> {
                     Navigator.pop(context);
                   } else {
                     setState(() => _submitting = false);
-                    ScaffoldMessenger.of(context).removeCurrentSnackBar();
                     ErrorReporter.notify(
                       context,
                       tag: 'mcp_screen',

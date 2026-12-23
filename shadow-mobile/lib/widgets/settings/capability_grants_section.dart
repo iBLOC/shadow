@@ -8,6 +8,7 @@ import '../../services/accessibility_controller.dart';
 import '../../services/capabilities/capability.dart';
 import '../../services/capabilities/capability_i18n.dart';
 import '../../services/capabilities/device_data_channel.dart';
+import '../../services/error_exit.dart';
 import 'astryx_controls.dart';
 import 'settings_row.dart';
 
@@ -90,6 +91,7 @@ class _CapabilityGrantsSectionState
     // ⚠️ 先把 l10n / messenger **取出来** ⇒ ⇒ 后面有 await
     // ⇒ ⇒ 不能再随手碰 context（Flutter 的 lint 会拦，真机上 context 也可能没了）。
     final l10n = AppLocalizations.of(context)!;
+    // ⚠️ **messenger 只是「退路」** —— 宿主在时它根本用不着。
     final messenger = ScaffoldMessenger.maybeOf(context);
 
     if (capability == Capability.mobileUse) {
@@ -141,7 +143,7 @@ class _CapabilityGrantsSectionState
     }
     if (!outcome.needsSystemSettings) {
       // 系统框弹了，用户点了拒绝 ⇒ ⇒ **留在原地**（系统还愿意弹，下次还能问）。
-      _toast(messenger, l10n.capabilityGrantDenied);
+      _toast(messenger, l10n.capabilityGrantDenied, kind: ErrorExitKind.error);
       return;
     }
     // 弹不出来 ⇒ ⇒ 只能退到系统设置页 ⇒ ⇒ **先说清楚为什么**，再去
@@ -169,10 +171,18 @@ class _CapabilityGrantsSectionState
     _refreshPermissionStates();
   }
 
-  /// 底部一条短提示 —— 授权的结果必须**看得见**
+  /// 一条短提示 —— 授权的结果必须**看得见**
   /// ⇒ ⇒ 否则用户点了「去授权」之后界面毫无变化 ⇒ ⇒ 不知道成没成。
-  void _toast(ScaffoldMessengerState? messenger, String message) {
-    messenger?.showSnackBar(SnackBar(content: Text(message)));
+  ///
+  /// ⚠️ **不再需要 messenger** —— 以前那一格是 `messenger?.showSnackBar(...)`
+  /// ⇒ ⇒ **没有 Scaffold 时它静默**（用户点了「去授权」却毫无反应）
+  /// ⇒ ⇒ 现在走全局宿主 ⇒ ⇒ **有没有 Scaffold 都看得见**。
+  void _toast(
+    ScaffoldMessengerState? messenger,
+    String message, {
+    ErrorExitKind kind = ErrorExitKind.notice,
+  }) {
+    ErrorExit.show(message, kind: kind, messenger: messenger);
   }
 
   @override

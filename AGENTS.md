@@ -1,3 +1,59 @@
+**Updated**: 2026-12-23 (㶳 **「移动端『失败怎么呈现』统一到一个错误出口 —— 而这一刀真正的收获:**「**病根不在那 35 次调用，而在『统一入口自己』—— 病根长在 `ErrorReporter` 渲染的那两行上**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-23 | authority=measured | scope=project | source=用户逐字「这个错误弹窗从下方弹出这个交互太差 评估一下全局错误弹窗都是什么样的能不能统一使用组件库样式」＋（事项「移动端统一错误出口」）＋（用户 2026-12-23 11:4x 拍板「移动端与桌面端风格同步是核心需求」⇒ ⇒ 优先用 astryx_ui） | 改动=**shadow 仓内移动端**〔**新** `shadow-mobile/lib/services/error_exit.dart`（薄抽象 ＋ 退路 ＋ 暂存）｜**新** `shadow-mobile/lib/widgets/error_toast_host.dart`（astryx 后端 ＋ 根部宿主）｜**新** `shadow-mobile/test/unit/error_exit_test.dart`（10 例）｜**新** `shadow-mobile/test/widget/error_toast_host_test.dart`（6 例）｜改 `shadow-mobile/lib/services/error_reporter.dart`（`notify`／`notifyMessenger` 默认走新出口 ＋ `legacySnackBarMode` 回归开关）｜改 `shadow-mobile/lib/theme/astryx_bridge.dart`（`ShadowAstryxScope` 收下 toast 控制器与停位）｜改 `shadow-mobile/lib/main.dart`（根部挂 `ErrorToastHost`）｜收编三处私有 `_toast`（`logs_screen`／`providers_screen`／`capability_grants_section`）｜迁 15 处错误类直调（含两处「成功/失败同一条」的拆分）〕—— **零 Rust 改动**｜**未碰 `asr_engine.dart`／`voice_notice_card.dart`**（语音误报刀的在飞面）｜未改任何产品版本号｜未改任何既有闸的判据代码｜**主检出的在飞面一字未动**（全程在隔离工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-mobile-error-exit-20261223` 内 ＋ 分支 `feat/mobile-error-exit-20261223`）｜零推远端 ＋ 零 force | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3DB3（㶳）。
+　❶ **组件库那一格实读出了答案：astryx_ui **有**完整 toast 家族** —— vendored `third_party/astryx_ui/lib/src/components/overlay/toast.dart` 里齐了：`AstryxToast`（`type: neutral|error`）／`AstryxToastController`（自带排队 ＋ `maxVisible` 默认 5）／`AstryxToastScope`／`AstryxToastHost`；另有 `surface/banner.dart`（`AstryxBanner`）与 `overlay/alert_dialog.dart` ⇒ ⇒ **不用 shadcn_ui 的 `ShadSonner`**（用户 11:4x 拍板「移动端与桌面端风格同步是核心需求」⇒ ⇒ 桌面端 React 侧是 `@astryxdesign/core` ⇒ ⇒ 移动端用**同一个 astryx** 的这一族 ＋ 两端本来共用的仓根 `design-tokens.json` 数值层）。
+　❷ **「无 Overlay 祖先」那个坑逐条排掉了** —— `AstryxToastHost` 源码注释原文「Uses an `Overlay`-free `Stack`」⇒ ⇒ 不需要 Navigator／Scaffold；关闭按钮是 `AstryxIconButton`（`action/icon_button.dart`）而它的 `tooltip` 参数**没传** ⇒ ⇒ 不走 `AstryxTooltip`／`AstryxAnchoredOverlay` ⇒ ⇒ **整张卡片零 Overlay 依赖**（2026-11-20 真机取证那条红屏坑是同一个门）｜且 `action/button_surface.dart` 实读**无** `InkWell`／`Material(` ⇒ ⇒ 连 Material 祖先都不需要。
+　❸ **三条语义定死** —— **位置**＝`AstryxToastPosition.bottomEnd`（右下角 ＋ 不是底部居中横幅）｜**驻留**＝失败 `Duration.zero`（**不自动走**）＋ 中性/成功 3 秒｜**可关**＝`dismissible: true`（关闭按钮 ＋ 侧滑）｜**连点**＝**排队**（可见上限 5 ＋ 多出来的等 ＋ 待显示上限 10 ⇒ ⇒ 溢出丢**最旧**的那条 ⇒ ⇒ 最新的永远排得到）。
+　❹ **统一出口** —— 新 `services/error_exit.dart` 是**薄抽象**（`ErrorExit.show` ＋ `ErrorExitBackend`）⇒ ⇒ **业务代码只认它** ⇒ ⇒ 将来换实现**只改 `widgets/error_toast_host.dart` 那一个文件**；`ErrorReporter.notify`／`notifyMessenger` **默认走它**（一处改动覆盖 **28 个调用点**）⇒ ⇒ 「从下方升起」那条病根（长在统一入口自己渲染的那两行上）被拔掉了；另留 `ErrorReporter.legacySnackBarMode` ＋ 逐次 `legacySnackBar:` 作**回归对比**。
+　❺ **三处自造私有 `_toast` 收编** —— `screens/logs_screen.dart:78`／`screens/providers_screen.dart:1325`／`widgets/settings/capability_grants_section.dart:180` ⇒ ⇒ 全部改走同一出口 ⇒ ⇒ 第三份「**没 Scaffold 时静默**」（那一族写的是 `messenger?.showSnackBar`）那格**修掉了**（宿主在根部 ⇒ ⇒ 有没有 Scaffold 都看得见）。
+　❻ **错误类 15 处已迁**（35 处直调里：**13 处整条迁** ＋ **2 处拆半迁**＝15；其余 **22 处**是**成功／中性**类 ＋ 保留 ＋ 理由见 ⑤）—— 那 2 处「成功/失败同一条」的**拆分**（`widgets/brain/default_model_card.dart:302`／`widgets/brain/lobe_model_override_row.dart:259`）⇒ ⇒ 成功那半仍 SnackBar ＋ 失败那半走新出口 ⇒ ⇒ 同一条消息不再两种语气混着。
+　❼ **补了一条「退路」（这一条是中途改的设计 ＋ 真撞出来的）** —— 「宿主没装」只发生在单测／未挂宿主的那种复用页面上 ⇒ ⇒ 那两种树上若什么都不弹 ⇒ ⇒「失败长得像成功」又回来了 ⇒ ⇒ `ErrorExit.show` 带 `context`／`messenger` 两个退路来源 ⇒ ⇒ 宿主不在时**退回旧行为（不静默）**；真机（根部永远挂宿主）走的一定是新出口。
+　❽ **零夹带** —— `asr_engine.dart`／`voice_notice_card.dart`（含那张卡的文案与状态判定）**一字未动**（语音误报刀的在飞面）｜停泊区**位置**本刀不做（另需真机复验）｜`report()` 那批纯日志点**不动**｜**零 Rust 改动**（开工前实读：本机 `cargo` 2 个 ＋ `rustc` 11 个**在跑** ＋ 空闲内存 1326 MB < 2048 MB 门槛 ⇒ ⇒ 本轮不占编译窗）｜**未改任何既有闸的判据代码**｜**未新增闸**（纪律闸 D4：新闸不接 CI 就红 ⇒ ⇒ 护栏交给 Dart 用例）。
+
+② **⚠ 真撞** ——
+　❶ **盘点刀的分类不能照抄** —— 照抄它会把 20 处**成功提示**（「已复制」／「人格已保存」／「提示词已保存」…）也搬成驻留 toast ⇒ ⇒ 屏幕上挂着一排「已成功」⇒ ⇒ 自己逐处读过 35 处后：**错误类 15 处** ＋ **成功/中性 20 处保留**。
+　❷ **「没 Scaffold 时静默」有两处** —— 原先只看见第三份私有 helper（`messenger?.showSnackBar`）⇒ ⇒ 实读发现 `ErrorReporter.notify` 那一支**自己也是** `ScaffoldMessenger.maybeOf(context)` 取不到就 `return` ⇒ ⇒ 那一支在根部（无 Scaffold）上**永远静默** ⇒ ⇒ 本刀改走全局宿主后**两处一起没了**。
+　❸ **astryx 的 toast 是排队不是覆盖** —— Material `SnackBar` 默认排队 ＋ `mcp_screen.dart` 那三处**先 `removeCurrentSnackBar()`**（覆盖式）⇒ ⇒ 迁到新出口后那三行**成了死代码**（去清一个不存在的 Material 提示条）⇒ ⇒ **删了**（语义从「覆盖」改成「排队」＋ 这一条已写进实现与测试）。
+　❹ **`flutter pub get --offline` 顺手升了 10 个依赖版本** —— `pub.flutter-io.cn` 被改写成 `pub.dev`（251 行）＋ `path_provider 2.1.6→2.1.7`／`material_ui 1.13.0→1.14.0` 等 10 个**依赖漂移** ⇒ ⇒ 那是本刀自己跑出来的**噪声**（且违了「优先国内镜像」那条约定）⇒ ⇒ `pubspec.lock` **按 HEAD 逐字还原**（`git diff --quiet` EXIT=0）＋ 另把主检出的 `.dart_tool/package_config.json` 复制进工作树 ⇒ ⇒ 读数与仓内基线**同一批依赖版本**。
+　❺ **`flutter analyze` 一度多出 3 条** —— `unnecessary_import`（新文件的 `foundation.dart` 冗余）＋ 两个 `undefined_named_parameter`（`ShadowAstryxScope` 还没收下 `toastController`／`toastPosition`）⇒ ⇒ 改完回到基线。
+　❻ **既有测试把旧行为写死了 ⇒ ⇒ 首轮全量套件红了 11 条** —— 首轮 `flutter test` ⇒ ⇒ **2187 过／17 跳过／11 失败**（`error_reporter_test`「既记进日志面 ＋ 也弹同样的提示」／`capability_grants_section_test` ×2／`conversation_screen_test`「部分失败要说真话」…）⇒ ⇒ 真因＝**那些用例的树里没有宿主** ⇒ ⇒ 新出口的消息渲染在暂存区 ⇒ ⇒ 用例找不到那段文字 ⇒ ⇒ 解法**不是**把用例改写成新口径 ＋ 而是给出口补「**退路**」（见 ❼）⇒ ⇒ 宿主不在时退回旧行为 ⇒ ⇒ 用例照旧过 ＋ 而真机走新出口。
+　❼ **落笔前双查把 8 枚候选里的 5 枚毙了** —— 父仓水位 U+3DAF 之上的 8 枚里 U+3DB0（码位串 2）／U+3DB4／U+3DB5／U+3DB6／U+3DB7 **都被兄弟刀占过**（三个工作树的 AGENTS.md：`feat-auto-20261223-fe6773e7`／`feat-task-reminder-field-20261223`／`feat-mobile-error-inventory-20261223`）⇒ ⇒ 双零只剩 U+3DB1／U+3DB2／U+3DB3 ⇒ ⇒ 取窗内**最高**的那枚双零 ＝ **U+3DB3**；负控 U+3DAF ⇒ 字形 37／码位串 87 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔。
+
+③ **⚠ 读数（分档 ＋ 不许用低档冒充高档）** ——
+　❶ **静态检查级（Dart 类型面）** —— `flutter analyze --no-pub`（`shadow-mobile/`）⇒ ⇒ **改后 100 issues found**；**同一条命令的改前基线（主检出＝HEAD 同一份代码 ＋ 同一批依赖）＝ 100 issues found** ⇒ ⇒ **零新增**；本刀碰到的 17 个文件（含 4 个新文件 ＋ 2 个测试文件）**逐条零命中** ⇒ ⇒ 零 error ＋ 零 info ＋ 零 warning。⚠️ 口径：只判 Dart 侧；本刀**零 Rust 改动** ⇒ ⇒ **不抢 Rust 编译窗**。
+　❷ **单测级** —— `flutter test --no-pub test/unit/error_exit_test.dart test/widget/error_toast_host_test.dart` ⇒ ⇒ **15/15 EXIT=0**（10 单测 ＋ 5 widget）｜单测那 10 条：装宿主前暂存／装上排空／空消息不弹／后端抛错不连坐／卸宿主只卸自己／暂存上限／失败**驻留**（`duration == Duration.zero`）＋**可关**／中性 3 秒／**连点排队**（可见 5 ＋ 排队 3）／待显示超上限丢最旧（最新那条还在队列里）｜widget 那 6 条：❶**没有 Scaffold／Navigator／Overlay 的裸树也能弹**（专证「不依赖页面上下文」）❷`ErrorReporter.notify` 弹的是新出口 ＋ **没有 SnackBar** ❸**过了 10 秒也不许自己走** ❹**连点排队**：可见 5 条 ＋ 关掉一条第 6 条顶上 ❺**关闭按钮就在那张卡上** ❻宿主没装 ⇒ ⇒ 退回旧行为（不静默）。
+　❸ **闸级 ＋ 全量套件（回归面）** —— 逐闸退出码见 ⑥｜**全量套件**：`flutter test --no-pub`（`shadow-mobile/`）⇒ ⇒ **EXIT=0 ／ 2198 过 ／ 17 跳过 ／ 0 失败**（11:04 跑完）｜⚠️ 与**首轮**对照：首轮 **2187 过 ／ 17 跳过 ／ 11 失败** ⇒ ⇒ 2187＋11＝2198 **分毫不差** ⇒ ⇒ 那 11 条（`error_reporter_test`／`capability_grants_section_test` ×2／`conversation_screen_test` …）被「退路」修好了 ＋ **零新增回归**。
+　❹ **真机级 —— 未测到（如实记 ＋ 不是「测不过」）** —— 缺什么数据：① 真机 APK 上失败提示的**实际观感**（右下角 ＋ 组件库样式 ＋ 驻留 ＋ 可关）；② 右下角 toast 与**底部停泊区那两张卡**（语音告警卡／「没存上」横幅）**是否叠在一起**（两族都在底部）—— 这一格**只能真机看** ＋ 静态读数替代不了；③ 宿主在 ⇒ ⇒ 新出口／宿主不在 ⇒ ⇒ 退路那条分界在真机上的表现。｜补测条件＝编 APK（需 Rust 侧编 `.so` ⇒ ⇒ **排队等 Rust 编译窗**）＋ 装机 ＋ `adb` 实测｜本机 `adb` 当前未连设备。
+
+④ **⚠ 与并发刀的边界（本条点名）** ——
+　❶ **零文件重叠** —— 语音误报刀的在飞面是 `shadow-mobile/lib/asr_engine.dart` ＋ `shadow-mobile/lib/widgets/voice/voice_notice_card.dart`；本刀**一个字都没碰**（也不碰那张卡的文案与状态判定 ＋ 不碰「什么时候算失败、什么时候清」）⇒ ⇒ 两刀**合线互不覆盖**。
+　❷ **合线顺序建议** —— 语音误报刀先 ＋ 本刀后（它已交回 ＋ 台账占号更早）⇒ ⇒ 本刀分支 `feat/mobile-error-exit-20261223`（工作树 `.worktrees/feat-mobile-error-exit-20261223`）**未推远端**⇒ ⇒ 合线前先把它 rebase 到含语音刀那一笔的 master 上。
+　❸ **本刀未加任何 Tooltip** —— 停泊区那棵子树**没有 Overlay 祖先**⇒ ⇒ 在那儿用 Tooltip 会让整棵 App 红屏（2026-11-20 真机取证）⇒ ⇒ 本刀的新宿主挂在**根部** ＋ 整张卡片**零 Overlay 依赖**（实读结论见 ❷）⇒ ⇒ 没有踩这条坑。
+
+⑤ **⚠ 22 处成功／中性提示**（**故意不迁** ＋ 理由逐类）——
+　❶ **成功类 20 处**（「身份码已复制」／「人格已保存」／「批量删除成功」／「提示词已保存」／「提示词已恢复默认」／「记忆图复制 JSON」／「设为当前实现成功」／「文档下载到本地成功」／「叶区能力档路由成功」／「一键修复成功」／「单档默认模型设置成功」／「TTS 音色设置成功」／「默认模型源应用成功」／「视觉档默认设置成功」／「叶区模型覆盖应用成功」／「复制消息成功」／「复制调试 JSON」／「复制会话 JSON」／「复制原始错误」／「重试上次发送」）—— 它们是**确认**不是**问题**⇒ ⇒ 若也走驻留 toast ⇒ ⇒ 屏幕上挂着一排「已成功」⇒ ⇒ 且用户要的正是「**失败**别从下方升起」⇒ ⇒ 保留 Material SnackBar（4 秒自走正合适）＋ **下一刀可单独统一**。
+　❷ **中性／状态类 2 处**（唤醒词命中提示／「推理测试中…」）—— 同上 ＋ 是**状态反馈**不是失败｜（「没有可复制的问题」那一处**已随私有 helper 收编** ＋ 它是 notice 语气 ⇒ ⇒ 归到收编面 ＋ 不在保留面）
+　❸ **两处「成功/失败同一条」的拆分**（`default_model_card.dart:302`／`lobe_model_override_row.dart:259`）—— 成功那半保留 SnackBar ＋ 失败那半走新出口。
+
+⑥ **⚠ 逐闸读数（落笔后 ＋ 逐条退出码）** ——
+　❶ **替换字符闸** `node scripts/check-replacement-chars.mjs` ⇒ ⇒ **EXIT=0**（输出列的是基线登记的存量处 ＋ 各自哈希 ＋ 本刀这一笔**零命中**）。
+　❷ **可读性闸** `node scripts/check-ledger-readability.mjs` ⇒ ⇒ **EXIT=0** ⇒ ⇒ 三个面各 **6/6 条判据零违规**（worktree／index／commit）。
+　❸ **取号闸** `node scripts/check-ledger-codepoint-take.mjs` ⇒ ⇒ **EXIT=1**（阻断 1 条新增取号违例）—— ⚠️ **那一条红不是本刀引入的**：它点名的是 **U+3DAE @父仓 `ffe2c725`**（「mcp-wasm 例外仓判据」那一刀占的码位**低于**当时账本水位 U+3DAF）⇒ ⇒ **负控**：同一条命令在**主检出**（**不含本刀这一笔**）跑 ⇒ ⇒ **读数一模一样**（存量 295 ／ 新增 3 ／ 同一条 U+3DAE 红）⇒ ⇒ **本刀零新增**；本刀占的 **U+3DB3** 两边都**未被点名**。
+　❹ **落笔后取号复验** `--verify U+3DB3` ⇒ ⇒ **EXIT=1 ＋ 判语「已被占用」** —— ⚠️ 那是**脚本口径**（**任何**非零命中都算「占过」 ＋ 含「自己占自己」）⇒ ⇒ 命中源**逐条查清全是本条自己**（本仓 AGENTS.md 的工作树／索引／提交树三个面 ＋ 本工作树那本 ＋ 每个面字形 2／串 3）⇒ ⇒ **自己占自己 ⇒ ⇒ 零撞号**；负控同一枚 ＝ 字形 8／串 12 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔。
+　❺ **纪律闸** `node scripts/check-gate-discipline.mjs` ⇒ ⇒ **EXIT=1**（**70 条违规** ＋ 另有存量债 1 条）—— ⚠️ **那 70 条没有一条指向本刀**：它们点名的是**别的闸**（`neuron-accel-chain`／`state-surface`／`desktop-mic`／`device-embedding`／`device-rerank`／`embedding-endpoint-runtime`／`endbrain-residue-at-ref`／`language-vocabulary-cross-repo`／`legacy-mobile-migration`／`mobile-builtin-models`／`mobile-logging-choke-point`／`neuron-android-report` …）＋ 绝大多数是「**没登记进债清单**」（D4：闸必须接进 CI）⇒ ⇒ 本刀**未新增闸** ＋ 本刀这一笔**碰过 `scripts/` 下的文件数 ＝ 0**（实读）⇒ ⇒ 纪律闸的判定在结构上**不可能因本刀而变**｜⚠️ 负控（两侧 `--audit` 对读）**本机未取到**（该模式在本机 > 10 分钟 ×2 次超时）⇒ ⇒ 如实记「**未测到 ＋ 缺什么**」：缺一台空闲机器跑两侧对读。
+　❻ **全量套件（回归面）** ⇒ ⇒ **EXIT=0 ／ 2198 过 ／ 17 跳过 ／ 0 失败**（11:04）⇒ ⇒ 与首轮（2187 过／11 失败）对照 ⇒ ⇒ 那 11 条被「退路」修好 ＋ **零新增回归**。
+
+
+⑦ **⚠ 仍然欠着的（如实记）** ——
+　❶ **真机级未测到** —— 补测条件见 ③❹（含「右下角 toast 与底部停泊区两张卡是否叠」那一格）。
+　❷ **成功／中性那 22 处仍是 Material SnackBar** —— 本刀故意不迁（理由见 ⑤）⇒ ⇒ 若用户要「全站一律组件库样式」⇒ ⇒ 那是**下一刀**（同一出口 ＋ `kind: notice` 已在 ⇒ ⇒ 改起来是逐点换调用）。
+　❸ **阻断类失败还没搬** —— 盘点刀给的规则是「阻断下一步 ⇒ ⇒ 居中对话框或全屏错误页」⇒ ⇒ 本刀只做了「不阻断」那一族（toast）⇒ ⇒ 阻断族仍是 `AlertDialog`（27 处）⇒ ⇒ 那一族**本刀不碰**（要逐处判「是否阻断」＋ 属另刀）。
+　❹ **右下角与停泊区的位置关系** —— 本刀把失败放到右下角 ＋ 而停泊区那两张卡在**底部**⇒ ⇒ 两族都在底部 ⇒ ⇒ 真机可能叠 ⇒ ⇒ 停泊区**位置**本刀不做（需真机复验 ＋ 另行安排）⇒ ⇒ 真机若叠了 ⇒ ⇒ 那是「停泊区挪位」那一刀的事。
+　❺ **CI 未接** —— 本刀**未新增闸**（纪律闸 D4：新闸不接 CI 就红）⇒ ⇒ 护栏由 15 条 Dart 用例承担 ⇒ ⇒ 若要 CI 也守这一格 ⇒ ⇒ 须另立一道带 `--self-test` 的闸 ＋ 接进独立 workflow（属另刀）。
+
+
 **Updated**: 2026-12-23 (㶽 **「移动端『语音输入失败』误报 —— 而这一刀真正的收获:**「**那条修正函数本来就存在 —— 但生产代码零调用 ⇒ ⇒ 那不是『没及时修正』，是『压根没人调』**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-23 | authority=measured | scope=project | source=用户逐字「移动端已经配置asr和tts依然会出现语音输入失败错误弹窗 怀疑是刚启动有这个错误然后状态没有及时修正」（＋第三问「这个错误弹窗从下方弹出这个交互太差了 评估一下全局错误弹窗都是什么样的能不能统一使用组件库样式」＝**交回另一把刀**，本刀只交边界） | 改动=**shadow 仓内移动端**（改 `shadow-mobile/lib/asr_engine.dart` ＋ `shadow-mobile/lib/widgets/voice/voice_notice_card.dart` ＋ `shadow-mobile/lib/widgets/brain/capability_default_section.dart` ＋ `shadow-mobile/lib/screens/model_management_screen.dart` ＋ `shadow-mobile/lib/providers/neuron_pull_provider.dart` ＋ `shadow-mobile/lib/providers/brain_model_source_provider.dart` ＋ `shadow-mobile/lib/main.dart` ＋ `shadow-mobile/test/unit/asr_engine_test.dart` ＋ `shadow-mobile/test/unit/brain_model_source_test.dart` ＋ `shadow-mobile/test/widget/voice_notice_card_test.dart` ＋ `AGENTS.md` ＋ 架构件 `docs/architecture/2026-12-23-mobile-asr-stale-failure-report.md`；**新** `scripts/check-mobile-asr-stale-failure.mjs`）—— **零 Rust 改动**｜**未碰 neuron 仓／脑仓／桌面端**｜未改任何产品版本号｜未改任何既有闸的判据代码｜**未合 master、未推远端**（本会话约定：改完即合并推送清理，本刀交回主对话执行） | 读数=见 ③ | status=active | supersedes=none

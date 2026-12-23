@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../generated/l10n/app_localizations.dart';
 import '../services/documents/documents_client.dart';
+import '../services/error_exit.dart';
 import '../theme/app_colors.dart';
 import '../widgets/chat/image_action_sheet.dart';
 import '../widgets/chat/media_preview.dart';
@@ -519,9 +520,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       return content.bytes;
     } catch (e) {
       if (!context.mounted) return null;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e')),
-      );
+      ErrorExit.show('$e', kind: ErrorExitKind.error, context: context);
       return null;
     }
   }
@@ -618,7 +617,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         content: Text(l10n?.libraryDownloadedTo(file.path) ?? file.path),
       ));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
+      ErrorExit.show('$e', kind: ErrorExitKind.error, messenger: messenger);
     }
   }
 
@@ -633,6 +632,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   Future<void> _confirmDelete(BuildContext context, LibraryDocument doc) async {
     final l10n = AppLocalizations.of(context);
     if (l10n == null) return;
+    // ⚠️ **提前把 messenger 取好** —— 下面有 await ⇒ ⇒ 不许再碰 context。
     final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
@@ -667,10 +667,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   : l10n.libraryDeleteBytesRemain(result.bytesError!)))
           : l10n.libraryDeleteFailed;
       if (note != null) {
-        messenger.showSnackBar(SnackBar(content: Text(note)));
+        ErrorExit.show(note, kind: ErrorExitKind.error, messenger: messenger);
       }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
+      ErrorExit.show('$e', kind: ErrorExitKind.error, messenger: messenger);
     }
   }
 }

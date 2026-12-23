@@ -18,9 +18,9 @@ import 'services/error_reporter.dart';
 import 'services/background/background_run_provider.dart';
 import 'widgets/brain/brain_startup_gate.dart';
 import 'widgets/notice_dock.dart';
+import 'widgets/error_toast_host.dart';
 import 'providers/chat_provider.dart';
 import 'providers/brain_model_source_provider.dart';
-import 'theme/astryx_bridge.dart';
 import 'services/encephalon/encephalon_mobile_provider.dart';
 import 'providers/encephalon_provider.dart';
 import 'providers/visual_task_monitor_provider.dart';
@@ -250,7 +250,10 @@ class ShadowApp extends ConsumerWidget {
           // 同时喂给 `ShadowAstryxScope`（投影进 astryx 的 `--color-accent`
           // 等槽位）和下面的 `ShadScheme.of` —— 同一个数值，两套组件词汇表，
           // 不许「astryx 组件渲染上游灰、邻居渲染用户主题色」。
-          child: ShadowAstryxScope(
+          // ⚠️ **错误出口宿主**（2026-12-23）—— 与 astryx 作用域**同一处**
+          // ⇒ ⇒ toast 拿得到主题与本地化，且**全站只有一套 toast**
+          // （同一个控制器）⇒ ⇒ 「失败怎么呈现」全站只有一个出处。
+          child: ErrorToastHost(
             accentSeed: appearance.accentSeed,
             child: ShadTheme(
           data: ShadThemeData(
