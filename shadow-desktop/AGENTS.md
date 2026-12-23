@@ -34,7 +34,7 @@
 
 ⑤ **⚠️ 圈码** —— 本条占 **U+3D16（㴖）** —— 取号纪律：**先合入 master、再现算**（桌面端水位 U+3D0F ⇒ 候选窗 U+3D11…U+3D18）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串）⇒ ⇒ U+3D11（串 46）／U+3D12（串 1）／U+3D17（字形 2／串 4）／U+3D18（字形 44／串 178）**已被别的刀占用** ⇒ ⇒ **换号** ⇒ ⇒ 取**最高双零**＝**U+3D16**（字形 0／串 0）⇒ ⇒ 高于现水位 ⇒ ⇒ **无回填空洞**；负控＝水位那一枚 U+3D97 ⇒ ⇒ 字形 30／串 67 ✔；⚠️ 父仓那一侧**换了两轮**（见父仓同日条 ⑤）⇒ ⇒ **桌面端这一枚没被那两轮波及**（桌面端水位 U+3D0F 未动）。
 ⑥ **⚠️ 落笔后闸批读数 ＋ 出包补跑 ＋ 产物 ＋ 真删（桌面侧）** ——
-　❶ **三道闸（逐条退出码）** —— 可读性闸 **EXIT=0**（三面各 6/6）｜码位闸 **EXIT=0**（工作树面 **1263** 条／索引面 **1263**／提交树面 **1263**（三面齐平＝本条已入库；较落笔前那遍 +6 ＝ master 推进带进来的 4 条 ＋ 本刀这 2 条），零违规；48 条既存撞号 ＋ 234 处引用歧义＝基线继承的 R1 债）｜替换字符闸 **EXIT=0**（37 处／基线登记 37 ⇒ 零违规，**与落笔前逐字相同**）。**第四道闸（取号）的落笔后读数见 ⑦**。
+　❶ **三道闸（逐条退出码）** —— 可读性闸 **EXIT=0**（三面各 6/6）｜码位闸 **EXIT=0**（工作树面 **1263** 条／索引面 1261／提交树面 1261（较落笔前那遍 +4／+2：master 推进带进来的 4 条新条目 ＋ 本刀这 2 条），零违规；48 条既存撞号 ＋ 234 处引用歧义＝基线继承的 R1 债）｜替换字符闸 **EXIT=0**（37 处／基线登记 37 ⇒ 零违规，**与落笔前逐字相同**）。**第四道闸（取号）的落笔后读数见 ⑦**。
 　❷ **其它闸** —— 家族版本对齐闸：改后与改前**逐字相同**（各 2/162）⇒ 零新增｜MSRV 闸 **EXIT=1**（7 项违例全来自 bevy／wesl／wgsl／smallvec，本刀锁文件里这 7 个包版本一字未动 ⇒ 零新增红；本仓自有闭包最高 MSRV ＝ atk 0.19.0 → **1.92** ≤ 地板 1.97）｜MSRV 漂移闸 **EXIT=2（判不了）**｜出包门文档闸 **EXIT=0**｜YAML 闸 **EXIT=0**。
 　❸ **MSRV 结论** —— 本仓 `rust-version = "1.97"` **不动**（新版 tauri 家族自报最高 1.92 ≤ 1.97 ⇒ 不顶穿）。
 　❹ **三处 vendored 结论** —— wdio-webdriver 1.4.0→2.0.0 **本刀换掉**（错位必需；换后与上游只差一个 `Cargo.toml` ⇒ 本地补丁原样保留、零功能回退）；gpu-allocator 0.28.0 **不动**（补丁仍必要仍相容）；sherpa-onnx 1.13.8 **不动**（跨主版本、neuron 钉 1.13 ⇒ 本刀范围外 ⇒ 「该删」这一格仍欠）。
@@ -42,11 +42,48 @@
 　❻ **最终产物（路径｜字节数｜sha256）** —— `shadow-desktop.exe` **612,619,264**｜**52FB8A62EE5498E2E2FC1D8DFB5FF40804170A726BC08585709E20B378B44F79**；`Shadow Desktop_0.0.1_x64_en-US.msi` **241,438,720**｜**78271EC0A080AF39F3C5EDC48473295D5667F5E5D81A94F239143B97F2DA12B5**；`Shadow Desktop_0.0.1_x64-setup.exe` **164,907,113**｜**057D615D9EEE3DD481311F77D27A440DFF18F2B2329174D3AC7C9691DDA325C4**｜⚠️ exe 那枚是**补跑后终值**（补跑重出 dist ⇒ 前端字节变 ⇒ exe 重链并被 NSIS bundle type 重打 ⇒ 首轮那枚 `3D52325B…` 作废）｜三个产物**已复制出编译树**到 `C:\ct\tauri-artifacts\`（sha256 逐字相同）。
 　❼ **C 盘余量与真删** —— 出包前 781.4 ／ 首轮出包后 776.1 ／ 补跑后 773.7 ／ 真删前 772.6 ／ **真删后 804.4 GiB**；真删＝`C:\ct\tauri`（30.95 GiB，45,763 文件 ＋ 20,295 目录，0 错）＋ 工作树 `src-tauri\target`（3.88 GiB，17,542 文件 ＋ 9,161 目录，0 错）＋ 工作树 `dist`（0.02 GiB，35 文件 ＋ 1 目录，0 错）⇒ ⇒ **三处均已不存在**；成品安装包保留在 `C:\ct\tauri-artifacts\`。
 
-⑦ **⚠️ 取号闸落笔后读数 ＋ 合线证据（桌面侧）** ——
-　❶ **落笔后取号闸＝「自己占自己」，零撞号** —— `node scripts/check-ledger-codepoint-take.mjs --verify U+3D16` **EXIT=1**（口径：**被占即红**）⇒ U+3D16（㴖）**字形命中 16 ／ 码位串命中 20**；命中源**逐条查清全是本刀自己**（本仓三面 × 两本台账 ＋ 本工作树的绝对路径副本 × 两本）⇒ ⇒ **零撞号**；负控＝水位那一枚 U+3DC3（字形 12 ／ 串 20）⇒ ⇒ 扫描器**不是恒零的假读数** ✔。**落笔前**那遍同一条命令 **EXIT=0（字形 0 ／ 串 0，双零）**。
-　❷ **落笔后 `--next` EXIT=0，水位已推进** —— 桌面端水位 **U+3D0F → U+3D16**（候选窗随之从 U+3D11…U+3D18 前移到 U+3D17…U+3D1E）｜父仓水位 **U+3DAF → U+3DC3**。
-　❸ **合线证据（第一轮，已落地）** —— 合线提交 **`d9512147`**（双亲＝`fffdbdda` ＋ `37503b93`）｜推送 `fffdbdda..d9512147  master -> master`（**非 force**）｜三处 sha 逐字一致＝**d9512147c886af328e9f1f06c9eea3e5e9c02d4d**｜祖先判定（产品 `186dc747`／台账 `37503b93`／并 master `66e0afca`／合线 `d9512147`）各 **EXIT=0**｜零 force（reflog 里 `forced-update` **0 条**）｜**零夹带**。
-　❹ **⚠️ 口径** —— 本 ⑦ 补节本身还要再走一轮 `--no-ff` 合线与推送 ⇒ ⇒ 那一轮的合并提交号与最终尖端 sha **以 `git ls-remote origin refs/heads/master` 现读为准**（交回件与交接笔记里已列）。
+⑦ **⚠️ 取号闸落笔后读数 ＋ 合线证据（桌面侧）** ——（本节落笔后追加）
+**Updated**: 2026-12-23 (㴗 **「桌面端「默认渲染档」设置项 —— 设置页三选一（auto｜openui｜text）＋ 三个消费点接通」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-23 | authority=measured | scope=desktop | source=用户逐字「在设置页面设置默认使用完整的openui方案」＋ 核查刀结论（2026-12-23 12:4x：今天「默认渲染档」完全不存在） | 改动=**shadow-desktop**〔**新** `src/lib/openui/renderTier.ts`（枚举的唯一真相源）｜改 `src/stores/chatDisplayStore.ts`（默认档持久化 ＋ 老数据回落 ＋ 临时覆盖 ＋ 到达档）｜改 `src/pages/SettingsPage.tsx`（UISection 新增一张卡 ＋ 三选一 NativeSelect）｜改 `src/pages/ConversationPage.tsx`（芯片改菜单 ＋ 注入按档位 ＋ 渲染分支加 text 旁路）｜改 `src/i18n/zh-CN.json` ＋ `src/i18n/en-US.json`（新键；旧 `openUiMode*` 两键退役）｜判据：**新** 3 个测试文件 ＋ 改既有 `openui.mount.test.ts` ＋ 改既有 `settings-lifecycle.test.tsx` 两条断言〕 | 读数=见 ③ | status=active | supersedes=none
+
+① **⚠️ 这一刀落了什么（桌面端这一侧）** ——
+　❶ **枚举集中在单一常量** —— **新** `src/lib/openui/renderTier.ts`：`RENDER_TIERS = ['auto', 'openui', 'text'] as const` ＋ **类型由它推得**（不手写第二份 union）⇒ ⇒ 将来加值 ＝ **只改这一行**；**A2UI 不进这个枚举**（它是脑经 AG-UI activity 主动画的、占气泡下那一条 ⇒ ⇒「默认」对它无语义）⇒ ⇒ 三协议分流仍按字段／按槽位，**不许改成「按正文猜」**。
+　❷ **默认值收在单一常量** —— `DEFAULT_RENDER_TIER`（今天 ＝ `auto`）⇒ ⇒ 用户定「默认档取 auto 还是 openui」⇒ ⇒ **改那一行**即可（不许散落到别处）。
+　❸ **持久化落在 chatDisplayStore** —— 键仍是 `shadow-chat-display-store`；新增 `renderTier` 字段；**老 persist 数据缺这个字段 ⇒ ⇒ `merge` 里归一回默认值**（不许读到 `undefined` ⇒ 下拉框显示空白 ＝ 失败长得像成功）⇒ ⇒ **不加 `version`**（加了而没有 `migrate`，zustand v5 会**整份跳过**老数据复原 ⇒ ⇒ 连 Token 统计的偏好都会丢 —— 那一格实读过 zustand 的判据代码）。
+　❹ **三个消费点接通** ——
+　　· **芯片**（对话页输入区那一枚）：从「一枚布尔开关」改成「**显示当前生效的那一档** ＋ **临时覆盖**」的下拉菜单（自动／完整 OpenUI／纯文本 ＋「跟随设置里的默认档」）⇒ ⇒ **临时覆盖优先于默认档**；
+　　· **注入**：只有 `openui` 档随那一轮的用户内容注入官方规则提示词（`auto`／`text` 都不注入 ⇒ ⇒ `auto` ＝ 今天的行为逐字不变）；
+　　· **渲染分支**：`text` 档是**旁路**（程序按原文显示，不画成面）；其余两档照画成面。
+　❺ **切档只影响后续消息**（**零数据模型改动**）—— 「这一条是**哪一档**下到的」记在**显示存储的旁挂表**里（messageId ⇒ tier），**不是**给消息加字段 ⇒ ⇒ 已经在屏上的程序消息**不改画法**（观感不许突变）；盘上的老消息按 `HISTORY_RENDER_TIER`（今天的行为）画。
+　❻ **设置页** —— UISection 里新增一张 SettingsCard「默认渲染档」＋ 一行 SettingRow，三选一走**页内已 import 的 NativeSelect**；文案走既有 i18n（两份词表逐键对齐）。
+
+② **⚠️ 真撞（两条）** ——
+　❶ **新加的那枚下拉把「UI 组只有一枚 combobox」这个假设打破了** ⇒ ⇒ 既有 e2e 用 `getByRole('combobox')` 认语言下拉 ⇒ ⇒「找到多个」⇒ ⇒ 两条用例红了 ⇒ ⇒ 改成**按可访问名**认（并给语言下拉补 `aria-label` —— 一枚没有可访问名的 combobox 本身就是缺陷）。
+　❷ **全量套件**本来就**是红的** —— 实测：astryx 那次按钮迁移之后 class 名变成哈希名（`x1k57tk5…`）⇒ ⇒ 既有测试里 `className.includes('bg-primary')` 那个启发式**再也认不出发送钮**；另有 `LanSharedCard` 自己崩（`entries` undefined）与 `encephalonClient.setApiKey` 半个 mock ⇒ ⇒ **不是本刀造成的**（在**纯净 HEAD 树**上逐条复跑过，见 ③❸）。
+
+③ **⚠️ 读数（逐条，退出码全列）** ——
+　❶ **本刀的判据（vitest，4 个文件）** —— `renderTier.test.ts` 6 条 ＋ `chatDisplayStore.renderTier.test.ts` 7 条 ＋ `conversationRenderTier.test.tsx` 7 条 ＋ `openui.mount.test.ts` 4 条 ＝ **24/24 全绿，EXIT=0**（命令：`pnpm vitest run src/lib/openui/__tests__/renderTier.test.ts src/stores/__tests__/chatDisplayStore.renderTier.test.ts src/pages/__tests__/conversationRenderTier.test.tsx src/lib/openui/__tests__/openui.mount.test.ts`）。
+　❷ **既有 OpenUI 闸** —— `scripts/check-openui-catalog.mjs` **8 条判据 EXIT=0**；`scripts/check-openui-lang-rules.mjs` **5 条判据／规则 3 条 EXIT=0**。
+　❸ **全量套件与基线对照（实测，不是推断）** —— 改动前：308 文件／2498 条 ⇒ **22 条红**；改动后 ⇒ **20 条红**（本刀自己引入的那 2 条已销）⇒ ⇒ **那 20 条在纯净 HEAD 树上逐条复跑过**：`settings-persistence` **14**（`LanSharedCard` 崩 ＋ `bg-primary` 启发式）｜`ConversationPageAgui` **3**（同一启发式）｜`ConversationPageTokenStats` **1**（同上）｜`lanDiscoveryRemoved` **1** ＋ `conversation-lifecycle` **1**（存量债）⇒ ⇒ **零新增红**。
+　❹ **i18n 闸** —— `scripts/check-i18n-key-completeness.mjs`：**1479/1479 个被引用键齐全，zh 2021 / en 2021 逐键对齐，问题 0 条，EXIT=0**。
+　❺ **台账闸**（落笔后）—— 见 ⑥。
+
+④ **⚠️ 仍然欠着的（如实记）** ——
+　❶ **默认值待用户裁决**（auto ＝ 今天的行为／openui ＝「在设置页面设置默认使用完整的 openui 方案」的字面读法）⇒ ⇒ **收在 `DEFAULT_RENDER_TIER` 一个常量里** ⇒ ⇒ 用户一句话就能翻（**不许散落**）。
+　❷ **真机级 —— 未测到**：缺 ① 真机上「设置页切档 ⇒ 那一轮按新档渲染」的实拍；② 端到端首帧（模型产出 → 上屏）；③ 出包装机。⇒ ⇒ 本刀**零 Rust 改动**、**不跑 cargo**（桌面端 path 依赖 5 级、主检出 cargo 实测 EXIT=101）。
+　❸ **「到达时那一档」不落盘** —— 旁挂表在内存里 ⇒ ⇒ **重启后**那些按 text 档下到的老消息会按今天的行为画（观感翻回 auto）⇒ ⇒ 这是「**零数据模型改动**」这条约束的代价（如实记，不是漏做）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D17（㴗）** —— 桌面端水位 U+3D0F 之上的候选窗 U+3D11…U+3D18 逐枚双查（字形 ＋ 码位串，禁正则）⇒ ⇒ **U+3D18 不可取**（已被占）｜**U+3D11 不可取**（已被占）｜U+3D12…U+3D17 **双零** ⇒ ⇒ 取**最高**的那一枚 ＝ U+3D17；负控 ＝ 水位那一枚（命中数见 ⑥）✔ ⇒ ⇒ 扫描器**不是恒零的假读数**。
+　⚠️ **父仓那一格没写**：父仓候选窗 U+3DB0…U+3DB7 **逐枚实测全部不可取**（被兄弟刀的在飞面占了）⇒ ⇒ 父仓此刻**没有**双零候选 ⇒ ⇒ 本条落在**桌面端那一本**（桌面端自己的编号段）。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** ——
+　❶ **取号闸（落笔后 `--verify U+3D17`）** ＝ **「不可取」** —— ⚠ 那是**脚本的口径**（**任何**非零命中都算「占过」，**含「自己占自己」」）⇒ ⇒ 家族口径的判语是「**自己占自己 ⇒ ⇒ 零撞号**」；负控 ＝ 水位那一枚 U+3DAF（字形 **40** ／ 串 **97**）✔ ⇒ ⇒ 扫描器**不是恒零的假读数**。
+　❷ **码位闸** `scripts/check-ledger-codepoints.mjs` ⇒ **EXIT=0**（工作树面 **1262** 条条目零违规 ＋ 索引面 1261 ＋ 提交树面 1261 ⇒ ⇒ 本条进了工作树面那一份）。
+　❸ **可读性闸** `scripts/check-ledger-readability.mjs` ⇒ **EXIT=0**（三面各 **6/6** 条判据零违规）。
+　❹ **替换字符闸** `scripts/check-replacement-chars.mjs` ⇒ **EXIT=0**。
+　❺ **取号纪律闸** `scripts/check-ledger-codepoint-take.mjs` ⇒ **EXIT=1** —— ⚠ **那一条红不是本刀的**：它是**父仓** U+3DAE 的「回填历史空洞」（提交 `ffe2c725` ＝ 兄弟刀那笔 mcp-wasm 台账）⇒ ⇒ **提交树面与索引面（两份都**不含**本刀的改动）报的是同一条** ⇒ ⇒ **存量红，本刀零新增**；⇒ ⇒ 本刀**不许**去动它（那是别的刀的账）。
+
 **Updated**: 2026-12-22 (㴏 **「B1+B2 那一刀（**桌面端那一侧**：文档面）—— 完整叙述见父仓同日 **U+3D8F（㶏）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=同父仓 U+3D8F（用户逐字「修 B1+B2（shadow 仓）」） | 改动=**shadow-desktop**〔改 `README.md`（纯 Web 那段＋目录树里的 bind 口＋地址优先级那一段＋**新**出包门那条）｜改 `web/README.md`（默认口那一行＋示例＋nginx 五条 proxy_pass）〕｜**零产品代码改动** | 读数=见 ③ | status=active | supersedes=none

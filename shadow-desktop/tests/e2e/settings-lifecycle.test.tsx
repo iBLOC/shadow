@@ -226,7 +226,9 @@ describe('SettingsPage Lifecycle E2E', () => {
       const uiButton = screen.getByRole('button', { name: /settings.section.ui/i });
       fireEvent.click(uiButton);
       await waitFor(() => {
-        const select = screen.getByRole('combobox');
+        // ⚠ **按可访问名认，不许按位置认** —— UI 组里现在有两枚下拉
+        // （语言 ＋ 默认渲染档）⇒ ⇒ `getByRole('combobox')` 会「找到多个」。
+        const select = screen.getByRole('combobox', { name: 'settings.languageLabel' });
         expect(select).toBeInTheDocument();
         expect(select.textContent).toContain('en-US');
       });
@@ -239,11 +241,11 @@ describe('SettingsPage Lifecycle E2E', () => {
       const uiButton = screen.getByRole('button', { name: /settings.section.ui/i });
       fireEvent.click(uiButton);
       await waitFor(() => {
-        const select = screen.getByRole('combobox');
+        const select = screen.getByRole('combobox', { name: 'settings.languageLabel' });
         expect(select).toBeInTheDocument();
         expect(select.textContent).toContain('en-US');
       });
-      const select = screen.getByRole('combobox');
+      const select = screen.getByRole('combobox', { name: 'settings.languageLabel' });
       await user.click(select);
       expect(await screen.findByRole('option', { name: /zh-CN/i })).toBeInTheDocument();
       expect(await screen.findByRole('option', { name: /en-US/i })).toBeInTheDocument();

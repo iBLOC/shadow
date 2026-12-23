@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../generated/l10n/app_localizations.dart';
 import '../providers/log_provider.dart';
+import '../services/error_exit.dart';
 import '../services/error_reporter.dart';
 import '../services/log_service.dart';
 
@@ -54,7 +55,7 @@ class _LogsPageState extends ConsumerState<LogsPage> {
       _toast(l10n.logsIssueReportCopied);
     } catch (e) {
       // ⚠️ **失败不许长得像成功** —— 复制失败必须把原因说出来。
-      _toast(l10n.logsCopyFailed(e.toString()));
+      _toast(l10n.logsCopyFailed(e.toString()), kind: ErrorExitKind.error);
     }
   }
 
@@ -66,14 +67,17 @@ class _LogsPageState extends ConsumerState<LogsPage> {
       );
       _toast(l10n.logsEntryCopied);
     } catch (e) {
-      _toast(l10n.logsCopyFailed(e.toString()));
+      _toast(l10n.logsCopyFailed(e.toString()), kind: ErrorExitKind.error);
     }
   }
 
-  void _toast(String message) {
+  /// **提示** —— 走全局错误出口（右下角、组件库样式）。
+  ///
+  /// ⚠️ **失败与确认两种语气** —— 复制失败是**失败**（驻留、可关）
+  /// ⇒ ⇒ 「已复制」只是**确认**（会自己走）。
+  void _toast(String message, {ErrorExitKind kind = ErrorExitKind.notice}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ErrorExit.show(message, kind: kind, context: context);
   }
 
   /// **展开一条** —— 正文与栈分两格，栈可单独复制。

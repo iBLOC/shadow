@@ -10,9 +10,11 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../generated/l10n/app_localizations.dart';
 import 'astryx_controls.dart';
 import '../../providers/chat_provider.dart';
+import '../../providers/render_tier.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/chat_background_service.dart';
 import '../../services/documents/documents_client.dart';
+import '../../services/error_exit.dart';
 import '../../utils/generated_media.dart';
 import '../../theme/app_tokens.g.dart';
 import '../../widgets/glass_card.dart';
@@ -54,6 +56,10 @@ class AppearanceSectionBody extends ConsumerWidget {
     final appearance = ref.watch(themeAppearanceProvider);
     final notifier = ref.read(themeAppearanceProvider.notifier);
     final themeMode = ref.watch(themeModeProvider);
+    // ⚠️ **只盯「默认档」那一格** ⇒ ⇒ 对话流每来一个字也不重画这一段。
+    final RenderTier defaultTier = ref.watch(
+      chatProvider.select((ChatState s) => s.defaultTier),
+    );
     final theme = ShadTheme.of(context);
 
     return Column(
@@ -90,6 +96,44 @@ class AppearanceSectionBody extends ConsumerWidget {
                 // 界面立刻变；落盘在后面跟着走（写失败由根部横幅说「没存上」）。
                 unawaited(
                   ref.read(themeModeProvider.notifier).setThemeMode(value),
+                );
+              },
+            ),
+          ),
+        ),
+        const SettingSeparator(),
+        // ⚠️ **默认渲染档**（2026-12-23 用户逐字：「在设置页设置默认使用
+        // 完整的 OpenUI 方案」）—— 落盘在**既有** `app_settings` 表
+        // （**不新开表**）⇒ ⇒ 重启后这一档还在。
+        //
+        // ⚠️ **三档**：自动（今天的行为）／完整 OpenUI／普通文本。
+        // ⚠️ **A2UI 不在这一档里** —— A2UI 是脑经 AG-UI activity 主动画的
+        // 那块面，不是「正文的一种呈现方式」⇒ ⇒ 「默认」对它无语义。
+        SettingsRow(
+          title: l10n.settingsRenderTier,
+          subtitle: l10n.settingsRenderTierDesc,
+          icon: Icons.view_quilt_outlined,
+          trailing: SizedBox(
+            width: 132,
+            child: ShadSelect<RenderTier>(
+              // ⚠️ **key 跟着默认档走** ⇒ ⇒ 换了档那枚下拉**跟着重画**
+              // （显示的就是新的那一档，而不是上一次画过的那一档）。
+              key: ValueKey<RenderTier>(defaultTier),
+              initialValue: defaultTier,
+              selectedOptionBuilder: (context, value) =>
+                  Text(renderTierLabel(l10n, value)),
+              options: [
+                for (final tier in RenderTier.values)
+                  ShadOption(
+                    value: tier,
+                    child: Text(renderTierLabel(l10n, tier)),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                // 界面立刻变；落盘在后面跟着走。
+                unawaited(
+                  ref.read(chatProvider.notifier).setDefaultRenderTier(value),
                 );
               },
             ),
@@ -401,8 +445,10 @@ class AppearanceSectionBody extends ConsumerWidget {
     } catch (e) {
       // 失败要把真因说出来 —— 不许静默吞掉让用户以为设置成功了。
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.settingsChatBackgroundFailed('$e'))),
+      ErrorExit.show(
+        l10n.settingsChatBackgroundFailed('$e'),
+        kind: ErrorExitKind.error,
+        context: context,
       );
     }
   }
@@ -447,8 +493,10 @@ class AppearanceSectionBody extends ConsumerWidget {
     } catch (e) {
       // ⚠️ **失败要把真因说出来** —— 不许静默吞掉让用户以为设置成功了。
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.settingsChatBackgroundFailed('$e'))),
+      ErrorExit.show(
+        l10n.settingsChatBackgroundFailed('$e'),
+        kind: ErrorExitKind.error,
+        context: context,
       );
     }
   }

@@ -2107,6 +2107,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navTabMe => 'Me';
 
   @override
+  String get settingsRenderTier => 'Default render tier';
+
+  @override
+  String get settingsRenderTierDesc =>
+      'How message bodies are rendered by default: auto, full OpenUI, or plain text.';
+
+  @override
+  String get renderTierAuto => 'Auto';
+
+  @override
+  String get renderTierOpenUi => 'Full OpenUI';
+
+  @override
+  String get renderTierText => 'Plain text';
+
+  @override
+  String get renderTierAutoDesc =>
+      'Today\'s behaviour: a plain conversation stays unaffected.';
+
+  @override
+  String get renderTierOpenUiDesc =>
+      'Every turn asks the model to answer in OpenUI Lang; the reply is drawn as an interface.';
+
+  @override
+  String get renderTierTextDesc =>
+      'The body is treated as plain text and is never rendered as a program.';
+
+  @override
+  String get chatRenderTierHint =>
+      'Which tier this turn uses. Tap to override it here; the default lives in Settings - Appearance.';
+
+  @override
+  String get chatRenderTierSheetTitle => 'Render tier';
+
+  @override
+  String get chatRenderTierSheetDesc =>
+      'Override the render tier for this conversation (later messages only).';
+
+  @override
+  String get chatRenderTierFollowDefault => 'Follow the default';
+
+  @override
   String get settingsGroupAppearance => 'Appearance';
 
   @override

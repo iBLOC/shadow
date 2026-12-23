@@ -122,6 +122,17 @@ class AsrEngine {
   /// 失败流（全局横幅听这个）⇒ ⇒ 失败在**任何页面**都看得见。
   static Stream<String> get failures => _failures.stream;
 
+  /// **失效流** —— 「刚才那条失败不再是当前事实」时广播一次。
+  ///
+  /// ⚠️ **为什么单开一条流** —— 失败流是「又失败了」（往前推），失效流是
+  /// 「刚才那条不算了」（往回收）⇒ ⇒ **方向相反** ⇒ ⇒ 不许混成一条
+  /// ⇒ ⇒ 混了 ⇒ ⇒ 界面分不清该弹新的、还是该收旧的。
+  static final StreamController<int> _invalidations =
+      StreamController<int>.broadcast();
+
+  /// 失效流（作废了几次）。
+  static Stream<int> get invalidations => _invalidations.stream;
+
   static String? _lastFailure;
   static String? get lastFailure => _lastFailure;
 
@@ -140,10 +151,68 @@ class AsrEngine {
   static String? _lastFailureDetail;
   static String? get lastFailureDetail => _lastFailureDetail;
 
+  /// **清掉最近那一次失败**（连归因与大脑原话）。
+  ///
+  /// ⚠️ **清了就广播一次失效** —— 「引擎那边没了、界面还挂着」⇒ ⇒ 那块
+  /// 面会一直停在屏幕上 ⇒ ⇒ 用户以为还坏着。
   static void clearFailure() {
+    final had = _lastFailure != null || _lastFailureKind != null;
     _lastFailure = null;
     _lastFailureKind = null;
     _lastFailureDetail = null;
+    if (had && !_invalidations.isClosed) _invalidations.add(0);
+  }
+
+  /// **这台大脑的 asr 档现在指到谁了**（宿主推过来的）—— 与
+  /// `TtsEngine.hasConfiguredTtsModel` 同形。
+  ///
+  /// ⚠️ **为什么这一格能当判据** —— 大脑的 voice 面（`api/voice.rs` 的
+  /// `select_asr`）：**asr 档没指** ⇒ ⇒ 才回落「按注册表挑」⇒ ⇒ 挑不
+  /// 出来才是 `NoRegisteredModel`；**asr 档指了** ⇒ ⇒ 走那一枚 ⇒ ⇒ 挑
+  /// 不出来是 `ModelNotRegistered` ⇒ ⇒ 客户端**不递语种** ⇒ ⇒ **「这台
+  /// 大脑还没装语音识别引擎」那句话只在「档没指」的时候才成立** ⇒ ⇒ 档
+  /// 一指上 ⇒ ⇒ 那句话当场不算数。
+  static bool hasConfiguredAsrModel = false;
+
+  /// **作废「配置缺口族」的旧失败** —— 配置已经变了 ⇒ ⇒ 那句话不再是当
+  /// 前事实。
+  ///
+  /// ⚠️ **只作废配置缺口族**（`noEngineRegistered` / `modelNotRegistered`）
+  /// ⇒ ⇒ **真失败族（`failed`）与「没录到声音」那一族原样留着**
+  /// ⇒ ⇒ **不许为了让错误消失把真错误一起吞掉**。
+  ///
+  /// ⚠️ **作废的是「那一次失败」，不是「这一族能力」** ⇒ ⇒ 下一次真失
+  /// 败照样会重新报出来。
+  static bool invalidateConfigGapFailures() => _invalidate(<AsrFailureKind>{
+        AsrFailureKind.noEngineRegistered,
+        AsrFailureKind.modelNotRegistered,
+      });
+
+  /// **只作废「这台大脑还没装语音识别引擎」那一条**。
+  ///
+  /// ⚠️ **什么时候用这一格** —— 「有一枚 ASR 引擎注册了」／「asr 档指上
+  /// 了」⇒ ⇒ 这句话**不可能再成立**（见 [hasConfiguredAsrModel] 的判据）
+  /// ⇒ ⇒ 只作废它 ⇒ ⇒ 「配的那枚还没注册」那一句**留着**（它可能仍然
+  /// 成立 —— 注册的那枚未必是档指的那一枚）。
+  static bool invalidateNoEngineFailure() =>
+      _invalidate(<AsrFailureKind>{AsrFailureKind.noEngineRegistered});
+
+  /// **作废的共同动作** —— 清三格 ＋ 广播一次（屏上那一块据此收掉）。
+  ///
+  /// ⚠️ **返回「真的作废了没有」** —— 那一条不是配置缺口族 ⇒ ⇒ 什么
+  /// 都不做 ⇒ ⇒ 返回 false ⇒ ⇒ 调用方能知道「这一刀没动它」。
+  static bool _invalidate(Set<AsrFailureKind> kinds) {
+    final kind = _lastFailureKind;
+    if (kind == null || !kinds.contains(kind)) return false;
+    final reason = _lastFailure;
+    _lastFailure = null;
+    _lastFailureKind = null;
+    _lastFailureDetail = null;
+    // ⚠️ **日志也留一句** —— 真机读数要能看见「这一条被作废了」。
+    debugPrint(
+        'AsrEngine.invalidate: 那条失败不再是当前事实 ($kind) · $reason');
+    if (!_invalidations.isClosed) _invalidations.add(1);
+    return true;
   }
 
   /// **报一个语音输入的失败**（公开出口）⇒ ⇒ 界面听得见。

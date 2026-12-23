@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../asr_engine.dart';
 import '../generated/l10n/app_localizations.dart';
 import '../providers/brain_model_source_provider.dart';
 import '../providers/builtin_models_provider.dart';
@@ -9,6 +10,7 @@ import '../providers/encephalon_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
 import '../services/error_reporter.dart';
 import '../services/encephalon/encephalon_client.dart';
+import '../services/asr/asr_readiness.dart';
 import '../services/models/builtin_models.dart';
 import '../services/models/neuron_model_surface.dart';
 import '../theme/app_colors.dart';
@@ -136,6 +138,13 @@ class _ModelManagementScreenState extends ConsumerState<ModelManagementScreen> {
     );
     try {
       await client.setCapabilityDefaults(next);
+      // ⚠️⚠️ **asr 档被改写了 ⇒ ⇒ 旧的「还没装引擎／还没注册」当场作废**
+      // ⇒ ⇒ 这一格没改 ⇒ ⇒ 那句话仍然成立 ⇒ ⇒ 不许作废。
+      if (capability == asrCapability &&
+          (remote[asrCapability] ?? '').trim() !=
+              (next[asrCapability] ?? '').trim()) {
+        AsrEngine.invalidateConfigGapFailures();
+      }
       // ⚠️ **大脑收下了才落本地**（顺序反了＝界面说已设置、实际没生效）。
       final persisted = await ref
           .read(brainModelSourceProvider.notifier)
