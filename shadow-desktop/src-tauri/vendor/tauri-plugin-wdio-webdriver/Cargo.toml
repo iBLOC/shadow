@@ -11,9 +11,9 @@
 
 [package]
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.92"
 name = "tauri-plugin-wdio-webdriver"
-version = "1.4.0"
+version = "2.0.0"
 authors = ["You"]
 build = "build.rs"
 links = "tauri-plugin-wdio-webdriver"
@@ -60,12 +60,18 @@ features = ["derive"]
 version = "1"
 
 [dependencies.tauri]
-# Vendored (patched from crates.io 1.4.0): default-features = false so the
+# Vendored (patched from crates.io 2.0.0): default-features = false so the
 # plugin stops re-enabling tauri's "default" -> "common-controls-v6"
 # feature, which made muda statically import comctl32!TaskDialogIndirect
 # and crashed every cargo-test binary at load (STATUS_ENTRYPOINT_NOT_FOUND,
 # 0xc0000139). Wired in via [patch.crates-io] in ../Cargo.toml.
-version = "2.10.0"
+#
+# WHY 2.0.0 AND NOT 1.4.0 (2026-12-22): upstream shipped 2.0.0 (1 -> 2
+# major) to track the tauri 2.13 line -- it pins webview2-com 0.39 and
+# windows 0.62, the very versions tauri 2.13.1 itself wants. The vendored
+# 1.4.0 wanted webview2-com 0.38 / windows 0.61 => a second windows line
+# and a webview2-com line that no longer match the new tauri.
+version = "2.13.0"
 default-features = false
 
 [dependencies.tempfile]
@@ -91,25 +97,29 @@ version = "0.1"
 version = "1"
 features = ["v4"]
 
+[dev-dependencies.tower]
+version = "0.5"
+features = ["util"]
+
 [build-dependencies.tauri-plugin]
-version = "2.5.3"
+version = "2.8.0"
 features = ["build"]
 
 [target.'cfg(target_os = "linux")'.dependencies.cairo-rs]
-version = "0.18"
+version = "0.22"
 features = ["png"]
 
 [target.'cfg(target_os = "linux")'.dependencies.glib]
-version = "0.21"
+version = "0.22"
 
 [target.'cfg(target_os = "linux")'.dependencies.gtk]
-version = "0.18"
+version = "0.19"
 
 [target.'cfg(target_os = "linux")'.dependencies.javascriptcore-rs]
-version = "1.1"
+version = "2"
 
 [target.'cfg(target_os = "linux")'.dependencies.webkit2gtk]
-version = "2.0"
+version = "3"
 
 [target.'cfg(target_os = "macos")'.dependencies.block2]
 version = "0.6"
@@ -120,14 +130,17 @@ version = "0.6"
 [target.'cfg(target_os = "macos")'.dependencies.objc2-app-kit]
 version = "0.3"
 features = [
+    "std",
     "NSImage",
     "NSImageRep",
     "NSBitmapImageRep",
 ]
+default-features = false
 
 [target.'cfg(target_os = "macos")'.dependencies.objc2-foundation]
 version = "0.3"
 features = [
+    "std",
     "NSString",
     "NSData",
     "NSError",
@@ -138,10 +151,12 @@ features = [
     "NSDate",
     "block2",
 ]
+default-features = false
 
 [target.'cfg(target_os = "macos")'.dependencies.objc2-web-kit]
 version = "0.3"
 features = [
+    "std",
     "WKWebView",
     "WKWebViewConfiguration",
     "WKSnapshotConfiguration",
@@ -155,16 +170,18 @@ features = [
     "block2",
     "objc2-app-kit",
 ]
+default-features = false
 
 [target.'cfg(target_os = "windows")'.dependencies.webview2-com]
-version = "0.38"
+version = "0.39"
 
 [target.'cfg(target_os = "windows")'.dependencies.windows]
-version = "0.61"
+version = "0.62"
 features = [
     "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
     "Win32_System_WinRT",
 ]
 
 [target.'cfg(target_os = "windows")'.dependencies.windows-core]
-version = "0.61"
+version = "0.62"
