@@ -4247,4 +4247,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get neuronTypeUnknownGroup => 'neuron 没给类型';
+
+  @override
+  String get proactiveTitle => '主动消息';
+
+  @override
+  String proactiveNotificationText(String label, String body) {
+    return '$label：$body';
+  }
 }

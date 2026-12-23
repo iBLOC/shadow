@@ -192,6 +192,13 @@ class ChatMessageModel {
   /// 的旧轮**没有**这一格（大脑的会话轮只存文本）⇒ ⇒ 那一格仍欠（见台账）。
   final List<String> artifactIds;
 
+  /// ⚠️ 这一条是**「主动消息」**（前额叶评估通过 ⇒ ⇒ 影**主动**开口说的）。
+  ///
+  /// ⚠️ **为什么要单独一格**：主动消息**不是**对用户那句话的回复 ⇒ ⇒ 若与
+  /// 普通助手回复长得一模一样 ⇒ ⇒ 用户会以为「影在回答我刚才那句」⇒ ⇒
+  /// **界面在说假话** ⇒ ⇒ 界面上给它**一个标**（「主动消息」）。
+  final bool proactive;
+
   ChatMessageModel(
     this.content,
     this.role, {
@@ -205,6 +212,7 @@ class ChatMessageModel {
     this.a2uiSurfaceIds = const <String>[],
     this.stopped = false,
     this.artifactIds = const <String>[],
+    this.proactive = false,
   });
 
   /// 复制一份（改其中一格）⇒ ⇒ 标记「已跳过」时**不动**其它字段。
@@ -215,6 +223,7 @@ class ChatMessageModel {
     String? ttsSkipReason,
     List<String>? a2uiSurfaceIds,
     bool? stopped,
+    bool? proactive,
   }) {
     return ChatMessageModel(
       content ?? this.content,
@@ -229,6 +238,7 @@ class ChatMessageModel {
       a2uiSurfaceIds: a2uiSurfaceIds ?? this.a2uiSurfaceIds,
       stopped: stopped ?? this.stopped,
       artifactIds: artifactIds,
+      proactive: proactive ?? this.proactive,
     );
   }
 }
@@ -2571,6 +2581,37 @@ class ChatNotifier extends StateNotifier<ChatState> {
     final isUser = messages[index].role == ChatRole.user;
     messages.removeRange(index, isUser ? messages.length : index + 1);
     state = state.copyWith(messages: messages);
+  }
+
+  /// 把一条**「主动消息」**落进**当前对话流** —— 返回 `true` ＝ 真落进去了。
+  ///
+  /// ## 这一格是「会话内呈现」那一半
+  ///
+  /// ⚠️ **桌面端口径**：桌面端 `appendProactiveToConversation` 也是往
+  /// **当前会话**里插一条 `role=assistant` ⇒ ⇒ 两端的体验一致。
+  ///
+  /// ⚠️ **落的是客户端的对话流**（大脑那侧不存这一条）⇒ ⇒ 与桌面端同一条
+  /// 口径 ⇒ ⇒ 切会话／重开 App 之后它不在流里（**常驻通知**那一半才是
+  /// 「穿透」的那一半 —— 手机上 App 被杀掉时只有它还在）。
+  ///
+  /// ⚠️ **空正文 ⇒ ⇒ 不落**（落一条空气泡＝什么都没说）。
+  bool appendProactiveMessage(String text) {
+    final body = text.trim();
+    if (body.isEmpty) return false;
+    // ⚠️ **dispose 之后写 state 会抛** ⇒ ⇒ 先问还在不在。
+    if (!mounted) return false;
+    state = state.copyWith(
+      messages: [
+        ...state.messages,
+        ChatMessageModel(
+          body,
+          ChatRole.assistant,
+          createdAt: DateTime.now(),
+          proactive: true,
+        ),
+      ],
+    );
+    return true;
   }
 
   /// 重试：以这条**用户消息**的原文重发（它和它后面的一切先撤掉）。

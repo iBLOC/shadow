@@ -2514,5 +2514,17 @@
   "neuronCategoryHardwareInsufficient": "Hardware insufficient (does not fit this machine)",
   "neuronCategoryArchitectureUnsupported": "Architecture unsupported",
   "neuronTypeFaceUnavailable": "The model-type face could not be read — the groups below fall back to the old engine grouping for now (download and removal still work).",
-  "neuronTypeUnknownGroup": "neuron gave no type"
+  "neuronTypeUnknownGroup": "neuron gave no type",
+  "proactiveTitle": "Proactive update",
+  "proactiveNotificationText": "{label}: {body}",
+  "@proactiveNotificationText": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  }
 }

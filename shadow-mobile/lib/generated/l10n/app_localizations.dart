@@ -7868,6 +7868,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'neuron gave no type'**
   String get neuronTypeUnknownGroup;
+
+  /// No description provided for @proactiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Proactive update'**
+  String get proactiveTitle;
+
+  /// No description provided for @proactiveNotificationText.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: {body}'**
+  String proactiveNotificationText(String label, String body);
 }
 
 class _AppLocalizationsDelegate
