@@ -105,6 +105,35 @@ void main() {
       expect(sent!['tags'], ['会议']);
     });
 
+    test('createTask() 请求体带提醒字段（reminder.remind_before）', () async {
+      Map<String, dynamic>? sent;
+      final mock = http_testing.MockClient((request) async {
+        if (request.method == 'POST' &&
+            request.url.path == '/api/encephalon/tasks') {
+          sent = jsonDecode(request.body) as Map<String, dynamic>;
+          return jsonResponse(task());
+        }
+        return http.Response('Not Found', 404);
+      });
+      final client = EncephalonClient(
+        baseUrl: 'http://127.0.0.1:41235',
+        client: mock,
+      );
+
+      await client.createTask(
+        title: '和客户开会',
+        dueTime: '2026-10-31T09:00:00Z',
+      );
+
+      expect(sent, isNotNull);
+      final reminder = sent!['reminder'] as Map<String, dynamic>;
+      // ⚠️ **键名是蛇形** ⇒ ⇒ 驼峰会被 serde 静默丢掉 ⇒ ⇒ 失败长得像成功。
+      expect(reminder['remind_before'], '15min');
+      expect(reminder['remind_before'], kTaskRemindBeforeDefault);
+      expect(reminder['repeat'], 'once');
+      expect(reminder.containsKey('remindBefore'), isFalse);
+    });
+
     test('updateTaskStatus() 发的是 serde 变体名', () async {
       Map<String, dynamic>? sent;
       String? path;

@@ -6,6 +6,26 @@ import { ASR_CAPABILITY } from './asrReadiness';
 import { neuronBareId } from './neuronModelId';
 import type { FailureKind } from './failureKind';
 
+/**
+ * 建任务时**默认**的提醒提前量（线上形状：`reminder.remind_before`）。
+ *
+ * ⚠️ **契约来源（逐字实读，2026-12-23）** —— 大脑（`encephalon`）任务库：
+ * `src/lobes/task_store.rs` 的 `CreateTaskRequest`（L61-69）收
+ * `reminder: Option<ReminderRequest>`；`ReminderRequest`（L71-75）收
+ * `remind_before: Option<String>` ＋ `repeat: Option<String>`；
+ * `parse_remind_before`（L1394-1423）只认 **`<N>min`** ＋ **`<N>h`**，
+ * 空／缺省 ⇒ **15 分钟**。
+ *
+ * ⚠️ **为什么缺省是 15** —— 与两个缺省**同款**：大脑 `parse_remind_before`
+ * 的缺省（15 分钟）＋ 前额叶提醒池的 `DEFAULT_REMIND_BEFORE_MINUTES`
+ * （`prefrontal/src/reminder_pool/mod.rs` L63，15）。
+ *
+ * ⚠️ **相对形态不是「自然时间」那一族** —— 脑仓那一刀扩展的是**同一个键**
+ * 能认的记法（相对形态**逐字没改**）⇒ ⇒ 本刀只发相对形态（`<N>min`）
+ * ⇒ ⇒ 两边都认 ⇒ ⇒ 不重复那一刀。
+ */
+export const TASK_REMIND_BEFORE_DEFAULT = '15min';
+
 // ⚠️ 默认地址**只有一处** —— lib/platform.ts 里那个常量
 // ⇒ ⇒ 与 store 的默认值（stores/encephalonStore.ts）同源 ⇒ ⇒ 两处不许漂。
 
@@ -3077,6 +3097,11 @@ export class EncephalonClient {
    * 以前这里把入参**整个**发出去 ⇒ ⇒ serde **静默丢掉** `dueTime` 那个键
    * ⇒ ⇒ 建出来的任务**永远没有截止时间**（移动端发的是 `due_time` ✔）。
    * ⇒ ⇒ 这一刀按**线上形状显式拼**请求体（不照抄入参）。
+   *
+   * ⚠️ **提醒那一格（2026-12-23 补上）** —— 大脑的 `CreateTaskRequest`
+   * 也有 `reminder`（`ReminderRequest`：`remind_before` ＋ `repeat`）
+   * ⇒ ⇒ 以前这里**不带**它 ⇒ ⇒ 客户端建的任务**没有提醒配置**
+   * ⇒ ⇒ 前额叶提醒池那一族也**看不到提醒时机**。
    */
   async createTask(task: {
     title: string;
@@ -3084,12 +3109,27 @@ export class EncephalonClient {
     dueTime?: string;
     priority?: string;
     tags?: string[];
+    /**
+     * 提醒提前量（**相对截止时间**）—— 线上是 `reminder.remind_before`，
+     * 记法 `<N>min`（例 `15min`）／`<N>h`（例 `2h`）。
+     *
+     * ⚠️ **缺省 15 分钟**（`TASK_REMIND_BEFORE_DEFAULT`）⇒ ⇒ 与大脑的缺省、
+     * 前额叶提醒池的缺省**同款**。
+     */
+    remindBefore?: string;
   }): Promise<any> {
     const body: Record<string, unknown> = { title: task.title };
     if (task.description !== undefined) body.description = task.description;
     if (task.dueTime) body.due_time = task.dueTime;
     if (task.priority) body.priority = task.priority;
     if (task.tags) body.tags = task.tags;
+    // ⚠️ **提醒（线上形状是蛇形）** ⇒ ⇒ 键名写错 ⇒ ⇒ serde **静默丢掉**
+    // ⇒ ⇒ 建出来的任务**没有提醒配置** ⇒ ⇒ 永远进不了提醒窗口
+    // ⇒ ⇒ **失败长得像成功**（服务端 200、任务建成了、提醒那一格是空的）。
+    body.reminder = {
+      remind_before: task.remindBefore ?? TASK_REMIND_BEFORE_DEFAULT,
+      repeat: 'once',
+    };
     return this.request<any>('/api/encephalon/tasks', {
       method: 'POST',
       body: JSON.stringify(body),
