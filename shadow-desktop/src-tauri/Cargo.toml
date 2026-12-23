@@ -31,12 +31,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 #    ⇒ ⇒ ⇒ `--frozen-lockfile`）⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ 所以
 #    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ Rust 侧必须**向 npm 侧对齐**，而不是反过来。
 #    锚点（本机实测编过的那一组，从 target/debug/deps/*.d 里读出来的）：
-#      tauri 2.11.2 ↔ @tauri-apps/api 2.11.0 ✔ 同 minor
-#      tauri-plugin-opener 2.5.4 ↔ @tauri-apps/plugin-opener 2.5.4 ✔ 逐字相同
-#      tauri-build 2.6.2
+#      tauri 2.13.1 ↔ @tauri-apps/api 2.13.0 ✔ 同 minor
+#      tauri-plugin-opener 2.7.3 ↔ @tauri-apps/plugin-opener 2.7.3 ✔ 逐字相同
+#      tauri-build 2.8.1
 #    ⇒ ⇒ ⇒ 升 npm 侧要动 package.json ＋ pnpm-lock（TS 侧跟着变）⇒ ⇒ ⇒
 #    ⇒ ⇒ ⇒ 降 Rust 侧只动这三行 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ 所以走后者。
-tauri-build = { version = "~2.6", features = [] }
+tauri-build = { version = "~2.8", features = [] }
 
 [features]
 # 出厂档旋钮 —— 默认**空**：桌面端不因构建就要求机器上有 CUDA toolkit。
@@ -98,7 +98,7 @@ flash-attn = ["encephalon/flash-attn", "cuda"]
 # with STATUS_ENTRYPOINT_NOT_FOUND (0xc0000139). The feature only gates
 # muda's About-dialog helper, which we don't use. Everything else from
 # the default list is re-added verbatim.
-tauri = { version = "~2.11", default-features = false, features = [
+tauri = { version = "~2.13", default-features = false, features = [
     "wry",
     "compression",
     "dynamic-acl",
@@ -108,7 +108,7 @@ tauri = { version = "~2.11", default-features = false, features = [
     "image-png",
     "unstable",
 ] }
-tauri-plugin-opener = "~2.5"
+tauri-plugin-opener = "~2.7"
 # ⚠️⚠️ **Tauri 家族必须整族钉在同一条 minor 线上** —— 而 tauri 自己对这些
 #    辅助 crate 用的是 **caret** 要求（`tauri-macros = "2.6.3"` 实际允许
 #    2.7.x）⇒ ⇒ ⇒ cargo 会把它们**统一到 2.7 那一线**（那是配 tauri 2.12 的）
@@ -121,9 +121,9 @@ tauri-plugin-opener = "~2.5"
 #    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒
 #    ⇒ ⇒ ⇒ ⇒ ⇒ 这里把 `tauri-macros` **提成直接依赖** ⇒ ⇒ 只为**钉住那一族**
 #    ⇒ ⇒ ⇒ （它本来就在依赖图里 ⇒ ⇒ 不增加任何编译量）。
-tauri-macros = "~2.6"
-tauri-plugin-single-instance = "2"
-tauri-plugin-wdio-webdriver = "1.3"
+tauri-macros = "~2.8"
+tauri-plugin-single-instance = "~2.5"
+tauri-plugin-wdio-webdriver = "2.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"
@@ -224,17 +224,17 @@ portpicker = "0.1"
 uuid = { version = "1", features = ["v4"] }
 chrono = { version = "0.4", features = ["serde"] }
 thiserror = "1"
-tauri-plugin-store = "2.4.4"
-tauri-plugin-updater = "2.10.1"
+tauri-plugin-store = "~2.5"
+tauri-plugin-updater = "~2.14"
 # v2.9 — 后台运行补齐：① 开机自启（托盘常驻从「关窗后」延展到「开机即驻」）；
 #        ② 系统通知（窗口藏在托盘时，长任务结果仍有出口）。
-#        ⚠️ **版本是按「tauri 家族钉在 2.11」倒推的**：插件 2.7.0（autostart）/
-#        2.5.0+（notification）要 tauri ^2.12 ⇒ 与本仓 tauri ~2.11 +
-#        tauri-build ~2.6 直接冲突（cargo 解析当场红）。2.5.0 / 2.3.0 要的是
+#        ⚠️ **版本是按「tauri 家族钉在 2.13」倒推的**（2026-12-22 升线）：插件 2.7.0（autostart）/
+#        2.8.1（notification）要 tauri ^2.12 ⇒ 与本仓 tauri ~2.13 +
+#        tauri-build ~2.8 相容（cargo 解析不再红）。2.5.0 / 2.3.0 要的是
 #        tauri ^2.6 ⇒ 兼容。crate 与 npm 两头对齐
 #        （npm 侧见 package.json 的 @tauri-apps/plugin-autostart / -notification）。
-tauri-plugin-autostart = "2.5.0"
-tauri-plugin-notification = "2.3.0"
+tauri-plugin-autostart = "~2.7"
+tauri-plugin-notification = "~2.8"
 
 # Local git for per-task result versioning (WS-01..WS-05 in
 # shadow/docs/superpowers/scenarios/2026-09-23-external-agent-website-development-scenario.md)
@@ -397,10 +397,12 @@ libc = "0.2"
 # implementation (`synapse/src/transport/ziti/v2/`). Left in place, cargo
 # records it as `[[patch.unused]]` in Cargo.lock.
 [patch.crates-io]
-# Vendored copy of tauri-plugin-wdio-webdriver 1.4.0 with
+# Vendored copy of tauri-plugin-wdio-webdriver 2.0.0 with
 # tauri default-features = false — see vendor/*/Cargo.toml for why
 # (cargo-test binaries died at load via muda's common-controls-v6
-# static import). Delete this patch once upstream flips the flag.
+# static import), and why the vendored copy moved 1.4.0 -> 2.0.0:
+# 2.0.0 tracks the tauri 2.13 line (webview2-com 0.39 / windows 0.62),
+# 1.4.0 was pinned to webview2-com 0.38 / windows 0.61.
 tauri-plugin-wdio-webdriver = { path = "vendor/tauri-plugin-wdio-webdriver" }
 
 # ⚠️⚠️ **gpu-allocator 0.28.0 的 vendored 副本**（2026-12-16 数字人接线那一刀实测出来的）——

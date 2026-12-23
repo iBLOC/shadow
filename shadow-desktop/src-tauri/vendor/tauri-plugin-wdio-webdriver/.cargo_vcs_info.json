@@ -1,6 +1,6 @@
 {
   "git": {
-    "sha1": "aef40049a9c566e72de4ffd08e08197ff32386ed",
+    "sha1": "574828298b2d8b90c5ab570aa3cfaff7f5e61fc7",
     "dirty": true
   },
   "path_in_vcs": "packages/tauri-plugin-webdriver"
