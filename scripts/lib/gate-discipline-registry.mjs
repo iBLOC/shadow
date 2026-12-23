@@ -68,7 +68,12 @@ export const NOT_WIRED_INTO_CI = {
     '⇒ ⇒ 已从本清单销账' +
     '⇒ ⇒ ⚠️ cross-client 仍留在这儿：它**没有 --self-test** ⇒ ⇒ 接进 CI 会新增一条 D3 缺口' +
     '⇒ ⇒ ⇒ ⇒ 补一个**真正的**自检之后再接（别拿「恒绿的自检」充数） ' +
-    '⇒ ⇒ 2026-11-11：cross-client 已补真自检（6/6）＋ 退出码 2 那一档 ⇒ ⇒ 并接进 .github/workflows/unwired-gates.yml ⇒ ⇒ 已从本清单销账（这张表现在空了）',
+    '⇒ ⇒ 2026-11-11：cross-client 已补真自检（6/6）＋ 退出码 2 那一档 ⇒ ⇒ 并接进 .github/workflows/unwired-gates.yml ⇒ ⇒ 已从本清单销账（这张表现在空了）' +
+    '⇒ ⇒ 2026-12-23：mobile-asr-stale-failure（语音误报那一刀带来的新闸）**生下来就没接 CI**' +
+    '⇒ ⇒ 纪律闸按「新增即错」直接判红（D4 两条：not-wired-into-ci ＋ debt-missing）' +
+    '⇒ ⇒ 本刀把它接进**独立** workflow（.github/workflows/mobile-asr-stale-failure.yml ⇒ ⇒ 不碰共享的 ci.yml）' +
+    '⇒ ⇒ 它是**纯文本闸**（判据源全在仓内 shadow-mobile/lib/…）⇒ ⇒ CI 上必真判 ⇒ ⇒ 不需要 secrets.IBLOC_TOKEN' +
+    '⇒ ⇒ ⇒ ⇒ 它从来没进过这张表 ⇒ ⇒ **没有债要销**（只把来龙去脉记在这儿）',
   gates: [],
 };
 
