@@ -49,6 +49,23 @@
   "modelsLocal": "本地模型",
   "modelsDownloading": "下载中",
   "modelsDownloaded": "已下载",
+  "modelsBuiltinSection": "内置",
+  "modelsBuiltinBadge": "内置",
+  "modelsBuiltinCurrent": "当前实现",
+  "modelsBuiltinFallback": "兜底",
+  "modelsBuiltinInstalled": "已随包安装",
+  "modelsBuiltinNotEnabled": "随包未启用",
+  "modelsBuiltinDeleteHint": "内置模型随应用发布，不可删除。",
+  "modelsSetAsCurrent": "设为当前实现",
+  "modelsSetAsCurrentDone": "「{model}」现在是这一档的当前实现（内置件留作兜底）。",
+  "@modelsSetAsCurrentDone": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "modelsCurrentTag": "当前",
   "modelsLocalEmptyHint": "右下角的下载按钮里有支持的模型目录，挑一个开始下载。",
 
   "modelBenchmark": "本机模型评估",
@@ -545,6 +562,8 @@
   "capImageGen": "图片生成",
   "capVideoGen": "视频生成",
   "capVad": "语音活动检测",
+  "capKws": "关键词唤醒",
+  "capSpeakerEmbedding": "声纹",
   "ttsVoiceLabel": "音色",
   "ttsVoiceUnset": "跟随模型默认音色",
   "ttsVoiceNoList": "「{model}」没有内置音色清单，将使用模型默认音色。",

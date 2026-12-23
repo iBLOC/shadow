@@ -49,6 +49,23 @@
   "modelsLocal": "Local models",
   "modelsDownloading": "Downloading",
   "modelsDownloaded": "Downloaded",
+  "modelsBuiltinSection": "Built-in",
+  "modelsBuiltinBadge": "Built-in",
+  "modelsBuiltinCurrent": "In use",
+  "modelsBuiltinFallback": "Fallback",
+  "modelsBuiltinInstalled": "Bundled and installed",
+  "modelsBuiltinNotEnabled": "Bundled, not enabled",
+  "modelsBuiltinDeleteHint": "Built-in models ship with the app and cannot be deleted.",
+  "modelsSetAsCurrent": "Set as current",
+  "modelsSetAsCurrentDone": "\"{model}\" is now the current implementation for this capability (the built-in stays as fallback).",
+  "@modelsSetAsCurrentDone": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "modelsCurrentTag": "Current",
   "modelsLocalEmptyHint": "Use the download button to pick a model from the supported catalog.",
 
   "modelBenchmark": "On-device model benchmark",
@@ -565,6 +582,8 @@
   "capImageGen": "Image generation",
   "capVideoGen": "Video generation",
   "capVad": "Voice activity detection",
+  "capKws": "Keyword wake-up",
+  "capSpeakerEmbedding": "Speaker verification",
   "ttsVoiceLabel": "Voice",
   "ttsVoiceUnset": "Follow the model's default voice",
   "ttsVoiceNoList": "\"{model}\" has no built-in voice list; the model's default voice will be used.",

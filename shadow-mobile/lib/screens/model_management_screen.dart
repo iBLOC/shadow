@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../generated/l10n/app_localizations.dart';
+import '../providers/brain_model_source_provider.dart';
+import '../providers/builtin_models_provider.dart';
 import '../providers/neuron_pull_provider.dart';
+import '../providers/encephalon_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
 import '../services/error_reporter.dart';
 import '../services/encephalon/encephalon_client.dart';
+import '../services/models/builtin_models.dart';
 import '../services/models/neuron_model_surface.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass_card.dart';
@@ -92,6 +96,72 @@ class _ModelManagementScreenState extends ConsumerState<ModelManagementScreen> {
         // ⚠️ **显式分组** —— 原文每次都不一样（异常文本）⇒ ⇒ 归一化管不了
         // ⇒ ⇒ 「同一个模型删不掉」合一行，**别的模型仍是另一行**。
         dedupGroup: 'model-delete:${entry.modelId}',
+      );
+    }
+  }
+
+  /// **把一枚下载好的模型设成那一档的「当前实现」** —— 内置件让位，
+  /// **但内置件不删**（它留作兜底）。
+  ///
+  /// ## ⚠️ 写路径与「默认模型」卡**同一把尺**（不许两份）
+  ///
+  /// 大脑面那份（`PUT /model/defaults`）是**整份替换** ⇒ ⇒ 所以：
+  /// ① 先读大脑当前值当**合并基线**（读不到就不写 ⇒ 盲发会抹掉别人）；
+  /// ② 合并（基线口径见 [capabilityDefaultsBaseline]）；
+  /// ③ 整份 PUT；④ **大脑收下了才落本地**；⑤ 让界面从大脑重读。
+  ///
+  /// ⚠️ **逐字照抄** `lib/widgets/brain/capability_default_section.dart` 的
+  /// `_apply` —— 两处各写一份 ⇒ ⇒ 迟早漂 ⇒ ⇒ 漂了就是「这边设了、
+  /// 那边看不见」。
+  ///
+  /// ⚠️ **只对「大脑认这个能力词」的那一档给这个出口**（判据在界面那一侧：
+  /// 大脑的能力词表里没有的能力词 ⇒ ⇒ 写进去会被大脑整份拒掉 ⇒ ⇒ 不给
+  /// 这个出口 ⇒ 不给一个必然失败的按钮）。
+  Future<void> _setCurrent(
+    NeuronCatalogEntry entry,
+    String capability,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final client = ref.read(encephalonClientProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final local = ref.read(brainModelSourceProvider).capabilityDefaults;
+    final view = ref.read(brainModelDefaultsProvider).valueOrNull;
+    final remote = view?.defaults ?? const <String, String>{};
+    final trimmed = entry.modelId.trim();
+    final next = mergeCapabilityDefaultsForPush(
+      local: capabilityDefaultsBaseline(local: local, remote: remote),
+      remote: remote,
+      capability: capability,
+      model: trimmed,
+    );
+    try {
+      await client.setCapabilityDefaults(next);
+      // ⚠️ **大脑收下了才落本地**（顺序反了＝界面说已设置、实际没生效）。
+      final persisted = await ref
+          .read(brainModelSourceProvider.notifier)
+          .setCapabilityDefault(capability, trimmed);
+      ref.invalidate(capabilityDefaultsProvider);
+      // ⚠️ **大脑面那份也要重读** —— 它才是「当前值」的真源。
+      ref.invalidate(brainModelDefaultsProvider);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            persisted
+                ? l10n.modelsSetAsCurrentDone(entry.modelId)
+                // ⚠️ **本地副本没存住 ⇒ 要说清**（大脑那份已经是权威了，
+                // 但「重启后这一档会回到默认」必须让用户知道）。
+                : l10n.capabilityDefaultsAppliedButNotCached,
+          ),
+        ),
+      );
+    } catch (e) {
+      // ⚠️ **说真话**：把大脑的原话带出来（它会说清是「词不认识」还是
+      // 「模型没注册」）⇒ ⇒ 不许只弹一句「失败」。
+      ErrorReporter.notifyMessenger(
+        messenger,
+        tag: 'model_management_screen',
+        message: '${l10n.providersDeleteFailed}：$e',
+        error: e,
       );
     }
   }
@@ -188,6 +258,7 @@ class _ModelManagementScreenState extends ConsumerState<ModelManagementScreen> {
               onCancel: _cancel,
               onTestInference: _testInference,
               testing: _testing,
+              onSetCurrent: _setCurrent,
             ),
           ),
         ],
@@ -212,12 +283,21 @@ class _LocalModelsList extends ConsumerWidget {
   final void Function(NeuronCatalogEntry entry) onTestInference;
   final Set<String> testing;
 
+  /// **把一枚下载好的模型设成那一档的「当前实现」**（替代内置的那一件）。
+  ///
+  /// ⚠️ **内置件不删** —— 它只是让位，留作兜底（用户逐字：「内置的……不允许
+  /// 删除、默认的，用户可以下载其他来代替」⇒ ⇒ 「代替」＝换当前实现，
+  /// **不是**换掉那几件随包文件）。
+  final void Function(NeuronCatalogEntry entry, String capability)
+      onSetCurrent;
+
   const _LocalModelsList({
     required this.pull,
     required this.onDelete,
     required this.onCancel,
     required this.onTestInference,
     required this.testing,
+    required this.onSetCurrent,
   });
 
   @override
@@ -237,11 +317,72 @@ class _LocalModelsList extends ConsumerWidget {
     final downloading = pull.activeJobs;
     // 已下载 ＝ 盘上真有，且**没有**在重新下载（重下中的那条归「下载中」，
     // 不许两段同时出现同一枚模型）。
-    final downloaded = catalog
+    final downloadedAll = catalog
         .where((e) => e.isOnDisk && pull.jobFor(e) == null)
         .toList(growable: false);
 
-    if (downloading.isEmpty && downloaded.isEmpty) {
+    // ⚠️ **内置件不进「已下载」分区** —— 它们只在内置分区里出现**一次**。
+    //
+    // ⚠️ **为什么** —— 内置的 VAD（`vad/silero-vad`）在 neuron's 目录面里
+    // **也是一行盘上事实**（宿主在**起大脑之前**就把它拷到了模型根 ⇒ ⇒
+    // 目录面认它）⇒ ⇒ 若不摘出去，它会**同时**出现在两个分区里。
+    //
+    // ⚠️ **顺带把「删除入口」关掉** —— 内置件**根本不该出现在可删集合里**
+    //（不是「按钮点了没反应」⇒ ⇒ 那是「看得见、点不动」的假入口 ⇒ ⇒ 用户
+    // 会一直试）⇒ ⇒ 摘出去就自然没有了。
+    final builtinIds = {for (final b in kBuiltinModels) b.id};
+    final downloaded = downloadedAll
+        .where((e) => !builtinIds.contains(e.id))
+        .toList(growable: false);
+
+    // ⚠️ **已装的那几件**（盘上事实）—— 内置分区里每一件的「装没装」由它
+    // 说了算（读不到 ⇒ 空表 ⇒ 界面标「未启用」，不许画成「没有内置件」）。
+    final installed = ref.watch(builtinInstalledProvider).valueOrNull ?? const <BuiltinModel>[];
+
+    // ⚠️ **大脑面那份默认模型**（`GET /model/defaults`）—— 「当前实现是谁」
+    // 的**唯一真源**（读不到 ⇒ 空表 ⇒ 界面按「内置那件兜底」画）。
+    final brainDefaults =
+        ref.watch(brainModelDefaultsProvider).valueOrNull?.defaults ??
+            const <String, String>{};
+
+    // ⚠️ **大脑的能力词表** —— 「这一档能不能被配」由它说了算
+    //（不认识的能力词写进去会被大脑**整份拒掉** ⇒ ⇒ 不给那个出口）。
+    final brainCaps =
+        ref.watch(capabilityDefaultsProvider).valueOrNull?.capabilities ??
+            const <String>[];
+
+    /// **这一档的「当前实现」是谁** —— 大脑面说了算；没配 ⇒ 内置那件兜底。
+    String? currentOf(String capability) => builtinCurrentImplementationId(
+          capability,
+          brainDefaults,
+          installed,
+        );
+
+    /// **这一枚的能力档**（只取**有内置对应件**的那一档）—— 只有那一档才有
+    /// 「替代通路」（其余档的内置件不是引擎档，大脑也没有槽）。
+    String? capabilityOf(NeuronCatalogEntry entry) {
+      for (final raw in entry.capabilities) {
+        final c = raw.trim().toLowerCase();
+        if (c.isEmpty) continue;
+        if (builtinModelForCapability(c) != null) return c;
+      }
+      return null;
+    }
+
+    /// **这一枚能不能被设为「当前实现」** —— 三条都要成立：
+    /// ① 这一档有内置件（替代的是内置那一件）；
+    /// ② **大脑认这个能力词**（不认识 ⇒ 写进去被整份拒掉 ⇒ 不给出口）；
+    /// ③ 它**此刻不是**当前实现（已经是了 ⇒ 那个按钮没有意义）。
+    bool canSetCurrent(NeuronCatalogEntry entry) {
+      final c = capabilityOf(entry);
+      if (c == null) return false;
+      if (!brainCaps.contains(c)) return false;
+      return currentOf(c) != entry.modelId;
+    }
+
+    if (downloading.isEmpty &&
+        downloaded.isEmpty &&
+        kBuiltinModels.isEmpty) {
       // 空态要说**真话** ＋ 指路（下载按钮里有支持的模型目录）。
       return Center(
         child: Padding(
@@ -275,6 +416,30 @@ class _LocalModelsList extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // ── **内置**分区（随包走的那几件）─────────────────────────────
+        //
+        // ⚠️ **它在最上面** —— 用户逐字：「内置的 VAD 和关键词唤醒应该允许
+        // 用户看到」⇒ ⇒ 随包那一批是「本来就在」的 ⇒ ⇒ 不该排在下载件
+        // 后面（排在后面＝默认它不存在）。
+        if (kBuiltinModels.isNotEmpty) ...[
+          _SectionHeader(l10n.modelsBuiltinSection),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              l10n.modelsBuiltinDeleteHint,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          for (final b in kBuiltinModels)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _BuiltinCard(
+                model: b,
+                installed: installed.any((i) => i.id == b.id),
+                isCurrent: currentOf(b.capability) == b.bareId,
+              ),
+            ),
+        ],
         if (downloading.isNotEmpty) ...[
           _SectionHeader(l10n.modelsDownloading),
           for (final job in downloading)
@@ -306,8 +471,24 @@ class _LocalModelsList extends ConsumerWidget {
                 onDelete: () => onDelete(e),
                 testing: testing.contains(e.id),
                 onTestInference: () => onTestInference(e),
+                // ⚠️ **替代通路** —— 这一档有内置件、且**大脑认这个能力
+                //    词** ⇒ ⇒ 才给「设为当前实现」那个出口（给了必然失败
+                //    的按钮＝另一族「失败长得像成功」）。
+                capability: capabilityOf(e),
+                isCurrent: capabilityOf(e) != null &&
+                    currentOf(capabilityOf(e)!) == e.modelId,
+                onSetCurrent: canSetCurrent(e)
+                    ? () => onSetCurrent(e, capabilityOf(e)!)
+                    : null,
               ),
             ),
+        ],
+        if (downloading.isEmpty && downloaded.isEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            l10n.modelsLocalEmptyHint,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
       ],
     );
@@ -443,6 +624,18 @@ class _DownloadedCard extends StatelessWidget {
   final bool testing;
   final VoidCallback onTestInference;
 
+  /// **这一枚的能力档** —— 只在**那一档有内置件**时才有值 ⇒ ⇒ null ⇒ 这一
+  /// 档没有内置件 ⇒ ⇒ 没有「替代通路」。
+  final String? capability;
+
+  /// **它是不是这一档的「当前实现」** —— 大脑面那份（`/model/defaults`）
+  /// 说了算。
+  final bool isCurrent;
+
+  /// **「设为当前实现」那个出口** —— null ⇒ **整个按钮不画**（不是「画出来
+  /// 点不动」⇒ ⇒ 那是一眼假的入口 ⇒ ⇒ 用户会一直点）。
+  final VoidCallback? onSetCurrent;
+
   const _DownloadedCard({
     required this.entry,
     required this.typeWords,
@@ -450,6 +643,9 @@ class _DownloadedCard extends StatelessWidget {
     required this.onDelete,
     required this.testing,
     required this.onTestInference,
+    this.capability,
+    this.isCurrent = false,
+    this.onSetCurrent,
   });
 
   @override
@@ -467,6 +663,9 @@ class _DownloadedCard extends StatelessWidget {
       // 类型（llm / asr / …）—— **来自 neuron's 类型面**；用户语言；
       // 认不出的原样显示（不吞）。
       for (final c in typeWords) catalogCapabilityLabel(l10n, c),
+      // ⚠️ **「当前」那一标** —— 这一枚**此刻**就是这一档的实现（大脑面
+      // 那份说了算）⇒ ⇒ 用户一眼看得见「现在用的是哪一件」。
+      if (isCurrent) l10n.modelsCurrentTag,
     ];
     return GlassCard(
       child: Padding(
@@ -525,6 +724,27 @@ class _DownloadedCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
+            // ⚠️ **「设为当前实现」** —— 把这一档从内置那一件切到这一枚
+            // （**内置件不删**，它留作兜底）。
+            //
+            // ⚠️ **判据不成立时整个按钮不画**（不是「画出来点不动」——
+            //    那是一眼假的入口 ⇒ ⇒ 用户会一直点 ⇒ ⇒ 然后永远没反应）。
+            if (onSetCurrent != null) ...[
+              InkWell(
+                onTap: onSetCurrent,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Text(
+                    l10n.modelsSetAsCurrent,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
             // 删除（真删盘上目录 ⇒ 不可逆一格必须问一次 —— 确认框在
             // 页面的 `_delete` 里）。
             deleting
@@ -548,6 +768,124 @@ class _DownloadedCard extends StatelessWidget {
                   ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// **一枚内置模型卡** —— 内置标识 ＋ 状态 ＋ **没有删除入口**。
+///
+/// ## ⚠️ 它**不**有删除入口（不是「按钮禁用」）
+///
+/// 内置件随应用发布 ⇒ ⇒ 删它＝把「用户零配置」这件事拆了 ⇒ ⇒
+/// ⇒ 这一类**根本不该出现在可删集合里** ⇒ ⇒ 界面上**没有那个入口**
+/// ⇒ ⇒ 用户不会去试一个注定失败的按钮（「看得见、点不动」＝另一族
+/// 「失败长得像成功」）。
+///
+/// ## ⚠️ 三种状态（说真话，不许都画成「装好了」）
+///
+/// · **当前实现** —— 这一枚此刻就是这一档的实现（大脑面那份说了算）；
+/// · **兜底** —— 用户切到别的去了，这一枚留作兜底（**不删**）；
+/// · **随包未启用** —— 随包带了，但宿主**没把它落到模型根** ⇒ ⇒ 大脑
+///   那边没有读者（关键词唤醒那一档就是这一格）。
+class _BuiltinCard extends StatelessWidget {
+  final BuiltinModel model;
+  final bool installed;
+  final bool isCurrent;
+
+  const _BuiltinCard({
+    required this.model,
+    required this.installed,
+    required this.isCurrent,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final status = installed
+        ? (isCurrent ? l10n.modelsBuiltinCurrent : l10n.modelsBuiltinFallback)
+        : l10n.modelsBuiltinNotEnabled;
+    final meta = <String>[
+      // ⚠️ **能力档**（用户语言）—— 认不出的原样显示（不吞）。
+      catalogCapabilityLabel(l10n, model.capability),
+      if (model.bytes != null) neuronFmtBytes(model.bytes),
+      status,
+    ];
+    return GlassCard(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            // ⚠️ **锁那一枚** —— 「内置」不是一行小字，是一个**看得见的
+            // 形状**（用户要一眼知道「这一件动不了」）。
+            const Icon(
+              Icons.lock_outline,
+              size: 20,
+              color: AppColors.darkTextSecondary,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          model.bareId,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _BuiltinTag(
+                        text: l10n.modelsBuiltinBadge,
+                        color: AppColors.darkTextSecondary,
+                      ),
+                    ],
+                  ),
+                  if (meta.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        meta.join(' · '),
+                        style: theme.textTheme.bodySmall,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 内置件上的那一枚小标（「内置」）。
+class _BuiltinTag extends StatelessWidget {
+  final String text;
+  final Color color;
+
+  const _BuiltinTag({required this.text, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 10, color: color),
       ),
     );
   }

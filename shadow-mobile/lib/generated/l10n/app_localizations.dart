@@ -397,6 +397,66 @@ abstract class AppLocalizations {
   /// **'Downloaded'**
   String get modelsDownloaded;
 
+  /// No description provided for @modelsBuiltinSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get modelsBuiltinSection;
+
+  /// No description provided for @modelsBuiltinBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get modelsBuiltinBadge;
+
+  /// No description provided for @modelsBuiltinCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get modelsBuiltinCurrent;
+
+  /// No description provided for @modelsBuiltinFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback'**
+  String get modelsBuiltinFallback;
+
+  /// No description provided for @modelsBuiltinInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Bundled and installed'**
+  String get modelsBuiltinInstalled;
+
+  /// No description provided for @modelsBuiltinNotEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Bundled, not enabled'**
+  String get modelsBuiltinNotEnabled;
+
+  /// No description provided for @modelsBuiltinDeleteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in models ship with the app and cannot be deleted.'**
+  String get modelsBuiltinDeleteHint;
+
+  /// No description provided for @modelsSetAsCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as current'**
+  String get modelsSetAsCurrent;
+
+  /// No description provided for @modelsSetAsCurrentDone.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{model}\" is now the current implementation for this capability (the built-in stays as fallback).'**
+  String modelsSetAsCurrentDone(String model);
+
+  /// No description provided for @modelsCurrentTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get modelsCurrentTag;
+
   /// No description provided for @modelsLocalEmptyHint.
   ///
   /// In en, this message translates to:
@@ -2352,6 +2412,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Voice activity detection'**
   String get capVad;
+
+  /// No description provided for @capKws.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyword wake-up'**
+  String get capKws;
+
+  /// No description provided for @capSpeakerEmbedding.
+  ///
+  /// In en, this message translates to:
+  /// **'Speaker verification'**
+  String get capSpeakerEmbedding;
 
   /// No description provided for @ttsVoiceLabel.
   ///

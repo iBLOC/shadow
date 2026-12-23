@@ -9,7 +9,8 @@ import 'package:shadow_mobile/screens/model_management_screen.dart';
 import 'package:shadow_mobile/services/database/database_helper.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 // ⚠️ **面与解析住在 client 那一侧**（施工单 M1）⇒ ⇒ 判据也从那儿取。
-import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
+//    （这一行与上面那行**同一个 import** —— 此前重复导入，analyze 会报
+//    `duplicate_import`；删掉重复的那一份，判据仍从同一处取。）
 
 import 'test_helper.dart';
 
@@ -56,6 +57,22 @@ class _FakeBrainClient extends EncephalonClient {
 
   @override
   Future<List<NeuronPullJob>> neuronPullJobs() async => const [];
+
+  /// ⚠️ **默认模型那两面**（2026-12-23「本地模型页落『内置』分区」那一刀
+  /// 新增）—— 本页现在也要读它们（「当前实现是谁」＋「哪一档能配」）⇒ ⇒
+  /// 离线假 client **必须答** ⇒ ⇒ 否则真 client 去等大脑就绪 ⇒ ⇒ 留一个
+  /// 30s 的 pending timer ⇒ ⇒ 测试挂在「A Timer is still pending」。
+  @override
+  Future<Map<String, dynamic>> getBrainModelDefaults() async =>
+      <String, dynamic>{'defaults': <String, String>{}};
+
+  @override
+  Future<Map<String, dynamic>> getCapabilityDefaults() async =>
+      <String, dynamic>{
+        'capabilities': <String>['llm', 'asr', 'vad'],
+        'engine_resolved': <String>['asr', 'tts'],
+        'registered': <String, List<String>>{},
+      };
 
   /// ⚠️ **类型/分类面**（2026-12-19「两端模型页改走 neuron 类型面」那一刀
   /// 新增的那一面）—— 离线假 client **必须答它** ⇒ ⇒ 否则真 client 去
@@ -197,6 +214,41 @@ void main() {
       expect(find.text('qwen2.5-0.5b'), findsOneWidget);
       // 老模型的下载入口照常在场。
       expect(find.text('Download'), findsWidgets);
+    });
+
+    // ⚠️ **内置分区**（2026-12-23「本地模型页落『内置』分区」那一刀）——
+    // 用户逐字：「内置的 VAD 和关键词唤醒应该允许用户看到但是不允许删除
+    // 默认的」⇒ ⇒ 三条都要有读数：
+    //   ❶ **看得见** —— 分区标题 ＋ 三件内置件都在场；
+    //   ❷ **不可删** —— 内置件**不在可删集合里**（删除入口一个都不给它们）；
+    //   ❸ **不重影** —— 内置那一件**只出现一次**（不在「已下载」里再画一次）。
+    testWidgets('内置分区：随包那几件看得见、不可删、且只出现一次', (tester) async {
+      await pumpModels(tester);
+
+      // ❶ 看得见。
+      expect(find.text('Built-in'), findsWidgets);
+      expect(find.text('silero-vad'), findsOneWidget);
+      expect(find.text('campplus'), findsOneWidget);
+      // ⚠️ 关键词唤醒那一件也在场（**看得见**是用户逐字要的那一格）。
+      expect(
+        find.text('sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01'),
+        findsOneWidget,
+      );
+      // ⚠️ **状态说真话** —— 关键词唤醒那一件宿主**不拷** ⇒ ⇒ 「随包未启用」。
+      expect(find.textContaining('Bundled, not enabled'), findsWidgets);
+
+      // ❷ **不可删** —— 目录里盘上有的只有 `asr/sensevoice-small` 一件
+      //    （内置件不进「已下载」分区 ⇒ ⇒ 删除入口**只**给它一个）。
+      //    ⚠️ 这一条钉的是「内置件**根本不在可删集合里**」—— 不是「按钮
+      //    点了没反应」（那是「看得见、点不动」的假入口）。
+      final deleteButtons = find.text('Delete');
+      expect(deleteButtons, findsOneWidget);
+
+      // ❸ **不重影** —— 内置那一件只画一次（不在「已下载」分区里再画）。
+      expect(find.text('silero-vad'), findsOneWidget);
+      // ⚠️ 卡片上画的是**裸名**（引擎段被剥掉）—— 目录面给的
+      // `asr/sensevoice-small` ⇒ ⇒ 卡片上是 `sensevoice-small`。
+      expect(find.text('sensevoice-small'), findsOneWidget);
     });
   });
 }
