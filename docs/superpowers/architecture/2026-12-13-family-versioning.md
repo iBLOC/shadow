@@ -150,7 +150,7 @@
 | 24 | mirage 仓（7 个成员包） | `mirage/Cargo.toml` L19（`[workspace.package]`） | `0.0.1` | ✅ **已归一（主线；家族内唯一）** |
 | 25 | mirage-core | `mirage/crates/mirage-core/Cargo.toml` L3 | `version.workspace = true` ⇒ 继承 `0.0.1` | ✅ 已归一（名**被占** ⇒ §7.2） |
 | 26 | hengjian 仓（6 个成员包） | `hengjian/Cargo.toml` L6（`[workspace.package]`） | **`0.0.1`** | ✅ **已归一（主线）** —— 归一 commit `60bbdfe` **已合 master**（祖先判定 exit=0） |
-| 27 | mcp-wasm | `mcp-wasm/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（本地 main）** —— 归一 commit `7761b76` **已合 main**（祖先判定 exit=0）｜⚠ **例外仓**：remote 计数 **0**、tag 数 **0**（不建远端仓／不推远端／不切标签 ⇒ §6.3） |
+| 27 | mcp-wasm | `mcp-wasm/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（main）** —— 归一 commit `7761b76` **已合 main**（祖先判定 exit=0）｜⚠ **例外仓**：remote 计数 **1**（origin ＝ `https://github.com/iBLOC/mcp-wasm.git`，**已推远端**，默认分支 `main`，最新推送 `dcb89e7f` —— 2026-12-23 实测）、tag 数 **0**（**仍不切家族标签** ⇒ §6.3）｜⚠ **2026-12-23 口径订正**：原写的「不建远端仓／不推远端」**已过期**（事实：它**已有远端且已推远端**）⇒ ⇒ 例外理由改成「**有远端，但远端地址与最新推送 sha 必须如实标注**」（登记面 ＝ `scripts/lib/family-exception-remotes.json` ⇒ ⇒ 闸实读远端来核对） |
 | 28 | ziti-v2 | `ziti-rust/crates/ziti-v2/Cargo.toml` L3 | `0.0.1` | ✅ **已归一（2026-12-14 实读）** —— ⚠ **版本位在成员 crate，不在根 manifest**：根 `Cargo.toml` 是**纯虚拟 workspace**（**无 `[package]` 节** ⇒ 根根本没有版本位）⇒ ⇒ 判「自家仓」不能只看根目录有没有 `[package]`；本包 `publish = false`（L15）＋ crates.io 404 ⇒ ⇒ 归一 commit `a226757`（**已合 master**）＋ synapse lock 同步 commit `94f715d`（**已合 master**）⇒ §8.3❷ |
 | 29 | lance-graph | `lance-graph/crates/lance-graph/Cargo.toml` L3 | `0.5.4` | ⚫ **第三方谱系**（随上游 lance 14 走）⇒ 不参与家族版本口径 |
 | 30 | resonance（引擎 crate） | `resonance/engine/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（2026-12-14 实读）** —— 归一 commit `64580f4` **已合 master**（合并 commit `ed9f38b`，祖先判定 `--is-ancestor` exit=0）｜⚠ **仓根无 manifest**（零 Cargo.toml／零 package.json）⇒ ⇒ **六处版本位逐个点名**（§4.1 末的「三层写法」表） |
@@ -199,7 +199,7 @@
 | hippocampus | `100e829` | **已合 master**（祖先判定 exit=0） | master 上 `0.0.1`（L16 workspace.package） | ✅ **已在主线** |
 | hippocampus（**hippo-base 支**） | `4acc6b0` | **已合 master**（祖先判定 exit=0） | master 上 `0.0.1` | ✅ **已在主线**（⚠ 那一支**刻意没动 AGENTS.md**，见 §8.2） |
 | hengjian | `60bbdfe` | **已合 master**（祖先判定 exit=0） | master 上 `0.0.1` | ✅ **已在主线** |
-| mcp-wasm | `7761b76` | **已合 main**（祖先判定 exit=0） | main 上 `0.0.1` | ✅ **已归一**（⚠ **例外仓**：不推远端／不切标签 ⇒ §6.3） |
+| mcp-wasm | `7761b76` | **已合 main**（祖先判定 exit=0） | main 上 `0.0.1` | ✅ **已归一**（⚠ **例外仓**：**已推远端**（origin ＝ `https://github.com/iBLOC/mcp-wasm.git`，最新推送 `dcb89e7f`，2026-12-23 实测）／**仍不切家族标签** ⇒ §6.3 —— 「不推远端」那句**已过期**） |
 | ziti-rust | `a226757` | **已合 master**（祖先判定 exit=0） | 根**无版本位**（纯虚拟 workspace）；`crates/ziti-v2` L3 = `0.0.1` | ✅ **已归一**（synapse lock 同步 commit `94f715d` 亦**已合 master**；§8.3❷） |
 | mirage | — | 不需要 | 主线就是 `0.0.1` | ✅ 已归一 |
 | **resonance** | `64580f4`（分支 `feat/version-0.0.1-20261214`） | **已合 master**（合并 commit **`ed9f38b`**，**已推 origin**） | master 上**六处**版本位**全 ＝ `0.0.1`**（§4.1 行 30–35） | ✅ **已归一** —— 改动面：**11 文件 12 增 12 删**（六处版本位 ＋ 三份 `Cargo.lock` ＋ `web/package-lock.json` ＋ `resonance-desktop/src/App.tsx` 的 `serverVersion` 字段）｜✅ **已切第一枚 annotated 标签 `v0.0.1`**（标签对象 `a59afc1`，peeled ＝ `ed9f38b`，`merge-base --is-ancestor` exit=0，已推远端、`ls-remote` 回读两行一致）｜⚠ **crate 包名 `server` 与 crates.io 第三方重名** ⇒ ⇒ §7.7 前置提示（**当前不阻塞**）｜⚠ **`coze-studio/` 第三方子树本刀零改动**（9939 个跟踪文件，**非 submodule**） |
@@ -367,7 +367,7 @@ shadow 仓旧的 `v0.1.0`（本地与远端**各是不同对象**）**两端已�
 · **「release 版不得删除用户数据」有没有闸覆盖**（F 段）：`scripts/check-desktop-installer-data-safety.mjs`
   不在位／碰不到那几处 ⇒ ⇒ 判红（**缺口登记**，不许假装有）。
 
-⚠️ **例外仓清单（11 个，闸里显式写明为什么）**：mcp-wasm（大脑功能，不建仓不推远端不切标签）／
+⚠️ **例外仓清单（11 个，闸里显式写明为什么）**：mcp-wasm（大脑功能；⚠ **2026-12-23 实测：已有远端且已推远端** —— origin ＝ `https://github.com/iBLOC/mcp-wasm.git`，默认分支 `main`，最新推送 `dcb89e7f` ⇒ ⇒ 前提改成「**有远端，但远端地址与最新推送 sha 必须如实标注**」；**仍不切家族标签**）／
 mirage（数字人线未合主线）／lance-graph（第三方谱系）／
 agent-memory-benchmark（第三方／基准工具仓 —— ⚠ **2026-12-14 实测纠正**：本地 main `3fb68f87`
 **落后**远端 `origin/main` `5a6d0f0a` **4 笔**（`git rev-list --left-right --count main...origin/main`
