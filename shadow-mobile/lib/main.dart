@@ -120,7 +120,13 @@ void main() async {
   // 「不猜」处理 ⇒ ⇒ 绝不会把「没读到」当成「没配」。
   container.listen<AsyncValue<BrainModelDefaultsView>>(
     brainModelDefaultsProvider,
-    (_, next) => applyTtsModelConfigured(next),
+    (_, next) {
+      applyTtsModelConfigured(next);
+      // ⚠️ **ASR 那一侧也要推** —— 「asr 档指上了」⇒ ⇒ 「这台大脑还没装
+      // 语音识别引擎」那一条旧失败当场不算数 ⇒ ⇒ 不许它一直挂在屏幕上
+      // （配置早就做好了，界面还在说「没装」＝ 误报）。
+      applyAsrModelConfigured(next);
+    },
     fireImmediately: true,
   );
 

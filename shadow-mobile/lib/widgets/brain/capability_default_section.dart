@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../asr_engine.dart';
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/brain_model_source_provider.dart';
 import '../../providers/encephalon_provider.dart';
+import '../../services/asr/asr_readiness.dart';
 import '../../services/error_reporter.dart';
 import '../models/capability_labels.dart';
 
@@ -252,6 +254,12 @@ class CapabilityDefaultSection extends ConsumerWidget {
             .read(brainModelSourceProvider.notifier)
             .setCapabilityDefault(cap, null);
       }
+      // ⚠️ **被清的档里有 asr ⇒ ⇒ 旧的「还没装引擎／还没注册」当场作废**
+      // ⇒ ⇒ 档被清成「不指定」⇒ ⇒ 那两句（说的都是「配的那枚」）不再是
+      // 当前事实。
+      if (targets.contains(asrCapability)) {
+        AsrEngine.invalidateConfigGapFailures();
+      }
       ref.invalidate(capabilityDefaultsProvider);
       // ⚠️ **大脑面那份也要重读** —— 它才是「当前值」的真源。
       ref.invalidate(brainModelDefaultsProvider);
@@ -346,15 +354,18 @@ class _CapabilityRow extends ConsumerWidget {
     // ⚠️ **基线取大脑面那份**（默认模型的唯一真源）—— 不是能力目录那份。
     final view = ref.read(brainModelDefaultsProvider).valueOrNull;
     final trimmed = (id ?? '').trim();
+    // ⚠️ **基线单独拎出来** —— 「asr 那一格改没改」要拿它当**旧值**
+    // ⇒ ⇒ 改没改决定旧失败要不要作废（见下面那条作废）。
+    final baseline = capabilityDefaultsBaseline(
+      local: local,
+      remote: view?.defaults ?? const {},
+    );
     final next = mergeCapabilityDefaultsForPush(
       // ⚠️ **基线不是并集**（2026-12-20 真机读数驱动）—— 脑面非空 ⇒ 以
       // 脑面为准（脑面那份是整份替换 ⇒ ⇒ 脑面没有的格就是**残留**）；
       // 脑面全空 ⇒ 以本地副本为准（回灌源）。并集会把残留格推进脑面 ⇒ ⇒
       // 残留默认继续生效（依据见 [capabilityDefaultsBaseline]）。
-      local: capabilityDefaultsBaseline(
-        local: local,
-        remote: view?.defaults ?? const {},
-      ),
+      local: baseline,
       remote: view?.defaults ?? const {},
       capability: capability,
       model: trimmed,
@@ -362,6 +373,17 @@ class _CapabilityRow extends ConsumerWidget {
 
     try {
       await client.setCapabilityDefaults(next);
+      // ⚠️⚠️ **asr 档被改写了 ⇒ ⇒ 「还没装引擎／还没注册」那两条不再是当
+      // 前事实** ⇒ ⇒ 旧的失败当场作废（真失败族原样留着 —— **不许为了
+      // 让错误消失把真错误一起吞掉**）。
+      //
+      // ⚠️ **这一格没改（值一样）⇒ ⇒ 不许作废** —— 那句话仍然成立
+      // ⇒ ⇒ 作废了＝把一条真告警吞了。
+      if (capability == asrCapability &&
+          (baseline[asrCapability] ?? '').trim() !=
+              (next[asrCapability] ?? '').trim()) {
+        AsrEngine.invalidateConfigGapFailures();
+      }
       // ⚠️ 大脑收下了才落本地（顺序反了就会出现「界面说已设置、实际没有」）。
       final persisted = await ref
           .read(brainModelSourceProvider.notifier)

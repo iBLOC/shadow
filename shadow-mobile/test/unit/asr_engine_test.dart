@@ -313,6 +313,89 @@ void main() {
     expect(result.reason, isNot(contains('大脑转写失败')));
   });
 
+  // ── 作废那一刀（2026-12-23「语音输入失败误报」刀）──────────────────
+  //
+  // ⚠️ **这一族钉的是**：启动那一次的失败被写进**进程级静态字段** ⇒ ⇒ 配
+  // 置早就做好了，界面还在说「这台大脑还没装语音识别引擎」⇒ ⇒ **误报**。
+  // ⇒ ⇒ 作废通路必须同时满足两条：① 配置缺口族**会被**作废；② **真失败
+  // 族绝不许**被作废（不许为了让错误消失把真错误一起吞掉）。
+
+  test('⓱ 配置缺口族 ⇒ 配置一改就当场作废（连归因与大脑原话一起清）', () async {
+    AsrEngine.reportFailure(
+      '这台大脑还没装语音识别引擎 —— 可以添加云供应商，或下载一个本地模型',
+      kind: AsrFailureKind.noEngineRegistered,
+      detail: 'neuron ASR: NoRegisteredModel',
+    );
+    // ⚠️ 订阅**先**挂上（广播流：没人听的时候 add ⇒ ⇒ 事件直接被丢掉）。
+    final emitted = expectLater(AsrEngine.invalidations, emits(1));
+
+    final changed = AsrEngine.invalidateConfigGapFailures();
+    await emitted;
+
+    expect(changed, isTrue);
+    expect(AsrEngine.lastFailure, isNull);
+    expect(AsrEngine.lastFailureKind, isNull);
+    expect(AsrEngine.lastFailureDetail, isNull);
+  });
+
+  test('⓲ 负控：真失败族**不许**被作废（不许把真错误一起吞掉）', () {
+    AsrEngine.reportFailure('转写失败（HTTP 500）', kind: AsrFailureKind.failed);
+
+    final changed = AsrEngine.invalidateConfigGapFailures();
+
+    expect(changed, isFalse);
+    expect(AsrEngine.lastFailure, contains('HTTP 500'));
+    expect(AsrEngine.lastFailureKind, AsrFailureKind.failed);
+  });
+
+  test('⓳ 负控：「没录到声音」那一族（无归因）**不许**被作废', () {
+    AsrEngine.reportFailure('没录到声音（录音器没交出音频）');
+
+    final changed = AsrEngine.invalidateConfigGapFailures();
+
+    expect(changed, isFalse);
+    expect(AsrEngine.lastFailure, contains('没录到声音'));
+    expect(AsrEngine.lastFailureKind, isNull);
+  });
+
+  test('⓴ 「只作废没装引擎那一句」⇒ 「那枚还没注册」原样留着', () {
+    AsrEngine.reportFailure(
+      '配的那枚语音识别模型还没注册 —— 换一个能用的',
+      kind: AsrFailureKind.modelNotRegistered,
+    );
+
+    final changed = AsrEngine.invalidateNoEngineFailure();
+
+    expect(changed, isFalse);
+    expect(AsrEngine.lastFailureKind, AsrFailureKind.modelNotRegistered);
+  });
+
+  test('⓵ 作废的是「那一次失败」⇒ ⇒ 下一次真失败照样报出来', () {
+    AsrEngine.reportFailure(
+      '这台大脑还没装语音识别引擎',
+      kind: AsrFailureKind.noEngineRegistered,
+    );
+    expect(AsrEngine.invalidateConfigGapFailures(), isTrue);
+
+    AsrEngine.reportFailure('转写失败（HTTP 500）', kind: AsrFailureKind.failed);
+
+    expect(AsrEngine.lastFailure, contains('HTTP 500'));
+    expect(AsrEngine.lastFailureKind, AsrFailureKind.failed);
+  });
+
+  test('⓶ 有一枚引擎注册了 ⇒ ⇒ 「没装引擎」那一句当场不算数', () {
+    AsrEngine.reportFailure(
+      '这台大脑还没装语音识别引擎',
+      kind: AsrFailureKind.noEngineRegistered,
+    );
+
+    final changed = AsrEngine.invalidateNoEngineFailure();
+
+    expect(changed, isTrue);
+    expect(AsrEngine.lastFailure, isNull);
+    expect(AsrEngine.lastFailureKind, isNull);
+  });
+
   test('⓰ 纯函数 classifyAsrFailure：三族 ＋ 负控（空体 ⇒ 真失败那一族）', () {
     final noEngine = classifyAsrFailure(
       status: 503,
