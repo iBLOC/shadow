@@ -1,3 +1,48 @@
+**Updated**: 2026-12-23 (㴖 **「桌面端 Tauri 家族升级（**桌面端那一侧**：Rust crate ＋ npm 侧同落 2.13）—— 完整叙述见父仓同日 **U+3DC3（㷃）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
+
+> 信封：epoch=2026-12-23 | authority=measured | scope=project | source=同父仓 U+3DC3（用户逐字「tauri 版本更新到最新」） | 改动=**shadow-desktop**〔改 `src-tauri/Cargo.toml`（tauri `~2.11`→`~2.13`／tauri-build `~2.6`→`~2.8`／tauri-macros `~2.6`→`~2.8`／opener `~2.5`→`~2.7`／single-instance `"2"`→`~2.5`／wdio `"1.3"`→`"2.0"`／store `2.4.4`→`~2.5`／updater `2.10.1`→`~2.14`／autostart `2.5.0`→`~2.7`／notification `2.3.0`→`~2.8`）｜改 `src-tauri/Cargo.lock`（重锁 94 包）｜改 `package.json`（api／cli `~2.11.0`→`~2.13.0`／plugin-autostart `2.7.0`／plugin-notification `2.8.1`／plugin-opener `~2.7.3`）｜改 `pnpm-lock.yaml`｜改 `src-tauri/vendor/tauri-plugin-wdio-webdriver/`（1.4.0→2.0.0 整目录）〕 —— **零产品 TS 改动**｜**零闸判据代码改动**｜**零产品版本号改动**｜**未夹带 wasmtime 20→52**（锁文件里 wasmtime 仍 20.0.2 ＋ 50.0.3） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **Rust crate 与 npm 包同落一条 minor 线** —— tauri **2.13.1** ↔ `@tauri-apps/api` **2.13.0** ✔｜tauri-plugin-opener **2.7.3** ↔ `@tauri-apps/plugin-opener` **2.7.3** ✔｜plugin-autostart **2.7.0** ↔ **2.7.0** ✔｜plugin-notification **2.8.1** ↔ **2.8.1** ✔｜`tauri info` 实读同 minor ✔。**方向是 Rust 侧向 npm 侧对齐**（npm 侧被 `pnpm-lock.yaml` 钉死 ＋ CI 走 `--frozen-lockfile` ⇒ 升 npm 侧要动 lock ⇒ 降 Rust 侧只动三行）。
+　❷ **vendored 补丁这一格查清了（不是含糊的「已复核」）** —— wdio-webdriver **1.4.0 → 2.0.0**：落笔前 vendored 与上游 1.4.0 的差异是**三处**（`.cargo-ok` 打包标记 ＋ `Cargo.toml` 的 `default-features = false` 本地补丁 ＋ 缺上游的 `Cargo.lock`／`Cargo.toml.orig`）；换成 2.0.0 后 **vendored 与上游 2.0.0 只差一个 `Cargo.toml`** ⇒ ⇒ **那处本地补丁没被上游覆盖、原样保留**，其余 52 个文件与上游逐字相同 ⇒ ⇒ **零功能回退**；上游 1.4.0→2.0.0 的增删（删 4 ＋ 增 8）我方**逐个同步**。
+　❸ **为什么必须换** —— 1.4.0 钉 webview2-com 0.38／windows 0.61，而 tauri 2.13.1 要 0.39／0.62 ⇒ ⇒ 错位 ⇒ ⇒ 必须换；换后 **webview2-com 归一到 0.39.1 单一版本线**。
+　❹ **另两处 vendored 不动，各有理由** —— gpu-allocator 0.28.0：上游仍写 `>=0.53, <=0.62` ⇒ **补丁仍必要仍相容**（锁文件里 windows 仍 0.61.3 ＋ 0.62.2 双线）；sherpa-onnx 1.13.8：**跨主版本**且 neuron 钉 1.13 ⇒ **本刀范围外**。
+　❺ **零夹带** —— 锁文件里 wasmtime 仍 **20.0.2** ＋ **50.0.3** ⇒ ⇒ 桌面端 wasmtime 20→52 仍是**另一刀**（跨 32 个版本 ⇒ 单独立刀）。
+
+② **⚠ 真撞（桌面侧）** ——
+　❶ **深路径把 CMake 的 C 编译器自检打挂** —— `cargo check` EXIT=101 ⇒ `llama-cpp-sys-2` 的 build script 里 CMake 自检失败（`cl.exe - broken` ⇒ MSBuild `MSB6003`／`DirectoryNotFoundException`，.tlog 路径 229 字符）⇒ ⇒ **失败长得像「Tauri 升级把编译打挂了」**；**对照实验**（同一条 cmake 自检在 base 36／75 字符处 OK，在真实 build 目录深度 base 68 字符处也 OK）⇒ ⇒ **根因是深路径，与 Tauri 无关**。`subst T:` 会打断相对 path 依赖（`../../../../../encephalon` 越过盘根 ⇒ cargo metadata 直接失败）⇒ ⇒ 改用 **`CARGO_TARGET_DIR=C:\ct\tauri`** ⇒ ⇒ **本刀的编译读数用的短路径就是 `C:\ct\tauri`**。
+　❷ **出包门那道闸天然要等整棵树编完** —— 门住在桌面 crate **自己的 build script** 里 ⇒ ⇒ 而 build script 在**它自己的依赖编完之后**才跑 ⇒ ⇒ 「release 档 ＋ 缺 dist ⇒ 编译期红」这一格**没有捷径**（本机 -j 1 ⇒ 单是这一格就编了 **8h13m**）⇒ ⇒ 探针**没有便宜版本**。
+　❸ **PowerShell 的 `--extern name=path` 被拆成两个输入文件** —— 第一版探针想用 `rustc` 直编真 build.rs ＋ `tauri_build` 桩 ⇒ ⇒ rustc 报「multiple input filenames provided」⇒ ⇒ 第二版又踩 `path = ' 'tauri_build_stub'` 的引号坑 ⇒ ⇒ **改真 cargo 跑真 build.rs**才把那道门证在真出包路径上。
+　❹ **`build.rs` 的 `rerun-if-changed` 让门「不再被重新评估」** —— 打过 `rerun-if-env-changed` 后 cargo 不再按「包内任一文件变了就重跑」触发 ⇒ ⇒ 闸的输入（dist 在不在）**不在**那枚 `rerun-if-changed` 里 ⇒ ⇒ 想重证那道门得显式让 build script 重跑 ⇒ ⇒ 本刀走「先证红、再还原 dist 出包」这条真路径。
+
+③ **⚠ 读数（桌面侧）** ——
+　❶ **编译级 ✔** —— `cargo check --offline -j 1`（`CARGO_TARGET_DIR=C:\ct\tauri`）**EXIT=0**（冷编 **76m37s**）＋ **增量复跑 EXIT=0（14.32s）**；零 error。
+　❷ **前端 ✔** —— `pnpm exec tsc --noEmit` **EXIT=0**｜`pnpm build` **EXIT=0**（built in 12.14s）⇒ `dist/index.html` 已出｜`pnpm test:api:live` **70 通过 / 1 跳过（逐条复核：thalamus 未初始化 ⇒ 503）/ 0 失败**。
+　❸ **前端单测 —— 基线对照，不是「全绿」** —— `pnpm exec vitest run --maxWorkers=2`：**改后 19 红 / 4 文件**；**基线（detached 96efac70）20 红 / 5 文件**（那 4 个一模一样 ＋ 多一条 WorkflowStudioPage 的时序抖动）⇒ ⇒ **改后 ⊂ 基线** ⇒ ⇒ **本刀零新增红**；⚠️ 基线本身 20 条红 ⇒ 既存债。
+　❹ **出包必过门 ✔（真路径，真红）** —— 藏起 `dist` ⇒ ⇒ `cargo build --release --no-default-features --offline -j 1` **EXIT=101**，错话逐字含「release 构建缺内嵌前端（…\shadow-desktop\dist\index.html 不存在）」与「先跑：cd shadow-desktop && pnpm build」⇒ ⇒ 随后 dist 还原。
+　❺ **出包级** —— `shadow-desktop.exe` **612,619,264 B**；MSI **241,438,720 B**；NSIS **164,907,113 B**（路径与 sha256 见 ⑥）；⚠️ **NSIS 首轮红**（`拒绝访问。 (os error 5)`，发生在 `Info extracting NSIS` 解压那一步；`makensis.exe /VERSION` 实测 v3.13 EXIT=0）⇒ ⇒ 补跑 **RETRY_EXIT=0**。
+　❻ **C 盘余量** —— 出包前 781.4 ／ 首轮出包后 776.1 ／ 补跑后 773.7 ／ 真删后 **804.4 GiB**。
+　❼ **闸批读数** —— 见 ⑥ 与 ⑦。
+　❽ **真机级 —— 未测到**（本刀未装机；装包形态的真机端到端留给用户）。
+
+④ **⚠ 仍然欠着的（桌面侧）** ——
+　❶ **真机装机与端到端未测到** ⇒ ⇒ 「大脑起不来」那句界面话在装包形态上是否消失，**须用户本人装包后验**（且须**先 `pnpm build`**：dist 是 gitignore 盲区，不入仓）。
+　❷ **非 Windows 面未测到**（本机只有 Windows）⇒ macOS AVFoundation／Linux V4L2 那几格仍是纸面实现。
+　❸ **三处 vendored 里另两处的「该删」这一格仍未判**（理由见 ①❹）⇒ ⇒ 但「上游哪天把补丁吸收了」的复检仍欠。
+　❹ **桌面端 wasmtime 20 老线仍在** ⇒ 按纪律**另立刀**，不夹带。
+　❺ **NSIS 打包那一格** —— 首轮红（解压那一步的占用）⇒ ⇒ 补跑已绿（见 ❺）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D16（㴖）** —— 取号纪律：**先合入 master、再现算**（桌面端水位 U+3D0F ⇒ 候选窗 U+3D11…U+3D18）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串）⇒ ⇒ U+3D11（串 46）／U+3D12（串 1）／U+3D17（字形 2／串 4）／U+3D18（字形 44／串 178）**已被别的刀占用** ⇒ ⇒ **换号** ⇒ ⇒ 取**最高双零**＝**U+3D16**（字形 0／串 0）⇒ ⇒ 高于现水位 ⇒ ⇒ **无回填空洞**；负控＝水位那一枚 U+3D97 ⇒ ⇒ 字形 30／串 67 ✔；⚠️ 父仓那一侧**换了两轮**（见父仓同日条 ⑤）⇒ ⇒ **桌面端这一枚没被那两轮波及**（桌面端水位 U+3D0F 未动）。
+⑥ **⚠️ 落笔后闸批读数 ＋ 出包补跑 ＋ 产物 ＋ 真删（桌面侧）** ——
+　❶ **三道闸（逐条退出码）** —— 可读性闸 **EXIT=0**（三面各 6/6）｜码位闸 **EXIT=0**（工作树面 **1263** 条／索引面 1261／提交树面 1261（较落笔前那遍 +4／+2：master 推进带进来的 4 条新条目 ＋ 本刀这 2 条），零违规；48 条既存撞号 ＋ 234 处引用歧义＝基线继承的 R1 债）｜替换字符闸 **EXIT=0**（37 处／基线登记 37 ⇒ 零违规，**与落笔前逐字相同**）。**第四道闸（取号）的落笔后读数见 ⑦**。
+　❷ **其它闸** —— 家族版本对齐闸：改后与改前**逐字相同**（各 2/162）⇒ 零新增｜MSRV 闸 **EXIT=1**（7 项违例全来自 bevy／wesl／wgsl／smallvec，本刀锁文件里这 7 个包版本一字未动 ⇒ 零新增红；本仓自有闭包最高 MSRV ＝ atk 0.19.0 → **1.92** ≤ 地板 1.97）｜MSRV 漂移闸 **EXIT=2（判不了）**｜出包门文档闸 **EXIT=0**｜YAML 闸 **EXIT=0**。
+　❸ **MSRV 结论** —— 本仓 `rust-version = "1.97"` **不动**（新版 tauri 家族自报最高 1.92 ≤ 1.97 ⇒ 不顶穿）。
+　❹ **三处 vendored 结论** —— wdio-webdriver 1.4.0→2.0.0 **本刀换掉**（错位必需；换后与上游只差一个 `Cargo.toml` ⇒ 本地补丁原样保留、零功能回退）；gpu-allocator 0.28.0 **不动**（补丁仍必要仍相容）；sherpa-onnx 1.13.8 **不动**（跨主版本、neuron 钉 1.13 ⇒ 本刀范围外 ⇒ 「该删」这一格仍欠）。
+　❺ **出包补跑（NSIS 那一格补绿）** —— 首轮 `pnpm tauri build` **G2_EXIT=1**（NSIS 段 `拒绝访问。 (os error 5)`，发生在 `Info extracting NSIS` 解压那一步；`makensis.exe /VERSION` 实测 v3.13 **EXIT=0** ⇒ ⇒ 是**解压那一格**被占用，不是 makensis 不可执行）⇒ ⇒ 补跑 `pnpm tauri build --bundles nsis` ⇒ **RETRY_EXIT=0**。
+　❻ **最终产物（路径｜字节数｜sha256）** —— `shadow-desktop.exe` **612,619,264**｜**52FB8A62EE5498E2E2FC1D8DFB5FF40804170A726BC08585709E20B378B44F79**；`Shadow Desktop_0.0.1_x64_en-US.msi` **241,438,720**｜**78271EC0A080AF39F3C5EDC48473295D5667F5E5D81A94F239143B97F2DA12B5**；`Shadow Desktop_0.0.1_x64-setup.exe` **164,907,113**｜**057D615D9EEE3DD481311F77D27A440DFF18F2B2329174D3AC7C9691DDA325C4**｜⚠️ exe 那枚是**补跑后终值**（补跑重出 dist ⇒ 前端字节变 ⇒ exe 重链并被 NSIS bundle type 重打 ⇒ 首轮那枚 `3D52325B…` 作废）｜三个产物**已复制出编译树**到 `C:\ct\tauri-artifacts\`（sha256 逐字相同）。
+　❼ **C 盘余量与真删** —— 出包前 781.4 ／ 首轮出包后 776.1 ／ 补跑后 773.7 ／ 真删前 772.6 ／ **真删后 804.4 GiB**；真删＝`C:\ct\tauri`（30.95 GiB，45,763 文件 ＋ 20,295 目录，0 错）＋ 工作树 `src-tauri\target`（3.88 GiB，17,542 文件 ＋ 9,161 目录，0 错）＋ 工作树 `dist`（0.02 GiB，35 文件 ＋ 1 目录，0 错）⇒ ⇒ **三处均已不存在**；成品安装包保留在 `C:\ct\tauri-artifacts\`。
+
+⑦ **⚠️ 取号闸落笔后读数 ＋ 合线证据（桌面侧）** ——（本节落笔后追加）
 **Updated**: 2026-12-22 (㴏 **「B1+B2 那一刀（**桌面端那一侧**：文档面）—— 完整叙述见父仓同日 **U+3D8F（㶏）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=同父仓 U+3D8F（用户逐字「修 B1+B2（shadow 仓）」） | 改动=**shadow-desktop**〔改 `README.md`（纯 Web 那段＋目录树里的 bind 口＋地址优先级那一段＋**新**出包门那条）｜改 `web/README.md`（默认口那一行＋示例＋nginx 五条 proxy_pass）〕｜**零产品代码改动** | 读数=见 ③ | status=active | supersedes=none
