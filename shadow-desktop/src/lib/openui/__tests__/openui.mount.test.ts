@@ -27,6 +27,8 @@ describe('OpenUI 面的挂载点', () => {
 
   it('面**只**在「这一段是 OpenUI 程序」时挂（普通回复仍是文字气泡）', () => {
     expect(pageSource).toContain('looksLikeOpenUiProgram(msg.content)');
+    // ⚠ **text 档的旁路** —— 程序按原文显示（不画成面）。
+    expect(pageSource).toContain('allowsProgramSurface(messageRenderTierOf(msg.id))');
     expect(pageSource).toContain('<OpenUiSurface');
     // ⚠️ **普通那条路不许被吞掉** —— 否则界面会把所有回复都当程序画。
     expect(pageSource).toContain("msg.content.trim() !== '' || !msg.a2ui_surface");
@@ -34,10 +36,17 @@ describe('OpenUI 面的挂载点', () => {
 
   it('官方提示词随**那一轮的用户内容**发出去（AG-UI 请求面没有 system 字段）', () => {
     expect(pageSource).toContain('openUiTurnInstruction(systemPrompt)');
+    // ⚠ **注入按档位** —— 只有 openui 档注入（auto／text 都不注入）。
+    expect(pageSource).toContain('injectsOpenUiInstruction(turnRenderTier)');
   });
 
   it('模式开关**默认关**（普通对话一个字都不受影响）', () => {
-    expect(pageSource).toContain('useState(false)');
-    expect(pageSource).toContain('data-testid="conversation-openui-mode"');
+    // ⚠ **默认值不在页面上写死** ⇒ ⇒ 收在 `lib/openui/renderTier` 的
+    // ⇒ ⇒ `DEFAULT_RENDER_TIER` 一个常量里（翻它只改一处）。
+    expect(pageSource).toContain("from '../lib/openui/renderTier'");
+    expect(pageSource).toContain('selectEffectiveRenderTier');
+    expect(pageSource).toContain('data-testid="conversation-render-tier"');
+    // ⚠ **页面上不许再留着那枚布尔开关** —— 那等于「页面自己另有一个默认」。
+    expect(pageSource).not.toContain('openUiMode');
   });
 });

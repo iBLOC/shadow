@@ -44,7 +44,10 @@ import { useWakeStore } from '../stores/wakeStore';
 import { useThemeStore } from '../stores/themeStore';
 import { isChatBackgroundDataUrl } from '../lib/chatBackground';
 import { usePromptStore } from '../stores/promptStore';
-import { useChatDisplayStore } from '../stores/chatDisplayStore';
+import {
+  selectEffectiveRenderTier,
+  useChatDisplayStore,
+} from '../stores/chatDisplayStore';
 import { documentsClient } from '../lib/documentsClient';
 import { setTurnAttachmentArtifactIds } from '../lib/chatAttachmentArtifacts';
 import { ArtifactImageTile } from '../components/chat/ArtifactImageTile';
@@ -54,6 +57,14 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
 } from '../components/ui';
 import { ConversationCreateMenu } from '../components/chat/ConversationCreateMenu';
@@ -75,6 +86,15 @@ import { ToolCallMessageCard } from '../components/chat/ToolCallMessageCard';
 import { A2uiOpsSurface } from '../components/chat/A2uiToolSurface';
 import { OpenUiSurface } from '../components/chat/OpenUiSurface';
 import { looksLikeOpenUiProgram, openUiTurnInstruction } from '../lib/openui/program';
+// ⚠ **「默认渲染档」的枚举面** —— 唯一真相源在 `lib/openui/renderTier`
+// ⇒ ⇒ 加值 = 改那一个文件（页面只取值）。
+import {
+  allowsProgramSurface,
+  HISTORY_RENDER_TIER,
+  injectsOpenUiInstruction,
+  normalizeRenderTier,
+  type RenderTier,
+} from '../lib/openui/renderTier';
 import { BrainFaceBanner } from '../components/chat/BrainFaceBanner';
 import { ComputerUsePendingModal } from '../components/computerUse/ComputerUsePendingModal';
 import { RecordingPanel } from '../components/recording/RecordingPanel';
@@ -323,17 +343,28 @@ export function ConversationPage() {
   // every new server-side conversation and applied to the embedded-neuron
   // conversation history, so the persona actually reaches the model.
   const systemPrompt = usePromptStore((s) => s.systemPrompt);
-  // ⚠️ **OpenUI 模式**（2026-12-10 桌面端 OpenUI Lang 那一刀）——
-  // 这一页的一个开关：**下一轮**要不要用 OpenUI Lang 回。
+  // ⚠️ **默认渲染档**（2026-12-23 桌面端那一刀）—— 这一页按哪一档渲染正文。
   //
-  // ⚠️ **为什么是「下一轮」而不是「这一轮」**：开关在**发送之前**按下
-  // ⇒ ⇒ 官方提示词随**那一轮的用户内容**一起发出去（AG-UI 请求面**没有**
-  // system 字段 ⇒ ⇒ 大脑的系统提示在**会话创建**时固定 ⇒ ⇒ 只能走
-  // 「用户轮附加」这一条路）⇒ ⇒ 已经发出去的那一轮**改不了**。
+  // ⚠️ **三档**（枚举的唯一真相源在 `lib/openui/renderTier`）：
+  //   · auto   —— 今天的行为（不注入规则；模型自己吐程序仍画成面）；
+  //   · openui —— 完整 OpenUI（每一轮都注入官方规则 ⇒ 模型被要求回程序）；
+  //   · text   —— 正文当普通文本（不注入规则 ⇒ 程序按原文显示）。
   //
-  // ⚠️ **默认关**：开着会把官方提示词塞进用户那一轮 ⇒ ⇒ 那一轮的
-  // 上下文里多一大段 ⇒ ⇒ **普通对话不受影响**是这一格存在的理由。
-  const [openUiMode, setOpenUiMode] = useState(false);
+  // ⚠️ **为什么档位在「发送之前」定下**：官方提示词随**那一轮的用户内容**
+  // 一起发出去（AG-UI 请求面**没有** system 字段 ⇒ ⇒ 大脑的系统提示在
+  // **会话创建**时固定 ⇒ ⇒ 只能走「用户轮附加」这一条路）⇒ ⇒ 已经发
+  // 出去的那一轮**改不了**。
+  //
+  // ⚠️ **临时覆盖 > 默认档**：芯片那一格是对话内的临时覆盖
+  // ⇒ ⇒ 设置里的默认档是「常态」，芯片是「这一阵」。
+  const effectiveTier = useChatDisplayStore(selectEffectiveRenderTier);
+  const renderTierOverride = useChatDisplayStore((s) => s.renderTierOverride);
+  const setRenderTierOverride = useChatDisplayStore((s) => s.setRenderTierOverride);
+  // ⚠️ **每条消息到达时那一档** —— 切档**只影响后续消息** ⇒ ⇒ 已经在屏上的
+  // ⇒ ⇒ 那一条**不改画法**（那＝观势突变）⇒ ⇒ 盘上的老消息按今天的行为画。
+  const messageRenderTiers = useChatDisplayStore((s) => s.messageRenderTier);
+  const messageRenderTierOf = (id: string): RenderTier =>
+    messageRenderTiers[id] ?? HISTORY_RENDER_TIER;
 
   const activeConversation = conversations.find(c => c.id === activeConversationId);
 
@@ -837,6 +868,11 @@ export function ConversationPage() {
     const convLocalId = activeConversationId;
     if (!convLocalId) return;
 
+    // ⚠ **这一轮按哪一档走** —— 在**这一轮真正开跑**的时刻抓一次
+    // ⇒ ⇒ 队列里排队的那条，**开跑时**的档位说了算。
+    // ⚠ 从 store 现读（不读闭包里的旧值）⇒ ⇒ 芯片/设置刚改完就发 ⇒ ⇒ 立刻生效。
+    const turnRenderTier = selectEffectiveRenderTier(useChatDisplayStore.getState());
+
     // 这一轮的图引用：用户气泡按它画；工具执行时当作证据图候选。
     setTurnAttachmentArtifactIds(message.artifactIds ?? []);
     const userMessage: Message = {
@@ -954,12 +990,12 @@ export function ConversationPage() {
               // ⚠️ 图片**内联**（大脑不去拉远程 URL）⇒ ⇒ 客户端必须带字节。
               // ⚠️ **排队的那一条与直发的那一条同形**（内容在按发送时就定好了）
               // ⇒ ⇒ 「排队」不会把附件弄丢。
-              // ⚠️ **OpenUI 模式** ⇒ ⇒ 官方提示词随**这一轮的用户内容**
+              // ⚠️ **渲染档** ⇒ ⇒ openui 档才注入官方提示词，随**这一轮的用户内容**
               // 一起发出去（AG-UI 请求面没有 system 字段 ⇒ ⇒ 大脑的系统
               // 提示在会话创建时固定 ⇒ ⇒ 只能走「用户轮附加」）。
               // ⚠️ **提示词放在最前面** ⇒ ⇒ 用户真正问的那句在最后 ⇒ ⇒
               // 模型最后读到的是**用户的问题**。
-              content: openUiMode
+              content: injectsOpenUiInstruction(turnRenderTier)
                 ? [
                     { type: 'text', text: openUiTurnInstruction(systemPrompt) },
                     ...message.content,
@@ -977,6 +1013,9 @@ export function ConversationPage() {
                 if (firstDeltaAt === null) firstDeltaAt = Date.now();
                 if (!streamingId) {
                   streamingId = crypto.randomUUID();
+                  // ⚠ **记下这一条到达时那一档** ⇒ ⇒ 切档**只影响后续消息**
+                  // ⇒ ⇒ 已经在屏上的程序消息不许改画法（那＝观感突变）。
+                  useChatDisplayStore.getState().setMessageRenderTier(streamingId, turnRenderTier);
                   addMessage(convLocalId, {
                     id: streamingId,
                     role: 'assistant',
@@ -1685,7 +1724,9 @@ export function ConversationPage() {
                           />
                         ) : msg.feishu_published ? (
                           <FeishuPublishedCard data={msg.feishu_published} />
-                        ) : msg.role === 'assistant' && looksLikeOpenUiProgram(msg.content) ? (
+                        ) : msg.role === 'assistant' &&
+                          allowsProgramSurface(messageRenderTierOf(msg.id)) &&
+                          looksLikeOpenUiProgram(msg.content) ? (
                           // ⚠️ **OpenUI Lang 面**（官方 @openuidev/react-lang 渲染器）
                           // ⇒ ⇒ 模型的这一轮回的是**一段程序** ⇒ ⇒ 按程序画
                           // ⇒ ⇒ 不是把程序当文字贴在气泡里。
@@ -1943,21 +1984,48 @@ export function ConversationPage() {
                 />
               ) : (
               <div className="flex items-end gap-3">
-                {/* ⚠️ **OpenUI 模式**（桌面端 OpenUI Lang 那一刀）——
-                  * 这一枚开关决定**下一轮**要不要用 OpenUI Lang 回。
-                  * ⚠️ **默认关** ⇒ ⇒ 普通对话**一个字都不受影响**。
-                  * ⚠️ 开着的时候模型回的是**一段程序** ⇒ ⇒ 那一轮画成面。 */}
-                <Button
-                  variant={openUiMode ? 'primary' : 'ghost'}
-                  size="sm"
-                  icon={<Sparkles size={18} />}
-                  onClick={() => setOpenUiMode((prev) => !prev)}
-                  disabled={isLoading}
-                  aria-pressed={openUiMode}
-                  data-testid="conversation-openui-mode"
-                  aria-label={t('conversation.openUiModeLabel')}
-                  title={t('conversation.openUiModeHint')}
-                />
+                                {/* ⚠️ **渲染档芯片**（2026-12-23 桌面端默认渲染档那一刀）——
+                  * 这一枚显示**当前生效的那一档**（临时覆盖 > 设置里的默认档）
+                  * ⇒ ⇒ 点开可以**临时覆盖**（只影响后续消息）。
+                  * ⚠️ **默认 auto** ⇒ ⇒ 普通对话**一个字都不受影响**。
+                  * ⚠️ openui 档时模型回的是**一段程序** ⇒ ⇒ 那一轮画成面。 */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant={effectiveTier === 'auto' ? 'ghost' : 'primary'}
+                      size="sm"
+                      icon={<Sparkles size={18} />}
+                      disabled={isLoading}
+                      aria-label={t('conversation.renderTierLabel')}
+                      title={t('conversation.renderTierHint')}
+                      data-testid="conversation-render-tier"
+                      data-tier={effectiveTier}
+                      data-overridden={renderTierOverride !== null ? 'true' : 'false'}
+                    />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuLabel>{t('conversation.renderTierMenuLabel')}</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={effectiveTier}
+                      onValueChange={(next) => setRenderTierOverride(normalizeRenderTier(next))}
+                    >
+                      <DropdownMenuRadioItem value="auto">
+                        {t('conversation.renderTierAuto')}
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="openui">
+                        {t('conversation.renderTierOpenui')}
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="text">
+                        {t('conversation.renderTierText')}
+                      </DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => setRenderTierOverride(null)}>
+                      {t('conversation.renderTierFollowDefault')}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
                 <Button
                   variant="ghost"
                   size="sm"

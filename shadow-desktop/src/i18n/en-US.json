@@ -278,8 +278,13 @@
     "stopped": "Stopped",
     "stoppedEmpty": "(this turn was stopped)",
     "stoppedHint": "You stopped this turn; the half reply is kept here. It still counts as part of the conversation (the model sees it next turn).",
-    "openUiModeLabel": "OpenUI mode",
-    "openUiModeHint": "OpenUI mode: the next reply is an OpenUI Lang program (the official runtime renders it as a surface)",
+    "renderTierLabel": "Default render tier",
+    "renderTierHint": "Render tier: which tier renders the reply body (an in-conversation override wins over the default in Settings)",
+    "renderTierMenuLabel": "Render tier (temporary override — affects later messages only)",
+    "renderTierAuto": "Auto (today's behaviour)",
+    "renderTierOpenui": "Full OpenUI",
+    "renderTierText": "Plain text",
+    "renderTierFollowDefault": "Follow the default in Settings",
     "queued": "Queued",
     "sendNow": "Send now",
     "removeFromQueue": "Remove from queue",
@@ -1258,6 +1263,15 @@
       "desc": "Show total tokens and generation speed under assistant replies",
       "label": "Show token speed",
       "help": "When enabled, every assistant reply shows total tokens and tokens/sec."
+    },
+    "renderTier": {
+      "title": "Default render tier",
+      "desc": "Which tier renders the reply body (an in-conversation override wins over this)",
+      "label": "Default render tier",
+      "help": "Auto = today's behaviour; Full OpenUI = every turn asks the model for a program and draws it as a surface; Plain text = the program is shown as source text (not drawn as a surface)",
+      "auto": "Auto (today's behaviour)",
+      "openui": "Full OpenUI",
+      "text": "Plain text"
     },
     "common": {
       "save": "Save",
