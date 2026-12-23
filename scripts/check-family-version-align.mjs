@@ -141,8 +141,8 @@ const IN_SCOPE = [
 const EXCEPTIONS = [
   {
     dir: 'mcp-wasm',
-    reason: '大脑功能 —— 用户 2026-12-13 定：**不建远端仓、不推远端、不切标签**（保持本地仓）',
-    expect: 'no-remote-no-tag',
+    reason: '大脑功能 —— 用户 2026-12-13 定：**不切家族标签**（不纳入家族发布口径）；⚠ **2026-12-23 实测订正**：它**已有远端且已推远端**（origin ＝ https://github.com/iBLOC/mcp-wasm.git，默认分支 main）⇒ ⇒ 前提改成「**有远端，但远端地址与最新推送 sha 必须如实标注**」（登记面 ＝ scripts/lib/family-exception-remotes.json）',
+    expect: 'remote-declared-no-tag',
   },
   {
     dir: 'mirage',
@@ -244,6 +244,46 @@ const cannotJudge = [];
 const records = [];
 
 // ── 判据输出 ────────────────────────────────────────────────────────────
+/**
+ * **例外仓的「远端如实标注」登记面** —— 例外仓**可以有**远端，但远端地址与最新推送 sha
+ *   **必须如实标注**（这个文件就是那块登记面）。
+ */
+const EXCEPTION_REMOTES_FILE = 'scripts/lib/family-exception-remotes.json';
+
+/**
+ * **登记面在哪儿** —— 三处挨个找，第一个在位的就是它：
+ *   ① `--exception-remotes=<path>`（显式指定）；② shadow 仓根下的 `scripts/lib/family-exception-remotes.json`；
+ *   ③ 闸脚本自己旁边的 `lib/family-exception-remotes.json`（**同一个仓的另一个副本** ⇒ ⇒ 在隔离工作树里跑闸也不会读错面）。
+ * ⚠️ **为什么登记面不在闸里** —— 闸里**不许写死任何读数**（sha／标签对象名／版本号快照）
+ *    ⇒ ⇒ 登记面是**另一个文件** ⇒ ⇒ 闸只**实读 ＋ 比对**，登记过期就判红。
+ */
+function resolveExceptionRemotesPath(shadowRoot) {
+  const explicit = argValue('exception-remotes');
+  if (explicit) return resolve(explicit);
+  if (shadowRoot) {
+    const inShadow = join(shadowRoot, EXCEPTION_REMOTES_FILE.split('/').join(sep));
+    if (existsSync(inShadow)) return inShadow;
+  }
+  const beside = join(dirname(SELF), 'lib', 'family-exception-remotes.json');
+  if (existsSync(beside)) return beside;
+  return null;
+}
+
+/**
+ * **读登记面** —— 读不到（不在位／JSON 坏了）⇒ ⇒ status 'missing'
+ *    ⇒ ⇒ 那一格**判不了**（退出码 2），**不许**拿半张表凑绿，也**不许**当成「没登记」。
+ */
+function loadExceptionRemotes(shadowRoot) {
+  const p = resolveExceptionRemotesPath(shadowRoot);
+  if (!p) return { status: 'missing', data: null, path: null };
+  try {
+    const j = JSON.parse(readFileSync(p, 'utf8'));
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return { status: 'missing', data: null, path: p };
+    return { status: 'ok', data: j, path: p };
+  } catch (e) {
+    return { status: 'missing', data: null, path: p };
+  }
+}
 function judge(ok, okMsg, badMsg, section) {
   checks += 1;
   records.push({ section: section || '', ok: !!ok, msg: ok ? okMsg : badMsg });
@@ -1176,6 +1216,8 @@ console.log('');
 console.log('▶ E. 例外仓：**前提仍然成立**（例外不是免检 ⇒ ⇒ 前提变了要判红）');
 console.log('');
 
+const exceptionRemotes = loadExceptionRemotes(shadowRoot);
+
 const excCollected = await Promise.all(EXCEPTIONS.map(async (ex) => {
   const dir = join(familyRoot, ex.dir);
   if (!existsSync(dir)) return { ex, dir, absent: true };
@@ -1219,6 +1261,65 @@ for (const item of excCollected) {
       '例外仓 ' + ex.dir + ' 有远端（' + facts.remotes + '）⇒ ⇒ 「不推远端」这个前提过期了。',
       'E',
     );
+    judge(
+      !facts.tagExists,
+      '例外仓 ' + ex.dir + '：**没有** ' + FAMILY_TAG + ' 标签（' + ex.reason + '）',
+      '例外仓 ' + ex.dir + ' 已经有 ' + FAMILY_TAG + ' 标签 ⇒ ⇒ 「不切标签」这个前提过期了。',
+      'E',
+    );
+  } else if (ex.expect === 'remote-declared-no-tag') {
+    // ⚠️ **这一档是 2026-12-23 口径订正刀换掉的** —— 旧档是「例外仓**不得有**远端」
+    //    ⇒ ⇒ 事实变了（mcp-wasm **已有远端且已推远端**）⇒ ⇒ 那条判红是**过期口径**在红。
+    // ⇒ ⇒ 新口径：**可以有远端**，但远端地址与最新推送 sha **必须如实标注**（登记面）
+    //    ⇒ ⇒ 且登记要与**实况逐字对得上** ⇒ ⇒ 四格实读核对（❶❷❸❹）＋ ❺「不切标签」保留。
+    const decl = (exceptionRemotes.status === 'ok' && exceptionRemotes.data[ex.dir]) || null;
+    const fieldsOk = !!(decl && decl.remoteUrl && decl.remoteBranch && decl.remoteHead);
+    if (exceptionRemotes.status !== 'ok') {
+      // ⚠️ **登记面读不到 ⇒ ⇒ 判不了**（不是「没登记」⇒ ⇒ 更不是「没问题」）。
+      cannotJudgeOne('例外仓 ' + ex.dir + ' 的远端登记面', '登记文件读不到（' + EXCEPTION_REMOTES_FILE + '）');
+    } else {
+      judge(
+        fieldsOk,
+        '例外仓 ' + ex.dir + '：**已如实标注**远端地址与最新推送 sha（' + (decl ? decl.remoteUrl + ' ／ ' + decl.remoteBranch + ' ／ ' + String(decl.remoteHead).slice(0, 12) : '') + '）',
+        '例外仓 ' + ex.dir + '：**没有如实标注**远端地址与最新推送 sha（登记文件 ' + EXCEPTION_REMOTES_FILE + ' 里缺它的条目，或字段不全）⇒ ⇒ 「有远端但必须如实标注」这个前提过期了 ⇒ ⇒ 要么如实标注，要么把它移进纳入清单。',
+        'E',
+      );
+    }
+    if (fieldsOk) {
+      // ❷ 远端地址：实读 origin ＝ 登记。
+      judge(
+        facts.remoteUrl === decl.remoteUrl,
+        '例外仓 ' + ex.dir + '：origin ＝ ' + facts.remoteUrl + '（与登记**逐字一致**）',
+        '例外仓 ' + ex.dir + '：origin ＝ **' + (facts.remoteUrl || '(读不到)') + '** ⇒ ⇒ 与登记的 **' + decl.remoteUrl + '** 对不上 ⇒ ⇒ 「如实标注远端地址」这个前提过期了。',
+        'E',
+      );
+      // ❸ 本地远端追踪 ref ＝ 登记的「最新推送 sha」。
+      const mirror = await gitOut(item.dir, ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' + decl.remoteBranch]);
+      if (!mirror) {
+        cannotJudgeOne('例外仓 ' + ex.dir + ' 的本地远端追踪 ref', 'refs/remotes/origin/' + decl.remoteBranch + ' 读不到');
+      } else {
+        judge(
+          mirror === decl.remoteHead,
+          '例外仓 ' + ex.dir + '：本地 refs/remotes/origin/' + decl.remoteBranch + ' ＝ ' + mirror + '（与登记**逐字一致**）',
+          '例外仓 ' + ex.dir + '：本地 refs/remotes/origin/' + decl.remoteBranch + ' ＝ **' + mirror + '** ⇒ ⇒ 与登记的 **' + decl.remoteHead + '** 对不上 ⇒ ⇒ 「如实标注最新推送 sha」这个前提过期了。',
+          'E',
+        );
+      }
+      // ❹ 远端尖端实读（ls-remote）＝ 登记的「最新推送 sha」。
+      const ls = await gitOut(item.dir, ['ls-remote', 'origin', 'refs/heads/' + decl.remoteBranch]);
+      if (ls === null) {
+        cannotJudgeOne('例外仓 ' + ex.dir + ' 的远端尖端实读', 'git ls-remote origin refs/heads/' + decl.remoteBranch + ' 读不到（网络／凭据／远端不可达）');
+      } else {
+        const tip = (ls.split(/\r?\n/)[0] || '').split(/\s+/)[0] || '';
+        judge(
+          tip === decl.remoteHead,
+          '例外仓 ' + ex.dir + '：远端 refs/heads/' + decl.remoteBranch + ' ＝ ' + tip + '（与登记**逐字一致**）',
+          '例外仓 ' + ex.dir + '：远端 refs/heads/' + decl.remoteBranch + ' ＝ **' + tip + '** ⇒ ⇒ 与登记的 **' + decl.remoteHead + '** 对不上 ⇒ ⇒ 「如实标注最新推送 sha」这个前提过期了（远端又推了 ⇒ ⇒ 登记要跟上）。',
+          'E',
+        );
+      }
+    }
+    // ❺ **不切标签**（原判据，**一字不改**）—— 「不切标签」这条前提**仍然成立**。
     judge(
       !facts.tagExists,
       '例外仓 ' + ex.dir + '：**没有** ' + FAMILY_TAG + ' 标签（' + ex.reason + '）',
@@ -1415,6 +1516,27 @@ async function selfTest() {
     gitCommitAll(stray, 'brand-new-repo');
     cases.push({ name: '家族根长出一个没进清单的仓 ⇒ 退出码 1', root: stray, want: 1 });
 
+    // ⚠️ **新判据（2026-12-23 口径订正刀）**：例外仓**可以有**远端，但远端地址与最新推送 sha
+    //    **必须如实标注** ⇒ ⇒ 每一种「没如实标注」都要判红（这一族要有牙）。
+    const staleHead = copyFamily(base, join(dir, 'c12'));
+    patchFile(staleHead, 'shadow', 'scripts/lib/family-exception-remotes.json',
+      (s) => s.replace(/"remoteHead":\s*"[0-9a-f]{40}"/, '"remoteHead": "' + '0'.repeat(40) + '"'));
+    cases.push({ name: '例外仓登记的「最新推送 sha」过期 ⇒ 退出码 1', root: staleHead, want: 1 });
+
+    const wrongUrl = copyFamily(base, join(dir, 'c13'));
+    patchFile(wrongUrl, 'shadow', 'scripts/lib/family-exception-remotes.json',
+      (s) => s.replace(/"remoteUrl":\s*"[^"]*"/, '"remoteUrl": "https://example.invalid/not-the-real-remote.git"'));
+    cases.push({ name: '例外仓登记的「远端地址」与实况对不上 ⇒ 退出码 1', root: wrongUrl, want: 1 });
+
+    const noReg = copyFamily(base, join(dir, 'c14'));
+    patchFile(noReg, 'shadow', 'scripts/lib/family-exception-remotes.json',
+      (s) => s.replace(/"mcp-wasm":\s*\{[\s\S]*?\n  \}/, '"mcp-wasm": {}'));
+    cases.push({ name: '例外仓根本没有登记远端 ⇒ 退出码 1', root: noReg, want: 1 });
+
+    const tagged = copyFamily(base, join(dir, 'c15'));
+    git(join(tagged, 'mcp-wasm'), ['tag', '-a', FAMILY_TAG, '-m', FAMILY_TAG]);
+    cases.push({ name: '例外仓被切了 ' + FAMILY_TAG + ' 标签 ⇒ 退出码 1（不切标签这格仍有牙）', root: tagged, want: 1 });
+
     cases.push({ name: '家族根不在位 ⇒ 退出码 2（判不了）', root: join(dir, 'nope'), want: 2 });
 
     // ⚠️ **每条用例一份独立的家族副本** ⇒ ⇒ 可以**并发**跑
@@ -1546,11 +1668,15 @@ async function makeFixture(root) {
   const fam = root;
   mkdirSync(fam, { recursive: true });
 
+  // ⚠️ **mcp-wasm 先造** —— 它是「例外仓但**有远端**」那一档 ⇒ ⇒ 登记面（远端地址 ＋ 最新推送 sha）
+  //    要照着它写 ⇒ ⇒ 顺序得在 shadow 夹具**之前**（登记面写在 shadow 夹具里）。
+  const mcp = makeMcpWasmFixture(fam);
+
   // ⚠️ **各仓并发造** ⇒ ⇒ 夹具那一段不占整轮自检的时间。
   await Promise.all(IN_SCOPE.map(async (repo) => {
     const dir = join(fam, repo.dir);
     mkdirSync(dir, { recursive: true });
-    if (repo.dir === 'shadow') writeShadowFixture(dir);
+    if (repo.dir === 'shadow') writeShadowFixture(dir, mcp);
     else if (repo.kind === 'multi-manifest') writeMultiManifestFixture(dir, repo.manifests);
     else writeRustFixture(dir, repo.dir);
     gitInit(dir);
@@ -1563,14 +1689,6 @@ async function makeFixture(root) {
     git(dir, ['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/master']);
   }));
 
-  // mcp-wasm：本地仓，无远端、无标签。
-  {
-    const dir = join(fam, 'mcp-wasm');
-    mkdirSync(dir, { recursive: true });
-    writeRustFixture(dir, 'mcp-wasm');
-    gitInit(dir);
-    gitCommitAll(fam, 'mcp-wasm');
-  }
 
   // lance-graph：第三方谱系（0.5.4），无家族标签。
   {
@@ -1596,6 +1714,30 @@ async function makeFixture(root) {
   return fam;
 }
 
+
+/**
+ * **mcp-wasm 夹具** —— 「例外仓但**有远端**」那一档（2026-12-23 口径订正刀换掉了旧夹具的「无远端」形态）。
+ * ⚠️ 远端用**本地裸仓**（不联网）⇒ ⇒ 自检不依赖网络 ⇒ ⇒ 也不受「GitHub 上有没有这个仓」影响。
+ * ⚠️ 裸仓放在**家族根之外**（`<家族根>/../`）⇒ ⇒ A 段「清单不许过期」不会把它当成新仓。
+ */
+function makeMcpWasmFixture(fam) {
+  const dir = join(fam, 'mcp-wasm');
+  mkdirSync(dir, { recursive: true });
+  writeRustFixture(dir, 'mcp-wasm');
+  gitInit(dir);
+  gitCommitAll(fam, 'mcp-wasm');
+  const originPath = join(dirname(fam), 'mcp-wasm-origin.git');
+  git(fam, ['init', '--bare', '-q', '-b', 'master', originPath]);
+  git(dir, ['remote', 'add', 'origin', originPath]);
+  git(dir, ['push', '-q', 'origin', 'master:master']);
+  const head = git(dir, ['rev-parse', 'HEAD']).stdout.trim();
+  return {
+    dir: 'mcp-wasm',
+    remoteUrl: originPath,
+    remoteBranch: 'master',
+    remoteHead: head,
+  };
+}
 /**
  * **Rust 仓的夹具** —— 刻意造出**四种 manifest 形状**，让自检真的走到那几条路：
  *   · 普通单包仓（根包显式版本位）；
@@ -1688,7 +1830,13 @@ function writeMultiManifestFixture(dir, manifests) {
 }
 
 /** **shadow 仓的夹具**（桌面端三处 ＋ 移动端 pubspec ＋ 两格地板 ＋ 数据安全闸）。 */
-function writeShadowFixture(dir) {
+function writeShadowFixture(dir, mcp) {
+  // ⚠️ **登记面**（例外仓的远端地址 ＋ 最新推送 sha）—— 夹具这一份要跟夹具自己的远端**逐字一致**。
+  writeFileDeep(join(dir, 'scripts', 'lib', 'family-exception-remotes.json'),
+    JSON.stringify({
+      '_说明': '夹具：例外仓的远端登记面 —— 远端地址与最新推送 sha 必须如实标注。',
+      [mcp.dir]: { remoteUrl: mcp.remoteUrl, remoteBranch: mcp.remoteBranch, remoteHead: mcp.remoteHead },
+    }, null, 2));
   writeFileDeep(join(dir, 'shadow-desktop', 'src-tauri', 'tauri.conf.json'),
     JSON.stringify({ productName: 'Shadow Desktop', version: '0.0.1', identifier: 'com.ibloc.shadow-desktop' }, null, 2));
   writeFileDeep(join(dir, 'shadow-desktop', 'src-tauri', 'Cargo.toml'),

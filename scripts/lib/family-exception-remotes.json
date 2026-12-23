@@ -1,0 +1,10 @@
+{
+  "_说明": "例外仓的「远端如实标注」登记面 —— 例外仓可以有远端，但远端地址与最新推送 sha 必须如实标注在这里。闸（scripts/check-family-version-align.mjs）逐字实读核对：登记过期 ⇒ 判红。",
+  "mcp-wasm": {
+    "remoteUrl": "https://github.com/iBLOC/mcp-wasm.git",
+    "remoteBranch": "main",
+    "remoteHead": "dcb89e7f5b1d12ba67097b468d3bd336092d9ecf",
+    "declaredAt": "2026-12-23",
+    "declaredBy": "2026-12-23 口径订正刀（实测：origin 已有远端且已推远端；main 尖端 dcb89e7f）"
+  }
+}

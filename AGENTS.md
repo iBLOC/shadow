@@ -1,3 +1,66 @@
+**Updated**: 2026-12-23 (㶮 **「mcp-wasm「不建远端／不推远端」那句已经过期 —— 而这一刀真正的收获:**「**过期口径不是删掉就完了 —— 得把它换成一条更严的判据**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-23 | authority=measured | scope=project | source=用户逐字「mcp-wasm是干什么的是不是应该直接把代码合并到synapse或者合并到大脑比较合适」＋事项「口径订正刀：只订正 mcp-wasm 的远端口径」 | 改动=**shadow 仓**〔改 `scripts/check-family-version-align.mjs`（例外仓判据从「不得有远端」换成「**可以有远端，但必须如实标注远端地址与最新推送 sha**」；旧档整段保留；新增 4 条突变用例）｜**新** `scripts/lib/family-exception-remotes.json`（远端登记面）｜改 `docs/superpowers/architecture/2026-12-13-family-versioning.md`（L153／L202／L370 三行）｜**新** `AGENTS.md` 台账条目（本条）〕—— **产品源码零改动**｜**mcp-wasm 仓零改动**（只读）｜未合仓、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **过期口径的全部落点（行号＝改前）** ——
+　　仓内 `shadow/scripts/check-family-version-align.mjs`：L141 `const EXCEPTIONS = [`｜L144 `reason: '大脑功能 —— 用户 2026-12-13 定：**不建远端仓、不推远端、不切标签**（保持本地仓）'`｜L145 `expect: 'no-remote-no-tag'`｜L1215–L1227 E 段该档两条 judge（其中 L1219 判红话术「例外仓 … 有远端（origin）⇒ ⇒ 「不推远端」这个前提过期了。」）｜L1566 夹具注释「// mcp-wasm：本地仓，无远端、无标签。」
+　　仓内 `shadow/docs/superpowers/architecture/2026-12-13-family-versioning.md`：L153「⚠ **例外仓**：remote 计数 **0**、tag 数 **0**（不建远端仓／不推远端／不切标签 ⇒ §6.3）」｜L202「✅ **已归一**（⚠ **例外仓**：不推远端／不切标签 ⇒ §6.3）」｜L370 例外仓清单「mcp-wasm（大脑功能，不建仓不推远端不切标签）」
+　　仓外（**非 git 仓**，在 `C:\Projects\iBLOC\.local\` 下）：`family-dependency-version-lag-20261222.md` L11「**EXCEPTIONS 里仍属家族代码面、但不在发布口径内的仓（3 个）**：`mcp-wasm`（用户 2026-12-13 定：不建远端仓、不推远端、不切标签）…」｜同文件 L1405「| **mcp-wasm** | ⚠️ `EXCEPTIONS`（不建远端仓、不推远端、不切标签）⇒ ⇒ 它的 B 档只有 1 条（wasmtime 50 → 52）⇒ ⇒ 跟着 synapse 那条走 |」｜`dep-audit-20261222/part1.md` L11（＝lag L11 同一句）｜`dep-audit-20261222/part7.md` L48（＝lag L1405 同一句）
+　　仓内 `shadow/AGENTS.md` L3937 起**已有就地订正**（L3938／L3966／L3978／L4003 明写「前提已过期、原文逐字保留」）⇒ ⇒ **本刀不改那几行**，只在新条目收口。
+　　⇒ ⇒ 已排除的误伤点（实测确认，**不许去改**）：`.github/workflows/ci.yml` L1130–L1131 与 `scripts/lib/legacy-registry.mjs` L556–L568 的「不推远端」讲的是 **mirage**；`shadow-mobile/docs/2026-12-18-companion-video-formal-apk-merge-report.md` L183、`docs/audit-snapshots/2026-12-19-…md` L6 属别的语境；`docs/superpowers/architecture/2026-12-11-lobe-wasm-and-telencephalon-keep-or-kill.md` L391 讲的是「不推远端前一切可退」。
+　❷ **事实（2026-12-23 实读）** —— `C:\Projects\iBLOC\mcp-wasm` 的 `origin` ＝ `https://github.com/iBLOC/mcp-wasm.git`（fetch/push 同址）｜默认分支 `main`｜本地 `refs/heads/main` ＝ `refs/remotes/origin/main` ＝ HEAD ＝ `git ls-remote origin main` ＝ **`dcb89e7f5b1d12ba67097b468d3bd336092d9ecf`**｜远端另有分支 `refs/heads/feat/endbrain-residue-20261216` ＝ `2b9bcc703b89bec58fa8d8df51df3442eb4415fa`｜`git tag -l` **零命中**（远端标签 0 行）⇒ ⇒ **「不建远端／不推远端」两句已过期**；**「不切标签」仍然成立**（它一条家族标签都没有）。
+　❸ **甲方案已实施（可回退的那一种）** ——
+　　❶ **判据只许变严不许变弱** —— 旧档 `'no-remote-no-tag'`（L1215–L1227）**整段保留**（未来本地仓例外还能用）⇒ ⇒ 新增档 `'remote-declared-no-tag'`，用**五格实读核对**替换 mcp-wasm 原有的两格：❶ 登记面里必须有该仓条目且 `remoteUrl`／`remoteBranch`／`remoteHead` 三字段齐全（登记面整体读不到 ⇒ ⇒ **判不了**，不判红也不判绿）｜❷ 实读 `origin` ＝ 登记 `remoteUrl`（**逐字**）｜❸ 实读 `refs/remotes/origin/<branch>` ＝ 登记 `remoteHead`｜❹ 实读 `git ls-remote origin refs/heads/<branch>` 尖端 ＝ 登记 `remoteHead`（**读不到 ⇒ ⇒ 判不了**）｜❺ **「不切标签」原判据逐字保留**（`!facts.tagExists`）。
+　　❷ **登记值不写死在闸里** —— 闸脚本头部纪律「不许写死任何读数（sha／标签对象名／版本号快照）」⇒ ⇒ 登记值落在**新文件** `scripts/lib/family-exception-remotes.json`（登记面），闸只**实读＋比对** ⇒ ⇒ 登记过期自然判红（与「清单不许过期」同源）｜登记面解析三处挨个找：① `--exception-remotes=<path>` ② `shadowRoot` 下 ③ 闸脚本自己旁边 ⇒ ⇒ **在 `.worktrees/` 下跑也不会读错面**。
+　　❸ **自检夹具改成「有远端」形态** —— mcp-wasm 夹具改用**本地裸仓**当 origin（不联网、不受 GitHub 影响；裸仓放在家族根之外 ⇒ ⇒ A 段不误报）｜**新 4 条突变用例**：c12 登记 sha 过期 ⇒ 1｜c13 登记 URL 与实况对不上 ⇒ 1｜c14 根本没有登记 ⇒ 1｜c15 例外仓被切 `v0.0.1` 标签 ⇒ 1（**「不切标签」那格仍有牙**）。
+　　❹ **仓内文档三行改写**（**只改口径，不改架构决定**）—— L153（remote 计数 0→1、origin 地址、最新推送 `dcb89e7f`、tag 数仍 0）｜L202（例外理由改成「已推远端／仍不切家族标签」）｜L370（例外仓清单里 mcp-wasm 那段改成实况＋新前提）⇒ ⇒ **「不切标签／不进 crates.io（`publish = false`）／不升格为正式家族仓」三条一律不动**。
+　❹ **乙方案只列清单、不实施** —— 把 mcp-wasm 升格为正式家族仓是**架构决定** ⇒ ⇒ 本刀**不碰**，只把落点列成清单交给主对话裁决（清单见 ⑤）。
+　❺ **零夹带** —— `mcp-wasm` 仓**零改动**（只读）｜桌面端 wasmtime 20 老线、wasmtime 52 那条线、A2-0x 盘点刀产物、桌面端 wasmtime 20 评估刀产物**全部不碰**｜`shadow/.worktrees/feat-auto-20261222-4241d360` **不碰**｜`shadow-desktop/src-tauri/Cargo.toml`／`Cargo.lock` **不碰**｜家族闸那条「工作树残留目录」红 **不动**（动了就是夹带别的刀的在飞面）。
+
+② **⚠ 真撞** ——
+　❶ **新判据分支里 `dir` 未定义 ⇒ 第一次改后真判是「崩」不是「判红」** —— E 段的仓目录变量叫 `item.dir`，我第一版新分支里写成了 `dir` ⇒ ⇒ 真判跑到 E 段抛 `ReferenceError: dir is not defined` ⇒ ⇒ **退出码也是 1**（与「判红」同码）⇒ ⇒ 自检 3 条 FAIL（「全对 ⇒ 0」拿到 1、「peeled ⇒ 0」拿到 1、「浅克隆 ⇒ 2」拿到 1）⇒ ⇒ **差点把崩当成了判据读数** ⇒ ⇒ 改成 `item.dir` 后才拿到干净读数。⇒ **教训：退出码 1 必须配着输出看**（崩在输出里带栈，红不带）。
+　❷ **分母会变** —— 新增判据 ⇒ ⇒ 改前 **2 / 162**、改后 **1 / 165** ⇒ ⇒ 「红少了一条」不能只看红数，**分母必须一起写**。
+　❸ **圈码被抢了两回** —— 初取 **U+3D9E**，落笔前复验时**已被兄弟刀占用**（`shadow/.worktrees/leaf-wasm-first-component-20261223/AGENTS.md`，字形 2／串 2）⇒ ⇒ 换 **U+3DAF**；**落笔后**复验又抓到**真撞号** —— 另一把刀（`shadow/.worktrees/feat-auto-20261223-b02171c9/AGENTS.md` L1 标题字 ＋ L5 声明行）**也声明了同一枚 U+3DAF** ⇒ ⇒ 再换 ⇒ ⇒ 终取 **U+3DAE**（窗内次高双零）。⇒ **教训：落笔前双查不等于落笔后安全 —— 家族里多把刀同时在取号** ⇒ ⇒ 必须**落笔后再复验一次**（见 ⑥❸）。
+　❹ **台账插入位「末尾」与仓规「在前」冲突** —— 事项说「追加在账本末尾」；但仓内惯例是**新的在前**（`scripts/merge-ledger-entry.mjs` 取 **[第一个 `**Updated**:`，第二个 `**Updated**:`)** ＝ 我那一条；AGENTS.md 里那条合并记录写着「按『新的在前』拼」）⇒ ⇒ **按仓规插在顶部**，并把这一取舍写进交回件。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **家族闸真判（改前／改后，同一条命令、同一家族根）** —— 命令：`node scripts/check-family-version-align.mjs --family-root='C:/Projects/iBLOC' --shadow-root='<工作树>'`
+　　**改前**：EXIT=**1**，**2 / 162** 条判据不通过 ⇒ ⇒ 两条红：①「这 14 个目录没进清单…⇒ ⇒ **清单不许过期**」（**工作树残留目录**，本刀不许动）②「✗ 例外仓 mcp-wasm 有远端（origin）⇒ ⇒ 「不推远端」这个前提过期了。」
+　　**改后**：EXIT=**1**，**1 / 165** 条判据不通过 ⇒ ⇒ **只剩 ①**（工作树残留目录）⇒ ⇒ **本刀要消的那条红消掉了**；EXIT 仍是 1 是因为**另一条红还在**（不许动）⇒ ⇒ 本刀**没有**把闸弄成全绿。
+　❷ **E 段逐格读数（改后）** —— 5 格全绿：「**已如实标注**远端地址与最新推送 sha（https://github.com/iBLOC/mcp-wasm.git ／ main ／ dcb89e7f5b1d）」｜「origin ＝ https://github.com/iBLOC/mcp-wasm.git（与登记**逐字一致**）」｜「本地 refs/remotes/origin/main ＝ dcb89e7f5b1d12ba67097b468d3bd336092d9ecf（与登记**逐字一致**）」｜「远端 refs/heads/main ＝ dcb89e7f5b1d12ba67097b468d3bd336092d9ecf（与登记**逐字一致**）」｜「**没有** v0.0.1 标签」。
+　❸ **自检** —— 改前 **13/13 例全过、EXIT=0**；改后 **17/17 例全过、EXIT=0**（13 旧 ＋ 4 新突变用例）⇒ ⇒ **尺子不是恒零的假读数**（4 枚变异逐条被逮：登记 sha 过期／登记 URL 对不上／没有登记／被切标签）。
+　❹ **负控（拿改前的旧判据喂新闸）** —— 改前那条红本身就是负控：同一家族根、同一 mcp-wasm 实况，旧判据判红「不推远端前提过期」⇒ ⇒ 新判据不是把红藏起来，是把红**换成了更严的红**（登记缺字段／登记过期／远端地址对不上 ⇒ ⇒ 逐条判红）。
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ **仓外四处已销账（获授权后已改）** —— 用户授权 ⇒ ⇒ 已改 `family-dependency-version-lag-20261222.md` L11／L1405 ＋ `dep-audit-20261222/part1.md` L11 ＋ `part7.md` L48（**改前副本留在 `.local/.bak-20261223/`** —— 那三个文件不在版本控制里 ⇒ ⇒ 副本是唯一的回退面）⇒ ⇒ 只订正「不建远端仓／不推远端」那半句 ⇒ ⇒ **「仍不切家族标签／仍不在发布口径内」保留**（那两条仍然成立）⇒ ⇒ 分类计数（EXCEPTIONS 里 3 个）**不变** ⇒ ⇒ 逐行核过：三个文件**只有那 4 行变了**（lag 2 行／part1 1 行／part7 1 行），行数不变（1452／71／94），其余行**一字未动**｜⚠️ 中途**翻过一次车（如实记）**：第一版脚本按「改动序号」选目标串 ⇒ ⇒ 把 part7 的**表格行**换成了 part1 那种**句子句式** ⇒ ⇒ 退回副本重做（改后逐行比对）⇒ ⇒ 现值已核。
+　❷ **CI 上这一格判不了** —— `.github/workflows/family-version-align.yml` 的 checkout 清单（L61–L153）**不含 mcp-wasm**（L162 的 refs 取号循环也没有）⇒ ⇒ CI 上「兄弟仓不在位」⇒ ⇒ 新判据**在 CI 上跑不出绿／红**（本地读数才是真的）⇒ ⇒ 要 CI 真守这一格须动 CI 文件 ⇒ ⇒ **属零夹带禁区，本刀不做**。
+　❸ **「工作树残留目录」那条红仍在** —— 14 个目录（别的刀的工作树／暂存根）没进清单 ⇒ ⇒ 本刀**不许顺手动它**（动了就是夹带别的刀的在飞面）⇒ ⇒ 家族闸 EXIT 仍为 1。
+　❹ **编译级读数：无（也不需要）** —— 本刀**零产品代码改动**（只碰闸脚本 ＋ 一份 JSON 登记面 ＋ 文档三行 ＋ 台账一条）⇒ ⇒ 没有要编的东西；本机空闲内存 **1006 MB**（< 2048 MB 门槛）⇒ ⇒ 本轮**不开编译**。
+　❺ **真机级读数：无** —— 本刀不碰运行时。
+　❻ **「mcp-wasm 是不是该并进 synapse 或大脑」这一问，本刀只答不做** —— 它是**客侧 WASM 组件**（`crate-type = ["cdylib","rlib"]`，描述「runs inside the brain (Encephalon) as a WebAssembly module"）⇒ ⇒ 与宿主是**二进制依赖**（桌面端 `Cargo.lock` 里 `name = "mcp-wasm"` 命中 **0**；脑仓只有 `tests/fixtures/mcp_wasm.wasm` ＋ `tests/mcp_wasm_sample.rs` ＋ `tests/mcp_wasm_http_host.rs`）⇒ ⇒ **没有任何仓以源码方式依赖它** ⇒ ⇒ 并进 synapse／大脑**不会**减少构建面，只会让「客侧组件可独立发版」这条性质消失 ⇒ ⇒ 但**要不要并**是架构决定 ⇒ ⇒ 交回件里列成待裁决项，本刀**不裁决**。
+
+⑤ **⚠️ 乙方案（升格为正式家族仓）需要动的落点清单 —— 本刀只列，不实施** ——
+　❶ 落点清单（逐处，已核实存在）——
+　　1. `scripts/check-family-version-align.mjs` L102 `IN_SCOPE`（现 14 仓）—— 加 `{ dir: 'mcp-wasm', label: 'mcp-wasm', kind: 'rust' }`（形状照 L103–L115）⇒ ⇒ 它开始被 A/B/C/D 各段当**家族仓**判。
+　　2. 同文件 L141 `EXCEPTIONS` —— 删掉 mcp-wasm 那条（否则同一个仓被两套口径同时判）。
+　　3. 同文件 D 段家族仓判据 —— 它要过的三格：**版本位 0.0.1**（**今天就过**）｜**`v0.0.1` annotated 标签**（**今天一条标签都没有 ⇒ ⇒ 必须先切家族标签** ⇒ ⇒ 那是**发版动作**）｜**peeled target 落在默认分支历史里 ＋ 标签能按 GitHub 地址取到**（⇒ ⇒ 要把标签推上远端）。
+　　4. `.github/workflows/family-version-align.yml` —— L61–L153 的 checkout 清单 ＋ L162 的 refs 取号循环 ⇒ ⇒ 都要加 mcp-wasm（否则 CI 判不了）。
+　　5. `C:\Projects\iBLOC\mcp-wasm\AGENTS.md` —— **新建**（家族台账载体）＋ 它自己那份台账的水位与取号。
+　　6. `scripts/lib/legacy-registry.mjs`（L741 `'mcp-wasm'` 条目）—— 登记口径要不要跟着升格改 ⇒ ⇒ 要裁决。
+　　7. `docs/superpowers/architecture/2026-12-13-family-versioning.md` —— §4.1 版本位表（L153 那行改成家族仓行）｜§6.3（L202 那行）｜例外仓清单（L370：11 个 ⇒ **10 个**）。
+　　8. 仓外两份成果文档 —— `family-dependency-version-lag-20261222.md` L11／L1405 ＋ `dep-audit-20261222/part1.md` L11／`part7.md` L48（「EXCEPTIONS（3 个）」分类与计数要改）。
+　　9. **发布口径要裁决的一条** —— `mcp-wasm/Cargo.toml` 的 `publish = false`（不进 crates.io）**不因升格而变**；真正要裁决的是「家族标签 `v0.0.1` 切不切」——切了＝对外发版语义。
+　　⚠️ **本刀零改动**：这 9 条**一条都没动**（清单只列；动手属另刀 ＋ 架构裁决）。
+　❷ **两条真话** —— 升格会让家族仓数从 **14 → 15**；家族闸 A 段「家族根长出没进清单的目录」对 EXCEPTIONS 与 IN_SCOPE 都认 ⇒ ⇒ 升格**不**会额外触发那条红，但会让 mcp-wasm **开始承担家族仓的全部判据**（版本位／标签／远端）⇒ ⇒ 它今天的**零标签**状态会**直接判红**。
+
+⑥ **⚠️ 圈码 ＋ 落笔后闸批读数** ——
+　❶ **圈码** —— 本条占 U+3DAE（㶮）—— 官方口径 `--next` 定窗（父仓水位 U+3DA7 之上的 8 枚候选 U+3DA8…U+3DAF）＋ 整窗**逐枚**双查（字形 ＋ 码位串，禁正则）⇒ ⇒ 落笔前那一遍：窗内 **8 枚全双零**（字形 0／串 0）⇒ ⇒ 取**最高**的那一枚；负控＝水位那一枚 U+3DA7 ⇒ ⇒ 字形命中 **21** ／ 码位串命中 **31** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜字形由码位算出（`String.fromCodePoint`），不凭手打｜⚠️ **取号在落笔前被抢过两回**（详见 ②❸）：初取 U+3D9E（落笔前复验时已被兄弟刀占用）⇒ ⇒ 换 U+3DAF ⇒ ⇒ **落笔后复验又发现另一把刀声明了同一枚** ⇒ ⇒ 终取 **U+3DAE**（窗内**次高**双零；U+3DA8 因码位串已被占 1 处 ⇒ ⇒ 不可取）。
+　❷ **落笔后闸批读数** —— 可读性闸 **EXIT=0**（三面各 **6/6** 条判据零违规；**两种 cwd 都跑过** —— cwd=工作树 ⇒ 参照系是本分支基线 `12351457`；cwd=主检出 ⇒ 参照系是 master 的提交树面 `79122a45` ⇒ ⇒ 两边都绿）｜码位闸 **EXIT=0**（工作树面 **1260** 条条目 ＝ master 1259 ＋ 本条 1；索引面／提交树面各 1257（本分支基线 `12351457`）；码位两两不同 ＋ 注解与真实码位一致；基线既存撞号 **48** 条豁免 ＋ **234** 处歧义引用 ＝ 基线继承的 R1 债 ⇒ ⇒ 本条**不重复红**，且**歧义引用数与落笔前同为 234** ⇒ ⇒ 零新增）｜替换字符闸 **EXIT=0**（提交树面 检出 **37** 处 ／ 基线登记 **37** 处；本条新条目 U+FFFD 计数＝**0**）｜⚠️ **中途红过一次（如实记）** —— 刷新基线**之前**跑可读性闸 ⇒ ⇒ **EXIT=1**（R5：提交树面上 U+3D9F／U+3DA7 两条**别的刀**的条目在、工作树面查无此条）⇒ ⇒ 真因＝**master 在本刀干活期间被别的刀推走了 11 笔**（`12351457` → `79122a45`）⇒ ⇒ 本刀工作树的台账基线**太旧** ⇒ ⇒ 把台账基线刷新到当前 master 后再跑 ⇒ ⇒ 两边都绿（**不是**靠改判据改绿的，是靠把基线对齐）。
+　❸ **落笔后取号闸复验** —— 落笔**后**那一遍（官方家族根扫面：`C:\Projects\iBLOC` Depth 7 ＝ **207** 本 AGENTS.md ＋ 本仓三面）⇒ ⇒ 本条那一枚**已被本条占用**：字形命中 **2** ／ 码位串命中 **3**；命中源逐条查清**全是本刀自己**（本工作树那本 AGENTS.md）⇒ ⇒ **零撞号**；负控＝水位那一枚 U+3DA7 ⇒ ⇒ 字形命中 **25** ／ 码位串命中 **34** ✔ ⇒ ⇒ 扫描器**不是恒零的假读数**｜⚠️ **取号闸脚本对本刀这一枚的判语是「不可取」** —— 那是脚本的口径（**任何**非零命中都算「占过」，含「自己占自己」）⇒ ⇒ 家族口径的判语是「**自己占自己 ⇒ ⇒ 零撞号**」（与台账里历来的记法同形）｜⚠️ **取号在落笔前被抢过两回**：初取 U+3D9E（落笔前复验已被兄弟刀占用）⇒ ⇒ 换 U+3DAF ⇒ ⇒ **落笔后**复验发现另一把刀也声明了同一枚 ⇒ ⇒ 终取 U+3DAE（详见 ②❸）。
+
+
+D
 **Updated**: 2026-12-23 (㶯 **「移动端『本地模型』页落『内置』分区 —— 而这一刀真正的收获:**「**『用户说看不到内置模型』与『它其实在列表里、只是长得跟下载件一模一样还带着删除入口』—— 这是两件事**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-23 | authority=measured | scope=project | source=用户逐字「关键词唤醒模型我在最新版的移动端包的本地模型中没有看到 内置的vad和关键词唤醒应该允许用户看到但是不允许删除默认的用户可以下载其他来代替」＋（本刀范围收窄：只做 shadow 仓内移动端这一侧；KWS 许可与 neuron 开槽归另一把刀） | 改动=**shadow 仓内移动端**（新增 `shadow-mobile/lib/services/models/builtin_models.dart` ＋ `shadow-mobile/lib/providers/builtin_models_provider.dart` ＋ `shadow-mobile/test/unit/builtin_models_test.dart` ＋ `scripts/check-mobile-builtin-models.mjs`；改 `shadow-mobile/lib/screens/model_management_screen.dart` ＋ `shadow-mobile/lib/widgets/models/capability_labels.dart` ＋ `shadow-mobile/lib/l10n/app_{zh,en}.arb` ＋ `shadow-mobile/lib/generated/l10n/*` ＋ `shadow-mobile/test/widget/model_management_screen_test.dart` ＋ `AGENTS.md` ＋ 架构件 `docs/architecture/2026-12-23-mobile-builtin-models-report.md`）—— **零 Rust 改动**｜**未碰 neuron 仓／脑仓／桌面端**｜未改任何产品版本号｜未改任何既有闸的判据代码｜**主检出的在飞面一字未动**（全程在隔离工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261223-b02171c9` 内）｜两个 gitconfig 逐字未改 | 读数=见 ③ | status=active | supersedes=none
@@ -34,6 +97,7 @@
 　❸ **VAD 那一族今天只有 `silero-vad` 一件**（`neuron/src/models/supported.rs:897` 逐字；登记面 `neuron/src/vad/registry.rs:133` 的 `try_register_downloaded` 也**只认**这一个家族）⇒ ⇒ 「下载另一枚 VAD 来替代」**今天没有候选** ⇒ ⇒ 替代通路**已接线但暂无可替之件** ⇒ ⇒ 这一格要等 neuron 侧多一个 VAD 家族才真正能被走到。
 　❹ **声纹那一档（`speaker-embedding`）不是大脑能力档** ⇒ ⇒ 它**没有**「可切换」的槽（写进分档默认会被大脑整份拒掉）⇒ ⇒ 它只是「**内置 ＋ 默认**」（那一档的唯一实现）⇒ ⇒ 界面**不给**它「设为当前实现」那个出口。
 　❺ **KWS 的字节是否真在某个 APK 里，客户端判不了** —— 它不在发行契约里 ⇒ ⇒ 没有 sha256 钉住 ⇒ ⇒ 客户端只能按声明显示「随包未启用」⇒ ⇒ 那一格要等契约登记才有真读数。
+
 **Updated**: 2026-12-23 (㶧 **「叶区 WASM 试点三笔从『在飞』推到『已合已推』—— 而这一刀真正的收获:**「**『闸绿』不等于『编得过』—— 而合线那一步，就是把这两件事第一次摆到同一张桌子上的时候**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-23 | authority=measured | scope=project | source=用户逐字「wasmtime没人用是不是说明叶区wasm化一点也没搞你这两天在干什么」 | 改动=**shadow**（**合** `docs/leaf-wasm-pilot-a-landing-20261222` → 合并提交 `12351457`，双亲＝`2f99f056` ＋ `7997fbe5`；台账 ＋9／−0 ＋ 架构件 ＋111／−0 ＋ INDEX ＋6／−5）｜**synapse**（**合** `feat/lobe-freq-20261222` → 合并提交 `d416c5a`，双亲＝`f4574407` ＋ `0ad0433`，台账顶部按码位降序字节级人工拼 ＋37／−0；产品面：`src/lobe/frequency.rs` 新增 230 行 ＋ `src/lobe/mod.rs` ＋4）｜**脑仓**（**合** `feat/lobe-freq-20261222` → 合并提交 `9bc9d2c`，双亲＝`9effdf5` ＋ `afe10bd`，冲突一处按语义解）｜**脑仓 blob 两笔**（`9adf213`／`bdabb87` → 合并提交 `e2651a9`，**待单测读数再定推不推**）—— 未改任何产品版本号｜未动 wasmtime 版本线｜未碰端脑仓删除时机｜未碰桌面端 Tauri 升级面｜未碰 mcp-wasm 仓｜未碰 A2-0x 盘点面｜**三仓主检出的在飞面一字未动**（synapse 的 `Cargo.toml` 两行本机 path 绝对化；脑仓的 4 文件 613 行别刀在飞面）｜本刀零产品代码改动（只做合线 ＋ 台账） | 读数=见 ③ | status=active | supersedes=none
