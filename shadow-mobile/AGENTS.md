@@ -1,3 +1,38 @@
+**Updated**: 2026-12-23 (㯯 **「移动端设置页落了『默认渲染档』—— 而这一刀真正的收获:**「**『默认』今天**根本不存在** —— 只有一枚对话内的临时芯片，重启即丢 ⇒ ⇒ 补上它要动的是**落盘**，不是界面**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-23 | authority=measured | scope=mobile | source=用户逐字「在设置页面设置默认使用完整的openui方案」（2026-12-23 11:5x 拍板；核查刀 12:4x 结论：两端今天都**没有**「默认渲染档」这一格） | 改动=**shadow-mobile 14 个文件**〔**新** `lib/providers/render_tier.dart`（枚举三档 ＋ 默认常量 ＋ 落盘键 ＋ l10n 名字）｜改 `lib/providers/chat_provider.dart`（ChatState 默认档／临时覆盖／派生量；ChatNotifier 读盘＋落盘＋覆盖；provider 注入仓储）｜改 `lib/widgets/settings/appearance_section.dart`（外观组新增「默认渲染档」三选一行）｜改 `lib/widgets/chat/local_chat_view.dart`（芯片改「显示生效档＋临时覆盖」＋ `text` 旁路 ＋ 到达档捕获）｜改 `lib/l10n/app_zh.arb`／`app_en.arb`（12 键 ×2）＋ gen-l10n 三份生成物｜**新** `test/unit/fake_app_settings.dart`（内存替身）｜**新** `test/unit/render_tier_test.dart`（10 例）｜**新** `test/widget/render_tier_settings_test.dart`（8 例）｜改 `test/unit/chat_provider_agui_test.dart`（注入判据换新 API ＋ 新增「默认档＝openui ⇒ ⇒ 也注入」）｜改 `shadow-mobile/AGENTS.md`（本条）〕—— **零 Rust 改动**｜零 neuron／零端脑｜零 Cargo｜未改任何产品版本号｜未改弱任何既有闸｜**未合 master、未推远端**（本轮约定：合线与推送交回主对话）｜分支 `feat/auto-20261223-0b2bf58a`（隔离工作树 `shadow/.worktrees/feat-auto-20261223-0b2bf58a`）｜⚠️ 本条那一次提交的 sha **写不进本节**（自指）⇒ ⇒ 以 `git log` 为准 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3BEF（㯯）。
+　❶ **枚举只在一处** —— `lib/providers/render_tier.dart`：`enum RenderTier { auto, openui, text }` ＋ **`const RenderTier defaultRenderTier = RenderTier.auto;`**（默认值收在**单一常量** ⇒ ⇒ 用户一句话就能翻成 `openui`）＋ 落盘键 `chat.default_render_tier` ⇒ ⇒ **A2UI 不进这个枚举**（它是脑经 AG-UI activity **主动**画的那块面，不是「正文的一种呈现方式」⇒ ⇒ 「默认」对它**无语义**）｜将来加值**只改这一处**。
+　❷ **落盘落既有那张表** —— `AppSettingsRepository`（既有 SQLite `app_settings` 键值表，**不新开表**）｜`ChatNotifier` 构造后**立刻读盘** ⇒ ⇒ 重启后默认档还在｜改档**落盘**｜读盘失败 ⇒ ⇒ 留在默认档（盘坏了不该把 App 卡在门外）。
+　❸ **`openUiMode` 不再是纯内存态** —— 它现在是**派生量**：`RenderTier get renderTier => renderTierOverride ?? defaultTier` ⇒ ⇒ `bool get openUiMode => renderTier == RenderTier.openui`｜注入那一格（`chat_provider.dart:1493`）**逐字未改**（仍是 `state.openUiMode`）⇒ ⇒ 换掉的是**它背后的真相源**，不是它的读法。
+　❹ **设置页「外观」组新增一行** —— 「默认渲染档」三选一（自动／完整 OpenUI／普通文本）＋ 一句说明｜改完那一行，行上显示的就是新那一档。
+　❺ **对话内那枚芯片改成「显示生效档 ＋ 临时覆盖」** —— 点它开一张底单：跟随默认／自动／完整 OpenUI／普通文本｜**临时覆盖优先于默认档**（对话内临时芯片 ＞ 设置里的默认档）｜覆盖**只活在内存**（不落盘）｜芯片**高亮**＝「当前有临时覆盖」。
+　❻ **`text` 档的旁路 ＋ 切档只影响后续消息** —— `text` 档里程序**不当程序画**（按源码原文显示）；`auto`／`openui` 档里照旧画成面｜**历史那条不改观感** ⇒ ⇒ 「它当时按哪一档画的」记在**渲染这一侧**（消息模型**零改动** ⇒ ⇒ 不给消息加「当时那一档」那个字段）｜流式途中那一格按**当前**档。
+
+② **⚠ 真撞**
+　❶ **判据夹具的顺序错，长得像「读盘没生效」** —— 我第一版 widget 判据把「盘上那一档」写在**造 notifier 之后** ⇒ ⇒ 读盘发生在**构造那一刻** ⇒ ⇒ 读不到 ⇒ ⇒ 芯片显示成默认档 ⇒ ⇒ **失败长得像实现坏了**。⇒ 教训：读盘类判据必须**先落盘再造对象**。
+　❷ **shad 的底单里没有 Material** —— 底单那一行我用了 Material 的 `InkWell` ⇒ ⇒ **真机上也会抛**「No Material widget found」⇒ ⇒ 被判据逮住 ⇒ ⇒ 改成 `GestureDetector`（这条**不是**测试环境特有的坑）。
+　❸ **`flutter test` 隐式跑 pub get 撞 pub.dev** —— 第一次跑卡在「Resolving dependencies…」（没带国内镜像）⇒ ⇒ 改用 `--no-pub`（依赖已解析）＋ `PUB_HOSTED_URL=pub.flutter-io.cn` ⇒ ⇒ 顺带**没让 `pubspec.lock` 被改写**（`git status` 干净）。
+　❹ **Material 的 TextTheme 没有 `p`／`small`** —— shad 那套是 `ShadTheme.of(context).textTheme.p` ⇒ ⇒ 我在对话页抄成了 Material 的 `Theme.of(context).textTheme.p` ⇒ ⇒ analyze 报错才逮住 ⇒ ⇒ 改 `bodyMedium`／`bodySmall`。
+　❺ **「少一个参数」差点被当成「读盘没生效」** —— `ChatNotifier` 的 `settings` 名义参数第一版**没真落进去**（编辑器报 undefined）⇒ ⇒ 是 analyze 逮住的 ⇒ ⇒ **先 analyze 再跑判据**。
+
+③ **⚠ 读数（逐条退出码，不说「全绿」）**
+　❶ **`flutter analyze --no-pub`**（全量，shadow-mobile）—— 第 1 遍 **EXIT=1**（4 个 error 全是本刀的：少一个名义参数 ＋ Material 的 TextTheme 两处）｜修后第 2 遍 **EXIT=1**（**零 error**；101 issues ＝ **既存** info／warning，**本刀新增 0** —— 本刀五个文件里零 issue；既存 4 条 warning 在 `asr_readiness.dart`／`flow_resume_test.dart`／`video_frame_collector_test.dart` ⇒ ⇒ 与本刀无关）。
+　❷ **`flutter test --no-pub`** —— 六个文件合跑 **EXIT=0，+70 ~1**（~1 ＝ `AGUI_LIVE_SSE` 真大脑没起 ⇒ ⇒ 跳过）｜逐文件：**`test/unit/render_tier_test.dart` +10 EXIT=0**｜**`test/unit/chat_provider_agui_test.dart` +13 ~1 EXIT=0**｜**`test/widget/render_tier_settings_test.dart` +8 EXIT=0**｜**`test/widget/settings_screen_test.dart` +28 EXIT=0**｜**`test/widget/message_quote_test.dart` +5 EXIT=0**｜**`test/widget/openui_surface_test.dart` +6 EXIT=0**。
+　❸ **仓内相关闸（逐条退出码）** —— `check-openui-catalog.mjs` **EXIT=0**（8 条判据）｜`check-openui-prompt-parity.mjs` **EXIT=0**｜`check-openui-port-parity.mjs` **EXIT=0**（22 条用例）｜`check-openui-lang-rules.mjs` **EXIT=0**（5 条判据／规则 3 条）｜`check-l10n-generated-sync.mjs` **EXIT=0**（五条判据全绿）。
+　❹ **「不新开表」是读数不是承诺** —— 改动面里**没有** `database_helper.dart` ⇒ ⇒ **零 schema 改动** ⇒ ⇒ 落的就是既有那张 `app_settings`。
+　❺ **取号** —— 本条占 **U+3BEF（㯯）**｜落笔前 `--verify` 双查：字形 **0** ／ 码位串 **0** ⇒ ⇒ **CLEAN（真空闲）**｜负控＝父仓水位那一枚 ⇒ ⇒ 字形命中 **46** ／ 码位串命中 **112** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜候选窗里**只取最高的那一枚双零**；其余六枚**都已被占过**（码位串命中）⇒ ⇒ **不可取**。
+
+　❻ **台账四闸（逐条退出码）** —— 可读性闸 **EXIT=0**（三面各 6/6 条判据零违规）｜码位闸 **EXIT=0**（提交树面 1261 条条目：码位两两不同 ＋ 注解与真实码位一致；基线集里的既存撞号 48 条 ＋ 234 处歧义引用 ＝ 基线继承的 R1 债 ⇒ ⇒ 本刀**不重复红**）｜替换字符闸 **EXIT=0**｜取号闸 **EXIT=1**（**阻断 1 条新增取号违例 ＝ 父仓另一把刀那一枚**（已合进本刀的基点）⇒ ⇒ **不是本刀的**，本刀**零新增**；⚠️ 本刀那一枚落笔后 `--verify` ＝ **自己占自己**（字形 6 ／ 串 4，命中源逐条查清**全是本条自己**：移动端台账的工作树面 ＋ 同一份的绝对路径副本）⇒ ⇒ **零撞号**｜负控字形 46 ／ 串 113 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔）。
+
+④ **⚠ 仍然欠着的**
+　❶ **真机级未测到** —— **设备是在位的**（`adb devices` ＝ 两台：LX04 Android 8.1 ＋ SM F946U Android 15）⇒ ⇒ 缺的是**含本刀改动的 APK**：编 APK 要**开 Windows 开发者模式**（否则插件 symlink 那一步被拦 —— 本机 `flutter pub get` 就被拦在这一步）⇒ ⇒ 补测条件＝编出 APK → 装机 → 真机上读三格：「设置页改档 ⇒ ⇒ 落盘 ⇒ ⇒ **重启 App 仍是那一档**」＋「芯片临时覆盖 ⇒ ⇒ 那一轮按新档渲染」＋「切档后历史那条**不改观感**」｜⚠️ 本刀**未编 APK、未装机** ⇒ ⇒ 设备上那份 APK **不含**本刀改动 ⇒ ⇒ 拿它读数＝读另一件事。
+　❷ **默认值待用户裁决** —— `defaultRenderTier` 暂定 `auto`（今天的行为 ⇒ ⇒ 产线率与延迟全线不变）⇒ ⇒ 用户一句话就翻（改 `lib/providers/render_tier.dart` 那一处常量）｜桌面端那把刀同样把默认值收在单一常量里 ⇒ ⇒ 两端各改一处。
+　❸ **写盘失败只有日志、没有界面提示** —— 落盘失败目前只进 `Logger('ChatProvider').warning` ⇒ ⇒ 界面**不假装存上了**（但**也不出声**）｜主题那一档走的是根部横幅，`app_settings` 这条路**没有**那条机制 ⇒ ⇒ 欠一句「没存上」。
+　❹ **历史那条的档是「第一次被画出来时」定的** —— 消息模型零改动 ⇒ ⇒ 只能记在渲染这一侧 ⇒ ⇒ 一条**滚出视口之后**才被第一次看见的老消息，会按**此刻**的档画 ⇒ ⇒ 已知边界（不是假绿）。
+　❺ **A2UI 不在枚举里**（主对话 2026-12-23 12:4x 裁决）⇒ ⇒ 要给它留一格 ＝ 改枚举那一处 ＋ 那一格的语义（架构决定 ⇒ ⇒ 仍要问用户）。
+　❻ **未合 master、未推远端**（本轮约定：合线与推送交回主对话）｜**零 Rust／零 neuron／零端脑／零 Cargo**｜桌面端那半由并行的另一把刀落，本刀**没碰**桌面端任何文件。
 **Updated**: 2026-12-21 (㯭 **「设置 → 系统与诊断多了一档『应用信息』—— 而这一刀真正的收获:**「**宿主桥只搬真值 —— BuildConfig 那两枚是 gradle 配置期打进去的，不是运行期能变的**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=mobile | source=用户逐字「移动端最好也加一下」（承同刀桌面端那半：设置 → 系统那张卡） | 改动=**shadow-mobile 9 个文件**〔**新** `android/app/src/main/kotlin/com/ibloc/shadow/device/AppInfoBridge.kt`（纯只读零权限零状态）｜**新** `lib/services/app_info_service.dart`（三态：在途/读不到/取到）｜**新** `lib/widgets/settings/app_info_section.dart`（折叠块本体）｜**新** `test/widget/app_info_section_test.dart`（3 用例）｜改 `android/app/build.gradle.kts`（`buildFeatures.buildConfig` ＋ 两枚 `buildConfigField` ＋ 顶上 `java.time` import）｜改 `MainActivity.kt`（`APP_INFO_CHANNEL` ＋ `setupAppInfoChannel`）｜改 `lib/screens/settings_screen.dart`（系统与诊断第三档，**纯新增** +10 行）｜改 `lib/l10n/app_en.arb`／`app_zh.arb`（`settingsAppInfo` 7 键 ×2）＋ gen-l10n 三份生成物｜改 `test/widget/settings_screen_test.dart`（+1 用例，**纯新增**）〕—— 未改任何产品版本号｜未动 versionCode 地板／发布地板｜未删任何闸｜未改弱任何既有闸 | 读数=见 ③ | status=active | supersedes=none

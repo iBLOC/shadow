@@ -28,6 +28,7 @@ import '../services/prefrontal_client.dart';
 import '../services/capabilities/capability.dart';
 import '../services/capabilities/capability_declaration.dart';
 import '../services/capabilities/sensitive_packages.dart';
+import '../services/database/app_settings.dart';
 import '../services/openui/openui_program.dart';
 import '../services/openui/openui_speech.dart';
 import '../services/visual_snapshot_capture.dart';
@@ -38,6 +39,8 @@ import 'a2ui_provider.dart';
 import 'encephalon_provider.dart';
 import 'shadow_name_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
+import 'brain_model_source_provider.dart';
+import 'render_tier.dart';
 import 'theme_provider.dart';
 import '../l10n/current_l10n.dart';
 import '../agents/main_agent/main_agent_prompt.dart';
@@ -351,13 +354,31 @@ class ChatState {
   /// [_sendToEncephalon] 里那一格）⇒ ⇒ 否则下一句普通发言也会带着它。
   final QuotedMessage? quotedMessage;
 
-  /// **OpenUI 模式**（移动端 OpenUI Lang 那一刀）—— 这一枚开关决定
-  /// **下一轮**要不要用 OpenUI Lang 回。
+  /// **默认渲染档**（设置页「外观」组那一行）—— **落盘**在既有
+  /// `app_settings` 表 ⇒ ⇒ 重启后这一档还在。
   ///
-  /// ⚠️ **默认关** ⇒ ⇒ 普通对话**一个字都不受影响**（与桌面端那个开关
-  /// **同款**）⇒ ⇒ 开着的时候模型回的是**一段程序** ⇒ ⇒ 那一轮画成面
-  /// （`lib/services/openui/` 那一族）。
-  final bool openUiMode;
+  /// ⚠️ **零数据模型改动** —— 消息里**不记**「当时那一档」⇒ ⇒ 切档
+  /// **只影响后续消息**（已经在列表里的那些不改观感）。
+  final RenderTier defaultTier;
+
+  /// **对话内的临时覆盖**（那枚芯片）—— **内存态**（不落盘）。
+  ///
+  /// ⚠️ **覆盖优先于默认档**（对话内临时芯片 ＞ 设置里的默认档）。
+  final RenderTier? renderTierOverride;
+
+  /// **有效档** ＝ 临时覆盖 ?? 默认档。
+  RenderTier get renderTier => renderTierOverride ?? defaultTier;
+
+  /// **这一轮要不要注入 OpenUI 程序** —— 只有 `openui` 档注入。
+  ///
+  /// ⚠️ `auto` ＝ **今天的行为**（不注入 ⇒ ⇒ 普通对话一个字都不受影响）。
+  ///
+  /// ⚠️ **它现在是派生量**（默认档落盘 ＋ 临时覆盖）⇒ ⇒ 不再是「活在一格
+  /// 内存里、重启即丢」的开关。
+  bool get openUiMode => renderTier == RenderTier.openui;
+
+  /// **程序要不要当原文显示**（`text` 档的旁路）。
+  bool get renderProgramsAsText => renderTier == RenderTier.text;
 
   /// **一轮对话的控制面**（`lib/chat_turn_control.dart` 那份状态机）。
   ///
@@ -396,7 +417,8 @@ class ChatState {
     this.activeConversationAgent,
     this.failedSwitchSessionId,
     this.quotedMessage,
-    this.openUiMode = false,
+    this.defaultTier = defaultRenderTier,
+    this.renderTierOverride,
     this.turn = const ChatTurnState(
       mode: ChatSendMode.queue,
       phase: ChatTurnPhase.idle,
@@ -442,7 +464,8 @@ class ChatState {
     Object? activeConversationAgent = _omit,
     Object? failedSwitchSessionId = _omit,
     Object? quotedMessage = _omit,
-    bool? openUiMode,
+    RenderTier? defaultTier,
+    Object? renderTierOverride = _omit,
     ChatTurnState? turn,
   }) {
     final explicitError = !identical(errorMessage, _omit);
@@ -482,7 +505,10 @@ class ChatState {
       quotedMessage: identical(quotedMessage, _omit)
           ? this.quotedMessage
           : quotedMessage as QuotedMessage?,
-      openUiMode: openUiMode ?? this.openUiMode,
+      defaultTier: defaultTier ?? this.defaultTier,
+      renderTierOverride: identical(renderTierOverride, _omit)
+          ? this.renderTierOverride
+          : renderTierOverride as RenderTier?,
       turn: turn ?? this.turn,
     );
   }
@@ -700,6 +726,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
       required String mime,
     })?
     archiveChatImage,
+    // ⚠️ **落盘那一份设置仓储**（既有 `app_settings` 表）—— 注入是为了
+    // **判据**能换掉它（测试里用内存替身 ⇒ ⇒ 不碰真盘）。
+    // ⚠️ **没注入 ⇒ ⇒ 不落盘**（那一族判据与只读调用方）。
+    AppSettingsRepository? settings,
   }) : _systemPromptProvider = systemPromptProvider ?? noSystemPrompt,
        _clientTools = clientTools ?? ClientToolRegistry(),
        _capabilityModeFor = capabilityModeFor ?? alwaysAskCapability,
@@ -710,13 +740,24 @@ class ChatNotifier extends StateNotifier<ChatState> {
        // ⇒ ⇒ **外部调不了那个名字**（私有命名参数）⇒ ⇒ 只能走公开名。
        // ignore: prefer_initializing_formals
        _multimodalManager = multimodalManager ?? MultimodalInputManager(),
-       super(const ChatState());
+       // ⚠️ **同上面那条 lint 的理由** —— initializing formal 会把参数名
+       // 变成 `_settings` ⇒ ⇒ 外部调不了那个名字 ⇒ ⇒ 只能走公开名。
+       // ignore: prefer_initializing_formals
+       _settings = settings,
+       super(const ChatState()) {
+    // ⚠️ **读盘在构造之后立刻开始** ⇒ ⇒ 首帧可能还是默认档 ⇒ ⇒ 读到
+    // 之后那一帧翻过去（异步恢复，与外观那一族同一口径）。
+    _restoreDefaultTier();
+  }
 
   /// A2UI 那个 service —— 由 provider 注进来（见上面那个参数）。
   final A2uiAgentService? _a2uiAgentService;
 
   /// 「嵌入式大脑此刻在不在跑」—— 由 provider 注进来（见构造器）。
   final bool Function()? _brainRunningProvider;
+
+  /// **落盘那一份设置仓储**（既有 `app_settings` 表）—— null ⇒ 不落盘。
+  final AppSettingsRepository? _settings;
 
   // Multimodal input methods
   Future<void> pickImage() async {
@@ -961,13 +1002,53 @@ class ChatNotifier extends StateNotifier<ChatState> {
     _applyTurnState(setSendMode(state.turn, mode));
   }
 
-  /// 切 **OpenUI 模式** —— 决定**下一轮**的请求里带不带官方提示词。
+  /// **设默认渲染档**（设置页「外观」组那一行）—— **落盘**。
   ///
-  /// ⚠️ **这一格只改状态**，**不发任何请求** ⇒ ⇒ 开着的时候下一轮才
-  /// 带提示词 ⇒ ⇒ 普通对话**一个字都不受影响**。
-  void setOpenUiMode(bool value) {
-    if (state.openUiMode == value) return;
-    state = state.copyWith(openUiMode: value);
+  /// ⚠️ **落盘在既有 `app_settings` 表**（不新开表）⇒ ⇒ 重启后这一档还在。
+  /// ⚠️ **切档只影响后续消息** —— 已经在列表里的那些**不改观感**。
+  Future<void> setDefaultRenderTier(RenderTier tier) async {
+    if (state.defaultTier == tier) return;
+    state = state.copyWith(defaultTier: tier);
+    await _persistDefaultTier(tier);
+  }
+
+  /// **临时覆盖**（对话内那枚芯片）—— **内存态**（不落盘）。
+  ///
+  /// ⚠️ **覆盖优先于默认档**（对话内临时芯片 ＞ 设置里的默认档）。
+  /// ⚠️ 传 null ⇒ ⇒ **回到默认档**（清掉这次覆盖）。
+  void setRenderTierOverride(RenderTier? tier) {
+    if (state.renderTierOverride == tier) return;
+    state = state.copyWith(renderTierOverride: tier);
+  }
+
+  /// **读盘**：把上次选的那一档读回来（重启后默认档还在）。
+  Future<void> _restoreDefaultTier() async {
+    final AppSettingsRepository? repo = _settings;
+    if (repo == null) return;
+    try {
+      final raw = await repo.get(renderTierSettingKey);
+      if (!mounted) return;
+      final restored = RenderTier.parse(raw);
+      // ⚠️ **不许覆盖用户在读盘期间改过的那一档** —— 读盘是异步的 ⇒ ⇒
+      // 落地可能晚于用户的手 ⇒ ⇒ 只在**还没人动过**时才落。
+      if (state.defaultTier != defaultRenderTier) return;
+      state = state.copyWith(defaultTier: restored);
+    } catch (e) {
+      // ⚠️ **读盘失败 ⇒ 留在默认档** —— 盘坏了不该让 App 进不去。
+      Logger('ChatProvider').warning('restoreDefaultRenderTier failed: $e');
+    }
+  }
+
+  /// **落盘**：写回 `app_settings`（既有表 ⇒ 不新开表）。
+  Future<void> _persistDefaultTier(RenderTier tier) async {
+    final AppSettingsRepository? repo = _settings;
+    if (repo == null) return;
+    try {
+      await repo.set(renderTierSettingKey, tier.id);
+    } catch (e) {
+      // ⚠️ **写盘失败要说真话**（不许静默吞掉 ⇒ ⇒ 让人以为「存上了」）。
+      Logger('ChatProvider').warning('persistDefaultRenderTier failed: $e');
+    }
   }
 
   /// **按发送** ⇒ ⇒ **该走哪条路**？—— 判定在**纯函数**里
@@ -2649,6 +2730,9 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
   return ChatNotifier(
     ref.watch(ttsEngineProvider),
     ref.watch(encephalonClientProvider),
+    // ⚠️ **默认渲染档落盘**（既有 `app_settings` 表 ⇒ 不新开表）—— 注入
+    // 仓储而不是在 notifier 里自己 new ⇒ ⇒ 判据能换掉它（内存替身）。
+    settings: ref.read(appSettingsRepositoryProvider),
     // 「大脑在不在跑」—— **现读**（函数）⇒ 启动 → 就绪的切换立刻生效，
     // 不必重建 ChatNotifier（重建会把当前对话冲掉）。
     brainRunningProvider: () =>
