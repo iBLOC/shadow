@@ -115,8 +115,8 @@
 |---|---|
 | **投递只发生在 `Decision::Speak` 分支**；评估器里**零**投递调用 | 评估器里不得出现 `deliver(`（R03） |
 | 投递**落进大脑那张收件箱**（客户端**既有**轮询能拿到）⇒ ⇒ **不新造通道、不新造地址** | 脑仓必须有 `/api/encephalon/notifications/ingest` ＋ `NotificationType::Proactive`（R11） |
-| 客户端**只做投递**：可见 ⇒ **会话内消息**；藏着 ⇒ **系统通知** | 客户端源码里**零**评估词（R09）＋ 必须认 `Proactive` 这一类（R10） |
-| **送不出去不确认** ⇒ ⇒ 下一轮还会拿到它 | 客户端投递函数返回 `false` ⇒ ⇒ 收件箱那条**不 ack** |
+| 客户端**只做投递**：**会话内消息 ＋ 系统通知「两件都要」**（⚠️ **2026-12-23 口径变更** —— 原来是「可见 ⇒ 会话内消息；藏着 ⇒ 系统通知」的**二选一**；用户逐字拍板「两件都要」⇒ ⇒ **可见性不再参与路由**） | 客户端源码里**零**评估词（R09）＋ 必须认 `Proactive` 这一类（R10）＋ 投递面**两条都发** ＋ ack 口径＝**两条都失败才不 ack**（R23） |
+| **两条都送不出去才不确认** ⇒ ⇒ 下一轮还会拿到它（⚠️ **2026-12-23 口径变更** —— 原来是「任一条送不出去就不确认」⇒ ⇒ 现在**只有一条成功就照既有语义 ack** ⇒ ⇒ 那一半失败由 `onChannelFailure` 报出去 ⇒ ⇒ 不静默丢失） | 客户端投递函数返回 `false` ⇒ ⇒ 收件箱那条**不 ack** |
 
 ### ❹ 静默语义
 
@@ -174,7 +174,7 @@
 
 | 文件 | 落了什么 |
 |---|---|
-| `shadow-desktop/src/lib/proactiveInbox.ts`（新） | **投递面**：可见 ⇒ 会话内消息；藏着 ⇒ 系统通知；送不出去 ⇒ `false`（不 ack） |
+| `shadow-desktop/src/lib/proactiveInbox.ts`（新） | **投递面**：可见 ⇒ 会话内消息；藏着 ⇒ 系统通知；送不出去 ⇒ `false`（不 ack）　⚠️ **2026-12-23 口径已改**（见下面那条订正） |
 | `shadow-desktop/src/lib/notify.ts`（改） | 窗口可见性**收成一把尺**（`isWindowVisible`） |
 | `shadow-desktop/src/lib/encephalonClient.ts`（改） | 通知类型加上 `'Proactive'` |
 | `shadow-desktop/src/App.tsx`（改） | 既有那条提醒轮询里加分支：`Proactive` ⇒ 走投递面 |
@@ -182,6 +182,15 @@
 | `shadow-desktop/src/lib/__tests__/proactiveInbox.test.ts`（新） | 投递面单测 |
 | `scripts/check-proactive-push.mjs`（新） | **跨仓 12 条**判据 ＋ **12 枚**对抗式变异自检 |
 | `.github/workflows/proactive-push.yml`（新） | CI 接线（**独立成文件** ⇒ 接线面零共享） |
+
+> ⚠️ **2026-12-23 口径订正（用户逐字拍板「两件都要」）** —— 上面那张表里 `proactiveInbox.ts`
+> 那一行的「可见 ⇒ 会话内消息；藏着 ⇒ 系统通知」**已被改掉** ⇒ ⇒ 现在是
+> **两条都发**（会话内消息 ＋ 系统通知，**可见性不参与路由**）⇒ ⇒ **任一条送不出去不连累另一条**
+> ⇒ ⇒ **ack 口径＝两条都失败才不 ack**（只有一条成功就照既有语义 ack ⇒ ⇒ 那一半失败由
+> `onChannelFailure` 报出去 ⇒ ⇒ 不静默丢失）⇒ ⇒ 机器判据＝闸 **R23**（＋ **M25–M28** 四枚变异）
+> ⇒ ⇒ 落点＝`shadow-desktop/src/lib/proactiveInbox.ts`（文件头注释写着那条口径）＋
+> `shadow-desktop/src/App.tsx`（接线那一面）＋ `scripts/check-proactive-push.mjs`。
+> ⚠️ **移动端那一侧不在这一刀里**（它的投递面是 `shadow-mobile/lib/main.dart` 那一族）。
 
 ---
 

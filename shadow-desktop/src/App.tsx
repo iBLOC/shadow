@@ -14,10 +14,10 @@ import { useWakeStore } from './stores/wakeStore';
 import { useDeviceStore } from './stores/deviceStore';
 import { isTauri } from './lib/platform';
 import { safeEventListen } from './lib/tauriSafe';
-import { notify, notifyIfWindowHidden, isWindowVisible } from './lib/notify';
+import { notify, notifyIfWindowHidden } from './lib/notify';
 import { startReminderPoller } from './lib/reminderInbox';
 // ⚠️ **「主动消息」的投递面** —— 前额叶的评估器**已经判过**「值得说」
-// ⇒ ⇒ 客户端**只做投递**（可见 ⇒ 会话内消息；藏着 ⇒ 系统通知）。
+// ⇒ ⇒ 客户端**只做投递**（会话内消息 ＋ 系统通知 ⇒ ⇒ **两件都要**）。
 import {
   isProactiveNotification,
   deliverProactiveNotification,
@@ -175,9 +175,12 @@ function App() {
         if (isProactiveNotification(n)) {
           return deliverProactiveNotification(n, {
             notificationTitle: t('proactive.title'),
-            isWindowVisible,
             appendToConversation: appendProactiveToConversation,
             notify: (title, body) => notify(title, body),
+            // ⚠️ **半投递也要看得见** —— 「一条成功就 ack」⇒ ⇒ 失败的那一条
+            // **不会**在下一轮重投 ⇒ ⇒ 不说出去就静默丢失。
+            onChannelFailure: (channel, error) =>
+              console.warn(`[proactive] ${channel} 投递失败`, error),
           });
         }
         const body =
