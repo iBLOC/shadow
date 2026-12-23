@@ -30,6 +30,9 @@ import {
   isChatBackgroundDataUrl,
 } from '../lib/chatBackground';
 import { useChatDisplayStore } from '../stores/chatDisplayStore';
+// ⚠ **「默认渲染档」的枚举面** —— 唯一真相源在 `lib/openui/renderTier`
+// ⇒ ⇒ 这里只取值（加值 = 改那一个文件）。
+import { normalizeRenderTier } from '../lib/openui/renderTier';
 import { useEncephalonStore } from '../stores/encephalonStore';
 import { useAgentStore } from '../stores/agentStore';
 import { useShortcutStore } from '../stores/shortcutStore';
@@ -1411,6 +1414,9 @@ function UISection() {
   const { theme, setTheme, appearance, setAppearance } = useThemeStore();
   const showTokenStats = useChatDisplayStore((s) => s.showTokenStats);
   const setShowTokenStats = useChatDisplayStore((s) => s.setShowTokenStats);
+  // ⚠ **「默认渲染档」** —— 设置页这一项（对话内的临时覆盖优先于它）。
+  const renderTier = useChatDisplayStore((s) => s.renderTier);
+  const setRenderTier = useChatDisplayStore((s) => s.setRenderTier);
 
   // 任意色号：hex 草稿 + 系统取色器。预设只是快捷方式，不是边界。
   const [hexDraft, setHexDraft] = useState(appearance.accentSeed);
@@ -1761,6 +1767,32 @@ function UISection() {
         </SettingRow>
       </SettingsCard>
 
+      {/* ⚠ **「默认渲染档」**（2026-12-23 桌面端那一刀）—— 对话正文按哪一档渲染。
+          * ⚠ 三选一：**只加值**（枚举的唯一真相源在 `lib/openui/renderTier`）。
+          * ⚠ 对话内那枚芯片的**临时覆盖优先于**这一项。 */}
+      <SettingsCard
+        title={t('settings.renderTier.title')}
+        description={t('settings.renderTier.desc')}
+        icon={<Sparkles size={20} />}
+      >
+        <SettingRow
+          label={t('settings.renderTier.label')}
+          description={t('settings.renderTier.help')}
+        >
+          <NativeSelect
+            className="w-[180px]"
+            value={renderTier}
+            onChange={(e) => setRenderTier(normalizeRenderTier(e.target.value))}
+            data-testid="settings-render-tier"
+            aria-label={t('settings.renderTier.label')}
+          >
+            <option value="auto">{t('settings.renderTier.auto')}</option>
+            <option value="openui">{t('settings.renderTier.openui')}</option>
+            <option value="text">{t('settings.renderTier.text')}</option>
+          </NativeSelect>
+        </SettingRow>
+      </SettingsCard>
+
       <SettingsCard
         title={t('settings.language')}
         description={t('settings.languageDesc')}
@@ -1768,7 +1800,10 @@ function UISection() {
       >
         <SettingRow label={t('settings.languageLabel')}>
           <Select value={i18n.language} onValueChange={changeLanguage}>
-            <SelectTrigger className="w-[180px]">
+            {/* ⚠ **combobox 必须有可访问名** —— UI 组里现在有两枚下拉
+                （语言 ＋ 默认渲染档）⇒ ⇒ 不给名字的话，读屏用户分不清
+                哪一枚是哪一枚 ⇒ ⇒ 判据也只能靠名字认（不许靠位置认）。 */}
+            <SelectTrigger className="w-[180px]" aria-label={t('settings.languageLabel')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
