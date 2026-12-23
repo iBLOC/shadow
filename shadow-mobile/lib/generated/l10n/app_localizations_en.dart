@@ -173,6 +173,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelsDownloaded => 'Downloaded';
 
   @override
+  String get modelsBuiltinSection => 'Built-in';
+
+  @override
+  String get modelsBuiltinBadge => 'Built-in';
+
+  @override
+  String get modelsBuiltinCurrent => 'In use';
+
+  @override
+  String get modelsBuiltinFallback => 'Fallback';
+
+  @override
+  String get modelsBuiltinInstalled => 'Bundled and installed';
+
+  @override
+  String get modelsBuiltinNotEnabled => 'Bundled, not enabled';
+
+  @override
+  String get modelsBuiltinDeleteHint =>
+      'Built-in models ship with the app and cannot be deleted.';
+
+  @override
+  String get modelsSetAsCurrent => 'Set as current';
+
+  @override
+  String modelsSetAsCurrentDone(String model) {
+    return '\"$model\" is now the current implementation for this capability (the built-in stays as fallback).';
+  }
+
+  @override
+  String get modelsCurrentTag => 'Current';
+
+  @override
   String get modelsLocalEmptyHint =>
       'Use the download button to pick a model from the supported catalog.';
 
@@ -1250,6 +1283,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get capVad => 'Voice activity detection';
+
+  @override
+  String get capKws => 'Keyword wake-up';
+
+  @override
+  String get capSpeakerEmbedding => 'Speaker verification';
 
   @override
   String get ttsVoiceLabel => 'Voice';

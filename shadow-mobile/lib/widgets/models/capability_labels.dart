@@ -27,6 +27,26 @@ String catalogCapabilityLabel(AppLocalizations l10n, String? capability) {
       // （default 分支原样显示——「不吞」是对的，但**没有词就是没有词**）
       // ⇒ ⇒ 与桌面端**同一句**（zh「语音活动检测」／en「Voice activity detection」）。
       return l10n.capVad;
+    case 'kws':
+      // ⚠️ **关键词唤醒那一档**（2026-12-23）—— 随包内置的那 5 件
+      // sherpa-onnx zipformer 就是这一档。
+      //
+      // ⚠️ **大脑侧没有这一槽**（neuron `src/vad/mod.rs:23` 逐字：「关键词
+      // 唤醒（KWS） | 无 | **不单开**」）⇒ ⇒ 所以这一档**只能显示**，
+      // **没有下拉**（给了下拉就是「选得到、调不了」——那族病）。
+      //
+      // ⚠️ 这一词**不在大脑的能力词表里**（`Capability::ALL`：llm / asr /
+      // tts / vad / rerank / embedding / vision / forecast / image_gen /
+      // video_gen / translation）⇒ ⇒ **不许**把它写进分档默认（大脑会
+      // 400 拒掉整份）⇒ ⇒ 界面只显示、不配。
+      return l10n.capKws;
+    case 'speaker-embedding':
+      // ⚠️ **声纹那一档**（2026-12-23）—— 随包内置的 CAM++（192 维）就是
+      // 这一档。
+      //
+      // ⚠️ **它不是大脑的能力档**（能力词表里没有它）⇒ ⇒ 它是
+      // neuron 的 **feature**（`speaker-embedding`）⇒ ⇒ 只显示、不配。
+      return l10n.capSpeakerEmbedding;
     case 'embedding':
       return l10n.capEmbedding;
     case 'rerank':

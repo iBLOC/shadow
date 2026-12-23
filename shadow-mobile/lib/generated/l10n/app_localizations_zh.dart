@@ -164,6 +164,38 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelsDownloaded => '已下载';
 
   @override
+  String get modelsBuiltinSection => '内置';
+
+  @override
+  String get modelsBuiltinBadge => '内置';
+
+  @override
+  String get modelsBuiltinCurrent => '当前实现';
+
+  @override
+  String get modelsBuiltinFallback => '兜底';
+
+  @override
+  String get modelsBuiltinInstalled => '已随包安装';
+
+  @override
+  String get modelsBuiltinNotEnabled => '随包未启用';
+
+  @override
+  String get modelsBuiltinDeleteHint => '内置模型随应用发布，不可删除。';
+
+  @override
+  String get modelsSetAsCurrent => '设为当前实现';
+
+  @override
+  String modelsSetAsCurrentDone(String model) {
+    return '「$model」现在是这一档的当前实现（内置件留作兜底）。';
+  }
+
+  @override
+  String get modelsCurrentTag => '当前';
+
+  @override
   String get modelsLocalEmptyHint => '右下角的下载按钮里有支持的模型目录，挑一个开始下载。';
 
   @override
@@ -1211,6 +1243,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get capVad => '语音活动检测';
+
+  @override
+  String get capKws => '关键词唤醒';
+
+  @override
+  String get capSpeakerEmbedding => '声纹';
 
   @override
   String get ttsVoiceLabel => '音色';
