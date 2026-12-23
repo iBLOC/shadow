@@ -3871,6 +3871,78 @@ abstract class AppLocalizations {
   /// **'Me'**
   String get navTabMe;
 
+  /// No description provided for @settingsRenderTier.
+  ///
+  /// In en, this message translates to:
+  /// **'Default render tier'**
+  String get settingsRenderTier;
+
+  /// No description provided for @settingsRenderTierDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'How message bodies are rendered by default: auto, full OpenUI, or plain text.'**
+  String get settingsRenderTierDesc;
+
+  /// No description provided for @renderTierAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get renderTierAuto;
+
+  /// No description provided for @renderTierOpenUi.
+  ///
+  /// In en, this message translates to:
+  /// **'Full OpenUI'**
+  String get renderTierOpenUi;
+
+  /// No description provided for @renderTierText.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain text'**
+  String get renderTierText;
+
+  /// No description provided for @renderTierAutoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s behaviour: a plain conversation stays unaffected.'**
+  String get renderTierAutoDesc;
+
+  /// No description provided for @renderTierOpenUiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Every turn asks the model to answer in OpenUI Lang; the reply is drawn as an interface.'**
+  String get renderTierOpenUiDesc;
+
+  /// No description provided for @renderTierTextDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The body is treated as plain text and is never rendered as a program.'**
+  String get renderTierTextDesc;
+
+  /// No description provided for @chatRenderTierHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Which tier this turn uses. Tap to override it here; the default lives in Settings - Appearance.'**
+  String get chatRenderTierHint;
+
+  /// No description provided for @chatRenderTierSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Render tier'**
+  String get chatRenderTierSheetTitle;
+
+  /// No description provided for @chatRenderTierSheetDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Override the render tier for this conversation (later messages only).'**
+  String get chatRenderTierSheetDesc;
+
+  /// No description provided for @chatRenderTierFollowDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the default'**
+  String get chatRenderTierFollowDefault;
+
   /// No description provided for @settingsGroupAppearance.
   ///
   /// In en, this message translates to:
