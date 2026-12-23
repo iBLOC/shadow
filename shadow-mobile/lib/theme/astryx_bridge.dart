@@ -41,10 +41,21 @@ class ShadowAstryxScope extends StatelessWidget {
     // ⚠️ 必填：没有「不带主题色」这一档 —— 不带 seed 的 scope 就是
     // 「astryx 组件渲染上游灰、邻居渲染用户主题色」的分裂态。
     required this.accentSeed,
+    // ⚠️ **toast 控制器可以由外面递进来** —— 错误出口那一层要用的
+    // 就是**同一个**控制器（否则全站会有两套 toast ⇒ ⇒ 各弹各的）。
+    this.toastController,
+    // ⚠️ **toast 停在哪儿** —— 不给就按 density 走（触屏＝左下／指针＝右下）。
+    this.toastPosition,
   });
 
   final Widget child;
   final Color accentSeed;
+
+  /// **toast 控制器** —— 不给就由 astryx 自己造一个。
+  final AstryxToastController? toastController;
+
+  /// **toast 停位** —— 不给就按 density 走。
+  final AstryxToastPosition? toastPosition;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +63,9 @@ class ShadowAstryxScope extends StatelessWidget {
     return AstryxThemeProvider(
       theme: shadowAstryxTheme(accentSeed: accentSeed),
       mode: isDark ? AstryxColorMode.dark : AstryxColorMode.light,
+      // ⚠️ **同一个控制器** ⇒ ⇒ 全站只有一套 toast。
+      toastController: toastController,
+      toastPosition: toastPosition,
       child: child,
     );
   }

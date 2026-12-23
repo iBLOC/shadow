@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../generated/l10n/app_localizations.dart';
+import '../../services/error_exit.dart';
 import '../../services/media/media_actions.dart';
 import 'media_preview.dart';
 
@@ -184,6 +185,7 @@ Future<void> runImageAction(
       action == ImageAction.saveToGallery
           ? l10n.imageActionSaveFailed(result.message ?? result.code ?? '')
           : l10n.imageActionShareFailed(result.message ?? result.code ?? ''),
+      kind: ErrorExitKind.error,
     );
     return;
   }
@@ -200,10 +202,16 @@ Future<void> runImageAction(
   );
 }
 
-void _say(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..removeCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+/// 一条提示 —— 走全局错误出口（右下角、组件库样式）。
+///
+/// ⚠️ **失败与确认两种语气** —— 失败（存不进／分享不了）是**失败**
+/// ⇒ ⇒ 驻留、可关；其余只是「确认一下」⇒ ⇒ 会自己走。
+void _say(
+  BuildContext context,
+  String message, {
+  ErrorExitKind kind = ErrorExitKind.notice,
+}) {
+  ErrorExit.show(message, kind: kind, context: context);
 }
 
 Uint8List _asBytes(List<int> bytes) =>

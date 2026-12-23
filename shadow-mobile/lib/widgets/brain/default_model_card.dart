@@ -5,6 +5,7 @@ import '../../generated/l10n/app_localizations.dart';
 import '../../providers/brain_model_source_provider.dart';
 import '../../providers/encephalon_provider.dart';
 import '../../services/encephalon/encephalon_mobile_provider.dart';
+import '../../services/error_exit.dart';
 import '../glass_card.dart';
 import 'capability_default_section.dart';
 // ⚠️ **本地权重的注册那套**（已注册 ⇄ 要注册 ⇄ 真注册）—— 与叶区
@@ -291,15 +292,19 @@ class _ChatModelRow extends ConsumerWidget {
             }
             final ok = await notifier.applyModelSource(source);
             if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  ok
-                      ? l10n.encephalonModelSourceApplied
-                      : l10n.encephalonModelSourceFailed,
-                ),
-              ),
-            );
+            // ⚠️ **成功与失败两种语气** —— 成功是「确认」（会自己走），
+            // 失败是**失败**（驻留、可关）⇒ ⇒ 不许再混成一条。
+            if (ok) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(l10n.encephalonModelSourceApplied)),
+              );
+            } else {
+              ErrorExit.show(
+                l10n.encephalonModelSourceFailed,
+                kind: ErrorExitKind.error,
+                context: context,
+              );
+            }
           },
         ),
         const SizedBox(height: 6),
@@ -503,10 +508,10 @@ class _VisionModelRow extends ConsumerWidget {
     } catch (e) {
       // 说真话：把大脑的原话带出来（键不认识 / 模型没注册，它会说清）。
       if (!context.mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('${l10n.encephalonModelSourceFailed}: $e'),
-        ),
+      ErrorExit.show(
+        '${l10n.encephalonModelSourceFailed}: $e',
+        kind: ErrorExitKind.error,
+        context: context,
       );
     }
   }

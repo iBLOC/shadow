@@ -13,6 +13,7 @@ import '../../providers/chat_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/chat_background_service.dart';
 import '../../services/documents/documents_client.dart';
+import '../../services/error_exit.dart';
 import '../../utils/generated_media.dart';
 import '../../theme/app_tokens.g.dart';
 import '../../widgets/glass_card.dart';
@@ -401,8 +402,10 @@ class AppearanceSectionBody extends ConsumerWidget {
     } catch (e) {
       // 失败要把真因说出来 —— 不许静默吞掉让用户以为设置成功了。
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.settingsChatBackgroundFailed('$e'))),
+      ErrorExit.show(
+        l10n.settingsChatBackgroundFailed('$e'),
+        kind: ErrorExitKind.error,
+        context: context,
       );
     }
   }
@@ -447,8 +450,10 @@ class AppearanceSectionBody extends ConsumerWidget {
     } catch (e) {
       // ⚠️ **失败要把真因说出来** —— 不许静默吞掉让用户以为设置成功了。
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.settingsChatBackgroundFailed('$e'))),
+      ErrorExit.show(
+        l10n.settingsChatBackgroundFailed('$e'),
+        kind: ErrorExitKind.error,
+        context: context,
       );
     }
   }
