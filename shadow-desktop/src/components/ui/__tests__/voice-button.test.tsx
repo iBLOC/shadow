@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { ttsService } from '@/lib/tts';
+import { useDeviceStore } from '@/stores/deviceStore';
 import { VoiceButton } from '../voice-button';
 
 /**
@@ -80,7 +81,13 @@ describe('VoiceButton — 语音输入打断朗读', () => {
     await waitFor(() => {
       expect(ttsService.stop).toHaveBeenCalledTimes(1);
     });
-    expect(mockInvoke).toHaveBeenCalledWith('mic_record_start');
+    // ⚠️ **开录要带上「采哪一台」**（2026-12-25 语音链诊断那一刀）：
+    // 原生侧按 `device_id` 走 ⇒ ⇒ 不递 ⇒ ⇒ 设置页选的麦克风对语音钮
+    // **不生效**（「选了没用」）⇒ ⇒ 这一格钉住「**递了**」。
+    expect(mockInvoke).toHaveBeenCalledWith(
+      'mic_record_start',
+      expect.objectContaining({ deviceId: expect.any(String) }),
+    );
     expect(mockInvoke).toHaveBeenCalledTimes(1);
   });
 
@@ -100,5 +107,34 @@ describe('VoiceButton — 语音输入打断朗读', () => {
     render(<VoiceButton onTranscription={() => {}} />);
 
     expect(ttsService.stop).not.toHaveBeenCalled();
+  });
+
+  it('❹ 设备选择必须递下去（设置页选的麦克风对语音钮「不生效」那一格）', async () => {
+    // ⚠️ **摆成一台具名设备** —— 走设备契约那一把尺（`shadow.devices.v1` 的
+    // 「麦克风」那一栏）⇒ ⇒ 原生侧按 `device_id` 点名那一台。
+    const before = useDeviceStore.getState().selection;
+    useDeviceStore.setState({
+      selection: { ...before, microphone: 'wasapi_in_test_device' },
+    });
+    try {
+      render(<VoiceButton onTranscription={() => {}} />);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      await waitFor(() => {
+        expect(mockInvoke).toHaveBeenCalledWith(
+          'mic_record_start',
+          expect.objectContaining({ deviceId: 'wasapi_in_test_device' }),
+        );
+      });
+      // ⚠️ **没枚举到那一台 ⇒ ⇒ 没有平台路径**（那是「现场」，持久化里没有它）
+      // ⇒ ⇒ 原生侧退回「按设备 id 点名」。
+      expect(mockInvoke).toHaveBeenCalledWith(
+        'mic_record_start',
+        expect.objectContaining({ platformPath: null }),
+      );
+    } finally {
+      useDeviceStore.setState({ selection: before });
+    }
   });
 });

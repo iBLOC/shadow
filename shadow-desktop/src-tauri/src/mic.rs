@@ -119,11 +119,26 @@ pub async fn mic_record_start(
         // 10 分钟 ＝ 16_000 × 600（f32 样本；≈38 MB——上限只防泄漏，不截正常录）
         max_buffered_samples: SAMPLE_RATE as usize * 600,
     };
+    // ⚠️ **埋点：采集开始** —— 2026-12-25 语音链诊断发现的缺口：
+    // 日志里 mic/wake/asr **零命中** ⇒ ⇒ 「日志沉默」没法当「没跑过」
+    // ⇒ ⇒ 这一行把「选了哪台麦」也带出来（`default` ＝ 不点名 ＝ 系统默认）。
+    tracing::info!(
+        device_id = %spec.device_id,
+        platform_path = spec.platform_path.as_deref().unwrap_or(""),
+        "mic: capture start requested",
+    );
     let capture = tauri::async_runtime::spawn_blocking(move || MicrophoneCapture::open(spec))
         .await
-        .map_err(|e| MicError::CaptureFailed(format!("task join failed: {e}")))?
-        .map_err(|e| MicError::CaptureFailed(format!("{e:?}")))?;
+        .map_err(|e| {
+            tracing::error!(error = %e, "mic: capture task join failed");
+            MicError::CaptureFailed(format!("task join failed: {e}"))
+        })?
+        .map_err(|e| {
+            tracing::error!(error = ?e, "mic: capture open failed");
+            MicError::CaptureFailed(format!("{e:?}"))
+        })?;
     let capture = Arc::new(Mutex::new(capture));
+    tracing::info!("mic: capture started");
 
     // 电平发射线程：每拍 drain 一段 ⇒ 累积 ＋ RMS ⇒ emit。⇒ ⇒ 长对话条的
     // 「听到」检测在**原生事件**上继续工作（WebAudio 那一路没有流可分析）。
@@ -208,6 +223,14 @@ pub async fn mic_record_stop(
     };
     let seconds = samples.len() as f64 / f64::from(SAMPLE_RATE);
     let wav = samples_to_wav16k(&samples);
+    // ⚠️ **埋点：采集停止 ＋ 录音字节数** —— 下一格「转写发出去多少」才接得上。
+    tracing::info!(
+        samples = samples.len(),
+        sample_bytes = samples.len() * 4,
+        wav_bytes = wav.len(),
+        seconds = seconds,
+        "mic: capture stopped",
+    );
     Ok(MicRecording {
         wav_b64: base64::engine::general_purpose::STANDARD.encode(&wav),
         sample_rate: SAMPLE_RATE,

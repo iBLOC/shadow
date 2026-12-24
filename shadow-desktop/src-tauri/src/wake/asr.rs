@@ -72,6 +72,8 @@ impl LocalRecognizer {
         };
         let asr = OfflineRecognizer::create(&recognizer_config).ok_or(WakeErrorKind::ModelMissing)?;
 
+        // ⚠️ **埋点：本地识别器就位**（权重在不在，这一行说了算）。
+        tracing::info!("asr: local recognizer loaded");
         Ok(Self { vad, asr })
     }
 
@@ -88,8 +90,17 @@ impl LocalRecognizer {
             if chunk.is_empty() {
                 continue;
             }
+            let chunk_started = std::time::Instant::now();
             let text = self.recognize(&chunk);
             let text = text.trim();
+            // ⚠️ **埋点：出词与耗时** —— 诊断那一刀发现的缺口（asr 零命中）。
+            tracing::info!(
+                samples = chunk.len(),
+                bytes = chunk.len() * 4,
+                elapsed_ms = chunk_started.elapsed().as_millis() as u64,
+                text = %text,
+                "asr: segment transcribed",
+            );
             if !text.is_empty() {
                 out.push(text.to_string());
             }

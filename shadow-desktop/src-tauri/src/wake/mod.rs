@@ -232,6 +232,14 @@ fn start_engine(app: &AppHandle) {
         rt.last_error = None;
     }
 
+    // ⚠️ **埋点：引擎起** —— 2026-12-25 语音链诊断发现的缺口：
+    // 日志里 wake/asr **零命中** ⇒ ⇒ 「没跑过」与「跑了没命中」分不开。
+    tracing::info!(
+        name = %options.name,
+        device_id = %options.device_id,
+        "wake: engine started",
+    );
+
     let stop = Arc::new(AtomicBool::new(false));
     {
         let mut rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
@@ -263,6 +271,8 @@ fn stop_engine(app: &AppHandle) {
     let mut rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
     rt.running = false;
     rt.engine.stop();
+    // ⚠️ **埋点：引擎停**（同一把尺：起与停都要看得见）。
+    tracing::info!("wake: engine stopped");
     let _ = app;
 }
 
@@ -284,6 +294,12 @@ fn worker_loop(app: AppHandle, options: WakeOptions, stop: Arc<AtomicBool>) {
             return;
         }
     };
+
+    // ⚠️ **埋点：采集开了** —— 「麦克风这一段到底开没开」的这一格读数。
+    tracing::info!(
+        device_id = %options.device_id,
+        "wake: microphone capture opened",
+    );
 
     let recognizer = match LocalRecognizer::load() {
         Ok(r) => r,
@@ -324,6 +340,23 @@ fn handle_utterance(app: &AppHandle, text: &str) {
         let mut rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
         rt.engine.on_utterance(text)
     };
+    // ⚠️ **埋点：判定结果**（命中／未命中）—— 诊断那一刀发现的缺口。
+    match &outcome {
+        WakeOutcome::Hit { matched, transcript } => {
+            tracing::info!(
+                matched = %matched,
+                transcript = %transcript,
+                "wake: keyword hit",
+            );
+        }
+        _ => {
+            tracing::debug!(
+                outcome = outcome.kind(),
+                transcript = %text,
+                "wake: utterance not matched",
+            );
+        }
+    }
     remember_outcome(app, &outcome);
 
     if let WakeOutcome::Hit { matched, transcript } = &outcome {
@@ -361,6 +394,8 @@ fn remember_outcome(app: &AppHandle, outcome: &WakeOutcome) {
 
 /// **记一次错**（错误码留着，**不许**被下一次成功冲掉）。
 fn record_error(app: &AppHandle, kind: WakeErrorKind) {
+    // ⚠️ **埋点：引擎出错**（稳定错误码）—— 诊断那一刀发现的缺口。
+    tracing::error!(code = kind.code(), "wake: engine error");
     {
         let mut rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
         rt.running = false;
