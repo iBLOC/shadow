@@ -94,8 +94,8 @@ const SIBLING_TEL_SRC = join(sibling(ROOT, 'encephalon'), 'src');
  * **那张脸挂着的路由** —— 装配清单在大脑 `api/mod.rs` 的 `build_unlocked` 里。
  *
  * ⚠️ **为什么是「装配清单」而不是「整仓扫 `.route()`」**（2026-11-22 这一刀）：
- *   整仓扫描那张表里**混着没挂到任何面上的路由**（实测：大脑 `thalamus::router`
- *   那三条 `/api/encephalon/thalamus/{sensors,push,query}` **写了但零调用点**）
+ *   整仓扫描那张表里**混着没挂到任何面上的路由**（实测：大脑 `gateway::router`
+ *   那三条 `/api/encephalon/gateway/{sensors,push,query}` **写了但零调用点**）
  *   ⇒ ⇒ 「产物里缺 N 条」分不清「产物真落后」与「本来就该没有」⇒ ⇒ **信号被稀释**。
  */
 const FACE_ENTRY_MODULE = 'api';

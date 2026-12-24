@@ -99,7 +99,7 @@ pub enum AgentSpec {
         #[serde(default)]
         task_timeout_secs: Option<u64>,
     },
-    /// In-process zen rule engine (diencephalon) — the deterministic
+    /// In-process zen rule engine (the brain's data gateway) — the deterministic
     /// subject for the rule-engine-smoke suite. Not an LLM: answers
     /// are "notify" / "ignore" from the engine's FEEL evaluation.
     /// Takes no config; the bath-guard rule is registered in code.

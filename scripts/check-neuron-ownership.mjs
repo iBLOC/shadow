@@ -2045,7 +2045,7 @@ const RULES = [
   },
   {
     id: 'N17',
-    why: '叶区面必须按「大脑**实际装载**的兄弟仓」发现 —— 不许用手写名单 —— 名单既会漏（新增叶区不在名单 ⇒ ⇒ 解析层不覆盖 ⇒ ⇒ **假绿**）又会多（判了压根没被装载的仓 ⇒ ⇒ 白花解析时间，还让人以为「盖住了」）；实测端脑真装上的只有 prefrontal／diencephalon／hippocampus／synapse，而旧名单写的六仓里有四个端脑根本没有依赖行',
+    why: '叶区面必须按「大脑**实际装载**的兄弟仓」发现 —— 不许用手写名单 —— 名单既会漏（新增叶区不在名单 ⇒ ⇒ 解析层不覆盖 ⇒ ⇒ **假绿**）又会多（判了压根没被装载的仓 ⇒ ⇒ 白花解析时间，还让人以为「盖住了」）；实测大脑真装上的只有 prefrontal／hippocampus／synapse（2026-12-24 起「间脑」那一层废除 ⇒ ⇒ 它那条 path 依赖消失 ⇒ ⇒ 叶区面由 4 缩到 3），而旧名单写的六仓里有四个大脑根本没有依赖行',
     check(ctx) {
       const findings = [];
       // ⚠️ **从 ctx 读** ⇒ ⇒ 自检才能造出「有人写了手写名单」来验它
@@ -2766,7 +2766,7 @@ function selfTest() {
           code: new Map(baseCode),
           manifests: new Map(baseManifests),
           leafRepos: [],
-          leafFace: { repos: ['diencephalon'], ok: true, reason: '', source: 'encephalon/Cargo.toml' },
+          leafFace: { repos: ['hippocampus', 'prefrontal', 'synapse'], ok: true, reason: '', source: 'encephalon/Cargo.toml' },
         }),
     },
     {
@@ -2828,11 +2828,12 @@ function selfTest() {
           'prefrontal = { package = "prefrontal-core", path = "../prefrontal", default-features = false }',
           'neuron = { path = "../neuron", default-features = false }',
           'hippocampus-core = { path = "../hippocampus/hippocampus-core" }',
-          'diencephalon = { path = "../diencephalon", default-features = false }',
           'tokio = { version = "1", features = ["full"] }',
         ].join('\n');
         const face = lobeReposLoadedBy(brain);
-        const want = ['diencephalon', 'hippocampus', 'prefrontal', 'synapse'];
+        // ⚠️ **2026-12-24（间脑废除）**：大脑的 Cargo.toml **不再**有
+        // `diencephalon` 那条 path 依赖 ⇒ ⇒ 叶区面由 4 缩到 **3**。
+        const want = ['hippocampus', 'prefrontal', 'synapse'];
         const missing = want.filter((r) => !face.includes(r));
         const leaked = face.filter((r) => r === 'neuron');
         const problems = [];
@@ -2852,7 +2853,6 @@ function selfTest() {
         const brain = [
           '[dependencies]',
           'prefrontal = { package = "prefrontal-core", path = "../prefrontal" }',
-          'diencephalon = { path = "../diencephalon" }',
         ].join('\n');
         const face = lobeReposLoadedBy(brain);
         const leaked = face.filter((r) => ['temporal', 'occipital', 'parietal', 'amygdala'].includes(r));
@@ -2975,7 +2975,11 @@ function selfTest() {
       run: () => {
         // ⚠️ 裸克隆里没有兄弟仓 ⇒ ⇒ 判不了 ⇒ ⇒ 不算红（不是「判过且没问题」）。
         if (DISCOVERED.length === 0) return [];
-        const OLD_LIST = ['prefrontal', 'diencephalon', 'temporal', 'parietal', 'occipital', 'amygdala', 'hippocampus'];
+        // ⚠️ **2026-12-24（间脑废除）**：`diencephalon` 那一格从这份
+        // 历史名单里去掉 —— 它已经**不是仓**了（源码并入大脑仓、仓已删）
+        // ⇒ ⇒ 留着它会让这条判据「发现面漏了旧名单里的仓」判红
+        // ⇒ ⇒ 而那不是覆盖面退化，是**它自己过期了**。
+        const OLD_LIST = ['prefrontal', 'temporal', 'parietal', 'occipital', 'amygdala', 'hippocampus'];
         const present = (r) => existsSync(join(IBLOC, r)) || existsSync(join(ROOT, r));
         const missed = OLD_LIST.filter((r) => present(r) && !DISCOVERED.includes(r));
         const extra = DISCOVERED.filter((r) => !OLD_LIST.includes(r) && !OWNERS.has(r));

@@ -1,13 +1,13 @@
 //! Tauri commands for UVC device enumeration, capability probing, and
-//! in-process thalamus (diencephalon) camera registration. Camera
+//! in-process data gateway camera registration. Camera
 //! access itself happens in the webview layer via
 //! `navigator.mediaDevices`; this Rust side is a thin proxy that lets
 //! the React UI surface a "press a button to find cameras" affordance
-//! and a "push my current list into thalamus" action.
+//! and a "push my current list into the data gateway" action.
 //!
 //! Wire shape: the same JSON the webview emits (Spec #1's
 //! video-source shape). The Rust side writes each source directly into
-//! the in-process `encephalon::diencephalon::Thalamus` (no ETag dance, no HTTP).
+//! the in-process `encephalon::gateway::DataGateway` (no ETag dance, no HTTP).
 //!
 //! ⚠️ **camelCase**：与大脑的 `video_sources` DTO、桌面端的 TS 类型
 //!    `EncephalonVideoSourcesSnapshot` **说同一种话**。
@@ -15,7 +15,7 @@
 //!    而客户端是 `.catch(() => {})` ⇒ **失败长得像成功**。
 //!
 //! ⚠️ 这四个 Tauri command（`enumerate_uvc` / `probe_capabilities` /
-//!    `push_thalamus` / `sync_health`）**当前在前端没有任何调用点**
+//!    `push_gateway` / `sync_health`）**当前在前端没有任何调用点**
 //!    —— 桌面端走的是 HTTP `/api/encephalon/video-sources`。
 //!    ⇒ 这条路是**待清理的死路径**，别再往它上面加功能。
 
@@ -201,22 +201,22 @@ pub async fn probe_capabilities(_device_id: String) -> Result<SourceCapabilities
 }
 
 #[tauri::command]
-pub async fn push_thalamus(
+pub async fn push_gateway(
     state: tauri::State<'_, crate::AppState>,
     snapshot: EncephalonVideoSourcesSnapshot,
 ) -> Result<PushResult, CommandError> {
-    // In-process: write each VideoSource into the encephalon::diencephalon::Thalamus
+    // In-process: write each VideoSource into the encephalon::gateway::DataGateway
     // camera registry, no HTTP, no ETag. The webview-side snapshot
-    // is now the local cache; the diencephalon is the authoritative
+    // is now the local cache; the data gateway is the authoritative
     // store.
     for src in &snapshot.sources {
-        state.thalamus.register_camera(&src.id);
+        state.gateway.register_camera(&src.id);
     }
     if let Some(device) = &snapshot.device {
         tracing::info!(
             host = %device.hostname,
             platform = %device.platform,
-            "video sources synced to in-process thalamus ({} sources)",
+            "video sources synced to in-process data gateway ({} sources)",
             snapshot.sources.len()
         );
     }
@@ -256,7 +256,7 @@ mod tests {
     use super::{EncephalonVideoSourcesSnapshot, VideoSource};
 
     #[test]
-    fn push_thalamus_snapshot_round_trip() {
+    fn push_gateway_snapshot_round_trip() {
         let snap = EncephalonVideoSourcesSnapshot {
             sources: vec![VideoSource {
                 id: "cam-0".into(),

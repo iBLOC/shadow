@@ -2,8 +2,8 @@
 //
 // 2026-10-18: 这是 shadow-desktop 内的 jdm-editor 入口（不依赖
 // 外部 npm `jdm-editor` 包）。前端用 `dmn-js` 渲染 DMN 决策表
-//（社区标准编辑库），后端把当前编辑的规则 upsert 到 diencephalon
-// thalamus 的 ZenRuleEngine 并试运行。`dmn-js` 导出的是 OMG
+//（社区标准编辑库），后端把当前编辑的规则 upsert 到大脑仓的数据网关
+// 数据网关的 ZenRuleEngine 并试运行。`dmn-js` 导出的是 OMG
 // DMN XML，zen 期望的是 GoRules JDM JSON graph——页面内部做
 // 一次 DMN XML → 简化 JDM graph 的转换（保留 decisionTable
 // 语义，把 input/output/cases 映射到 zen 的 inputNode +
@@ -298,7 +298,7 @@ export function JdmEditorPage() {
     }
   }, [rule, inputJson, t]);
 
-  // Publish: register the rule on the running thalamus so the
+  // Publish: register the rule on the running data gateway so the
   // hot path evaluates it on every subsequent sensor event (no
   // per-call LLM, no per-call invoke). Distinct from `run`,
   // which is a one-shot dry-run against a synthetic input.

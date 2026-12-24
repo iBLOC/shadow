@@ -132,7 +132,7 @@ export function censusVerdict(rows) {
 export function discoverManifests(repoRoot) {
   const siblings = [
     'encephalon', 'encephalon', 'synapse', 'prefrontal', 'hippocampus', 'neuron',
-    'diencephalon', 'temporal', 'occipital', 'ziti-rust', 'amygdala', 'parietal',
+    'temporal', 'occipital', 'ziti-rust', 'amygdala', 'parietal',
     'hengjian', 'lance-graph',
   ];
   const out = [];

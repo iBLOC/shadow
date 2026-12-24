@@ -359,27 +359,6 @@ export const REGISTRY = {
     ],
   },
 
-  diencephalon: {
-    scanDirs: ['src', 'examples', 'tests', 'scripts'],
-    scanFiles: ['README.md', 'Cargo.toml', 'CHANGELOG.md'],
-    excludeDirs: [...COMMON_EXCLUDE_DIRS],
-    // ⚠️ CHANGELOG.md **要扫**（改名史就在里面 ⇒ 那是史证，不是残留）
-    //    ⇒ 这里覆盖掉 COMMON_EXCLUDE_FILES 里的 CHANGELOG.md。
-    excludeFiles: COMMON_EXCLUDE_FILES.filter((f) => f !== 'CHANGELOG.md'),
-    allowed: [
-      {
-        token: 'cortex::visual_task',
-        kind: 'history',
-        reason: '**改名史**：FrameSource trait 当初在旧端脑 crate 的 visual_task 模块里 —— 那是史证（改了只是抹掉历史）。',
-      },
-      {
-        token: 'cortex-internal',
-        kind: 'history',
-        reason: '**改名史**：README 里「was cortex-internal」说的是「当年是端脑内部 trait」—— 史证。',
-      },
-    ],
-  },
-
   hippocampus: {
     // ⚠️ 2026-11-13 实测补上 'web'：hippocampus/web 是**真产品前端**
     //    （@ibloc/hippocampus-web，由 hippocampus-server 在 /ui 上服务；16 个跟踪文件：
@@ -812,6 +791,11 @@ export const RETIRED_REPOS = {
   telencephalon: {
     reason:
       '**端脑这一层已于 2026-12-12 废除**（src/** 已并入大脑仓 encephalon）⇒ ⇒ 家族面不再有它 ⇒ ⇒ 本闸不再扫它的残留。',
+    mergedInto: 'encephalon',
+  },
+  diencephalon: {
+    reason:
+      '**间脑这一层已于 2026-12-24 废除**（src/** 已并入大脑仓 encephalon 的 `src/gateway/` ＋ `src/vision_pipeline/` ＋ `src/mcp/data_gateway.rs`；HTTP 前缀 `/api/encephalon/thalamus/*` → `/api/encephalon/gateway/*`）⇒ ⇒ 家族面不再有它 ⇒ ⇒ 本闸不再扫它的残留。',
     mergedInto: 'encephalon',
   },
 };
