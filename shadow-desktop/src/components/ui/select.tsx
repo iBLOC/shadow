@@ -117,14 +117,17 @@ const SelectContent = React.forwardRef<
       ref={ref}
       /**
        * ⚠️ **表面**：`menu-surface` ＝ 菜单语言里那一个盒子
-       *   （底色／圆角／内边距／浮层档投影 —— 全部由 styles/menus.css 给）。
-       *   ⚠️ `shadow-overlay` 保留：它是**浮层档**令牌的 Tailwind 名字
-       *   （＝ var(--shadow-overlay)）⇒ ⇒ 与 astryx 那三个菜单面同一档阴影。
+       *   （底色／圆角／内边距 —— styles/menus.css；**投影** —— styles/overlays.css
+       *   ① 那条**全仓唯一**的浮层投影规则）。
+       *   ⚠️ **2026-12-24（浮层阴影单一来源那一刀）**：这里**不再**写
+       *   `shadow-overlay`（Tailwind 那个工具类会把同一个令牌包成
+       *   `--tw-shadow` ＋ 四道透明层 ⇒ ⇒ 同一个令牌两种计算值）
+       *   ⇒ ⇒ 浮层投影在全仓只有**一个出处**（闸 R14／R15 盯着这一格）。
        *   ⚠️ **不许带裸 `border` 类**：裸 border 只给宽度不给颜色 ⇒ ⇒ 暗色下
        *   是一道近白描边（闸 R10 盯着这一格）。
        */
       className={cn(
-        "menu-surface shadow-overlay relative z-50 max-h-[--radix-select-content-available-height] min-w-[var(--menu-surface-min-width)] overflow-y-auto overflow-x-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-[--radix-select-content-transform-origin]",
+        "menu-surface relative z-50 max-h-[--radix-select-content-available-height] min-w-[var(--menu-surface-min-width)] overflow-y-auto overflow-x-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-[--radix-select-content-transform-origin]",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className

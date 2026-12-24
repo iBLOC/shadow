@@ -72,7 +72,10 @@ export function StorageMigrationDialog({
      *   旧版那个 `w-[min(480px,92vw)]` 写的是「宽」，不是「上限」）。
      */
     <Dialog open purpose="blocking">
-      <DialogContent className="max-w-[min(480px,92vw)] shadow-overlay">
+      {/* ⚠️ 投影**不写在这里** —— `dialog-surface` 已经带浮层档投影
+          （styles/overlays.css ①，全仓唯一出处）⇒ ⇒ 这一格不许再挂
+          `shadow-overlay`（那会把同一个令牌包成另一种计算值）。 */}
+      <DialogContent className="max-w-[min(480px,92vw)]">
         <DialogHeader>
           <DialogTitle className="text-base font-semibold">
             {t('settings.memoryStorage.migration.title')}

@@ -6,8 +6,27 @@
  * 2026-12-15 · 桌面端菜单浮层与滚动条统一那刀
  */
 
-/** 判据族数（自检要印 N/N） */
-export const RULE_COUNT = 13;
+/**
+ * 判据族数（自检要印 N/N）。
+ *
+ * ⚠️ **不许手写一个会漂的数** —— 真源是下面那份 `RULE_FAMILY_IDS` 清单
+ *   （R1–R13 旧族 ＋ R14/R15/R16 本刀新增 ＝ 16 族）
+ *   ⇒ ⇒ `lib/desktop-overlay-surface.mjs` 的 runGate 每次跑都跟它**对账**
+ *      （族号逐字同序 ＋ 数目相同 ⇒ ⇒ 对不上就抛错 ⇒ ⇒ 退出码 2「判不了」）
+ *   ⇒ ⇒ 自检里也有一条「数目一致」的判据
+ *   ⇒ ⇒ 改了一族忘了改这个数 ⇒ ⇒ 闸会红，不会「打印着 16 族、实际跑 15 族」。
+ */
+export const RULE_COUNT = 16;
+
+/**
+ * 判据族清单 —— **族数的真源**（数目与顺序都要跟 runGate 里那个 families 数组一致）。
+ * ⚠️ 为什么要有它：RULE_COUNT 是「读数」，这张清单是「事实」
+ *   ⇒ ⇒ 读数不许自己长出来 ⇒ ⇒ 事实变了读数就得跟着变。
+ */
+export const RULE_FAMILY_IDS = [
+  'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8',
+  'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16',
+];
 
 /**
  * Tailwind v4 **内建**的阴影刻度 —— 覆盖表必须把它**整个**盖住。
@@ -225,17 +244,23 @@ export const OVERLAY_TIER_ANCHORS = [
   {
     rel: 'shadow-desktop/src/components/PWAInstallPrompt.tsx',
     marker: 'bottom-4 right-4 z-50',
-    why: 'PWA 安装横幅 —— 固定定位的浮层面（2026-12-15 那一刀前是文档流里的裸 div，零阴影）。',
+    expect: ['overlay-surface'],
+    why: 'PWA 安装横幅 —— 固定定位的浮层面（2026-12-15 那一刀前是文档流里的裸 div，零阴影）。'
+      + '⚠️ 2026-12-24：投影走表面类 overlay-surface（**不许**再挂 shadow-overlay 工具类）。',
   },
   {
     rel: 'shadow-desktop/src/components/settings/StorageMigrationDialog.tsx',
     marker: 'max-w-[min(480px,92vw)]',
-    why: '维护态模态 —— Esc／点遮罩都不许关 ⇒ ⇒ 走组件库 Dialog 的 purpose="required"（2026-12-20 换原语），但**表面仍归浮层档**（shadow-overlay）。',
+    expect: [],
+    why: '维护态模态 —— Esc／点遮罩都不许关 ⇒ ⇒ 走组件库 Dialog 的 purpose="required"（2026-12-20 换原语）。'
+      + '⚠️ 2026-12-24：表面类 dialog-surface 由**原语**加（ui/dialog.tsx）⇒ ⇒ 调用点**零投影类**。',
   },
   {
     rel: 'shadow-desktop/src/pages/ConversationPage.tsx',
     marker: 'fixed bottom-6 left-1/2 z-[60]',
-    why: '对话页的复制结果浮条（toast）—— 固定定位的浮层面。',
+    expect: ['overlay-surface'],
+    why: '对话页的复制结果浮条（toast）—— 固定定位的浮层面。'
+      + '⚠️ 2026-12-24：投影走表面类 overlay-surface。',
   },
 ];
 
@@ -333,3 +358,46 @@ export const MENU_SUBMENU_EXCLUDED_PREFIX = 'shadow-desktop/src/components/ui/';
  *   ⇒ ⇒ 宽度/圆角/hover 三件在 Chromium 上又会整族失效（2026-12-16 真机实测）。
  */
 export const MENU_SCROLLBAR_FORBIDDEN = ['::-webkit-scrollbar', 'scrollbar-width', 'scrollbar-color'];
+
+/**
+ * **浮层投影的单一出处**（2026-12-24 浮层阴影单一来源那一刀）。
+ *
+ * ⚠️ 为什么要有这一族（这一刀挖到的根）：
+ *   浮层投影在 2026-12-24 之前有**三个出处** ——
+ *   ❶ styles/menus.css 的表面规则（菜单面）
+ *   ❷ index.css 的 .dialog-surface（对话框）
+ *   ❸ **Tailwind 的 `shadow-overlay` 工具类**（两个浮条）
+ *      ⇒ ⇒ ❸ 会把同一个令牌包成 `--tw-shadow` ＋ 四道透明层
+ *      ⇒ ⇒ 实测：同一个令牌，菜单面算出来是 3 段、浮条是 7 段
+ *      ⇒ ⇒ 「同一个浮层语言」这件事在仓里有三个拼法。
+ *   ⇒ ⇒ 现在只留**一处**声明（styles/overlays.css ① 那条规则）。
+ */
+export const OVERLAYS_CSS = 'shadow-desktop/src/styles/overlays.css';
+
+/**
+ * 浮层表面的三个入口类 —— **必须都落在那一条规则里**。
+ * ⚠️ `.menu-surface` ＝ 菜单面（astyx 下拉／右键／子菜单 ＋ Radix 下拉选择）
+ * ⚠️ `.dialog-surface` ＝ 对话框／确认框
+ * ⚠️ `.overlay-surface` ＝ 自绘浮层（两个浮条）
+ */
+export const OVERLAY_SURFACE_CLASSES = ['overlay-surface', 'menu-surface', 'dialog-surface'];
+
+/**
+ * 结构兜底 —— 组件库**内部**画的那一面（没有类名钩子）。
+ * ⚠️ 右键菜单与子菜单面就靠它 ⇒ ⇒ 不许删。
+ */
+export const OVERLAY_SURFACE_STRUCTURAL = "[popover] > [role='menu']";
+
+/**
+ * 组件库的包裹层 —— **不许画表面**（一个浮层只画一个盒子）。
+ * ⚠️ 2026-12-24 真渲染实测：它自己画底色 ＋ 圆角 12px，
+ *   而画投影的是内层面（圆角 10px）⇒ ⇒ 四角上投影比面板内缩 2px
+ *   ⇒ ⇒ 这就是「菜单还有阴影」的观感来源（错位，不是太重）。
+ */
+export const OVERLAY_WRAPPER_CLASS = 'astryx-popover';
+
+/**
+ * **浮层档的旧拼法**（Tailwind 工具类）—— 不许再出现。
+ * ⚠️ 它把同一个令牌包成另一套计算值 ⇒ ⇒ 同一个浮层语言两种拼法。
+ */
+export const FORBIDDEN_OVERLAY_SHADOW_CLASS = 'shadow-overlay';

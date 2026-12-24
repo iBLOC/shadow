@@ -2128,7 +2128,8 @@ export function ConversationPage() {
         <div
           role="status"
           className={cn(
-            'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-md px-3 py-2 text-xs shadow-overlay',
+            // ⚠️ 投影走 `overlay-surface`（styles/overlays.css ① —— 全仓唯一出处）
+            'overlay-surface fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-md px-3 py-2 text-xs',
             debugNotice.kind === 'error'
               ? 'bg-destructive text-destructive-foreground'
               : 'bg-foreground text-background',
