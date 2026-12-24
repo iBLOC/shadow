@@ -32,8 +32,8 @@
 //!
 //! ⚠️ **不进任务栏、不占标题栏** —— 它是**桌面的一部分**，不是一个应用窗口。
 //!
-//! ⚠️ **尺寸按**物理**像素定** —— 形象是 360×640 ⇒ ⇒ 桌宠显示成
-//!    270×480 **物理**像素 ⇒ ⇒ 任何缩放下都是**超采样**（1.33x 缩小）
+//! ⚠️ **尺寸按**物理**像素定** —— 形象是 540×960 ⇒ ⇒ 桌宠显示成
+//!    270×480 **物理**像素 ⇒ ⇒ 任何缩放下都是**超采样**（2x 缩小）
 //!    ⇒ ⇒ 边缘不糊。
 //!
 //! ⚠️⚠️ **这个窗是**配置声明**的（`tauri.conf.json` 的
@@ -191,7 +191,7 @@ pub fn close_pet<R: Runtime>(app: &AppHandle<R>) -> Result<bool, PetWindowError>
             }
             w.hide()?;
             // ⚠️ **收起来了 ⇒ ⇒ 也告诉那一面** ⇒ ⇒ 那一面停掉帧泵
-            //    （看不见还拉帧＝白烧 360×640×4 的 IPC 带宽）。
+            //    （看不见还拉帧＝白烧 540×960×4 的 IPC 带宽）。
             tell_visibility(app, false);
             Ok(true)
         }
@@ -360,8 +360,11 @@ mod tests {
 
     #[test]
     fn the_pet_keeps_the_frame_aspect_ratio() {
-        // 形象是 360×640（9:16）⇒ ⇒ 桌宠窗口也得是 9:16 ⇒ ⇒ 不拉伸。
-        let frame = 360.0 / 640.0;
+        // 形象是 540×960（9:16）⇒ ⇒ 桌宠窗口也得是 9:16 ⇒ ⇒ 不拉伸。
+        // ⚠️ **读真常量，不写死数字**（2026-12-24）—— 帧尺寸那一刀把它
+        //    从 360×640 提到了 540×960 ⇒ ⇒ 写死数字的判据会「绿着过期」。
+        let frame =
+            crate::mirage_avatar_core::FRAME_WIDTH as f64 / crate::mirage_avatar_core::FRAME_HEIGHT as f64;
         let window = PET_WIDTH_PX / PET_HEIGHT_PX;
         assert!(
             (frame - window).abs() < 0.001,

@@ -316,7 +316,7 @@ export function evaluate(sources) {
     const call = petSurface.slice(framesAt, framesAt + 220);
     if (!call.includes('visible')) {
       add('R13', 'shadow-desktop/src/components/pet/PetSurface.tsx',
-        '拉帧那一格没有被「看得见」门控 ⇒ ⇒ 藏着也在拉帧 ⇒ ⇒ 白烧 360×640×4 的 IPC 带宽');
+        '拉帧那一格没有被「看得见」门控 ⇒ ⇒ 藏着也在拉帧 ⇒ ⇒ 白烧 540×960×4 的 IPC 带宽');
     }
   }
 
