@@ -307,3 +307,22 @@ node scripts/capture-overlay-shadow-matrix.mjs --url=http://127.0.0.1:5201 --out
 | 真渲染 after（32 张截图 ＋ `report.json`） | `C:\Projects\iBLOC\.local\captures\menu-shadow-20261224\after\` |
 | 角部四倍裁切（BEFORE／AFTER × 明／暗） | `C:\Projects\iBLOC\.local\captures\menu-shadow-20261224\corners\` |
 | 闸与变异探针日志 | `C:\Projects\iBLOC\.local\logs\menu-shadow-20261224\` |
+
+
+---
+
+## 10. 合线与收尾（落笔后补）
+
+| 项 | 值 |
+|---|---|
+| 产品提交（变基到最新 master 后） | **`3a827c66`**（`fix(desktop): 浮层投影归到唯一出处…`）｜ 15 文件 ／ ＋1664 ／ −122 |
+| 合线提交 | **`8abf18d2`**（`merge: 并入 feat/menu-shadow-single-source-20261224…`）｜ 策略 `ort` ｜ **零冲突** |
+| master 尖端 | **`8abf18d2`** |
+| 远端 | **未推**（`origin/master...master` ＝ ahead **38** ／ behind **0**）｜ 零 push、零 force |
+| master 面复验 | `check-desktop-overlay-surface.mjs` **EXIT=0**（16 族 ／ 扫描 510 文件 ／ 变异 50/50）｜ `--self-test` **EXIT=0**（52/52）｜ `check-desktop-menu-library.mjs` **EXIT=0**（12/12 变异） |
+| 变基 | master 在本刀期间推进了 8 笔（`8f9ab280` → `474b0ca7`）⇒ ⇒ 本刀分支**先变基再合线** ⇒ ⇒ 与那 8 笔**零冲突**（它们没碰本刀的任何一个文件） |
+| 收尾 | 对照工作树 `feat-menu-shadow-before-baseline-20261224`（before 取证的同仪器基线）与其分支**已退**（`git worktree remove` ＋ `git branch -d`，**非强制**）；本刀工作树与分支在补完这一节后同样按非强制流程退掉 |
+
+⚠️ **主检出的在飞面一件未碰** —— `C:\Projects\iBLOC\shadow` 里那 9 项未跟踪文件
+（`.scratch_probe.txt` ／ `ART_G` ／ `Cargo.toml` ／ `RESUME.md` ／ `WIP_MSG.txt` ／ `abi_min_host.obj` ＋ 三份 `docs/**`）
+是别刀在飞面 ⇒ ⇒ 本刀只读披露，**零 stash、零 reset、零 rebase**（变基只发生在本刀自己的分支上）。
