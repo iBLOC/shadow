@@ -1,0 +1,232 @@
+# 新形象 v3 体检报告 ＋ 换装 ＋ 清晰度取证（2026-12-24）
+
+> 一句话：**产品默认形象已从「CC0 测试替身 anna」换成用户自有那份新 VRM（v3）**；
+> 清晰度的主因是老替身那份 2048²「low」贴图，换模型即解决大半；渲染侧又补了一刀
+> （离屏分辨率 360×640 → 540×960）；⚠️ **代价**：新形象只有 5 个口型 morph
+> ⇒ ⇒ **没有情绪表情、没有眨眼**（老替身有）⇒ ⇒ 记在下面的缺口清单里。
+
+## ❶ 新形象 v3 体检读数（实测）
+
+**文件**：`C:\Projects\iBLOC\.local\avatar-20261219\work\new-avatar-v3.vrm`
+（另有 v1/v2 与两个 `.blend` 同目录；本机源副本 `C:\Projects\iBLOC\.local\bundled-models\new-avatar-v3.vrm`）
+
+| 项 | 读数 |
+|---|---|
+| 字节数 | **158 181 240 B** |
+| sha256 | `79AF10A4148AF7D98C1A00F780B3D8B027941D8C93BA9107F21BCF011EA1AF0D` |
+| GLB | magic `glTF`／version 2／asset.version `2.0` |
+| 生成器 | `VRM Add-on for Blender v4.10.6 with Khronos glTF Blender I/O v5.3.43` |
+| **VRM 版本** | **1.0**（extensionsUsed ＝ `["VRMC_vrm"]`／extensions.VRMC_vrm.specVersion ＝ `"1.0"`） |
+| 规模 | 节点 56／网格 1（单 primitive）／蒙皮 1（**55 joints**）／材质 1／贴图 3／采样器 1／动画 0／访问器 17 |
+| 顶点 | **1 267 605**（单 primitive 的 POSITION accessor count） |
+| 材质 | `Material_0` ＝ **Standard PBR**（baseColorTexture＋normalTexture；alphaMode OPAQUE；doubleSided false；**无 MToon** ⇒ ⇒ 「卡通」档靠 mirage 运行时 Standard→Mtoon 转换） |
+| 贴图 | 3 张 **PNG**：`Image_0` 4096×4096（22 336 925 B，baseColor）／`Image_2` 4096×4096（9 981 282 B，normal）／`Image_1` 4096×4096（11 875 261 B，**未被材质引用**）；采样器 magFilter 9729(Linear)／minFilter 9987(LinearMipmapLinear)／wrap 10497(Repeat) ⇒ ⇒ **模型自己没声明各向异性过滤** |
+| **humanoid 骨** | **55 根**（VRM 1.0 全套，含 `jaw`、`leftEye`、`rightEye`、`upperChest`、30 根手指骨） |
+| **morph 目标** | **5 个**（每个含 POSITION＋NORMAL） |
+| 表情预设 | 18 个（aa/ih/ou/ee/oh＋angry/blink/blinkLeft/blinkRight/happy/lookDown/lookLeft/lookRight/lookUp/neutral/relaxed/sad/surprised）；自定义 0 |
+| 注视 | `lookAt.type` ＝ **`"bone"`**（rangeMap 90°→10°）⇒ ⇒ 走**眼骨**逐眼映射 |
+| 弹簧骨 | **无 springBone 扩展** ⇒ ⇒ 头发与裙摆不会甩 |
+| firstPerson | `{}`（空） |
+| meta | name/authors ＝ `"undefined"`（导出器未填）；licenseUrl `https://vrm.dev/licenses/1.0/`；**allowRedistribution=false**；avatarPermission=`onlyAuthor`；commercialUsage=`personalNonProfit`；creditNotation=`required`；modification=`prohibited` |
+
+### 骨名清单（55 根，逐字）
+
+`chest, head, hips, jaw, leftEye, leftFoot, leftHand, leftIndexDistal, leftIndexIntermediate,
+leftIndexProximal, leftLittleDistal, leftLittleIntermediate, leftLittleProximal, leftLowerArm,
+leftLowerLeg, leftMiddleDistal, leftMiddleIntermediate, leftMiddleProximal, leftRingDistal,
+leftRingIntermediate, leftRingProximal, leftShoulder, leftThumbDistal, leftThumbMetacarpal,
+leftThumbProximal, leftToes, leftUpperArm, leftUpperLeg, neck, rightEye, rightFoot, rightHand,
+rightIndexDistal, rightIndexIntermediate, rightIndexProximal, rightLittleDistal,
+rightLittleIntermediate, rightLittleProximal, rightLowerArm, rightLowerLeg, rightMiddleDistal,
+rightMiddleIntermediate, rightMiddleProximal, rightRingDistal, rightRingIntermediate,
+rightRingProximal, rightShoulder, rightThumbDistal, rightThumbMetacarpal, rightThumbProximal,
+rightToes, rightUpperArm, rightUpperLeg, spine, upperChest`
+
+### morph 绑定（**只有 5 个真绑，其余 13 个是空壳**）
+
+| 预设 | morphTargetBinds | 能驱动？ |
+|---|---|---|
+| aa | `{index:0, node:55("Avatar"), weight:1}` | ✅ |
+| oh | `{index:1, …}` | ✅ |
+| ou | `{index:2, …}` | ✅ |
+| ee | `{index:3, …}` | ✅ |
+| ih | `{index:4, …}` | ✅ |
+| angry／blink／blinkLeft／blinkRight／happy／lookDown／lookLeft／lookRight／lookUp／neutral／relaxed／sad／surprised | **无 morphTargetBinds** | ❌ 键在，写了也白写 |
+
+### 老替身 anna 对照（同一把尺）
+
+| 项 | anna（老，产品默认到今天） | v3（新） |
+|---|---|---|
+| VRM 版本 | **0.0**（`extensions.VRM`） | **1.0** |
+| humanoid 骨 | **52**（**无 jaw／无眼骨**） | **55**（有 jaw／眼骨） |
+| 网格／蒙皮 | 1／55 joints | 1／55 joints |
+| 顶点 | **6 922** | **1 267 605**（183×） |
+| morph | **9** | **5** |
+| 贴图 | **2048×2048** ×3（`Avatars_Pigicat_low_Albedo/_Normal/_MaskMap`） | **4096×4096** ×3 |
+| 有绑定的表情 | a/i/u/e/o、blink、joy、angry、sorrow、fun、blink_r（9 个） | 只有 aa/ih/ou/ee/oh（5 个） |
+| 注视 | lookAtTypeName=Bone，但**没有眼骨** ⇒ ⇒ 注视不成立 | 有眼骨 ⇒ ⇒ **成立** |
+| 弹簧骨 | secondaryAnimation 里 colliderGroups 1／colliders 0／bones 0 ⇒ ⇒ 没有真弹簧骨 | 没有 springBone 扩展 ⇒ ⇒ 同样没有 |
+
+## ❷ 与 mirage 现有渲染契约的兼容性判定
+
+| 能力 | mirage 契约（位置） | anna | v3 | 判定 |
+|---|---|---|---|---|
+| 加载（VRM 0.x／1.0 都吃） | bevy_vrm 0.5.0（`crates/mirage-render/Cargo.toml`） | ✅ | ✅ | **OK** |
+| 口型 5 元音 | `vrm_expr.rs` ＋ `vrm_avatar.rs:1046-1050`（`drive_vrm_expressions`） | ✅ | ✅ | **OK** |
+| 情绪表情（happy/angry/sad/relaxed/surprised） | 同上（`vrm_avatar.rs:1052-1074`） | ✅ | ❌ | **回退** |
+| 眨眼 blink | `vrm_avatar.rs:1051`（`("blink", w.blink.max(gaze.blink) * sup.blink)` ⇒ ⇒ **只走 morph 通道**） | ✅ | ❌ | **回退** |
+| 注视 | `vrm_gaze.rs:561`（`has_binds_vrm1`：**有绑定才算能驱动**）＋ `vrm_avatar.rs:422`（`drive_vrm_eye_bones`，**只在 `GazeKind::Bone` 下驱动**） | ❌ | ✅ | **升级** |
+| 弹簧骨 | `vrm_spring.rs` | ❌ | ❌ | 平（两者皆无） |
+| 风格四档 | `vrm_style.rs` ＋ `vrm_avatar.rs` 的 Standard→Mtoon 运行时转换 | ✅ | ✅ | **OK** |
+| 骨表 | mirage-core 55 根 ↔ serde_vrm `HumanBoneName` 55（`vrm_pose.rs`） | ✅ 52 | ✅ 55 | **OK** |
+
+### 缺口清单（缺什么、要改哪一处）
+
+1. **眨眼（新形象没有）** —— 缺口在 **mirage 侧**：眨眼目前只写进「表情/morph」通道
+   （`vrm_avatar.rs:1051`），而 v3 的 blink 预设**没有 morph 绑定** ⇒ ⇒ 权重写了
+   也无处可落 ⇒ ⇒ **桌宠不会眨眼**。
+   **补法**：mirage 加一条「眼骨眨眼」——用已经有的 `EyeAngles`／眼骨驱动通道
+   （`vrm_avatar.rs:422` 那条路）把上眼睑转起来。
+   **本刀不补**（本刀禁编译 ⇒ ⇒ 改不了判据就改不了产品代码）。
+2. **情绪表情（新形象没有）** —— **代码侧补不了**（模型里就没有 blendshape）
+   ⇒ ⇒ 只能在 `new-avatar-v3.blend`（本机，187 MB）里补表情形变后重新导出。
+3. **弹簧骨（新形象没有）** —— 同上，只能在 .blend 里补链条后重新导出。
+4. **许可口径** —— v3 的 meta 是**导出器未填字段时的占位默认值**（allowRedistribution=false／
+   avatarPermission=onlyAuthor）⇒ ⇒ 严格闸会把它判红 ⇒ ⇒ 已在清单里用
+   `redistribution` 段记下**谁（用户）／何时（2026-12-24）／凭什么**授权 ⇒ ⇒
+   拉取器打印 `[LIC-AUTH]` 放行（第三方资产**仍走**严格闸，行为不变）。
+
+## ❸ 换装（做完了）
+
+| 位 | 动作 | 现在的字节 |
+|---|---|---|
+| 安装位 `C:\Users\87462\AppData\Local\Shadow Desktop\models\anna.vrm` | 已替换 | sha `79AF10A4…`／158 181 240 B |
+| 打包位 `shadow-desktop/src-tauri/resources/models/anna.vrm` | 已替换 | 同上（**整个 resources/ 是 gitignored** ⇒ ⇒ 不入库） |
+| 老件备份 | `C:\Projects\iBLOC\.local\avatar-backup-20261224\anna.install-20261224.vrm`／`anna.package-20261224.vrm` | sha `8694D2A0…`／7 744 412 B |
+| 本机源（清单指向它） | `C:\Projects\iBLOC\.local\bundled-models\new-avatar-v3.vrm` | sha `79AF10A4…` |
+
+**运行时怎么找到它**（不变！）：`shadow-desktop/src-tauri/src/mirage_avatar_core.rs:625-649`
+的 `find_model()` 候选②＝**exe 同级 `models/anna.vrm`** ⇒ ⇒ **同名同位换字节** ⇒ ⇒
+已装机的桌面端**重启后**直接吃新形象（今天 19:48 那一跑的日志逐字：
+`… mirage_avatar_core.rs:607: 数字人起来了（真 VRM ＋ 全身取景） model=C:\Users\87462\AppData\Local\Shadow Desktop\models\anna.vrm`）。
+
+**清单与拉取器**（改动在 shadow 仓，合入 master `99ccc0c3`，**未推远端**）：
+
+- `scripts/avatar-bundled-assets.json`：新增 `avatar-vrm-shadow-v3`（file `models/anna.vrm`／
+  bytes 158181240／sha `79AF10A4…`／license「用户自有模型…随产品分发已获用户授权」／
+  kind `local-file`／redistribution 授权段／role「产品默认数字人形象」）；
+  旧条目 `avatar-vrm-anna` 标 **`fetch:false`** ＋ role「**测试替身、非产品默认**」。
+- `scripts/fetch-bundled-models.mjs`：新增三件事 ——
+  ❶ `fetch:false` ⇒ **跳过**（免得下一次拉取把产品默认那份**还原成老形象**）；
+  ❷ `kind:"local-file"` ⇒ 从**本机源**取（`--local-root`／`SHADOW_LOCAL_ASSETS_ROOT`／
+  条目 `localRoot`）—— 用户自有那份**没有公开下载地址**；
+  ❸ 条目带 `redistribution` 段 ⇒ 按**显式授权**放行并打印 `[LIC-AUTH]`（**没有 basis 不放行**）。
+
+**脚本级判据（实测，命令与退出码）**：
+
+```
+node scripts/fetch-bundled-models.mjs --check --only avatar-vrm-shadow-v3,avatar-vrm-anna --out <空目录>
+  ⇒ [SKIP] avatar-vrm-anna —— fetch:false
+  ⇒ [FAIL] avatar-vrm-shadow-v3 不在位 ⇒ EXIT=2            # 判不了不是绿
+node scripts/fetch-bundled-models.mjs --only avatar-vrm-shadow-v3,avatar-vrm-anna --out <空目录>
+  ⇒ [LOCAL] avatar-vrm-shadow-v3 取自 C:\Projects\iBLOC\.local\bundled-models\new-avatar-v3.vrm
+  ⇒ [LIC]   …由清单显式授权（用户，2026-12-24）… ⇒ EXIT=0
+node scripts/fetch-bundled-models.mjs --check --only avatar-vrm-shadow-v3,avatar-vrm-anna
+  （master 的 resources/）⇒ [OK] 已在位（sha256 对得上）＋ [LIC] … ⇒ EXIT=0
+```
+
+## ❹ 清晰度取证（先取证再判定）
+
+### 渲染链逐项（file:line ＋ 读数）
+
+| 环节 | 位置 | 读数（改前 → 改后） |
+|---|---|---|
+| 离屏帧尺寸 | `shadow-desktop/src-tauri/src/mirage_avatar_core.rs:49,51` | 360×640 → **540×960** |
+| 渲染目标纹理 | `mirage/crates/mirage-render/src/offscreen.rs:1414`（`Image::new_target_texture(desc.width, desc.height, Rgba8UnormSrgb, None)`） | 与帧契约同尺寸 |
+| 抗锯齿 | `offscreen.rs:1459`（`Msaa::Sample4`） | **4× MSAA**（未动） |
+| 贴图采样 | `offscreen.rs:1379-1381`（RenderPlugin 只设 `synchronous_pipeline_compilation`）⇒ ⇒ ImagePlugin 用**默认** | 默认 linear＋mipmap，**各向异性＝1（没有）**（未动，见下「为什么不改」） |
+| 后处理抗锯齿 | 无 TAA／FXAA | —— |
+| 取景 | `mirage/crates/mirage-render/src/vrm_avatar.rs:202-262`（`frame_vrm_camera`）；FullBody：distance ＝ 2.4 m×倍率（`:193`）、look_offset ＝ −0.45×倍率 | 全身永远装得下 ⇒ ⇒ **头只占画面高约 1/6** |
+| 桌宠窗口 | `shadow-desktop/src-tauri/tauri.conf.json:32-33` ＋ `pet_window.rs:85,87` | **270×480 物理像素**（本机 AppliedDPI＝96 ⇒ CSS ＝ 物理） |
+| 画布 | `shadow-desktop/src/components/pet/PetSurface.tsx:249-254` | canvas 宽高取 `status.width/height`，CSS `h-full w-full` ⇒ 浏览器缩放 |
+| 帧泵 | `shadow-desktop/src/lib/mirageAvatar.ts:150`（`FRAME_INTERVAL_MS = 50`） | 20 fps |
+| 传输 | `shadow-desktop/src-tauri/src/mirage_avatar.rs:59`（`tauri::ipc::Response`，**二进制**） | 921 600 B/帧（18.4 MB/s）→ **2 073 600 B/帧（41.5 MB/s）** |
+
+### 判定：模糊是哪儿来的
+
+1. **主因＝老替身那份模型本身** —— 2048×2048 的「low」贴图 ＋ 6 922 顶点
+   ⇒ ⇒ 在 270×480 的小窗里，**细节先天就少** ⇒ ⇒ **换新形象（4096²、1 267 605 顶点）
+   本身解决大半**。
+2. **次因＝渲染分辨率不是显示像素的整数倍** —— 360×640 对 270×480 是 1.33×
+   ⇒ ⇒ 每个显示像素只摊到 1.33²≈1.8 个源像素 ⇒ ⇒ **已落地 540×960（＝2×，
+   每个显示像素摊到 4 个源像素）**（合入 master `99ccc0c3`，未推远端）。
+3. **硬上限＝桌宠窗就 270×480 物理像素** ⇒ ⇒ 再往上加渲染分辨率**不再加细节**
+   （只加抗锯齿）⇒ ⇒ 要真正再上一档得**放大桌宠窗**（如 360×640 物理）或**改取景**
+   （Head 特写）⇒ ⇒ 那是**产品决定** ⇒ ⇒ **本刀未执行**，只记在下面的待拍板里。
+4. **为什么不改 mirage 的采样参数**（各向异性过滤／MSAA 8×）—— 那会改变**每一个**像素
+   ⇒ ⇒ 仓内那批**逐字节**判据（AGENTS.md 钉着的「驱骨后差 4 507 字节」之类）
+   会整体失效 ⇒ ⇒ **本刀禁编译**（桌面端出包链占着编译窗）⇒ ⇒ 改不了判据就改不了
+   渲染参数 ⇒ ⇒ **不碰，只记账**。
+
+## ❺ 老形象处置清单（**本刀不执行删除**）
+
+| 位置 | 现在是什么 | 可删？ | 理由 |
+|---|---|---|---|
+| `mirage/crates/mirage-render/assets/anna.vrm`（**仓内 tracked**） | 渲染判据与示例的**唯一真模型**（`crates/mirage-render/tests/vrm_*.rs`、`apps/mirage-vr/src/companion.rs:45`、`crates/mirage-embed/examples/abi_host_probe.rs:138`、README 多处命令） | **不可删** | 删了整仓渲染判据面红；配套 `anna.vrm.LICENSE.md` 也要留（CC0 出处） |
+| `shadow-desktop/src-tauri/resources/models/anna.vrm`（打包位） | 本刀已换成新形象 | —— | —— |
+| `AppData\Local\Shadow Desktop\models\anna.vrm`（安装位） | 本刀已换成新形象 | —— | —— |
+| `C:\Projects\iBLOC\.local\avatar-backup-20261224\anna.*.vrm` | 老件备份（sha `8694D2A0…`） | 可删（要用户点头） | 备份是为了可回退 |
+| 清单里的 `avatar-vrm-anna` 条目 | `fetch:false`（不进包） | **不可删** | 留作「测试替身」的可见记录；删了别人会再把老形象拉回来 |
+
+### 「若用户要连仓里那份一起清」的可回收路径（**本刀不执行**）
+
+1. 先把三处引用改指新形象：`crates/mirage-render/tests/vrm_*.rs`、`apps/mirage-vr/src/companion.rs:45`、
+   `crates/mirage-embed/examples/abi_host_probe.rs:138`（README 里的命令也要改）；
+2. `git rm crates/mirage-render/assets/anna.vrm` ＋ `anna.vrm.LICENSE.md`；
+3. **代价**：**158 181 240 B 二进制进库**（PNG 压不动）⇒ ⇒ 仓库体积 +158 MB；
+   且那批**逐字节读数基线**（4 507 字节这类）会全部作废 ⇒ ⇒ 要重跑重钉；
+4. ⇒ ⇒ **必须用户先拍板体积与许可**（许可上没问题——用户自有；体积是团队级决定）。
+
+## ❻ 落包路径（下一版包才带上新形象）
+
+- ⚠️ **现在在编的那个桌面端包基点早** ⇒ ⇒ **那一版装出来仍是老形象**
+  （打包位是在 12-22 18:39 那次发行资产拉取时被写回老 anna 的；本刀 21:4x 才换）。
+- ⇒ ⇒ **新形象从下一版包起随包**，三条前置：
+
+| # | 前置 | 状态 |
+|---|---|---|
+| 1 | 清单已登记新条目 | ✅ master `scripts/avatar-bundled-assets.json`（commit `db493b4a`／merge `99ccc0c3`） |
+| 2 | 打包位是新形象 | ✅ 实测 sha `79AF10A4…`（158 181 240 B） |
+| 3 | `node scripts/fetch-bundled-models.mjs --check` 通过 | ✅ **实测 EXIT=0**（master，2026-12-24 21:4x） |
+
+- ⚠️ **出包链还有一条绕过 fetch 的路径**（拉取器自己的注释记着 2026-12-20 那次）：
+  直接 `pnpm tauri build` ⇒ ⇒ 会把打包位那份原样带走 ⇒ ⇒ 出包时**必须**确认
+  那一份的 sha 是 `79AF10A4…`。
+- ⚠️ **体积**：158 MB（老替身 7.7 MB）⇒ ⇒ 安装包会大约 **+150 MB** ⇒ ⇒ 这一条要知情。
+
+## ❼ 未测项（未测到 ＋ 缺什么）
+
+| # | 未测到 | 缺什么 |
+|---|---|---|
+| 1 | **真机清晰度主观读数** | 人眼「看着清楚」只有用户能判 ⇒ 缺：用户在新形象上重启后的新旧主观对比 |
+| 2 | **编译级** | Rust 改动**没有编译**（本刀禁编译：出包链占着编译窗）⇒ 缺：`cargo check`／`cargo clippy`／桌宠那几条判据（`pet_window.rs` 的比例判据改读真常量这一条也还没跑） |
+| 3 | **出包级** | 下一版 NSIS 的体积、安装后 `models/anna.vrm` 的 sha 实测 |
+| 4 | **新形象的真 GPU 读数** | 没用新形象渲过一帧（离屏探针要 cargo）⇒ 缺：bevy_vrm 加载 1 267 605 顶点＋VRM 1.0 的口型 morph 0-4 真动、逐眼注视真动的帧差 |
+| 5 | **VR 眼镜侧** | VR 那条线共用 mirage-render ⇒ 新形象在 XR 上未验 |
+| 6 | **移动端** | 走 C ABI、帧尺寸不同 ⇒ 未受影响，但也未验 |
+
+## ❽ 判据与命令速查
+
+```
+# 体检（不编译，直接读 VRM 自己的 JSON 块 —— 与 mirage 的 vrm_report 读的是同一块）
+node C:\Projects\iBLOC\.local\vrm_probe.mjs <path.vrm>        # EXIT=0 ⇒ 出一份 JSON 读数
+# 拉取器三条
+node scripts/fetch-bundled-models.mjs --check --only avatar-vrm-shadow-v3,avatar-vrm-anna --out <空目录>  # EXIT=2
+node scripts/fetch-bundled-models.mjs --only avatar-vrm-shadow-v3,avatar-vrm-anna --out <空目录>          # EXIT=0
+node scripts/fetch-bundled-models.mjs --check --only avatar-vrm-shadow-v3,avatar-vrm-anna                   # EXIT=0
+```
+
+> ⚠️ **体检没有跑 mirage 的 `vrm_report()`**（那要 cargo 编译，而本刀禁编译）⇒ ⇒
+> 读数来自**同一份 VRM JSON** 的直接解析 ⇒ ⇒ 与 `vrm_report()` 的差别只在
+> 「谁来解析」⇒ ⇒ **能力判定（哪些预设有 morph 绑定）仍按 mirage 自己的口径**
+> （`vrm_gaze.rs:561` `has_binds_vrm1`：**有绑定才算能驱动**）。

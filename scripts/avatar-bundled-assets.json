@@ -27,7 +27,7 @@
         "basis": "模型本体由用户自己用 shadow 默认形象（图片生成）建模并绑定导出，权利人是用户本人；文件里 extensions.VRMC_vrm.meta 的 allowRedistribution=false／avatarPermission=onlyAuthor／commercialUsage=personalNonProfit 是 Blender VRM 导出器未填这些字段时的占位默认值，不代表权利人的意思 ⇒ ⇒ 以用户逐字授权随产品分发为准（用户 2026-12-24 21:3x 拍板「使用我们后来用图片生成的 shadow 默认形象生成的 VRL 模型」）。"
       },
       "role": "数字人（mirage）**产品默认** VRM —— 桌面端数字人界面的形象本体（VRM 1.0／单网格 1 个／5 个 morph 目标（aa、ih、ou、ee、oh 五个口型）／humanoid 55 骨（含 jaw、leftEye、rightEye）／贴图 4096×4096 PNG 两张（baseColor ＋ normal）／顶点 1 267 605）",
-      "note": "**换成它是因为清晰度** —— 老替身那份是 2048×2048 的「low」贴图 ＋ 6 922 顶点 ⇒ ⇒ 桌宠那扇 270×480 物理像素的小窗里看着发糊；这一份贴图 4096²、顶点 183 倍 ⇒ ⇒ 同一取景下细节多得多。⚠️ **代价**（体检读数见 docs/2026-12-24-avatar-v3-health-report.md）：这份模型只做了 5 个口型 morph ⇒ ⇒ 情绪表情（happy/angry/sad/relaxed/surprised）与 blink 预设**键在但没有 morph 绑定** ⇒ ⇒ 驱动端写了也白写（老替身有）；也没有 springBone 扩展 ⇒ ⇒ 头发裙摆不会甩（老替身同样没有）。注视反而**更强**：lookAt.type=bone ＋ 有眼骨 ⇒ ⇒ 走逐眼映射；**眨眼要等 mirage 侧补「眼骨眨眼」才回来**。"
+      "note": "**换成它是因为清晰度** —— 老替身那份是 2048×2048 的「low」贴图 ＋ 6 922 顶点 ⇒ ⇒ 桌宠那扇 270×480 物理像素的小窗里看着发糊；这一份贴图 4096²、顶点 183 倍 ⇒ ⇒ 同一取景下细节多得多。⚠️ **代价**（体检读数见 docs/architecture/2026-12-24-avatar-v3-health-report.md）：这份模型只做了 5 个口型 morph ⇒ ⇒ 情绪表情（happy/angry/sad/relaxed/surprised）与 blink 预设**键在但没有 morph 绑定** ⇒ ⇒ 驱动端写了也白写（老替身有）；也没有 springBone 扩展 ⇒ ⇒ 头发裙摆不会甩（老替身同样没有）。注视反而**更强**：lookAt.type=bone ＋ 有眼骨 ⇒ ⇒ 走逐眼映射；**眨眼要等 mirage 侧补「眼骨眨眼」才回来**。"
     },
     {
       "id": "avatar-vrm-anna",
