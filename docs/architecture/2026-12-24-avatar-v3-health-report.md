@@ -172,7 +172,7 @@ node scripts/fetch-bundled-models.mjs --check --only avatar-vrm-shadow-v3,avatar
 
 | 位置 | 现在是什么 | 可删？ | 理由 |
 |---|---|---|---|
-| `mirage/crates/mirage-render/assets/anna.vrm`（**仓内 tracked**） | 渲染判据与示例的**唯一真模型**（`crates/mirage-render/tests/vrm_*.rs`、`apps/mirage-vr/src/companion.rs:45`、`crates/mirage-embed/examples/abi_host_probe.rs:138`、README 多处命令） | **不可删** | 删了整仓渲染判据面红；配套 `anna.vrm.LICENSE.md` 也要留（CC0 出处） |
+| `mirage/crates/mirage-render/assets/anna.vrm`（**仓内 tracked**） | 渲染判据与示例的**唯一真模型** | **已于 2026-12-25 删除**（用户逐字「老形象彻底删除」）⇒ ⇒ 换成用户自有的 `new-avatar-v3.vrm`（+150 MB 进库） | 详见 ❿ |
 | `shadow-desktop/src-tauri/resources/models/anna.vrm`（打包位） | 本刀已换成新形象 | —— | —— |
 | `AppData\Local\Shadow Desktop\models\anna.vrm`（安装位） | 本刀已换成新形象 | —— | —— |
 | `C:\Projects\iBLOC\.local\avatar-backup-20261224\anna.*.vrm` | 老件备份（sha `8694D2A0…`） | 可删（要用户点头） | 备份是为了可回退 |
@@ -336,6 +336,43 @@ sha256=79AF10A4148AF7D98C1A00F780B3D8B027941D8C93BA9107F21BCF011EA1AF0D
 ⚠️ **这一对截图是「**同一扇窗、同一物理尺寸、同一取景**」下的新旧对照** ⇒ ⇒
 「清晰度提高」这句话**有截图，不空口**。
 ⚠️ **仍未测**：主观判读（用户一句「看着清楚了没有」）＋ 540×960 那一档（要重编桌面端）。
+
+## ❿ 老形象彻底删除（2026-12-25，用户逐字「老形象彻底删除」）
+
+### 删了什么
+
+| 位置 | 动作 |
+|---|---|
+| `mirage/crates/mirage-render/assets/anna.vrm`（7 744 412 B／sha `8694D2A0…`） | **git rm**（随 2026-12-25 那刀进 mirage master） |
+| `mirage/crates/mirage-render/assets/anna.vrm.LICENSE.md` | **git rm**（CC0 出处说明；老模型没了，出处也随它走） |
+| `C:\Projects\iBLOC\.local\avatar-backup-20261224\anna.install-20261224.vrm`／`anna.package-20261224.vrm` | **删盘**（上一刀换装时留的回退备份） |
+| `shadow/scripts/avatar-bundled-assets.json` 的 `avatar-vrm-anna` 条目 | **删条目**（连同 `fetch:false` 标注一起退休）⇒ ⇒ 清单里现在**只有** `avatar-vrm-shadow-v3` |
+
+### 换来什么（替身）
+
+- **仓内真模型**＝`mirage/crates/mirage-render/assets/new-avatar-v3.vrm`
+  （158 181 240 B／sha `79AF10A4…`／VRM 1.0／55 骨／5 个口型 morph／4096² 贴图）
+  ＋ 同目录 `new-avatar-v3.vrm.LICENSE.md`（出处、授权依据、体积代价）。
+- **产品位**＝安装位与打包位的 `models/anna.vrm`（**文件名沿用**，因为运行时契约就是这条路径
+  ⇒ ⇒ 改名要等下一版包同时改运行时 `find_model()` 与清单）⇒ ⇒ **内容已是新形象**。
+
+### 删干净了吗（逐项核对）
+
+| 面 | 状态 |
+|---|---|
+| 活着的字节（安装位／打包位／仓内／备份） | **全没了** —— 只剩新形象那一份 |
+| shadow 资产清单 | 只剩 `avatar-vrm-shadow-v3` ⇒ ⇒ **拉取器再也没有任何条目能把它还原** |
+| mirage 仓工作树（`feat-drop-anna-20261225`） | 已 `git rm` 老件 ＋ 加新件 ＋ **31 个代码文件改指新路径** |
+| 另两棵旧工作树（`feat-auto-20261220-5db6b1d8`／`perf-gpu-20261220`） | 各自还带着一份 `anna.vrm` —— 那是**它们那个提交**的工作树文件 ⇒ ⇒ **不动别人的在飞面** ⇒ ⇒ 退休那些工作树时自然消失 |
+| git 历史 | 老件**仍在历史里** ⇒ ⇒ **清历史要改写历史**（force）⇒ ⇒ **不做**（纪律：零 force） |
+| 证据截图（`.local/evidence/*.png`、`.local/probe-run-anna/*.png`） | **保留** —— 那是「新旧对比」这一格的证据，不是模型本体 |
+
+### 代价（说清）
+
+- **mirage 仓体积 +150 MB**（PNG 压不动）⇒ ⇒ 克隆变重、CI 缓存变大。
+- **判据读数全变**：凡是钉着老替身具体读数的（逐字节差、骨表缺 3 根、blink／look 预设、弹簧骨…）
+  ⇒ ⇒ 按新模型**重新实测重钉**（2026-12-25 那刀）。
+- **产品安装包 +150 MB**（不变，见 ❻）。
 
 ## ❽ 判据与命令速查
 

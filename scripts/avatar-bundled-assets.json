@@ -6,8 +6,9 @@
     "许可必须逐条写清 —— 内置进安装包 = 随产品分发 ⇒ ⇒ 许可不清就是法务风险。",
     "「源码里有」与「产品里有」之间隔着一个**发行构建** —— 没跑 fetch 脚本的发行包 = 没有形象 ⇒ ⇒ 界面退回 2D 脸（规格 §6）。",
     "**数字人模型不是 neuron 权重** ⇒ ⇒ 不进 scripts/neuron-bundled-models.json（那一本是「渠道 ↔ 推理权重」）⇒ ⇒ 两本清单各自一份真相源，拉取器两本都读。",
-    "**「产品默认」与「测试替身」分开登记**（2026-12-24）—— 同一条路径上只能有**一份**产品默认 ⇒ ⇒ 「测试替身」那条标 fetch:false（拉取器跳过）⇒ ⇒ 免得下一次拉取把产品默认那份还原成老形象（后写的覆盖先写的）。",
-    "**用户自有模型也要写清授权**（2026-12-24）—— VRM 文件里的 meta 常是导出器未填字段时的**占位默认值**（allowRedistribution=false／avatarPermission=onlyAuthor）⇒ ⇒ 对「权利人＝用户自己」的那一份，清单里用 redistribution 段记下**谁、何时、凭什么**授权 ⇒ ⇒ 拉取器据此放行并打印 [LIC-AUTH]（**不是**静默放行，第三方资产仍走严格闸）。"
+    "**用户自有模型也要写清授权**（2026-12-24）—— VRM 文件里的 meta 常是导出器未填字段时的**占位默认值**（allowRedistribution=false／avatarPermission=onlyAuthor）⇒ ⇒ 对「权利人＝用户自己」的那一份，清单里用 redistribution 段记下**谁、何时、凭什么**授权 ⇒ ⇒ 拉取器据此放行并打印 [LIC-AUTH]（**不是**静默放行，第三方资产仍走严格闸）。",
+    "**「测试替身」那条已于 2026-12-25 退休** —— 用户拍板「老形象彻底删除」⇒ ⇒ 本清单里**不再有** `avatar-vrm-anna`（老 CC0 anna，VRM 0.0）⇒ ⇒ 打包位 `models/anna.vrm` 上的产品默认**只有一份**（用户自有的 v3）⇒ ⇒ 拉取器不会再有任何条目能把它还原。",
+    "**`fetch: false` 这个能力还留着**（通用闸：条目可以声明「不进包」）⇒ ⇒ 现在清单里没有用它 ⇒ ⇒ 能力在、能力没被用（不是死代码的债，是给下一个进来的资产留的口子）。"
   ],
   "assets": [
     {
@@ -28,20 +29,6 @@
       },
       "role": "数字人（mirage）**产品默认** VRM —— 桌面端数字人界面的形象本体（VRM 1.0／单网格 1 个／5 个 morph 目标（aa、ih、ou、ee、oh 五个口型）／humanoid 55 骨（含 jaw、leftEye、rightEye）／贴图 4096×4096 PNG 两张（baseColor ＋ normal）／顶点 1 267 605）",
       "note": "**换成它是因为清晰度** —— 老替身那份是 2048×2048 的「low」贴图 ＋ 6 922 顶点 ⇒ ⇒ 桌宠那扇 270×480 物理像素的小窗里看着发糊；这一份贴图 4096²、顶点 183 倍 ⇒ ⇒ 同一取景下细节多得多。⚠️ **代价**（体检读数见 docs/architecture/2026-12-24-avatar-v3-health-report.md）：这份模型只做了 5 个口型 morph ⇒ ⇒ 情绪表情（happy/angry/sad/relaxed/surprised）与 blink 预设**键在但没有 morph 绑定** ⇒ ⇒ 驱动端写了也白写（老替身有）；也没有 springBone 扩展 ⇒ ⇒ 头发裙摆不会甩（老替身同样没有）。注视反而**更强**：lookAt.type=bone ＋ 有眼骨 ⇒ ⇒ 走逐眼映射；**眨眼要等 mirage 侧补「眼骨眨眼」才回来**。"
-    },
-    {
-      "id": "avatar-vrm-anna",
-      "fetch": false,
-      "supersededBy": "avatar-vrm-shadow-v3",
-      "file": "models/anna.vrm",
-      "bytes": 7744412,
-      "sha256": "8694D2A0C09014524D5BC7FDF870F55B6EFB8DBD5B399D91BDE353B779502779",
-      "license": "CC0-1.0",
-      "upstream": "Polygonal Mind「100 Avatars」（R3 #270）· 作者 0xded150f6c599b08950919cfb0b97516b6235a36b · 聚合站直链 vtubeme.com/media/free/cc0/anna/anna.vrm（出处清单：github.com/ToxSam/open-source-avatars 的 manifest.json）",
-      "kind": "file",
-      "url": "https://vtubeme.com/media/free/cc0/anna/anna.vrm",
-      "role": "**测试替身、非产品默认** —— 仓内 mirage 仓 crates/mirage-render/assets/anna.vrm 那份 tracked 副本仍是渲染判据（crates/mirage-render/tests/vrm_*.rs）与示例（apps/mirage-vr、crates/mirage-embed/examples/abi_host_probe.rs）的**唯一真模型**；随包位（models/anna.vrm）已换成产品默认的新形象",
-      "note": "⚠️ **不再随包**（fetch:false ⇒ 拉取器跳过它）⇒ ⇒ 免得下一次拉取把同一路径上的产品默认那份还原成老形象。⚠️ **两条路径同名**（都写 models/anna.vrm）⇒ ⇒ 判「产品默认是谁」只看 role 与 supersededBy：**产品默认是 avatar-vrm-shadow-v3**。⚠️ **仓内那份不许删** —— 删了整仓渲染判据面红。"
     }
   ]
 }
