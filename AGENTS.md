@@ -1,3 +1,38 @@
+**Updated**: 2026-12-25 (㷸 **「桌面端大脑状态栏切页闪动 —— 而这一刀真正的收获:**「**『探活』这件事不许写进『大脑在不在』那个字段**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-25 | authority=measured | scope=project | source=诊断报告 `C:\Projects\iBLOC\.local\reports\desktop-brain-status-flicker-20261225\report.md`（已核对通过）＋ 事项「shadow 桌面端大脑状态栏」 | 改动=**shadow-desktop 2 文件**〔`src/stores/encephalonStore.ts`（**改** `refreshStatus()` 写入时机，1 行逻辑＋5 行注释）｜**新** `src/stores/__tests__/encephalonStoreStatusStability.test.ts`（3 条用例）〕＝ **2 文件／＋约 95／−1** —— **零组件改动**｜零 Rust 改动｜零新依赖｜零协议改动｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **根因照抄诊断结论（已核对）** —— `refreshStatus()` 在**探活请求之前**把全局 `status` 写成 `'starting'`（`shadow-desktop/src/stores/encephalonStore.ts:238`）⇒ ⇒ `Layout.tsx:115-129` 把它画成黄点脉冲「连接中」⇒ ⇒ 切页（`AppInitializer.tsx:309-316` 依赖 `location.pathname`）与设置页 5 秒轮询（`SettingsPage.tsx:352-356`）**共用同一个 `refreshStatus`** ⇒ ⇒ 每切一页跳一次。
+　❷ **最小修法落地（1 文件 1 行逻辑）** —— 那行 `set({ status: 'starting' })` 改成 `if (get().status === 'stopped') set({ status: 'starting' });` ⇒ ⇒ **只有首次探活**写 `'starting'`；此后每次探活**保持上一次的状态**不动，等结果回来再写 `'running'`／`'unreachable'`。
+　❸ **「首次」这一格为什么用 `status === 'stopped'` 判** —— 实读：全仓**只有初值** `status: 'stopped'`（`encephalonStore.ts:150`）写它，**再没有第二处**写它 ⇒ ⇒ 状态一旦落过结论（`'running'`／`'unreachable'`）就**再也不是它** ⇒ ⇒ 这一格判的**就是**「还没探过活」⇒ ⇒ **不需要新增 store 字段、也不需要模块级 once 标记**（两者都会给「首启观感」引入新的状态面）⇒ ⇒ `'stopped'` 这个**既有初值**就是最小写法。
+　❹ **语义没被削掉** —— `'starting'` **仍是真实的首次启动态**（首启那一发仍然显示「连接中」）⇒ ⇒ 只是**不再被每一次刷新冒名顶替**。
+　❺ **零组件改动 ＋ 零新依赖** —— `Layout.tsx`／`SettingsPage.tsx`／`MCPPage.tsx` **一字未动**；零 HTTP 契约改动、零门策略改动、零 Rust 改动 ⇒ ⇒ **三协议兼容**与**组件库统一**两条硬约束**不触碰**。
+　❻ **顺带治好另外两处受害面** —— MCP 页（`MCPPage.tsx:88`）与设置页「服务与智能体」节的 `isRunning` 门（`SettingsPage.tsx:308`）不再在中间态塌下去。
+　❼ **尺子补上了（事项约定点的那一格）** —— **新** `src/stores/__tests__/encephalonStoreStatusStability.test.ts`：❶ 首次探活**仍**写 `'starting'`｜❷ 再次探活**在结果落定前** `status` **不许变**（不许跳回 `'starting'`）｜❸ 探活失败**照旧**落 `'unreachable'` 且**记下原因**（不许把失败藏起来）⇒ ⇒ 这一格**以前没有尺子**，现在有了。
+
+② **⚠ 真撞** ——
+　❶ **「探活」这件事被写进了「大脑在不在」那个字段** —— `status` 一个字段同时背了两件事：①「大脑在不在」②「我正在探活」⇒ ⇒ 界面把 `'starting'` 画成**一个肉眼可见的独立态**（黄点＋脉冲＋文案从「已连接」跳成「连接中」）⇒ ⇒ 触发它的其实是② ⇒ ⇒ **治法是把②从①里摘出去**，不是去堵某一个触发点 ⇒ ⇒ 切页与 5 秒轮询**两个触发点一次治好**。
+　❷ **既有判据钉不到这一格** —— 实读：既有 `Layout.indicator.test.tsx` 钉的是「给定 status ⇒ 画成什么样」（**渲染面**），既有 `src/stores/__tests__/encephalonStoreReadiness.test.ts` 只断言**最终态**（`'running'`／`'unreachable'`）⇒ ⇒ 「**刷新期间 status 不许变**」这一格**全仓无人钉** ⇒ ⇒ 只改产品面的话，这一格**改坏了也没人红** ⇒ ⇒ 必须**一并补尺子**。
+　❸ **`'stopped'` 既是初值又是「没探过活」的标志** —— 这是本刀**唯一**需要判断的一格 ⇒ ⇒ 逐处核过：全仓 `status: '...'` 的写入面只有初值 `'stopped'`（`:150`）／`'starting'`（`:238`）／`'running'`（`:242`）／`'unreachable'`（`:249`）⇒ ⇒ `'stopped'` 之后不会再被写回 ⇒ ⇒ 判据成立；若将来有人把 `'stopped'` 用作「大脑停机」态复用，这一格要重新判。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级（vitest，本刀三个文件）✔** —— `pnpm exec vitest run src/stores/__tests__/encephalonStoreStatusStability.test.ts src/stores/__tests__/encephalonStoreReadiness.test.ts src/components/__tests__/Layout.indicator.test.tsx` ⇒ ⇒ **3 文件／9 条全绿，EXIT=0**（新判据 3 条 ＋ 既有 2 条 ＋ Layout 4 条）。
+　❷ **受影响面全量（vitest）✔** —— `pnpm exec vitest run src/stores/__tests__ src/components/__tests__` ⇒ ⇒ **13 文件／100 条全绿，EXIT=0**。
+　❸ **编译级（类型面）✔** —— `pnpm exec tsc --noEmit` ⇒ ⇒ **EXIT=0**（零错误输出）。
+　❹ **静态级 ✔** —— `pnpm exec eslint src/stores/encephalonStore.ts src/stores/__tests__/encephalonStoreStatusStability.test.ts` ⇒ ⇒ **EXIT=0**（零输出）。
+　❺ **闸级 ✔／A/B 零新增红** —— `node scripts/check-desktop-test-assertions.mjs` ⇒ ⇒ 本刀面 **EXIT=1**、**1 条 R5**（`src/components/business/__tests__/CapabilityDefaultsCard.test.tsx:478`）｜**基线面（`8043800b` detached 工作树）同一条命令 ⇒ ⇒ 同一条 R5、读数逐字同形** ⇒ ⇒ **本刀零新增红**（本刀读数：文件 349／用例 2702／断言 5925；基线：348／2699／5918 ⇒ ⇒ 差额**只来自本刀新增的那个判据文件**）｜`node scripts/check-engine-readiness-tier.mjs` ⇒ ⇒ **EXIT=0、32 条判据全过**（它钉 `refreshStatus()` 内部形状 ⇒ ⇒ 这次改动**没碰**它钉的那几行）。
+　❻ **全量桌面 vitest —— 未测到（如实记，不是「跑不过」）** —— 本轮两次全量跑（`--maxWorkers=2`）都**被运行时重启打断**（后台任务被回收 ⇒ ⇒ 落盘日志停在中断处、**没有摘要行**）⇒ ⇒ 这一格**未测到**；补测条件＝**空窗期**重跑本刀面 ＋ 基线面**同口径**两条 ⇒ ⇒ 判「零新增红」时以 ❺ 那道闸的 **A/B 逐条对照**为准，不用全量这一格冒充。
+　❼ **真机级／装机级 —— 未测到** —— 本刀**零编译**（桌面端 Windows 整包的编译窗被占着 ⇒ ⇒ 按纪律**不起 cargo/rustc**）⇒ ⇒ 装机后「切页时状态栏还跳不跳」这一格**没测**；缺什么＝**用新 master 尖端出包 ＋ 装机**＋连点几次侧栏看状态点。
+　❽ **CI 级 —— 未测到** —— 本刀**未推远端**（零 push／零 force）⇒ ⇒ 远端 Actions 读数等它跑完。
+
+④ **⚠ 圈码** —— 本条占 **U+3DF8（㷸）**（父仓）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-25 05:4x，HEAD `8043800b`）⇒ ⇒ 父仓水位 **U+3DF0** ⇒ ⇒ 候选窗＝它之上的 **8 枚** ⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 `C:\Projects\iBLOC` Depth 7）⇒ ⇒ 窗内首枚 **码位串命中 14**（**已被占**）⇒ ⇒ 其余七枚**全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **本条占的这枚**｜负控＝官方那条命令自带的负控（父仓水位那一枚 U+3DF0）⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀桌面端那一条占 **U+3D69（㵩）**（桌面端水位 U+3D60 ⇒ ⇒ 窗内三枚**已被占** ⇒ ⇒ 其余**双零** ⇒ ⇒ 取**窗内最高**的那一枚）｜⚠ 取号纪律：占用即占号，预留也算；候选窗内**逐枚双查**，取**最高**的那一枚双零。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **真机级那一格** —— 见 ③❼（要新尖端出包 ＋ 装机）｜**全量桌面 vitest 那一格** —— 见 ③❻。
+　❷ **切页那一发 HTTP 仍在** —— 本刀治的是**「探活被写进状态字段」**，不是「每次切页都要发一次探活」⇒ ⇒ `AppInitializer.tsx:315` 那一发仍在（**那一格的用途是它的自陈用途**，不许顺手删）⇒ ⇒ 若将来要省这一发（去抖），那是**另起一刀**。
+　❸ **「刷新中」与「大脑在启动」彻底分家** —— 本刀让 `'starting'` **只**表示「首次探活」；若将来需要**独立**表达「正在刷新」（例如按钮转圈），那是**候选乙**（给 store 加 `checking` 字段 ＋ 组件层映射）⇒ ⇒ 属**另起一刀**，本刀不越界。
+　❹ **本刀零 Rust 改动 ⇒ ⇒ 不抢编译窗** —— 全刀**零** cargo/rustc ⇒ ⇒ 出包刀那台 CPU 档整包的编译窗**全程未被本刀占用**｜隔离工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261225-0ef1006d`（分支 `feat/auto-20261225-0ef1006d`，基点 `8043800b`＝当前 master 尖端）⇒ ⇒ 主检出的在飞面（**9 个未跟踪文件**）**一件未碰**。
 **Updated**: 2026-12-24 (㷰 **「动作库退不出去 —— 而这一刀真正的收获:**「**进得来的页面，必须自己给退出口 —— 打包端没有浏览器后退键**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-24 | authority=measured | scope=project | source=用户 2026-12-24 21:0x 逐字三问「动作库无法退出到上一层」「设置中的视频源和设备是不是有点冲突」「ip摄像头视频源如何添加」 | 改动=**shadow-desktop 6 文件**〔`src/pages/MotionLibraryPage.tsx`｜`src/pages/SettingsPage.tsx`｜`src/pages/__tests__/MotionLibraryPage.test.tsx`｜**新** `src/pages/__tests__/SettingsPage.section.test.tsx`｜`src/i18n/zh-CN.json`｜`src/i18n/en-US.json`〕＋**父仓 1 文件**〔`scripts/check-mirage-desktop.mjs`〕＝ **7 文件／＋233／−16** —— **零 Rust 改动**｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none

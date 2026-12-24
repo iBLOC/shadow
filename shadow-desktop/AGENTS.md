@@ -1,3 +1,22 @@
+**Updated**: 2026-12-25 (㵩 **「桌面端大脑状态栏切页闪动 —— 桌面端这一侧的落点:**「**『探活』这件事不许写进『大脑在不在』那个字段**」**」** —— 本条记桌面端那一侧的落点与读数；完整叙述见父仓同日 **U+3DF8（㷸）** 条.)
+
+> 信封：epoch=2026-12-25 | authority=measured | scope=desktop | source=同父仓 U+3DF8（诊断报告 `C:\Projects\iBLOC\.local\reports\desktop-brain-status-flicker-20261225\report.md`，已核对通过） | 改动=**shadow-desktop 2 文件**〔`src/stores/encephalonStore.ts`（**改** `refreshStatus()` 写入时机，1 行逻辑＋5 行注释）｜**新** `src/stores/__tests__/encephalonStoreStatusStability.test.ts`（3 条用例）〕—— **零组件改动**｜零 Rust 改动｜零新依赖｜零协议改动｜未推远端 | 读数=见 ② | status=active | supersedes=none
+
+① **✅ 桌面端这一侧落了什么** ——
+　❶ **改的那一行** —— `src/stores/encephalonStore.ts` 的 `refreshStatus()`：原 `set({ status: 'starting' });` ⇒ ⇒ 改 `if (get().status === 'stopped') set({ status: 'starting' });` ⇒ ⇒ **只有首次探活**写 `'starting'`，此后**保持上一次的状态** ⇒ ⇒ 侧栏 footer 那枚状态点（`src/components/Layout.tsx:115-129`）不再每切一页跳一次「连接中」⇒ ⇒ **组件一字未动**。
+　❷ **判据（那一格尺子）** —— **新** `src/stores/__tests__/encephalonStoreStatusStability.test.ts`：首次仍写 `'starting'`｜再次探活在结果落定前 `status` **不许变**｜探活失败**照旧**落 `'unreachable'` 且**记下原因**。
+　❸ **为什么用 `'stopped'` 判「首次」** —— 全仓只有初值写它 ⇒ ⇒ 落过结论后**再也不是它** ⇒ ⇒ 既有初值就是最小写法 ⇒ ⇒ **不新增 store 字段、不加模块级 once 标记**。
+　❹ **零新依赖 ＋ 零 Rust 改动 ＋ 零组件改动** ⇒ ⇒ 三协议兼容与组件库统一两条硬约束**不触碰**。
+
+② **⚠ 读数（分档）** ——
+　❶ **判据级（vitest，本刀三个文件）✔** —— `pnpm exec vitest run src/stores/__tests__/encephalonStoreStatusStability.test.ts src/stores/__tests__/encephalonStoreReadiness.test.ts src/components/__tests__/Layout.indicator.test.tsx` ⇒ ⇒ **3 文件／9 条全绿，EXIT=0**。
+　❷ **受影响面全量（vitest）✔** —— `pnpm exec vitest run src/stores/__tests__ src/components/__tests__` ⇒ ⇒ **13 文件／100 条全绿，EXIT=0**。
+　❸ **编译级（类型面）✔** —— `pnpm exec tsc --noEmit` ⇒ ⇒ **EXIT=0**。
+　❹ **静态级 ✔** —— `pnpm exec eslint`（改动那两个文件）⇒ ⇒ **EXIT=0**。
+　❺ **闸级 ✔／A/B 零新增红** —— `node scripts/check-desktop-test-assertions.mjs` ⇒ ⇒ 本刀面 **EXIT=1、1 条 R5**（`CapabilityDefaultsCard.test.tsx:478`）｜基线面（`8043800b`）**同一条 R5、逐字同形** ⇒ ⇒ **零新增红**｜`node scripts/check-engine-readiness-tier.mjs` ⇒ ⇒ **EXIT=0、32 条判据全过**。
+　❻ **全量桌面 vitest —— 未测到** —— 两次全量跑都被**运行时重启**打断 ⇒ ⇒ 无摘要行 ⇒ ⇒ 这一格**未测到**（不是「跑不过」）｜**真机级／装机级 —— 未测到**（本刀零编译，装机那一格要新尖端出包）。
+
+③ **⚠ 圈码** —— 本条占 **U+3D69（㵩）**（桌面端）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（落笔前那一遍，2026-12-25 05:4x，HEAD `8043800b`）⇒ ⇒ 桌面端水位 **U+3D60** ⇒ ⇒ 候选窗＝它之上的 **8 枚** ⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则）⇒ ⇒ 窗内**三枚已被占** ⇒ ⇒ 其余**双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **本条占的这枚**｜负控＝水位那一枚 U+3D60 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜本条与父仓同日那枚**互不相同**（U+3D69 ／ U+3DF8）⇒ ⇒ 各自在各自 space 的水位之上。
 **Updated**: 2026-12-24 (㵠 **「动作库页退不出去 —— 桌面端这一侧的落点：**「**进得来的页面，必须自己给退出口**」**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3DF0（㷰）** 条.)
 
 > 信封：epoch=2026-12-24 | authority=measured | scope=desktop | source=同父仓 U+3DF0（用户 2026-12-24 21:0x 逐字「动作库无法退出到上一层」） | 改动=**shadow-desktop 6 文件**〔`src/pages/MotionLibraryPage.tsx`｜`src/pages/SettingsPage.tsx`｜`src/pages/__tests__/MotionLibraryPage.test.tsx`｜**新** `src/pages/__tests__/SettingsPage.section.test.tsx`｜`src/i18n/zh-CN.json`｜`src/i18n/en-US.json`〕—— **零 Rust 改动**｜零版本号改动｜未推远端 | 读数=见 ③ | status=active | supersedes=none

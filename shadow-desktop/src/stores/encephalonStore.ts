@@ -235,7 +235,12 @@ export const useEncephalonStore = create<EncephalonState>()(
       },
 
       refreshStatus: async () => {
-        set({ status: 'starting' });
+        // ⚠️ **只在「还没探过活」时写 'starting'**（2026-12-25 切页闪动那一刀）
+        // ⇒ ⇒ 'stopped' 是本 store 的**初值**、且**全仓再没有第二处写它**
+        // ⇒ ⇒ ⇒ 状态一旦落过结论就**再也不是它** ⇒ ⇒ 这一格判的就是「**首次探活**」。
+        // ⇒ ⇒ 之后再探 ⇒ ⇒ **保持上一次的状态**（last known state）
+        // ⇒ ⇒ ⇒ 切页／5 秒轮询不再把状态栏推到「连接中」⇒ ⇒ 不再闪。
+        if (get().status === 'stopped') set({ status: 'starting' });
         try {
           const resp = await encephalonClient.health();
           set({
