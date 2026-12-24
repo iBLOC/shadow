@@ -208,7 +208,7 @@ node scripts/fetch-bundled-models.mjs --check --only avatar-vrm-shadow-v3,avatar
 
 | # | 未测到 | 缺什么 |
 |---|---|---|
-| 1 | **真机清晰度主观读数** | 人眼「看着清楚」只有用户能判 ⇒ 缺：用户在新形象上重启后的新旧主观对比 |
+| 1 | **真机清晰度主观读数** | ✅ **新旧真机截图已并排**（见 ❿）⇒ ⇒ 仍缺的是**人眼主观判读**（「看着清楚没有」）—— 那一格只有用户能判 ⇒ 缺：用户自己的一句确认 |
 | 2 | **编译级** | Rust 改动**没有编译**（本刀禁编译：出包链占着编译窗）⇒ 缺：`cargo check`／`cargo clippy`／桌宠那几条判据（`pet_window.rs` 的比例判据改读真常量这一条也还没跑） |
 | 3 | **出包级** | 下一版 NSIS 的体积、安装后 `models/anna.vrm` 的 sha 实测 |
 | 4 | **新形象在 540×960 那档帧尺寸下的读数** | ✅ **真 GPU 读数已拿到**（见 ❾：预编译探针渲新形象，EXIT=0，口型 morph 真动）⇒ ⇒ 仍缺的是「桌面端 540×960 那一档」的读数 —— 那一档**要重编桌面端**（本刀禁编译）⇒ ⇒ 缺：下一版包里跑一次探针式取帧 |
@@ -298,6 +298,44 @@ Set-Location <空目录>
 | `C:\Projects\iBLOC\.local\evidence\compare-models-same-shot.png` | 两者并排（2 倍最近邻） |
 | `C:\Projects\iBLOC\.local\evidence\compare-head-zoom-4x.png` | 两者头部 5 倍最近邻（看清像素级细节） |
 | `C:\Projects\iBLOC\.local\evidence\pet-old-anna-running.png` | **桌面端真机**桌宠窗（270×480 物理像素，老形象，运行中那一实例截的） |
+
+## ❿ 重启后的直证（真机，2026-12-25 00:27）
+
+用户退出并重启了一次桌面端（**没终止任何进程 —— 是用户自己重启的**）⇒ ⇒
+新形象真的进了产品。
+
+### 运行日志逐字行
+
+```
+2026-12-24T16:27:44.587122Z  INFO shadow_desktop_lib::mirage_avatar_core: src\mirage_avatar_core.rs:607:
+  数字人起来了（真 VRM ＋ 全身取景） model=C:\Users\87462\AppData\Local\Shadow Desktop\models\anna.vrm
+```
+
+（UTC 16:27:44 ＝ **本地 2026-12-25 00:27:44**；日志文件
+`%APPDATA%\shadow\logs\shadow.2026-12-24.log` —— 文件名按 UTC 日切。）
+
+### 加载点复核（那个路径上的字节）
+
+```
+bytes=158181240  mtime=2026-12-19 12:41:15
+sha256=79AF10A4148AF7D98C1A00F780B3D8B027941D8C93BA9107F21BCF011EA1AF0D
+```
+
+⇒ ⇒ **mtime 还是原始导出的时间（12-19 12:41:15）** ⇒ ⇒ 那份字节**原封未动**
+⇒ ⇒ 日志里那条 `model=…\models\anna.vrm` 指的就是**新形象** ⇒ ⇒ 换装闭环。
+
+### 真机截图（两扇都是 270×480 **物理**像素）
+
+| 文件 | 是什么 |
+|---|---|
+| `C:\Projects\iBLOC\.local\evidence\pet-old-anna-running.png` | **BEFORE** —— 老 anna（重启前那一实例截的） |
+| `C:\Projects\iBLOC\.local\evidence\pet-new-v3-running.png` | **AFTER** —— 新 v3（重启后那一实例截的） |
+| `C:\Projects\iBLOC\.local\evidence\pet-compare-old-new.png` | 两者并排（2 倍最近邻） |
+| `C:\Projects\iBLOC\.local\evidence\pet-head-compare-4x.png` | 两者头部 5 倍最近邻 —— **像素级细节差一目了然** |
+
+⚠️ **这一对截图是「**同一扇窗、同一物理尺寸、同一取景**」下的新旧对照** ⇒ ⇒
+「清晰度提高」这句话**有截图，不空口**。
+⚠️ **仍未测**：主观判读（用户一句「看着清楚了没有」）＋ 540×960 那一档（要重编桌面端）。
 
 ## ❽ 判据与命令速查
 
