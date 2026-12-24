@@ -38,12 +38,18 @@
 　❶ **判据级（桌面端，vitest）** —— `pnpm exec vitest run src/lib/openui/__tests__/renderTier.test.ts src/stores/__tests__/chatDisplayStore.renderTier.test.ts src/pages/__tests__/conversationRenderTier.test.tsx src/lib/openui/__tests__/openui.mount.test.ts` ⇒ ⇒ **4 文件／24 条全绿，EXIT=0**（条数与 2026-12-23 那一刀同款：24/24）。
 　❷ **判据级（移动端，flutter test）** —— `flutter test --no-pub test/unit/render_tier_test.dart test/widget/render_tier_settings_test.dart` ⇒ ⇒ **+18 全过／0 红，EXIT=0**（单测 10 ＋ widget 8）。
 　❸ **编译级（桌面端类型面）** —— `pnpm exec tsc --noEmit` ⇒ ⇒ **EXIT=0**（零错误输出）｜**静态级（移动端）** —— `flutter analyze --no-pub`（三个改动文件）⇒ ⇒ **No issues found!，EXIT=0**。
-　❹ **闸级** —— `scripts/check-mobile-test-assertions.mjs` **EXIT=0**（309 文件／2358 用例／6702 断言，零恒真／零零断言）｜`scripts/check-desktop-test-assertions.mjs` **EXIT=1**（**存量红 1 条 R5**，归因见 ③❹）｜`scripts/check-cross-client.mjs` **EXIT=2（判不了）** —— 3 个子闸要 **APK／`libencephalon.so`** 在位，干净检出里没有 ⇒ ⇒ **那一格没验**（不是「没问题」）；同批 2 个子闸通过（`check-agent-surface` 阻断 0／`check-client-tools` 阻断 0）｜**台账四闸**见 ⑥。
+　❹ **闸级** —— `scripts/check-mobile-test-assertions.mjs` **EXIT=0**（309 文件／2358 用例／6702 断言，零恒真／零零断言）｜`scripts/check-desktop-test-assertions.mjs` **EXIT=1**（**存量红 1 条 R5**，归因见 ③❹）｜`scripts/check-cross-client.mjs` **EXIT=2（判不了）** —— 3 个子闸要 **APK／`libencephalon.so`** 在位，干净检出里没有 ⇒ ⇒ **那一格没验**（不是「没问题」）；同批 2 个子闸通过（`check-agent-surface` 阻断 0／`check-client-tools` 阻断 0）｜**台账四闸**见 ⑥（落笔后补节）。
 　❺ **零 Rust 改动 ⇒ ⇒ 本刀不抢编译窗** —— 全刀**零** cargo/rustc ⇒ ⇒ 出包刀那台 CPU 档整包的编译窗**全程未被本刀占用**｜隔离工作树 `.worktrees/feat-default-render-tier-openui-20261224`（分支 `feat/default-render-tier-openui-20261224`，基点 `e6be96e0`）⇒ ⇒ 主检出的在飞面**一件未碰**。
 
 ⑤ **⚠ 圈码** —— 本条占 U+3DE9（㷩）—— 取号纪律：官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-24 19:4x，HEAD `e6be96e0` ＝ master 面）⇒ ⇒ 父仓水位 **U+3DE2** ⇒ ⇒ 候选窗＝它之上的 **8 枚**（末枚 U+3DEA）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 `C:\Projects\iBLOC` Depth 7 ＝ **203** 本 AGENTS.md ＋ 本仓三面 × 3 面）⇒ ⇒ **U+3DEA 码位串命中 20**（已被占）⇒ ⇒ 其余七枚**全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **本条占的这枚**｜负控＝官方那条命令自带的负控（父仓水位那一枚 U+3DE2）⇒ ⇒ 字形命中 **42** ／ 码位串命中 **72** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀另两本各占一枚（桌面端那一条占 U+3D4E／移动端那一条占 U+3BFA）⇒ ⇒ **三枚互不相同、各自在各自 space 水位之上**（桌面端水位 U+3D45／移动端水位 U+3BEF）。
 
-⑥ **⚠ 仍然欠着的** ——
+⑥ **⚠️ 补节（本条落笔后追加）—— 台账四闸的落笔后读数 ＋ 合线证据** ——
+　❶ **落笔后四闸（master 面；cwd＝仓根 ⇒ ⇒ 三面读的是同一个仓）** —— 撞号 **EXIT=0**（工作树面／索引面／提交树面各 **1277** 条条目，码位两两不同 ＋ 注解与真实码位一致）｜可读性 **EXIT=0**（三面各 **6/6** 条判据零违规）｜替换字符 **EXIT=0**（提交树面检出 **37** 处／共 89 个／基线登记 37 处 ⇒ ⇒ 零违规）｜取号 **EXIT=1**（阻断 1 条 ＝ **存量红** `A-backfill-hole U+3DAE @父仓 ffe2c725`）⇒ ⇒ **A/B**：同一条命令跑在本刀基点（`e6be96e0`）⇒ ⇒ **读数逐字相同**（违例 301 ＝ 存量 295 ＋ 新增 6／豁免 5）⇒ ⇒ **本刀零新增**（本刀那三枚码位**未出现在**违例名单里）。
+　❷ **落笔后 `--verify` 的自占读数（该闸口径：被占即红 ⇒ ⇒ 自己占自己）** —— `U+3DE9` 字形命中 **16** ／ 码位串命中 **28**；`U+3BFA` 字形 **8** ／ 串 **16**；`U+3D4E` 字形 **8** ／ 串 **16** ⇒ ⇒ 命中源**逐条查清全是本刀自己那三本台账**（本条 ＋ 桌面端那条 ＋ 移动端那条，三个面各一份）⇒ ⇒ **零撞号**。
+　❸ **⚠️ 真撞：闸的 git 两面**没传 cwd** ⇒ ⇒ 「读的是谁的面」取决于在哪跑** —— `scripts/check-ledger-codepoints.mjs` 的索引面／提交树面用 `execFileSync('git', ['show', spec])` **不传 cwd** ⇒ ⇒ 在主检出的 cwd 下跑工作树那份脚本 ⇒ ⇒ git 读的是**主检出的** index／HEAD（**不含本刀那三条**）⇒ ⇒ 条目数显示 **1274**（三面里两面少 3 条）⇒ ⇒ 切到**工作树自己的 cwd** 再跑 ⇒ ⇒ 三面齐平 **1277** ⇒ ⇒ 通形：**判据的读数必须先确认它读的是谁的文件**（本刀第一次那一遍的 1274 是**读错面**的读数，不是本刀的问题）。
+　❹ **合线证据** —— 合线提交 **`1d82ac9a`**（`merge --no-ff`，双亲＝`e6be96e0` ＋ `11a95b9c`，`Merge made by the 'ort' strategy.` ⇒ ⇒ **零冲突**）｜本刀两笔（产品 `18c80d17` ＋ 台账 `11a95b9c`）对 master 的祖先判定各 **EXIT=0**｜`master` 相对 `origin/master` ＝ **ahead 20 ／ behind 0** ⇒ ⇒ **未推远端**｜`git reflog show master -n 30` 里 `forced-update` **0 条**｜主检出**跟踪面干净**、那 **9 项未跟踪**文件（`ART_G`／`Cargo.toml`／`RESUME.md`／`WIP_MSG.txt`／`abi_min_host.obj`／`.scratch_probe.txt` ＋ 三份 `docs/**`）**一件未动**。
+
+⑦ **⚠ 仍然欠着的** ——
 　❶ **ⓘ 桌面端整包那一格：正在编的那一版仍带 `auto`** —— 出包刀那台 CPU 档整包的工作树（基点 `e6be96e0`）**不含本刀** ⇒ ⇒ **当前在编的包仍是旧默认** ⇒ ⇒ **下一版桌面端包必须以新的 master 尖端重出**（否则用户拿到的还是 `auto`）⇒ ⇒ 那一格归出包刀排期，本刀只负责把新的 master 尖端交出去。
 　❷ **真机级 —— 未测到（如实记，不是「测不过」）** —— 桌面端缺两格：「装机后设置页那一行默认显示哪一档」＋「真机上那一轮真的带上了 OpenUI 规则提示词」｜移动端缺两格：「装机后设置页『外观』组那一行默认显示『完整 OpenUI』」＋「那一轮真的注入了规则」⇒ ⇒ 补测条件＝**用新的 master 尖端出包 ＋ 装机**。
 　❸ **CI 级 —— 未测到** —— 本刀**未推远端**（纪律：零 push／零 force）⇒ ⇒ 远端 Actions 读数等它跑完。

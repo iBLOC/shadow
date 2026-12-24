@@ -25,6 +25,11 @@
 
 ⑤ **⚠ 圈码** —— 本条占 U+3BFA（㯺）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（落笔前那一遍，HEAD `e6be96e0` ＝ master 面）⇒ ⇒ 移动端水位 **U+3BEF** ⇒ ⇒ 候选窗＝它之上的 8 枚（U+3BF1…U+3BF7 ＋ 末枚 **U+3BFA**）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 Depth 7 ＝ 203 本 AGENTS.md ＋ 本仓三面 × 3 面）⇒ ⇒ 前七枚**全被占**（码位串命中 20～40）⇒ ⇒ 只有末枚**双零** ⇒ ⇒ 取它｜负控＝官方那条命令自带的负控（父仓水位那一枚，字形命中 42 ／ 码位串命中 72）⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀父仓那条占 U+3DE9／桌面端那条占 U+3D4E ⇒ ⇒ **三枚互不相同**。
 
+⑥ **⚠️ 补节（本条落笔后追加）—— 台账四闸落笔后读数 ＋ 合线证据** ——
+　❶ **落笔后四闸（master 面）** —— 撞号 **EXIT=0**（三面各 **1277** 条条目，零违规）｜可读性 **EXIT=0**（三面各 **6/6**）｜替换字符 **EXIT=0**（零违规）｜取号 **EXIT=1**（阻断 1 条 ＝ **存量红**，与本刀基点**读数逐字相同** ⇒ ⇒ 本刀**零新增**；本条占的那一枚**未出现在**违例名单里）。
+　❷ **落笔后 `--verify` 的自占读数** —— `U+3BFA` 字形命中 **8** ／ 码位串命中 **16** ⇒ ⇒ 命中源**全是本刀自己那三本台账** ⇒ ⇒ **零撞号**。
+　❸ **合线证据** —— 合线提交 **`1d82ac9a`**（双亲＝`e6be96e0` ＋ `11a95b9c`，零冲突）｜本条那笔 `11a95b9c` 对 master 的祖先判定 **EXIT=0**｜**未推远端**｜零 force。
+
 **Updated**: 2026-12-23 (㯯 **「移动端设置页落了『默认渲染档』—— 而这一刀真正的收获:**「**『默认』今天**根本不存在** —— 只有一枚对话内的临时芯片，重启即丢 ⇒ ⇒ 补上它要动的是**落盘**，不是界面**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-23 | authority=measured | scope=mobile | source=用户逐字「在设置页面设置默认使用完整的openui方案」（2026-12-23 11:5x 拍板；核查刀 12:4x 结论：两端今天都**没有**「默认渲染档」这一格） | 改动=**shadow-mobile 14 个文件**〔**新** `lib/providers/render_tier.dart`（枚举三档 ＋ 默认常量 ＋ 落盘键 ＋ l10n 名字）｜改 `lib/providers/chat_provider.dart`（ChatState 默认档／临时覆盖／派生量；ChatNotifier 读盘＋落盘＋覆盖；provider 注入仓储）｜改 `lib/widgets/settings/appearance_section.dart`（外观组新增「默认渲染档」三选一行）｜改 `lib/widgets/chat/local_chat_view.dart`（芯片改「显示生效档＋临时覆盖」＋ `text` 旁路 ＋ 到达档捕获）｜改 `lib/l10n/app_zh.arb`／`app_en.arb`（12 键 ×2）＋ gen-l10n 三份生成物｜**新** `test/unit/fake_app_settings.dart`（内存替身）｜**新** `test/unit/render_tier_test.dart`（10 例）｜**新** `test/widget/render_tier_settings_test.dart`（8 例）｜改 `test/unit/chat_provider_agui_test.dart`（注入判据换新 API ＋ 新增「默认档＝openui ⇒ ⇒ 也注入」）｜改 `shadow-mobile/AGENTS.md`（本条）〕—— **零 Rust 改动**｜零 neuron／零端脑｜零 Cargo｜未改任何产品版本号｜未改弱任何既有闸｜**未合 master、未推远端**（本轮约定：合线与推送交回主对话）｜分支 `feat/auto-20261223-0b2bf58a`（隔离工作树 `shadow/.worktrees/feat-auto-20261223-0b2bf58a`）｜⚠️ 本条那一次提交的 sha **写不进本节**（自指）⇒ ⇒ 以 `git log` 为准 | 读数=见 ③ | status=active | supersedes=none
