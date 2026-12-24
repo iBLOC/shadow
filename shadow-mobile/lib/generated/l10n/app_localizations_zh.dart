@@ -2049,6 +2049,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navTabMe => '我';
 
   @override
+  String get settingsRenderTier => '默认渲染档';
+
+  @override
+  String get settingsRenderTierDesc => '对话内容默认怎么渲染：自动、完整 OpenUI，或普通文本。';
+
+  @override
+  String get renderTierAuto => '自动';
+
+  @override
+  String get renderTierOpenUi => '完整 OpenUI';
+
+  @override
+  String get renderTierText => '普通文本';
+
+  @override
+  String get renderTierAutoDesc => '今天的默认行为：普通对话一个字都不受影响。';
+
+  @override
+  String get renderTierOpenUiDesc => '每一轮都要求模型用 OpenUI Lang 回，回复画成界面。';
+
+  @override
+  String get renderTierTextDesc => '正文当普通文本，不按程序渲染。';
+
+  @override
+  String get chatRenderTierHint => '这一轮按哪一档渲染。点这里临时改；默认档在设置页「外观」组里。';
+
+  @override
+  String get chatRenderTierSheetTitle => '渲染档';
+
+  @override
+  String get chatRenderTierSheetDesc => '临时改这一轮的渲染方式（只影响后续消息）。';
+
+  @override
+  String get chatRenderTierFollowDefault => '跟随默认';
+
+  @override
   String get settingsGroupAppearance => '外观';
 
   @override
@@ -4211,4 +4247,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get neuronTypeUnknownGroup => 'neuron 没给类型';
+
+  @override
+  String get proactiveTitle => '主动消息';
+
+  @override
+  String proactiveNotificationText(String label, String body) {
+    return '$label：$body';
+  }
 }

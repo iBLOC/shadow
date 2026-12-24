@@ -1129,6 +1129,18 @@
   "@navTabTasks": {},
   "@navTabCapability": {},
   "@navTabMe": {},
+  "settingsRenderTier": "默认渲染档",
+  "settingsRenderTierDesc": "对话内容默认怎么渲染：自动、完整 OpenUI，或普通文本。",
+  "renderTierAuto": "自动",
+  "renderTierOpenUi": "完整 OpenUI",
+  "renderTierText": "普通文本",
+  "renderTierAutoDesc": "今天的默认行为：普通对话一个字都不受影响。",
+  "renderTierOpenUiDesc": "每一轮都要求模型用 OpenUI Lang 回，回复画成界面。",
+  "renderTierTextDesc": "正文当普通文本，不按程序渲染。",
+  "chatRenderTierHint": "这一轮按哪一档渲染。点这里临时改；默认档在设置页「外观」组里。",
+  "chatRenderTierSheetTitle": "渲染档",
+  "chatRenderTierSheetDesc": "临时改这一轮的渲染方式（只影响后续消息）。",
+  "chatRenderTierFollowDefault": "跟随默认",
   "settingsGroupAppearance": "外观",
   "settingsGroupVoice": "语音与辅助",
   "settingsGroupRemote": "连接与远端大脑",
@@ -2398,5 +2410,17 @@
   "neuronCategoryHardwareInsufficient": "硬件不够（这台机器放不下）",
   "neuronCategoryArchitectureUnsupported": "架构不支持",
   "neuronTypeFaceUnavailable": "模型类型面读不到 —— 下面的分组暂时退回旧的引擎分组口径（下载与删除照常用）。",
-  "neuronTypeUnknownGroup": "neuron 没给类型"
+  "neuronTypeUnknownGroup": "neuron 没给类型",
+  "proactiveTitle": "主动消息",
+  "proactiveNotificationText": "{label}：{body}",
+  "@proactiveNotificationText": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  }
 }

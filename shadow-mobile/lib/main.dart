@@ -13,18 +13,20 @@ import 'providers/theme_provider.dart';
 import 'providers/log_provider.dart';
 import 'theme/glass_theme.dart';
 import 'theme/shad_scheme.g.dart';
+import 'l10n/current_l10n.dart';
 import 'services/app_config_service.dart';
 import 'services/error_reporter.dart';
 import 'services/background/background_run_provider.dart';
 import 'widgets/brain/brain_startup_gate.dart';
 import 'widgets/notice_dock.dart';
+import 'widgets/error_toast_host.dart';
 import 'providers/chat_provider.dart';
 import 'providers/brain_model_source_provider.dart';
-import 'theme/astryx_bridge.dart';
 import 'services/encephalon/encephalon_mobile_provider.dart';
 import 'providers/encephalon_provider.dart';
 import 'providers/visual_task_monitor_provider.dart';
 import 'services/reminder_inbox.dart';
+import 'services/proactive_delivery.dart';
 import 'services/asr_self_test_binding.dart';
 import 'services/background/background_run_service.dart';
 
@@ -120,7 +122,13 @@ void main() async {
   // 「不猜」处理 ⇒ ⇒ 绝不会把「没读到」当成「没配」。
   container.listen<AsyncValue<BrainModelDefaultsView>>(
     brainModelDefaultsProvider,
-    (_, next) => applyTtsModelConfigured(next),
+    (_, next) {
+      applyTtsModelConfigured(next);
+      // ⚠️ **ASR 那一侧也要推** —— 「asr 档指上了」⇒ ⇒ 「这台大脑还没装
+      // 语音识别引擎」那一条旧失败当场不算数 ⇒ ⇒ 不许它一直挂在屏幕上
+      // （配置早就做好了，界面还在说「没装」＝ 误报）。
+      applyAsrModelConfigured(next);
+    },
     fireImmediately: true,
   );
 
@@ -138,11 +146,35 @@ void main() async {
   // ⇒ ⇒ 提醒**留在大脑的待办里** ⇒ ⇒ 下个周期再送 ⇒ ⇒ 绝不确认掉一条用户
   // 没看到的提醒。
   final reminderClient = container.read(encephalonClientProvider);
+  // ⚠️ **会话内呈现那一半的落点** —— 同一个容器里的那个聊天 notifier
+  //   （对话页读的就是它）⇒ ⇒ 主动消息插进去 ⇒ ⇒ 用户**在对话里看得见**。
+  //
+  // ⚠️ **现读、不在启动时造**：启动就造聊天 notifier ⇒ ⇒ 顺带把 TTS 引擎与
+  //   录音管理器也造出来（那两个不该在用户没开口话时就起）⇒ ⇒ 只在
+  //   **真的有主动消息要送**的那一刻去读。
+  final proactiveDelivery = ProactiveDelivery(
+    ports: ProactiveDeliveryPorts(
+      appendToConversation: (text) =>
+          container.read(chatProvider.notifier).appendProactiveMessage(text),
+      notify: (text) => BackgroundRunService().showReminder(text),
+      notificationText: (body) {
+        final l10n = currentL10n();
+        return l10n.proactiveNotificationText(l10n.proactiveTitle, body);
+      },
+    ),
+  );
   ReminderInbox(
     baseUrl: () => reminderClient.baseUrl,
     shadowKey: () => reminderClient.apiKey,
     adminToken: () => reminderClient.adminToken,
-    deliver: (n) => BackgroundRunService().showReminder(n.message),
+    deliver: (n) => deliverNotification(
+      n,
+      // ⚠️ **「主动消息」那一族** —— 走到这里说明前额叶**评估通过**了
+      //   ⇒ ⇒ 客户端**不许**再判一次「该不该说」⇒ ⇒ 只管送到用户眼前。
+      deliverProactive: (x) => proactiveDelivery.deliver(x),
+      // ⚠️ **普通提醒** —— 走既有那条（常驻通知）⇒ ⇒ 一行没动。
+      deliverReminder: (x) => BackgroundRunService().showReminder(x.message),
+    ),
   ).start();
 
   // 视觉监控那一格的手机侧泵（2026-11-23 这一刀）—— App 可见时轮询大脑
@@ -244,7 +276,10 @@ class ShadowApp extends ConsumerWidget {
           // 同时喂给 `ShadowAstryxScope`（投影进 astryx 的 `--color-accent`
           // 等槽位）和下面的 `ShadScheme.of` —— 同一个数值，两套组件词汇表，
           // 不许「astryx 组件渲染上游灰、邻居渲染用户主题色」。
-          child: ShadowAstryxScope(
+          // ⚠️ **错误出口宿主**（2026-12-23）—— 与 astryx 作用域**同一处**
+          // ⇒ ⇒ toast 拿得到主题与本地化，且**全站只有一套 toast**
+          // （同一个控制器）⇒ ⇒ 「失败怎么呈现」全站只有一个出处。
+          child: ErrorToastHost(
             accentSeed: appearance.accentSeed,
             child: ShadTheme(
           data: ShadThemeData(

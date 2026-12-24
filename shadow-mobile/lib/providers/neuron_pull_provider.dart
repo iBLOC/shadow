@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../asr_engine.dart';
 import '../l10n/current_l10n.dart';
 // ⚠️ **通知点回来的落点** —— `AppRoutes.models`（那一页就是下载面所在）。
 import '../router/app_router.dart';
@@ -387,6 +388,12 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
         pathOrRepo: entry.path,
       );
       _log.info('ASR 引擎已注册 (${entry.id}, engine=$engine)');
+      // ⚠️⚠️ **有一枚引擎注册了 ⇒ ⇒ 「这台大脑还没装语音识别引擎」当场不
+      // 算数** ⇒ ⇒ 旧的那条失败作废。
+      //
+      // ⚠️ **只作废那一句** —— 「配的那枚还没注册」可能仍然成立（注册的
+      // 未必是档指的那一枚）⇒ ⇒ **不许把真错误一起吞掉**。
+      AsrEngine.invalidateNoEngineFailure();
     } catch (e) {
       // ⚠️ **说真话**：注册失败 ≠ 下载失败，但**不许当没事发生**。
       _log.warning('ASR 引擎注册失败 (${entry.id}, engine=$engine): $e');

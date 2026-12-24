@@ -7,6 +7,7 @@ import '../providers/encephalon_provider.dart';
 // ⇒ ⇒ 供应商写操作之后**必须把它们作废**（否则下拉一直给「加之前」那份
 // ⇒ ⇒ 目录 ⇒ ⇒ 新加的供应商在下拉里永远不出现 ⇒ ⇒ 「重启 app 才可以选」）。
 import '../providers/brain_model_source_provider.dart';
+import '../services/error_exit.dart';
 import '../services/error_reporter.dart';
 import '../services/encephalon/brain_transport.dart';
 import '../services/encephalon/encephalon_client.dart';
@@ -1317,10 +1318,12 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
     }
   }
 
+  /// **提示** —— 走全局错误出口（右下角、组件库样式）。
+  ///
+  /// ⚠️ 这一族**全是校验失败**（名称必填／缺 key／重了）⇒ ⇒ 失败语气
+  /// ⇒ ⇒ 驻留、可关（用户得看清缺的是哪一样）。
   void _toast(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ErrorExit.show(message, kind: ErrorExitKind.error, context: context);
   }
 }
 

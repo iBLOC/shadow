@@ -1,6 +1,6 @@
-**Updated**: 2026-12-24 (㴒 **「桌面端跟着间脑（diencephalon）一起改名 —— 而这一刀真正的收获:**「**桌面这一侧改的不是名字，是那把面板的入口 —— 访问器组、面板组件、状态字段、i18n，四处必须同时改，否则界面会「看得见、点不动」**」**」** —— 本条记桌面端那一侧的落点与读数；完整叙述见父仓同日 **U+3DB0（㶰）** 条.)
+**Updated**: 2026-12-24 (㵅 **「桌面端跟着间脑（diencephalon）一起改名 —— 而这一刀真正的收获:**「**桌面这一侧改的不是名字，是那把面板的入口 —— 访问器组、面板组件、状态字段、i18n，四处必须同时改，否则界面会「看得见、点不动」**」**」** —— 本条记桌面端那一侧的落点与读数；完整叙述见父仓同日 **U+3DE2（㷢）** 条.)
 
-> 信封：epoch=2026-12-24 | authority=measured | scope=project | source=同父仓 U+3DB0（用户逐字「间脑这一层随端脑一起废除」） | 改动=**shadow-desktop**〔38 文件／＋165／−234，提交 `c1fae3b`，分支 `feat/diencephalon-retire-shadow-20261224`〕 | 读数=见 ④ | status=active | supersedes=none
+> 信封：epoch=2026-12-24 | authority=measured | scope=project | source=同父仓 U+3DE2（用户逐字「间脑这一层随端脑一起废除」） | 改动=**shadow-desktop**〔38 文件／＋165／−234，提交 `c1fae3b`，分支 `feat/diencephalon-retire-shadow-20261224`〕 | 读数=见 ④ | status=active | supersedes=none
 
 ① **✅ 桌面端那一侧落了什么** ——
 　❶ **Rust 那一面** —— `encephalon::diencephalon::Thalamus` → **`encephalon::gateway::DataGateway`**（`shadow-desktop/src-tauri/src/lib.rs`）｜`Embedded::thalamus()` → **`gateway()`**｜`Encephalon.diencephalon` → **`.gateway`**｜`state.thalamus` → **`state.gateway`**｜Tauri command **`push_thalamus` → `push_gateway`**｜状态字段 `thalamus_sensor_count`／`thalamus_sensors`／`thalamus_video_cameras` → **`gateway_*`**
@@ -32,12 +32,169 @@
 　❹ 影子桌面端 `Cargo.lock` 里**仍有** `name = "diencephalon"` 包条目（它的 path 依赖指向脑仓**主检出**，主检出未合线）⇒ ⇒ **脑仓合线后必须重生成锁文件**
 　❺ 端脑的远端 `iBLOC/telencephalon` 已是 404（先例）⇒ ⇒ 间脑的远端 `iBLOC/diencephalon` **仍在**，等用户拍板再删（**不归本刀**）
 
-⑥ **⚠️ 圈码** —— 本条占 **U+3D12（㴒）** —— 取号闸（落笔前）＝**双零 CLEAN**（字形命中 0 ／ 码位串命中 0；负控 U+3DAF 是字形 12 ／ 串 28 ⇒ ⇒ 扫描器**不是恒零的假读数**）｜候选窗口是 `--next` 现算的（桌面端水位 U+3D0F 之上）⇒ ⇒ **U+3D11 已被占用**（字形 0 ／ 串 8 ⇒ 「说过话」就算占用）⇒ ⇒ **换号到 U+3D12**｜本条与父仓那一枚**互不相同**（U+3D12 ／ U+3DB0）｜按仓规「**新的在前**」插在顶部。
+⑥ **⚠️ 圈码** —— 本条占 **U+3D45（㵅）** —— ⚠️ **据实更正（改号那一笔见 ⑦）**：下面第二段记的是**当时那一遍**（Ubuntu 侧）的取号与读数；那一枚（**U+3D12**，**已退役**）后来被本机抬高的桌面端水位压到**水位之下** ⇒ ⇒ 取号闸实跑判它「**A-backfill-hole（回填历史空洞）**」⇒ ⇒ 据实改占 ＝ **U+3D45（㵅）**（读数与判据见 ⑦）｜本条与父仓那一枚**互不相同**（U+3D45 ／ U+3DE2）｜按仓规「**新的在前**」插在顶部。
+⑥ **⚠️ 圈码（先前那一遍，已退役）** —— 本条先前占的那一枚 ＝ **U+3D12** —— 取号闸（落笔前）＝**双零 CLEAN**（字形命中 0 ／ 码位串命中 0；负控 U+3DAF 是字形 12 ／ 串 28 ⇒ ⇒ 扫描器**不是恒零的假读数**）｜候选窗口是 `--next` 现算的（桌面端水位 U+3D0F 之上）⇒ ⇒ **U+3D11 已被占用**（字形 0 ／ 串 8 ⇒ 「说过话」就算占用）⇒ ⇒ **换号到 U+3D12**｜本条与父仓那一枚**互不相同**（U+3D12 ／ U+3DB0）｜按仓规「**新的在前**」插在顶部。
 
 ⑥ **⚠️ 补节（本条落笔后追加）—— 桌端这一侧的测试级读数与「改名只改一半」那一族缺陷** ——
 　❶ **测试级读数：桌面端这一侧** —— 影子仓的 Rust 编译与 `tsc --noEmit` 在本机**未测到**（缺私有包 ＋ 离线 registry 缺 `enigo`，见 ④❹④❺）⇒ ⇒ **桌面端这一侧没有测试级读数**；本刀的**脑仓那一侧**有（父仓同日条 ⑩ 段：子集测试 **1769＋4＋3＋3 条全绿**，退出码 101，剩 6 条是 synapse ABI 校验与旧夹具的**存量红**）
 　❷ **⚠⚠ 「改名只改一半」那一族缺陷 —— 本刀自己踩了一次** —— MCP 工具名硬改（`query` → `data_gateway_query` 等 7 个）时，**桌面端 MCP 目录条目（6 个工具）跟着改了**，但**脑仓侧迁入文件自己那组单测**仍按旧裸名调用 ⇒ ⇒ **11 条红** ⇒ ⇒ **编译级读数是绿的**（改名不改类型）⇒ ⇒ **只有测试级读数能抓住它** ⇒ ⇒ 修法＝只改测试侧（14 处）⇒ ⇒ **A/B：失败数 17 → 6，差值 11** ⇒ ⇒ **教训：对外名硬改这一刀，「改调用方」和「改断言调用方的那组测试」必须一起过测试级读数**
 　❸ **桌面端这一侧仍然欠着的** —— ❶ Rust 编译读数未测到（离线 registry 缺 `enigo`）｜❷ `tsc --noEmit` 未测到（缺 7 个私有包）｜❸ 闸的叶区面实时读数仍是 4（等脑仓合线）｜❹ MCP 目录第 7 个工具缺口仍在（既有缺口，记欠账）｜❺ 影子桌面端 `Cargo.lock` 里仍有 `diencephalon` 包条目（等脑仓合线后重生成）｜❻ 真机／出包未测到
+⑦ **⚠️ 补节（本条落笔后追加）—— Windows 本机面据实改占（桌面端 U+3D45）＋ 删除声明独占一行** —— 本节**只追加**，不改写上面任何一字。
+　❶ **为什么必须改号** —— 本条先前占的那一枚 ＝ **U+3D12**（Ubuntu 侧当时桌面端水位 U+3D0F 之上）⇒ ⇒ 同步到本机后**低于本机桌面端账本 master 面的历史最高已声明**（master HEAD `5003ea43` 的桌面端水位 ＝ **U+3D30**）⇒ ⇒ 取号闸实跑判它「**A-backfill-hole（回填历史空洞）**」⇒ ⇒ **合线即红** ⇒ ⇒ 据实改占。
+　❷ **改占的取号依据（官方口径 `check-ledger-codepoint-take.mjs`，`LEDGER_FAMILY_ROOT=C:\Projects\iBLOC`）** —— `--next` 在**本机工作树面**实跑 ⇒ ⇒ 桌面端水位 **U+3D3B**（本机那把「间脑对外名清理」条已占官方窗的末枚）⇒ ⇒ 候选窗 ＝ 它之上的 8 枚（末枚 **U+3D45**）⇒ ⇒ 逐枚双查（字形 ＋ 码位串，禁正则）⇒ ⇒ **U+3D45 字形 0 ／ 串 0 ⇒ CLEAN 真空闲**（窗内最高的那一枚）｜负控 ＝ 水位那一枚 **U+3D30** ⇒ ⇒ 字形命中 **44** ／ 码位串命中 **90** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 字形由码位算出，不凭手打。
+　❸ **父仓那一枚同步改占** —— 父仓 **U+3DE2（㷢）**（另本）⇒ ⇒ 两枚**互不相同**，且都取自**各自 space 的当前水位之上**（桌面端 U+3D3B 之上 ／ 父仓 U+3DDA 之上）⇒ ⇒ **无回填空洞**；本条正文的父仓交叉引用（条目头 ＋ 信封 source 字段）**已据实改指 U+3DE2**。
+　❹ **先前那一枚已退役** —— **U+3D12** ⇒ ⇒ **不再被声明**（正文只以**裸号**出现在「据实更正」与历史读数里，**不带字形**）⇒ ⇒ 删除声明写在**改号那一笔**的提交信息里、**独占一行**（仓规）。
+**Updated**: 2026-12-24 (㴻 **「间脑对外名清理（**桌面端那一侧**：MCP 目录 ／ 快照键 ／ TS 命名空间 ／ i18n 文案）—— 完整叙述见父仓同日 **U+3DDA（㷚）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
+
+> 信封：epoch=2026-12-24 | authority=measured | scope=project | source=同父仓 U+3DDA（用户逐字「间脑参考端脑全面清理删除」「及时合并 提交 清理」） | 改动=**shadow-desktop**〔改 `src-tauri/src/mcp_catalog.rs`（删 diencephalon 条目 ＋ 6 工具 ＋ 两条测试断言 28→25）｜改 `src-tauri/src/lib.rs`（`AppState.thalamus`→`gateway` ＋ 本地别名 `BrainGateway` ＋ 快照三键 → `sensor_count/sensors/video_cameras` ＋ `push_thalamus`→`push_gateway`）｜改 `src-tauri/src/video_source.rs`｜改 `src-tauri/src/{encephalon_http.rs,feishu_mcp/mod.rs}`（措辞）｜改 `src/lib/encephalonClient.ts`（命名空间 `thalamus`→`sensors` ＋ 三个类型改名）｜改 `src/stores/{subsystemStore.ts,encephalonStore.ts}`｜改 `src/components/business/SubsystemPanel/SubsystemPanel.tsx`｜改 `src/i18n/{zh-CN,en-US}.json`｜改 `tests/**`（6 份）〕 —— **零跨仓契约面改动**｜**零闸判据代码改动**｜**零产品版本号改动**｜**未碰 HTTP 路由**｜**未真删间脑仓** | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **MCP 目录删条目**：4 server / 25 工具（顺带修掉既存红 28→25；测试改名 `four_servers_with_tools` ＋ `total_tool_count_is_25`）。
+　❷ **Rust 自有标识符**：`AppState.gateway` ＋ 本地别名 `BrainGateway`（跨仓路径原样）＋ `push_gateway` 命令 ＋ 快照三键 `sensor_count/sensors/video_cameras`（Rust↔TS 逐字对齐）。
+　❸ **TS 侧**：`sensors` 命名空间 ＋ `SensorStats/SensorSample/SensorList` ＋ `sensorNames/sensorStats` ＋ `SensorPanel` ＋ i18n `subsystem.sensors.*` ＋ 文案「传感器」「发布到大脑」。
+　❹ **零跨仓改动**：HTTP 路由／A2A 字段／脑仓 crate 路径一律不动（归属 Ubuntu 那把刀同批）。
+　❺ **影响面**：MCP 目录零 agent 影响（本来就调不到）｜`invoke('push_thalamus')` 仓外手敲方会收到「未知命令」（前端零调用点）｜`encephalon_status` 三键仓外读者需改读 `sensor_*`｜`encephalonClient.thalamus.*` 仓外调用方**编译期即红**｜i18n 旧键仓外覆盖方会读不到（无回退实现）。
+
+② **⚠ 真撞（桌面侧）** ——
+　❶ **快照三键曾处于「TS 已改、Rust 未改」的中间态** ⇒ ⇒ 补齐后才提交。
+　❷ **`schemas.test.ts` 只改声明没改引用点** ⇒ ⇒ `tsc` 抓出来才补（repl=1）。
+　❸ **`edit` 同行两次出现会失败** ⇒ ⇒ 改 `replace_all`（repl=2）。
+　❹ **编译窗被他人占用（cargo 2 ＋ rustc 1）⇒ 不占窗** ⇒ ⇒ 只取语法级读数。
+　❺ **工作树没有 node_modules** ⇒ ⇒ 在工作树内建 junction 指向主检出（只建在工作树里，不入仓）。
+　❻ **顶层 legacy 闸两树扫描面不同** ⇒ ⇒ 只看同一句话：「残留 3 处」两树逐字相同 ⇒ ⇒ 零新增。
+　❼ **取号被另一把刀顶了水位** ⇒ ⇒ 先合本地 master（快进到 5003ea43）再重算 ⇒ ⇒ 改占 U+3DDA／U+3D3B。
+
+③ **⚠ 读数（桌面侧）** ——
+　❶ **前端 ✔** —— `tsc --noEmit` **EXIT=0**（零类型错）｜`vite build` **EXIT=0**（9.21s，`dist/index.html` 5579 B）。
+　❷ **前端单测 —— 基线对照，不是「全绿」** —— 全量 `vitest run --maxWorkers=2`：**改后 19 红 / 2442 过 / 41 跳过（2502）／25 errors**；**基线（主检出 HEAD 5003ea43）逐字相同** ⇒ ⇒ 本刀**零新增红**；⚠️「全绿」不成立（基线本身 19 红 ⇒ 既存债）。**受影响 5 文件 25 条全过（EXIT=0）**。
+　❸ **闸批** —— i18n 完备 **EXIT=0**（1479／2021／2021／0）｜端脑残留 **EXIT=0**（7/7，2883 文件）｜落地页措辞 **EXIT=0**（12/12）｜读数对账 **EXIT=0**（10/10，维度 7）｜客户端↔大脑路由对照 **EXIT=1（既存红，改后与基线同 86 行，逐行只差对照表路径）**｜顶层 legacy **EXIT=1（既存红，残留 3 处两树逐字相同）**｜桌面端 legacy **EXIT=1（既存红，改后与基线逐字相同，diff 0）**。
+　❹ **语法级 ✔** —— `rustfmt` 解析 5 个改动 Rust 文件 **5/5 PARSE_OK**（⚠️ ≠ 类型层编得过）。
+　❺ **编译级 —— 未测到** —— 缺 `cargo check` 退出码与零 error 计数；本轮不占编译窗（他人 cargo/rustc 在跑）＋ 需短路径 `CARGO_TARGET_DIR=C:\ct\tauri` ＋ 冷编 76m37s ⇒ ⇒ 补测条件：编译窗空闲 ＋ 内存 ≥2 GiB（实测 2599 MB）＋ 磁盘 ≥100 GiB（实测 728.3 GiB）。
+　❻ **真机级 —— 未测到**（未出包、未装机）。
+　❼ **间脑仓** —— 本轮**不真删**（脑仓 `Cargo.toml:53` path 依赖仍在 ⇒ 真删即断脑仓编译）⇒ ⇒ 取证、待删清单与解除条件见父仓条 ④❶ ＋ 本刀交付报告。
+
+④ **⚠ 仍然欠着的（桌面侧）** ——
+　❶ 仓外消费者面（MCP 目录 JSON 读取方／`invoke('push_thalamus')` 手敲方／`encephalon_status` 载荷仓外读者）需各自跟一刀。
+　❷ `ARCHITECTURE.md:16,27,40,86,92,95` ＋ `src-tauri/Cargo.toml:183,186,289,290` 注释仍写「间脑」⇒ ⇒ 等脑仓迁移同批（否则文档先于代码说谎）。
+　❸ 编译级与真机级未测到（理由见 ③❺／③❻）。
+　❹ 移动端本刀零改动（实读证明无同类对外名）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D3B（㴻）** —— 取号纪律：先合入本地 master（`git merge master` ⇒ 快进到 **5003ea43**，零冲突）⇒ ⇒ 重跑 `node scripts/check-ledger-codepoint-take.mjs --next` ⇒ ⇒ 桌面端水位 **U+3D30**、候选窗 **U+3D31…U+3D3B** ⇒ ⇒ 整窗逐枚双查（U+3D34 被占 EXIT=1）⇒ ⇒ 取窗内**最高双零**＝**U+3D3B（EXIT=0）**⇒ ⇒ 高于现水位 ⇒ ⇒ **无回填空洞**；负控＝水位那一枚 U+3D30 ⇒ ⇒ 扫描器不是恒零的假读数 ✔；父仓那一枚见父仓同日条 ⑤。
+
+**Updated**: 2026-12-23 (㴰 **「桌面端 wasmtime 直接依赖删除（**桌面端那一侧**：清单 ＋ 锁文件）—— 完整叙述见父仓同日 **U+3DD2（㷒）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
+
+> 信封：epoch=2026-12-23 | authority=measured | scope=project | source=同父仓 U+3DD2（用户逐字「大脑里提供wasm runtime就可以了 shadow客户端里面不需要提供」） | 改动=**shadow-desktop**〔改 `src-tauri/Cargo.toml`（删 wasmtime 20 直接依赖 ＋ 删掉解释它的那段 profiling 注释 ＋ `rust-version` 1.97→1.98 ＋ MSRV 注释口径改实况）｜改 `src-tauri/Cargo.lock`（重解：27 个包退场）〕—— **零产品源码改动**｜未动 wasmtime 版本线｜未动三条 vendored 副本与 `[patch.crates-io]` 段｜未改五条 path 依赖字面量 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **清单三处** —— `src-tauri/Cargo.toml`：**删** `wasmtime = { version = "20", default-features = false, features = ["cranelift","runtime","wat"] }`（含解释它的那段 profiling 注释）｜`rust-version` **1.97 → 1.98**｜`Cargo.toml:8` 那句「整图最高 MSRV ＝ 1.97.0（wasmtime 50 / cranelift 系）」**改写为实况**（wasm runtime 归大脑 ⇒ ⇒ 那一族的 1.98 地板由兄弟仓那一侧承担 ⇒ ⇒ 消费者承诺 ≥ 提供者承诺）｜清单 diff ＝ **8 insertions / 16 deletions**。
+　❷ **锁文件** —— 重解 ⇒ **27 个包退场**（wasmtime 20 代 9 个 ＋ cranelift 0.107.2 十个 ＋ `wasmparser` 0.202.0 ＋ 重复世代单版本包 7 个：gimli 0.28.1／hashbrown 0.13.2／mach2 0.4.3／object 0.33.0／regalloc2 0.9.3／slice-group-by 0.3.1／target-lexicon 0.12.16）｜**added 0／version-changed 0** ⇒ ⇒ 零新增、零顺手升级｜锁文件 diff ＝ **33 insertions / 373 deletions**（清单那笔 **8 insertions / 16 deletions** ＋ 它 ＝ 合计 41 insertions / 389 deletions）。
+　❸ **传递那条仍在** —— 改后锁文件实读：wasmtime **50.0.3**／cranelift-codegen **0.137.3**／wasmparser **0.261.0 ＋ 0.263.0**；`ittapi` 0.4.0／`ittapi-sys` 0.4.0／`fxprof-processed-profile` 0.8.1 **逐条仍在** ⇒ ⇒ 桌面端的 `libittnotify.dll` → 0xc0000139 那个坑**没被本刀关掉** ⇒ ⇒ 装载级结论见 ③。
+　❹ **桌面端零 wasmtime 代码引用** —— `src-tauri/src/**` 全目录检索，**唯一命中是 `src/wake/core.rs:10` 一句散文注释** ⇒ ⇒ 零 crate 引用 ⇒ ⇒ API 破坏面在桌面端是**空集**。
+
+② **⚠ 真撞（桌面侧）** ——
+　❶ **主检出编不动这条 crate** —— 五条 path 依赖是 5 级 ⇒ ⇒ 主检出 `cargo metadata --offline` 实测 **EXIT=101**（failed to read `C:\encephalon\Cargo.toml`）⇒ ⇒ 本刀只能在 `shadow/.worktrees/<名>/shadow-desktop/src-tauri` 这层做（同一命令 EXIT=0）⇒ ⇒ **任何在主检出复跑本刀读数的做法都会先撞上这条**。
+　❷ **同窗覆盖 ⇒ 等了 Tauri 家族升级刀合线** —— 它改的是同一份 `Cargo.toml` ＋ `Cargo.lock` ⇒ ⇒ 本刀基点经 `git merge --ff-only`（无 force／无 reset）四跳落到它合线后的 **`ee5728aa`** 才动那两份文件。
+　❸ **锁文件行尾** —— cargo 写出的锁文件是 LF、仓里工作树约定是 CRLF ⇒ ⇒ 「内容零差异但 status 报 M」的假脏 ⇒ ⇒ 按仓规转回 CRLF（`git ls-files --eol` ⇒ `w/crlf`）后再提交。
+　❹ **冷编这一格没有热缓存可借** —— 本机 cargo 1.100 的自动 GC 已把主检出 `target/release/deps`（rlib **0** 个）与 `C:\ct\tauri\debug\deps`（**目录不存在**）清空 ⇒ ⇒ 本刀的出包与单测两格**全部冷编** ⇒ ⇒ 构建时显式设 `CARGO_GC_AUTO_FREQ=never`。
+　❺ **缺 gitignore 的 `resources/` 会让编译假红** —— 第一次 `cargo check` EXIT=101 ＝ `resource path 'resources\bin\sherpa-onnx-c-api.dll' doesn't exist` ⇒ ⇒ 从主检出 robocopy 补齐 14 个文件／64.2 MB 后即绿。
+
+③ **⚠ 桌面端读数** —— **出包级（桌面端那一侧，同口径）** —— 基点 **608480768 B**／改后 **608479232 B** ⇒ ⇒ 同口径可归因字节差 **-1536 B**（改后 − 基点）｜**三串命中（基点／改后）** —— 「wasmtime-20.0.2」基点 0 ／ 改后 0｜「cranelift-codegen-0.107.2」基点 0 ／ 改后 0｜「wasmparser-0.202.0」基点 0 ／ 改后 0 ⇒ ⇒ 逐项全 0 ⇒ ⇒ 被删的那条直接依赖**在二进制里零字节**｜**单测级（桌面端那一侧）** —— 测试目标 **EXIT=101**，红在**链接期**（`CVT1100` × 2、`LNK1123` × 2）⇒ ⇒ 归属判定：既有面（基点同一命令同样红在 CVT1100／LNK1123 ⇒ ⇒ 本刀未引入）｜**0xc0000139** —— **本刀未关闭该坑**（传递那条 wasmtime 50.0.3 的 profiling 链仍在二进制里，命中与基点逐项相同）⇒ ⇒ **装载级那一格未测到（链接期就红）**｜**兄弟仓** —— synapse **EXIT=0**／encephalon **EXIT=0**／prefrontal **EXIT=0**／mirage **EXIT=0**（只读，各自主检出；在飞面见父仓同日那条 ③❻）｜**四道闸（桌面端那一侧）** —— msrv-floor 改前 EXIT=1（7 项）→ 改后 EXIT=1（1 项）｜abi 改前改后 EXIT=0 11/11（须带 `LEDGER_FAMILY_ROOT=C:\Projects\iBLOC`）｜family 改前改后 EXIT=1 1/165（红项逐字相同）｜drift 改前改后 **EXIT=2（判不了，不是绿）**
+
+④ **⚠️ 仍然欠着的（如实记）** —— **① 真机装机与端到端未测到**（本刀只到出包级 exe）｜**② dev 档 `cargo test` 未跑到装载级**（链接期就红；补测条件见父仓同日那一条的 ④）｜**③ 桌面端 wasmtime 版本线未闭合** —— 传递那条仍记 wasmtime 50.0.3（兄弟仓那一刀只推远端、本机未快进）⇒ ⇒ 本刀按纪律不夹带｜**④ 锁文件相对清单不同步**（既有债）⇒ ⇒ `cargo metadata --locked` 在 CI 上本来就红 ⇒ ⇒ 只报不改｜**⑤ `check-family-version-align.mjs` 那 1/165 红项**（别刀工作树目录没进清单）⇒ ⇒ 本刀不许动｜**⑥ `check-msrv-floor.mjs` 剩 1 项**（`smallvec 2.0.0-beta.5 -> 1.100`，既有债）｜**⑦ `check-msrv-floor-drift.mjs` 本机恒 EXIT=2**（6 个兄弟仓不在位）｜**⑧ 本刀未合线 master、未推远端**（零 push 零 force）
+
+**Updated**: 2026-12-23 (㴟 **「桌面端 Tauri 家族升级（**桌面端那一侧**：Rust crate ＋ npm 侧同落 2.13）—— 完整叙述见父仓同日 **U+3DC3（㷃）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
+
+> 信封：epoch=2026-12-23 | authority=measured | scope=project | source=同父仓 U+3DC3（用户逐字「tauri 版本更新到最新」） | 改动=**shadow-desktop**〔改 `src-tauri/Cargo.toml`（tauri `~2.11`→`~2.13`／tauri-build `~2.6`→`~2.8`／tauri-macros `~2.6`→`~2.8`／opener `~2.5`→`~2.7`／single-instance `"2"`→`~2.5`／wdio `"1.3"`→`"2.0"`／store `2.4.4`→`~2.5`／updater `2.10.1`→`~2.14`／autostart `2.5.0`→`~2.7`／notification `2.3.0`→`~2.8`）｜改 `src-tauri/Cargo.lock`（重锁 94 包）｜改 `package.json`（api／cli `~2.11.0`→`~2.13.0`／plugin-autostart `2.7.0`／plugin-notification `2.8.1`／plugin-opener `~2.7.3`）｜改 `pnpm-lock.yaml`｜改 `src-tauri/vendor/tauri-plugin-wdio-webdriver/`（1.4.0→2.0.0 整目录）〕 —— **零产品 TS 改动**｜**零闸判据代码改动**｜**零产品版本号改动**｜**未夹带 wasmtime 20→52**（锁文件里 wasmtime 仍 20.0.2 ＋ 50.0.3） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **Rust crate 与 npm 包同落一条 minor 线** —— tauri **2.13.1** ↔ `@tauri-apps/api` **2.13.0** ✔｜tauri-plugin-opener **2.7.3** ↔ `@tauri-apps/plugin-opener` **2.7.3** ✔｜plugin-autostart **2.7.0** ↔ **2.7.0** ✔｜plugin-notification **2.8.1** ↔ **2.8.1** ✔｜`tauri info` 实读同 minor ✔。**方向是 Rust 侧向 npm 侧对齐**（npm 侧被 `pnpm-lock.yaml` 钉死 ＋ CI 走 `--frozen-lockfile` ⇒ 升 npm 侧要动 lock ⇒ 降 Rust 侧只动三行）。
+　❷ **vendored 补丁这一格查清了（不是含糊的「已复核」）** —— wdio-webdriver **1.4.0 → 2.0.0**：落笔前 vendored 与上游 1.4.0 的差异是**三处**（`.cargo-ok` 打包标记 ＋ `Cargo.toml` 的 `default-features = false` 本地补丁 ＋ 缺上游的 `Cargo.lock`／`Cargo.toml.orig`）；换成 2.0.0 后 **vendored 与上游 2.0.0 只差一个 `Cargo.toml`** ⇒ ⇒ **那处本地补丁没被上游覆盖、原样保留**，其余 52 个文件与上游逐字相同 ⇒ ⇒ **零功能回退**；上游 1.4.0→2.0.0 的增删（删 4 ＋ 增 8）我方**逐个同步**。
+　❸ **为什么必须换** —— 1.4.0 钉 webview2-com 0.38／windows 0.61，而 tauri 2.13.1 要 0.39／0.62 ⇒ ⇒ 错位 ⇒ ⇒ 必须换；换后 **webview2-com 归一到 0.39.1 单一版本线**。
+　❹ **另两处 vendored 不动，各有理由** —— gpu-allocator 0.28.0：上游仍写 `>=0.53, <=0.62` ⇒ **补丁仍必要仍相容**（锁文件里 windows 仍 0.61.3 ＋ 0.62.2 双线）；sherpa-onnx 1.13.8：**跨主版本**且 neuron 钉 1.13 ⇒ **本刀范围外**。
+　❺ **零夹带** —— 锁文件里 wasmtime 仍 **20.0.2** ＋ **50.0.3** ⇒ ⇒ 桌面端 wasmtime 20→52 仍是**另一刀**（跨 32 个版本 ⇒ 单独立刀）。
+
+② **⚠ 真撞（桌面侧）** ——
+　❶ **深路径把 CMake 的 C 编译器自检打挂** —— `cargo check` EXIT=101 ⇒ `llama-cpp-sys-2` 的 build script 里 CMake 自检失败（`cl.exe - broken` ⇒ MSBuild `MSB6003`／`DirectoryNotFoundException`，.tlog 路径 229 字符）⇒ ⇒ **失败长得像「Tauri 升级把编译打挂了」**；**对照实验**（同一条 cmake 自检在 base 36／75 字符处 OK，在真实 build 目录深度 base 68 字符处也 OK）⇒ ⇒ **根因是深路径，与 Tauri 无关**。`subst T:` 会打断相对 path 依赖（`../../../../../encephalon` 越过盘根 ⇒ cargo metadata 直接失败）⇒ ⇒ 改用 **`CARGO_TARGET_DIR=C:\ct\tauri`** ⇒ ⇒ **本刀的编译读数用的短路径就是 `C:\ct\tauri`**。
+　❷ **出包门那道闸天然要等整棵树编完** —— 门住在桌面 crate **自己的 build script** 里 ⇒ ⇒ 而 build script 在**它自己的依赖编完之后**才跑 ⇒ ⇒ 「release 档 ＋ 缺 dist ⇒ 编译期红」这一格**没有捷径**（本机 -j 1 ⇒ 单是这一格就编了 **8h13m**）⇒ ⇒ 探针**没有便宜版本**。
+　❸ **PowerShell 的 `--extern name=path` 被拆成两个输入文件** —— 第一版探针想用 `rustc` 直编真 build.rs ＋ `tauri_build` 桩 ⇒ ⇒ rustc 报「multiple input filenames provided」⇒ ⇒ 第二版又踩 `path = ' 'tauri_build_stub'` 的引号坑 ⇒ ⇒ **改真 cargo 跑真 build.rs**才把那道门证在真出包路径上。
+　❹ **`build.rs` 的 `rerun-if-changed` 让门「不再被重新评估」** —— 打过 `rerun-if-env-changed` 后 cargo 不再按「包内任一文件变了就重跑」触发 ⇒ ⇒ 闸的输入（dist 在不在）**不在**那枚 `rerun-if-changed` 里 ⇒ ⇒ 想重证那道门得显式让 build script 重跑 ⇒ ⇒ 本刀走「先证红、再还原 dist 出包」这条真路径。
+
+③ **⚠ 读数（桌面侧）** ——
+　❶ **编译级 ✔** —— `cargo check --offline -j 1`（`CARGO_TARGET_DIR=C:\ct\tauri`）**EXIT=0**（冷编 **76m37s**）＋ **增量复跑 EXIT=0（14.32s）**；零 error。
+　❷ **前端 ✔** —— `pnpm exec tsc --noEmit` **EXIT=0**｜`pnpm build` **EXIT=0**（built in 12.14s）⇒ `dist/index.html` 已出｜`pnpm test:api:live` **70 通过 / 1 跳过（逐条复核：thalamus 未初始化 ⇒ 503）/ 0 失败**。
+　❸ **前端单测 —— 基线对照，不是「全绿」** —— `pnpm exec vitest run --maxWorkers=2`：**改后 19 红 / 4 文件**；**基线（detached 96efac70）20 红 / 5 文件**（那 4 个一模一样 ＋ 多一条 WorkflowStudioPage 的时序抖动）⇒ ⇒ **改后 ⊂ 基线** ⇒ ⇒ **本刀零新增红**；⚠️ 基线本身 20 条红 ⇒ 既存债。
+　❹ **出包必过门 ✔（真路径，真红）** —— 藏起 `dist` ⇒ ⇒ `cargo build --release --no-default-features --offline -j 1` **EXIT=101**，错话逐字含「release 构建缺内嵌前端（…\shadow-desktop\dist\index.html 不存在）」与「先跑：cd shadow-desktop && pnpm build」⇒ ⇒ 随后 dist 还原。
+　❺ **出包级** —— `shadow-desktop.exe` **612,619,264 B**；MSI **241,438,720 B**；NSIS **164,907,113 B**（路径与 sha256 见 ⑥）；⚠️ **NSIS 首轮红**（`拒绝访问。 (os error 5)`，发生在 `Info extracting NSIS` 解压那一步；`makensis.exe /VERSION` 实测 v3.13 EXIT=0）⇒ ⇒ 补跑 **RETRY_EXIT=0**。
+　❻ **C 盘余量** —— 出包前 781.4 ／ 首轮出包后 776.1 ／ 补跑后 773.7 ／ 真删后 **804.4 GiB**。
+　❼ **闸批读数** —— 见 ⑥ 与 ⑦。
+　❽ **真机级 —— 未测到**（本刀未装机；装包形态的真机端到端留给用户）。
+
+④ **⚠ 仍然欠着的（桌面侧）** ——
+　❶ **真机装机与端到端未测到** ⇒ ⇒ 「大脑起不来」那句界面话在装包形态上是否消失，**须用户本人装包后验**（且须**先 `pnpm build`**：dist 是 gitignore 盲区，不入仓）。
+　❷ **非 Windows 面未测到**（本机只有 Windows）⇒ macOS AVFoundation／Linux V4L2 那几格仍是纸面实现。
+　❸ **三处 vendored 里另两处的「该删」这一格仍未判**（理由见 ①❹）⇒ ⇒ 但「上游哪天把补丁吸收了」的复检仍欠。
+　❹ **桌面端 wasmtime 20 老线仍在** ⇒ 按纪律**另立刀**，不夹带。
+　❺ **NSIS 打包那一格** —— 首轮红（解压那一步的占用）⇒ ⇒ 补跑已绿（见 ❺）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D1F（㴟）** —— 取号纪律：**先合入 master、再现算**（桌面端水位 U+3D0F ⇒ 候选窗 U+3D11…U+3D18）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串）⇒ ⇒ U+3D11（串 46）／U+3D12（串 1）／U+3D17（字形 2／串 4）／U+3D18（字形 44／串 178）**已被别的刀占用** ⇒ ⇒ **换号** ⇒ ⇒ 取**最高双零**＝**U+3D16**（字形 0／串 0）⇒ ⇒ 高于现水位 ⇒ ⇒ **无回填空洞**；负控＝水位那一枚 U+3D97 ⇒ ⇒ 字形 30／串 67 ✔；⚠️ 父仓那一侧**换了两轮**（见父仓同日条 ⑤）⇒ ⇒ **桌面端这一枚没被那两轮波及**（桌面端水位 U+3D0F 未动）。⚠ **据实更正（改号那一笔见 ⑧）**：上面那段记的是**当时那一遍**的取号与读数；那一枚（**已退役**）后来被另一把刀抬高的桌面端水位压到**水位之下** ⇒ ⇒ 取号闸实跑判它「**A-backfill-hole（回填历史空洞）**」⇒ ⇒ **合线即红** ⇒ ⇒ 据实改占**桌面端 master 水位（U+3D17）之上**、官方 `--next` 窗口（**水位之上、末枚 U+3D1F**）内**最高**的那一枚双零 ＝ **U+3D1F（㴟）**（字形 **0** ／ 码位串 **0** ⇒ CLEAN 真空闲｜负控 ＝ **U+3DC3（㷃）** ⇒ ⇒ 字形命中 **31** ／ 码位串命中 **82** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔）｜先前那一枚已**退役**（删除声明写在**改号那一笔**的提交信息里、**独占一行**）。
+⑥ **⚠️ 落笔后闸批读数 ＋ 出包补跑 ＋ 产物 ＋ 真删（桌面侧）** ——
+　❶ **三道闸（逐条退出码）** —— 可读性闸 **EXIT=0**（三面各 6/6）｜码位闸 **EXIT=0**（工作树面 **1263** 条／索引面 **1263**／提交树面 **1263**（三面齐平＝本条已入库；较落笔前那遍 +6 ＝ master 推进带进来的 4 条 ＋ 本刀这 2 条），零违规；48 条既存撞号 ＋ 234 处引用歧义＝基线继承的 R1 债）｜替换字符闸 **EXIT=0**（37 处／基线登记 37 ⇒ 零违规，**与落笔前逐字相同**）。**第四道闸（取号）的落笔后读数见 ⑦**。
+　❷ **其它闸** —— 家族版本对齐闸：改后与改前**逐字相同**（各 2/162）⇒ 零新增｜MSRV 闸 **EXIT=1**（7 项违例全来自 bevy／wesl／wgsl／smallvec，本刀锁文件里这 7 个包版本一字未动 ⇒ 零新增红；本仓自有闭包最高 MSRV ＝ atk 0.19.0 → **1.92** ≤ 地板 1.97）｜MSRV 漂移闸 **EXIT=2（判不了）**｜出包门文档闸 **EXIT=0**｜YAML 闸 **EXIT=0**。
+　❸ **MSRV 结论** —— 本仓 `rust-version = "1.97"` **不动**（新版 tauri 家族自报最高 1.92 ≤ 1.97 ⇒ 不顶穿）。
+　❹ **三处 vendored 结论** —— wdio-webdriver 1.4.0→2.0.0 **本刀换掉**（错位必需；换后与上游只差一个 `Cargo.toml` ⇒ 本地补丁原样保留、零功能回退）；gpu-allocator 0.28.0 **不动**（补丁仍必要仍相容）；sherpa-onnx 1.13.8 **不动**（跨主版本、neuron 钉 1.13 ⇒ 本刀范围外 ⇒ 「该删」这一格仍欠）。
+　❺ **出包补跑（NSIS 那一格补绿）** —— 首轮 `pnpm tauri build` **G2_EXIT=1**（NSIS 段 `拒绝访问。 (os error 5)`，发生在 `Info extracting NSIS` 解压那一步；`makensis.exe /VERSION` 实测 v3.13 **EXIT=0** ⇒ ⇒ 是**解压那一格**被占用，不是 makensis 不可执行）⇒ ⇒ 补跑 `pnpm tauri build --bundles nsis` ⇒ **RETRY_EXIT=0**。
+　❻ **最终产物（路径｜字节数｜sha256）** —— `shadow-desktop.exe` **612,619,264**｜**52FB8A62EE5498E2E2FC1D8DFB5FF40804170A726BC08585709E20B378B44F79**；`Shadow Desktop_0.0.1_x64_en-US.msi` **241,438,720**｜**78271EC0A080AF39F3C5EDC48473295D5667F5E5D81A94F239143B97F2DA12B5**；`Shadow Desktop_0.0.1_x64-setup.exe` **164,907,113**｜**057D615D9EEE3DD481311F77D27A440DFF18F2B2329174D3AC7C9691DDA325C4**｜⚠️ exe 那枚是**补跑后终值**（补跑重出 dist ⇒ 前端字节变 ⇒ exe 重链并被 NSIS bundle type 重打 ⇒ 首轮那枚 `3D52325B…` 作废）｜三个产物**已复制出编译树**到 `C:\ct\tauri-artifacts\`（sha256 逐字相同）。
+　❼ **C 盘余量与真删** —— 出包前 781.4 ／ 首轮出包后 776.1 ／ 补跑后 773.7 ／ 真删前 772.6 ／ **真删后 804.4 GiB**；真删＝`C:\ct\tauri`（30.95 GiB，45,763 文件 ＋ 20,295 目录，0 错）＋ 工作树 `src-tauri\target`（3.88 GiB，17,542 文件 ＋ 9,161 目录，0 错）＋ 工作树 `dist`（0.02 GiB，35 文件 ＋ 1 目录，0 错）⇒ ⇒ **三处均已不存在**；成品安装包保留在 `C:\ct\tauri-artifacts\`。
+
+⑦ **⚠️ 取号闸落笔后读数 ＋ 合线证据（桌面侧）** ——
+　❶ **落笔后取号闸＝「自己占自己」，零撞号** —— `node scripts/check-ledger-codepoint-take.mjs --verify U+3D16` **EXIT=1**（口径：**被占即红**）⇒ U+3D16**字形命中 16 ／ 码位串命中 20**；命中源**逐条查清全是本刀自己**（本仓三面 × 两本台账 ＋ 本工作树的绝对路径副本 × 两本）⇒ ⇒ **零撞号**；负控＝水位那一枚 U+3DC3（字形 12 ／ 串 20）⇒ ⇒ 扫描器**不是恒零的假读数** ✔。**落笔前**那遍同一条命令 **EXIT=0（字形 0 ／ 串 0，双零）**。（⚠ **那一枚已退役**；改号依据见本条 ⑤ 与 ⑧）
+　❷ **落笔后 `--next` EXIT=0，水位已推进** —— 桌面端水位 **U+3D0F → U+3D16**（候选窗随之从 U+3D11…U+3D18 前移到 U+3D17…U+3D1E）｜父仓水位 **U+3DAF → U+3DC3**。（⚠ **那一枚已退役**；桌面端水位随后被抬到 U+3D17 ⇒ ⇒ 改号依据见本条 ⑤ 与 ⑧）
+　❸ **合线证据（第一轮，已落地）** —— 合线提交 **`d9512147`**（双亲＝`fffdbdda` ＋ `37503b93`）｜推送 `fffdbdda..d9512147  master -> master`（**非 force**）｜三处 sha 逐字一致＝**d9512147c886af328e9f1f06c9eea3e5e9c02d4d**｜祖先判定（产品 `186dc747`／台账 `37503b93`／并 master `66e0afca`／合线 `d9512147`）各 **EXIT=0**｜零 force（reflog 里 `forced-update` **0 条**）｜**零夹带**。
+　❹ **⚠️ 口径** —— 本 ⑦ 补节本身还要再走一轮 `--no-ff` 合线与推送 ⇒ ⇒ 那一轮的合并提交号与最终尖端 sha **以 `git ls-remote origin refs/heads/master` 现读为准**（交回件与交接笔记里已列）。
+　❺ **并发合线那一格（桌面侧，诚实记）** —— 本 ⑦ 落笔后、推送前，另一把刀把 master 推到 **`e2e447b4`** 并**手工解了两本台账的冲突**（解法＝「新的在前」）⇒ ⇒ **本刀这条的主条目与 ⑥ 在它的合并结果里，但 ⑦ 补节被那一轮手工解冲突丢掉了**（`5c11fd81` 对 `origin/master` 的祖先判定当时 **EXIT=1**）⇒ ⇒ 本刀**再做一轮 `--no-ff` 合线**（把 master 并进分支 ＋ 把 ⑦ 重新落进去 ＋ 再 `--no-ff` 合回）⇒ ⇒ 之后 `5c11fd81` 对 `origin/master` 的祖先判定回到 **EXIT=0**。
+　　（读数口径：本刀 ⑦ 重新落下时那一遍，码位闸三面各 **1267** 条条目 —— 比 ⑥ 记的 1263 多 4 条 ＝ 并发那几把刀同期新落的条目 ⇒ ⇒ **本条自身仍只占 2 条**。）
+⑧ **⚠ 圈码（低于 master 水位 ⇒ 据实改占 ＋ 删除声明独占一行）** —— 本条先前占的那一枚**低于桌面端账本 master 面的历史最高已声明（U+3D17）** ⇒ ⇒ 取号闸实跑判它「**A-backfill-hole（回填历史空洞）**」⇒ ⇒ **合线即红** ⇒ ⇒ 据实改占**桌面端 master 水位（U+3D17）之上**、官方 `--next` 窗口（**水位之上、末枚 U+3D1F**）内**最高**的那一枚双零 ＝ **U+3D1F（㴟）**（字形 **0** ／ 码位串 **0** ⇒ CLEAN 真空闲｜负控 ＝ **U+3DC3（㷃）** ⇒ ⇒ 字形命中 **31** ／ 码位串命中 **82** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔）｜先前那一枚已**退役**（删除声明写在**改号那一笔**的提交信息里、**独占一行**）｜本条正文此后**只写 U+3D1F**（先前那一枚只在「据实更正」与历史读数里出现，且**不带字形**）｜**承 U+3D16 条**（那一枚的结论与读数由本条继承；它已退役 ⇒ ⇒ 删除声明写在**改号那一笔**的提交信息里、**独占一行**）。
+
+**Updated**: 2026-12-23 (㴗 **「桌面端「默认渲染档」设置项 —— 设置页三选一（auto｜openui｜text）＋ 三个消费点接通」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-23 | authority=measured | scope=desktop | source=用户逐字「在设置页面设置默认使用完整的openui方案」＋ 核查刀结论（2026-12-23 12:4x：今天「默认渲染档」完全不存在） | 改动=**shadow-desktop**〔**新** `src/lib/openui/renderTier.ts`（枚举的唯一真相源）｜改 `src/stores/chatDisplayStore.ts`（默认档持久化 ＋ 老数据回落 ＋ 临时覆盖 ＋ 到达档）｜改 `src/pages/SettingsPage.tsx`（UISection 新增一张卡 ＋ 三选一 NativeSelect）｜改 `src/pages/ConversationPage.tsx`（芯片改菜单 ＋ 注入按档位 ＋ 渲染分支加 text 旁路）｜改 `src/i18n/zh-CN.json` ＋ `src/i18n/en-US.json`（新键；旧 `openUiMode*` 两键退役）｜判据：**新** 3 个测试文件 ＋ 改既有 `openui.mount.test.ts` ＋ 改既有 `settings-lifecycle.test.tsx` 两条断言〕 | 读数=见 ③ | status=active | supersedes=none
+
+① **⚠️ 这一刀落了什么（桌面端这一侧）** ——
+　❶ **枚举集中在单一常量** —— **新** `src/lib/openui/renderTier.ts`：`RENDER_TIERS = ['auto', 'openui', 'text'] as const` ＋ **类型由它推得**（不手写第二份 union）⇒ ⇒ 将来加值 ＝ **只改这一行**；**A2UI 不进这个枚举**（它是脑经 AG-UI activity 主动画的、占气泡下那一条 ⇒ ⇒「默认」对它无语义）⇒ ⇒ 三协议分流仍按字段／按槽位，**不许改成「按正文猜」**。
+　❷ **默认值收在单一常量** —— `DEFAULT_RENDER_TIER`（今天 ＝ `auto`）⇒ ⇒ 用户定「默认档取 auto 还是 openui」⇒ ⇒ **改那一行**即可（不许散落到别处）。
+　❸ **持久化落在 chatDisplayStore** —— 键仍是 `shadow-chat-display-store`；新增 `renderTier` 字段；**老 persist 数据缺这个字段 ⇒ ⇒ `merge` 里归一回默认值**（不许读到 `undefined` ⇒ 下拉框显示空白 ＝ 失败长得像成功）⇒ ⇒ **不加 `version`**（加了而没有 `migrate`，zustand v5 会**整份跳过**老数据复原 ⇒ ⇒ 连 Token 统计的偏好都会丢 —— 那一格实读过 zustand 的判据代码）。
+　❹ **三个消费点接通** ——
+　　· **芯片**（对话页输入区那一枚）：从「一枚布尔开关」改成「**显示当前生效的那一档** ＋ **临时覆盖**」的下拉菜单（自动／完整 OpenUI／纯文本 ＋「跟随设置里的默认档」）⇒ ⇒ **临时覆盖优先于默认档**；
+　　· **注入**：只有 `openui` 档随那一轮的用户内容注入官方规则提示词（`auto`／`text` 都不注入 ⇒ ⇒ `auto` ＝ 今天的行为逐字不变）；
+　　· **渲染分支**：`text` 档是**旁路**（程序按原文显示，不画成面）；其余两档照画成面。
+　❺ **切档只影响后续消息**（**零数据模型改动**）—— 「这一条是**哪一档**下到的」记在**显示存储的旁挂表**里（messageId ⇒ tier），**不是**给消息加字段 ⇒ ⇒ 已经在屏上的程序消息**不改画法**（观感不许突变）；盘上的老消息按 `HISTORY_RENDER_TIER`（今天的行为）画。
+　❻ **设置页** —— UISection 里新增一张 SettingsCard「默认渲染档」＋ 一行 SettingRow，三选一走**页内已 import 的 NativeSelect**；文案走既有 i18n（两份词表逐键对齐）。
+
+② **⚠️ 真撞（两条）** ——
+　❶ **新加的那枚下拉把「UI 组只有一枚 combobox」这个假设打破了** ⇒ ⇒ 既有 e2e 用 `getByRole('combobox')` 认语言下拉 ⇒ ⇒「找到多个」⇒ ⇒ 两条用例红了 ⇒ ⇒ 改成**按可访问名**认（并给语言下拉补 `aria-label` —— 一枚没有可访问名的 combobox 本身就是缺陷）。
+　❷ **全量套件**本来就**是红的** —— 实测：astryx 那次按钮迁移之后 class 名变成哈希名（`x1k57tk5…`）⇒ ⇒ 既有测试里 `className.includes('bg-primary')` 那个启发式**再也认不出发送钮**；另有 `LanSharedCard` 自己崩（`entries` undefined）与 `encephalonClient.setApiKey` 半个 mock ⇒ ⇒ **不是本刀造成的**（在**纯净 HEAD 树**上逐条复跑过，见 ③❸）。
+
+③ **⚠️ 读数（逐条，退出码全列）** ——
+　❶ **本刀的判据（vitest，4 个文件）** —— `renderTier.test.ts` 6 条 ＋ `chatDisplayStore.renderTier.test.ts` 7 条 ＋ `conversationRenderTier.test.tsx` 7 条 ＋ `openui.mount.test.ts` 4 条 ＝ **24/24 全绿，EXIT=0**（命令：`pnpm vitest run src/lib/openui/__tests__/renderTier.test.ts src/stores/__tests__/chatDisplayStore.renderTier.test.ts src/pages/__tests__/conversationRenderTier.test.tsx src/lib/openui/__tests__/openui.mount.test.ts`）。
+　❷ **既有 OpenUI 闸** —— `scripts/check-openui-catalog.mjs` **8 条判据 EXIT=0**；`scripts/check-openui-lang-rules.mjs` **5 条判据／规则 3 条 EXIT=0**。
+　❸ **全量套件与基线对照（实测，不是推断）** —— 改动前：308 文件／2498 条 ⇒ **22 条红**；改动后 ⇒ **20 条红**（本刀自己引入的那 2 条已销）⇒ ⇒ **那 20 条在纯净 HEAD 树上逐条复跑过**：`settings-persistence` **14**（`LanSharedCard` 崩 ＋ `bg-primary` 启发式）｜`ConversationPageAgui` **3**（同一启发式）｜`ConversationPageTokenStats` **1**（同上）｜`lanDiscoveryRemoved` **1** ＋ `conversation-lifecycle` **1**（存量债）⇒ ⇒ **零新增红**。
+　❹ **i18n 闸** —— `scripts/check-i18n-key-completeness.mjs`：**1479/1479 个被引用键齐全，zh 2021 / en 2021 逐键对齐，问题 0 条，EXIT=0**。
+　❺ **台账闸**（落笔后）—— 见 ⑥。
+
+④ **⚠️ 仍然欠着的（如实记）** ——
+　❶ **默认值待用户裁决**（auto ＝ 今天的行为／openui ＝「在设置页面设置默认使用完整的 openui 方案」的字面读法）⇒ ⇒ **收在 `DEFAULT_RENDER_TIER` 一个常量里** ⇒ ⇒ 用户一句话就能翻（**不许散落**）。
+　❷ **真机级 —— 未测到**：缺 ① 真机上「设置页切档 ⇒ 那一轮按新档渲染」的实拍；② 端到端首帧（模型产出 → 上屏）；③ 出包装机。⇒ ⇒ 本刀**零 Rust 改动**、**不跑 cargo**（桌面端 path 依赖 5 级、主检出 cargo 实测 EXIT=101）。
+　❸ **「到达时那一档」不落盘** —— 旁挂表在内存里 ⇒ ⇒ **重启后**那些按 text 档下到的老消息会按今天的行为画（观感翻回 auto）⇒ ⇒ 这是「**零数据模型改动**」这条约束的代价（如实记，不是漏做）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D17（㴗）** —— 桌面端水位 U+3D0F 之上的候选窗 U+3D11…U+3D18 逐枚双查（字形 ＋ 码位串，禁正则）⇒ ⇒ **U+3D18 不可取**（已被占）｜**U+3D11 不可取**（已被占）｜U+3D12…U+3D17 **双零** ⇒ ⇒ 取**最高**的那一枚 ＝ U+3D17；负控 ＝ 水位那一枚（命中数见 ⑥）✔ ⇒ ⇒ 扫描器**不是恒零的假读数**。
+　⚠️ **父仓那一格没写**：父仓候选窗 U+3DB0…U+3DB7 **逐枚实测全部不可取**（被兄弟刀的在飞面占了）⇒ ⇒ 父仓此刻**没有**双零候选 ⇒ ⇒ 本条落在**桌面端那一本**（桌面端自己的编号段）。
+
+⑥ **⚠️ 落笔后取号闸读数 ＋ 闸批读数** ——
+　❶ **取号闸（落笔后 `--verify U+3D17`）** ＝ **「不可取」** —— ⚠ 那是**脚本的口径**（**任何**非零命中都算「占过」，**含「自己占自己」」）⇒ ⇒ 家族口径的判语是「**自己占自己 ⇒ ⇒ 零撞号**」；负控 ＝ 水位那一枚 U+3DAF（字形 **40** ／ 串 **97**）✔ ⇒ ⇒ 扫描器**不是恒零的假读数**。
+　❷ **码位闸** `scripts/check-ledger-codepoints.mjs` ⇒ **EXIT=0**（工作树面 **1262** 条条目零违规 ＋ 索引面 1261 ＋ 提交树面 1261 ⇒ ⇒ 本条进了工作树面那一份）。
+　❸ **可读性闸** `scripts/check-ledger-readability.mjs` ⇒ **EXIT=0**（三面各 **6/6** 条判据零违规）。
+　❹ **替换字符闸** `scripts/check-replacement-chars.mjs` ⇒ **EXIT=0**。
+　❺ **取号纪律闸** `scripts/check-ledger-codepoint-take.mjs` ⇒ **EXIT=1** —— ⚠ **那一条红不是本刀的**：它是**父仓** U+3DAE 的「回填历史空洞」（提交 `ffe2c725` ＝ 兄弟刀那笔 mcp-wasm 台账）⇒ ⇒ **提交树面与索引面（两份都**不含**本刀的改动）报的是同一条** ⇒ ⇒ **存量红，本刀零新增**；⇒ ⇒ 本刀**不许**去动它（那是别的刀的账）。
 
 **Updated**: 2026-12-22 (㴏 **「B1+B2 那一刀（**桌面端那一侧**：文档面）—— 完整叙述见父仓同日 **U+3D8F（㶏）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
 

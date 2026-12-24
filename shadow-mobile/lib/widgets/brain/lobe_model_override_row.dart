@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/brain_model_source_provider.dart';
 import '../../services/encephalon/encephalon_mobile_provider.dart';
+import '../../services/error_exit.dart';
 // ⚠️ **本地权重的注册那套** —— 与全局默认那一行共用同一份。
 import 'local_model_registration.dart';
 
@@ -248,15 +249,19 @@ class LobeModelOverrideRow extends ConsumerWidget {
                   .read(encephalonMobileProvider.notifier)
                   .applyLobeOverride(lobe, source);
               if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    ok
-                        ? l10n.encephalonLobeRoutingApplied
-                        : l10n.encephalonLobeRoutingFailed,
-                  ),
-                ),
-              );
+              // ⚠️ **成功与失败两种语气** —— 成功是「确认」（会自己走），
+              // 失败是**失败**（驻留、可关）⇒ ⇒ 不许再混成一条。
+              if (ok) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l10n.encephalonLobeRoutingApplied)),
+                );
+              } else {
+                ErrorExit.show(
+                  l10n.encephalonLobeRoutingFailed,
+                  kind: ErrorExitKind.error,
+                  context: context,
+                );
+              }
             },
           ),
         ),

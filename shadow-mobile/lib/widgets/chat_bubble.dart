@@ -10,7 +10,14 @@ class ChatMessage {
   final MessageRole role;
   final ClarificationPayload? clarification;
 
-  ChatMessage._(this.content, this.role, {this.clarification});
+  /// **头上那行标**（如「主动消息」）—— null ⇒ 不画。
+  ///
+  /// ⚠️ 为什么气泡自己带这一格：「主动消息」**不是**对用户那句话的回复
+  /// ⇒ ⇒ 与普通助手回复长得一模一样 ⇒ ⇒ 用户会以为「影在回答我刚才那句」
+  /// ⇒ ⇒ **界面在说假话** ⇒ ⇒ 它得有一个标。
+  final String? label;
+
+  ChatMessage._(this.content, this.role, {this.clarification, this.label});
 
   factory ChatMessage.user(String content) =>
       ChatMessage._(content, MessageRole.user);
@@ -29,6 +36,10 @@ class ChatMessage {
     MessageRole.assistant,
     clarification: clarification,
   );
+
+  /// **带标**的助手消息（「主动消息」那一族）。
+  factory ChatMessage.assistantLabelled(String content, String label) =>
+      ChatMessage._(content, MessageRole.assistant, label: label);
 }
 
 enum MessageRole { user, assistant, system }
@@ -117,20 +128,46 @@ class MessageBubble extends StatelessWidget {
         // 用户原话照画（用户打的星号就是星号）；**助手与系统消息按
         // Markdown 画** —— 模型的回复是 Markdown 写的，裸 Text 会把
         // `**` 与 `#` 原样给用户看（2026-11-26 真机走查）。
-        child: isUser
-            ? Text(
-                message.content,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onPrimary,
-                ),
-              )
-            : MarkdownText(
-                message.content,
-                color: isSystem
-                    ? Theme.of(context).colorScheme.onErrorContainer
-                    : Theme.of(context).colorScheme.onSurface,
-              ),
+        child: _body(context, isUser, isSystem),
       ),
+    );
+  }
+
+  /// 气泡正文 —— **有标就先把那行标画在上面**。
+  ///
+  /// ⚠️ 「主动消息」那一族靠这一格与普通助手回复**分得开**（长得一样 ⇒ ⇒
+  /// 用户以为那是「回我刚才那句」⇒ ⇒ 界面在说假话）。
+  Widget _body(BuildContext context, bool isUser, bool isSystem) {
+    final content = isUser
+        ? Text(
+            message.content,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onPrimary,
+            ),
+          )
+        : MarkdownText(
+            message.content,
+            color: isSystem
+                ? Theme.of(context).colorScheme.onErrorContainer
+                : Theme.of(context).colorScheme.onSurface,
+          );
+    final label = message.label;
+    if (label == null || label.isEmpty) return content;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 4),
+        content,
+      ],
     );
   }
 }

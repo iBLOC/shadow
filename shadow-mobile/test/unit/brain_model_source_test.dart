@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shadow_mobile/asr_engine.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
@@ -1431,6 +1433,76 @@ void main() {
         fitById: const {},
       );
       expect(options['llm']!.single.memoryBlocked, isFalse);
+    });
+  });
+
+  // ── 宿主推通道那一刀（2026-12-23「语音输入失败误报」刀）─────────────
+  //
+  // ⚠️ **这一族钉的是**：大脑的 voice 面（`api/voice.rs` 的 `select_asr`）
+  // —— **asr 档没指** ⇒ ⇒ 才回落「按注册表挑」⇒ ⇒ 挑不出来才是
+  // `NoRegisteredModel`；**asr 档指了** ⇒ ⇒ 走那一枚 ⇒ ⇒ 挑不出来是
+  // `ModelNotRegistered` ⇒ ⇒ 客户端**不递语种** ⇒ ⇒ **「这台大脑还没装
+  // 语音识别引擎」那句话只在「档没指」的时候才成立** ⇒ ⇒ 档一指上 ⇒ ⇒
+  // 那句话当场不算数 ⇒ ⇒ 旧失败作废（真失败族原样留着）。
+
+  group('applyAsrModelConfigured（宿主把 asr 档推给转写引擎）', () {
+    setUp(() {
+      AsrEngine.clearFailure();
+      AsrEngine.hasConfiguredAsrModel = false;
+    });
+
+    test('档指上了 ⇒ ⇒ 「没装引擎」那一条旧失败当场作废', () {
+      AsrEngine.reportFailure(
+        '这台大脑还没装语音识别引擎 —— 可以添加云供应商，或下载一个本地模型',
+        kind: AsrFailureKind.noEngineRegistered,
+      );
+
+      applyAsrModelConfigured(
+        AsyncValue.data(
+          const BrainModelDefaultsView(defaults: {'asr': 'mimo-v2.5-asr'}),
+        ),
+      );
+
+      expect(AsrEngine.hasConfiguredAsrModel, isTrue);
+      expect(AsrEngine.lastFailure, isNull);
+      expect(AsrEngine.lastFailureKind, isNull);
+    });
+
+    test('负控：真失败族不许被这一刀作废（不许把真错误一起吞掉）', () {
+      AsrEngine.reportFailure('转写失败（HTTP 500）', kind: AsrFailureKind.failed);
+
+      applyAsrModelConfigured(
+        AsyncValue.data(
+          const BrainModelDefaultsView(defaults: {'asr': 'mimo-v2.5-asr'}),
+        ),
+      );
+
+      expect(AsrEngine.lastFailure, contains('HTTP 500'));
+      expect(AsrEngine.lastFailureKind, AsrFailureKind.failed);
+    });
+
+    test('负控：档还没指 ⇒ ⇒ 那条失败原样留着（不许凭空作废）', () {
+      AsrEngine.reportFailure(
+        '这台大脑还没装语音识别引擎',
+        kind: AsrFailureKind.noEngineRegistered,
+      );
+
+      applyAsrModelConfigured(AsyncValue.data(const BrainModelDefaultsView()));
+
+      expect(AsrEngine.hasConfiguredAsrModel, isFalse);
+      expect(AsrEngine.lastFailureKind, AsrFailureKind.noEngineRegistered);
+    });
+
+    test('负控：读不到大脑面那份 ⇒ ⇒ 什么都不推（判不了 ≠ 没有）', () {
+      AsrEngine.reportFailure(
+        '这台大脑还没装语音识别引擎',
+        kind: AsrFailureKind.noEngineRegistered,
+      );
+
+      applyAsrModelConfigured(const AsyncValue<BrainModelDefaultsView>.loading());
+
+      expect(AsrEngine.hasConfiguredAsrModel, isFalse);
+      expect(AsrEngine.lastFailureKind, AsrFailureKind.noEngineRegistered);
     });
   });
 }

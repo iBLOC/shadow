@@ -1151,6 +1151,18 @@
   "@navTabTasks": {},
   "@navTabCapability": {},
   "@navTabMe": {},
+  "settingsRenderTier": "Default render tier",
+  "settingsRenderTierDesc": "How message bodies are rendered by default: auto, full OpenUI, or plain text.",
+  "renderTierAuto": "Auto",
+  "renderTierOpenUi": "Full OpenUI",
+  "renderTierText": "Plain text",
+  "renderTierAutoDesc": "Today's behaviour: a plain conversation stays unaffected.",
+  "renderTierOpenUiDesc": "Every turn asks the model to answer in OpenUI Lang; the reply is drawn as an interface.",
+  "renderTierTextDesc": "The body is treated as plain text and is never rendered as a program.",
+  "chatRenderTierHint": "Which tier this turn uses. Tap to override it here; the default lives in Settings - Appearance.",
+  "chatRenderTierSheetTitle": "Render tier",
+  "chatRenderTierSheetDesc": "Override the render tier for this conversation (later messages only).",
+  "chatRenderTierFollowDefault": "Follow the default",
   "settingsGroupAppearance": "Appearance",
   "settingsGroupVoice": "Voice & Accessibility",
   "settingsGroupRemote": "Connections & remote brain",
@@ -2502,5 +2514,17 @@
   "neuronCategoryHardwareInsufficient": "Hardware insufficient (does not fit this machine)",
   "neuronCategoryArchitectureUnsupported": "Architecture unsupported",
   "neuronTypeFaceUnavailable": "The model-type face could not be read — the groups below fall back to the old engine grouping for now (download and removal still work).",
-  "neuronTypeUnknownGroup": "neuron gave no type"
+  "neuronTypeUnknownGroup": "neuron gave no type",
+  "proactiveTitle": "Proactive update",
+  "proactiveNotificationText": "{label}: {body}",
+  "@proactiveNotificationText": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  }
 }

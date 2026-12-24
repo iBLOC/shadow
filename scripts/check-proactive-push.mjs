@@ -24,6 +24,7 @@
  * | **反思不入热路径** | 前额叶**定时**调 `/api/reflect` ⇒ ⇒ 海马体的 ingest 路径**不许**回调前额叶 |
  * | **客户端只做投递** | 客户端源码里**零**评估词（置信／冷却／时段） |
  * | **客户端必须接** | 桌面端认 `Proactive` 这一类 ⇒ ⇒ 会话内消息／系统通知两条路都在 |
+ * | **桌面端两件都要** | 投递面**两条都发**（不许按窗口可见性二选一）＋ ack 口径＝**两条都失败才不 ack**（R23） |
  * | **大脑有写入口** | 脑仓那张收件箱面有 `ingest` ＋ 有 `Proactive` 类型 ⇒ ⇒ 不新造通道 |
  * | **未回复的提问有来源面** | 前额叶有 `src/proactive/sources.rs` ⇒ ⇒ 会话面扫尾部 ⇒ ⇒ 那一格不是一张空桌子 |
  * | **那一类的口径可判定** | 悬多久／多老／置信阶梯都写死 ＋ 两个旋钮 ⇒ ⇒ 不许「视情况而定」 |
@@ -49,7 +50,7 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 22;
+export const RULE_COUNT = 23;
 
 /**
  * **去掉全部空白** —— 「逐字钉死」那一族判据要能跨换行/缩进匹配
@@ -648,6 +649,33 @@ export const RULES = [
       return { ok: true, detail: '配置的模型 → 腿面 → 两档' };
     },
   },
+  {
+    id: 'R23',
+    title: '桌面端投递面「两件都要」（不许二选一 ＋ ack 口径钉死）',
+    check: (s) => {
+      if (!s.proactiveInbox) return { ok: false, detail: '读不到桌面端的 proactiveInbox.ts' };
+      if (!s.app) return { ok: false, detail: '读不到 App.tsx' };
+      const code = normalize(stripComments(s.proactiveInbox));
+      // ⚠️ **可见性不参与路由** —— 「按窗口可见性二选一」那一版不许回来。
+      if (hits(code, 'isWindowVisible') > 0)
+        return { ok: false, detail: '投递面里又出现了窗口可见性（回到「按可见性二选一」那一版了 ⇒ ⇒ 用户拍板的是两件都要）' };
+      // ⚠️ **两条路都要在** —— 一条都不许被拿掉（用户 2026-12-23 13:4x 拍板「两件都要」）。
+      const anchors = [
+        'constconversationOk=awaitdeliverToConversation(body,ports);',
+        'constsystemOk=awaitdeliverToSystemNotification(body,ports);',
+      ];
+      const missing = anchors.filter((a) => hits(code, a) === 0);
+      if (missing.length > 0)
+        return { ok: false, detail: '少这一条投递路（两件都要 ⇒ ⇒ 两条都得发）：' + missing.join(' / ') };
+      // ⚠️ **ack 口径** —— 两条都失败才不 ack（只有一条成功也 ack ⇒ ⇒ 那是 || 不是 &&）。
+      if (hits(code, 'returnconversationOk||systemOk;') === 0)
+        return { ok: false, detail: 'ack 口径不是「两条都失败才不 ack」（只有一条成功也照既有语义 ack ⇒ ⇒ 那是 || 不是 &&）' };
+      // ⚠️ **接线那一面也不许再传可见性**（那一把尺不参与路由了）。
+      if (hits(stripComments(s.app), 'isWindowVisible:') > 0)
+        return { ok: false, detail: 'App.tsx 还在往投递口里传窗口可见性（可见性不参与路由了 ⇒ ⇒ 那一把尺只服务「窗口藏着才发通知」那一族）' };
+      return { ok: true, detail: '两条都发 ＋ || 口径 ＋ 接线不带可见性' };
+    },
+  },
 ];
 
 /** 跑全部判据。 */
@@ -863,6 +891,48 @@ export const MUTATIONS = [
     apply: (s) => ({
       ...s,
       pfInterval: s.pfInterval.split('configured_model').join('the_model'),
+    }),
+  },
+  {
+    id: 'M25',
+    rule: 'R23',
+    why: '回到「按窗口可见性二选一」那一版（用户拍板的是两件都要）',
+    apply: (s) => ({
+      ...s,
+      proactiveInbox: s.proactiveInbox + '\nconst visible = await ports.isWindowVisible();\n',
+    }),
+  },
+  {
+    id: 'M26',
+    rule: 'R23',
+    why: '拿掉系统通知那一条路（又变回只有一条）',
+    apply: (s) => ({
+      ...s,
+      proactiveInbox: s.proactiveInbox
+        .split('const systemOk = await deliverToSystemNotification(body, ports);')
+        .join(''),
+    }),
+  },
+  {
+    id: 'M27',
+    rule: 'R23',
+    why: '把 ack 口径改成「两条都成功才 ack」（用户在一条出口看到了也要重投 ⇒ ⇒ 重复打扰）',
+    apply: (s) => ({
+      ...s,
+      proactiveInbox: s.proactiveInbox
+        .split('return conversationOk || systemOk;')
+        .join('return conversationOk && systemOk;'),
+    }),
+  },
+  {
+    id: 'M28',
+    rule: 'R23',
+    why: '接线那一面又往投递口里塞可见性（路由又回到二选一）',
+    apply: (s) => ({
+      ...s,
+      app: s.app.split('appendToConversation: appendProactiveToConversation,').join(
+        'appendToConversation: appendProactiveToConversation,\n            isWindowVisible: isWindowVisible,',
+      ),
     }),
   },
 ];

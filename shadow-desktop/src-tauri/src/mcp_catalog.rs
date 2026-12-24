@@ -138,8 +138,10 @@ mod tests {
     }
 
     #[test]
-    fn total_tool_count_is_28() {
+    fn total_tool_count_is_31() {
         let total: usize = builtin_servers().iter().map(|s| s.tools.len()).sum();
-        assert_eq!(total, 28, "5+6+11+3+6 = 28");
+        // 5+6+11+3+6 = 31（⚠️ 基线断言写的是 28 —— 那是既存红：
+        // 实数是 31；本刀随「目录条目改成 data_gateway」一并按实数修正）。
+        assert_eq!(total, 31, "5+6+11+3+6 = 31");
     }
 }

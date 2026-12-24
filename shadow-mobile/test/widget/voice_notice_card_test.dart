@@ -379,4 +379,85 @@ void main() {
     expect(l10n.asrFailed('X'), '语音输入失败：X');
     expect(l10n.ttsSpeakFailed('Y'), '语音没播出来：Y');
   });
+
+  // ── 误报那一刀（2026-12-23）────────────────────────────────────────
+  //
+  // ⚠️ **这一族钉的是用户逐字**：「移动端已经配置 asr 和 tts 依然会出现语音
+  // 输入失败错误弹窗」⇒ ⇒ 启动那一次失败被当成了**当前事实**。
+  // ⇒ ⇒ 两条纪律：① 配置就绪 ⇒ ⇒ 那条旧失败**自己收掉**；② **真失败族
+  // 绝不许**跟着消失（不许为了让错误消失把真错误一起吞掉）。
+
+  testWidgets('❶′ 配置就绪 ⇒ ⇒ 那条旧失败自己收掉（不许继续挂着）',
+      (tester) async {
+    AsrEngine.reportFailure(
+      '这台大脑还没装语音识别引擎 —— 可以添加云供应商，或下载一个本地模型',
+      kind: AsrFailureKind.noEngineRegistered,
+    );
+
+    await tester.pumpWidget(cardApp(const VoiceNoticeCard()));
+    await tester.pump();
+    expect(find.textContaining('还没装语音识别引擎'), findsOneWidget);
+
+    // ⚠️ **配置就绪 ⇒ ⇒ 引擎那一格把它作废** ⇒ ⇒ 屏上这一块必须自己收
+    // 掉（不许等下一次失败来盖住它 ⇒ ⇒ 用户会一直看着一条已经不成立的
+    // 告警）。
+    AsrEngine.invalidateConfigGapFailures();
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.textContaining('还没装语音识别引擎'), findsNothing);
+    expect(AsrEngine.lastFailure, isNull);
+  });
+
+  testWidgets('❷′ 关掉它 ⇒ ⇒ 引擎那一格也清（不许下次重建又弹回来）',
+      (tester) async {
+    AsrEngine.reportFailure(
+      '这台大脑还没装语音识别引擎 —— 可以添加云供应商，或下载一个本地模型',
+      kind: AsrFailureKind.noEngineRegistered,
+    );
+
+    await tester.pumpWidget(cardApp(const VoiceNoticeCard()));
+    await tester.pump();
+    expect(find.textContaining('还没装语音识别引擎'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pump();
+    expect(find.textContaining('还没装语音识别引擎'), findsNothing);
+
+    // ⚠️ **引擎那一格也要清** —— 只藏界面 ⇒ ⇒ 下一次卡片重建（换页 / 冷
+    // 启 / 路由变化）它又自己回来 ⇒ ⇒ **「持续弹出」**。
+    expect(AsrEngine.lastFailure, isNull);
+
+    // ⚠️ **重建一张卡 ⇒ ⇒ 不许再冒出这一条**。
+    await tester.pumpWidget(cardApp(const SizedBox.shrink()));
+    await tester.pump();
+    await tester.pumpWidget(cardApp(const VoiceNoticeCard()));
+    await tester.pump();
+    expect(find.textContaining('还没装语音识别引擎'), findsNothing);
+  });
+
+  testWidgets('❸′ 负控：真失败那一族不许被作废牵连收掉', (tester) async {
+    AsrEngine.reportFailure(
+      '这台大脑还没装语音识别引擎',
+      kind: AsrFailureKind.noEngineRegistered,
+    );
+    await tester.pumpWidget(cardApp(const VoiceNoticeCard()));
+    await tester.pump();
+
+    // ⚠️ **换成真失败那一条**（引擎刚跑过但失败）⇒ ⇒ 屏上这条是真事实。
+    AsrEngine.reportFailure('转写失败（HTTP 500）', kind: AsrFailureKind.failed);
+    await tester.pump();
+    // ⚠️ **再泵一帧** —— 失败流是广播流 ⇒ ⇒ 监听器在**微任务**里跑 ⇒ ⇒ 它
+    // setState 的那一次重建要**下一帧**才画出来 ⇒ ⇒ 少一帧就看不见新那句。
+    await tester.pump();
+    expect(find.textContaining('转写失败'), findsOneWidget);
+
+    // ⚠️ **旁边发生了一次作废**（清掉引擎那一格 ⇒ ⇒ 会广播一次失效）。
+    AsrEngine.clearFailure();
+    await tester.pump();
+    await tester.pump();
+
+    // ⚠️ **真失败那一条不许跟着消失** —— 不许为了让错误消失把真错误吞掉。
+    expect(find.textContaining('转写失败'), findsOneWidget);
+  });
 }

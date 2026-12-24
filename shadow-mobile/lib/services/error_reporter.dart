@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'error_exit.dart';
 import 'log_service.dart';
 
 /// 一条**错误报告** —— 「谁在报 / 什么时候 / 报的是什么 / 栈在哪」。
@@ -70,6 +71,12 @@ class ErrorReporter {
 
   static ErrorReportSink? _sink;
   static bool _handlersInstalled = false;
+
+  /// ⚠️ **回归对比开关** —— 默认**走新的错误出口**（[ErrorExit]）。
+  ///
+  /// 打开它 ⇒ ⇒ 回到旧的 Material `SnackBar`（底部升起 ＋ 4 秒自走）
+  /// ⇒ ⇒ 只为**对比与回归定位**用 ⇒ ⇒ 平时不许开。
+  static bool legacySnackBarMode = false;
 
   /// **装上面板之前报出来的失败** —— 启动那一段（`ensureInitialized`／配置
   /// 初始化／插件接端口）失败时，面板**还没装上** ⇒ ⇒ 那些失败**只进控制台**
@@ -163,6 +170,11 @@ class ErrorReporter {
   ///
   /// ⚠️ **没有 Scaffold 也要记** —— ScaffoldMessenger.maybeOf 取不到时
   ///    **照样记进日志面**（提示弹不出来 ≠ 错误不存在）。
+  ///
+  /// ⚠️ **呈现走全局错误出口**（2026-12-23）—— 默认不再弹 Material
+  ///    `SnackBar`（那个从屏幕底部升起 ＋ 4 秒自走）⇒ ⇒ 现在是右下角的
+  ///    组件库 toast，**驻留 ＋ 可关** ⇒ ⇒ 这一处改动覆盖 **28 个调用点**。
+  ///    要回到旧行为做对比 ⇒ ⇒ [legacySnackBarMode] 或逐次 `legacySnackBar:`。
   static void notify(
     BuildContext context, {
     required String tag,
@@ -170,6 +182,7 @@ class ErrorReporter {
     Object? error,
     StackTrace? stack,
     String? dedupGroup,
+    bool? legacySnackBar,
   }) {
     _report(
       tag: tag,
@@ -178,9 +191,16 @@ class ErrorReporter {
       stack: stack,
       dedupGroup: dedupGroup,
     );
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    if (legacySnackBar ?? legacySnackBarMode) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      if (messenger == null) return;
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    // ⚠️ **默认走错误出口** —— 右下角、组件库样式、驻留、可关。
+    // ⚠️ **宿主在时根本不碰 context** ⇒ ⇒ 页面已经走了也照样弹得出来
+    // ⇒ ⇒ 「没 Scaffold 时静默」那一族病根（在这一支上）没了。
+    ErrorExit.show(message, kind: ErrorExitKind.error, context: context);
   }
 
   /// **弹 ＋ 记（带 messenger 的那一支）** —— await 之后的调用点用这一条。
@@ -198,6 +218,7 @@ class ErrorReporter {
     Object? error,
     StackTrace? stack,
     String? dedupGroup,
+    bool? legacySnackBar,
   }) {
     _report(
       tag: tag,
@@ -206,7 +227,12 @@ class ErrorReporter {
       stack: stack,
       dedupGroup: dedupGroup,
     );
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    if (legacySnackBar ?? legacySnackBarMode) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    // ⚠️ **默认走错误出口** —— 右下角、组件库样式、驻留、可关。
+    ErrorExit.show(message, kind: ErrorExitKind.error, messenger: messenger);
   }
 
   /// 「记」的那一半（弹与不弹都先记）。

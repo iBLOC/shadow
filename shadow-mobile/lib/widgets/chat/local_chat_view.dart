@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../chat_turn_control.dart';
 import '../../providers/chat_provider.dart';
+import '../../providers/render_tier.dart';
 import '../../router/app_router.dart';
 import '../../utils/conversation_title.dart';
 import '../../utils/chat_quote.dart';
@@ -146,6 +148,24 @@ class LocalChatView extends ConsumerStatefulWidget {
 }
 
 class _LocalChatViewState extends ConsumerState<LocalChatView> {
+  /// **每条消息第一次被画出来时定下的那一档**（键＝消息下标）。
+  ///
+  /// ⚠️ **为什么记在视图这一层**：消息模型**零改动**（不许给消息加「当时
+  /// 那一档」那个字段）⇒ ⇒ 「它当时按哪一档画的」只能记在**渲染这一侧**。
+  /// ⚠️ 连**正文**一起记 ⇒ ⇒ 同一个下标换了内容（切会话／重生成）⇒ ⇒
+  /// 那一格**重记**（不拿旧档套新消息）。
+  final Map<int, ({String content, RenderTier tier})> _messageTiers = {};
+
+  /// 这一条消息按哪一档渲染 —— **第一次看见时**定下，之后不变。
+  ///
+  /// ⚠️ **切档只影响后续消息** ⇒ ⇒ 已经在列表里的那些**不改观感**
+  /// （切到 `text` 不会让历史程序消息变回源码）。
+  RenderTier _tierOfMessage(int index, String content, RenderTier current) {
+    final cached = _messageTiers[index];
+    if (cached != null && cached.content == content) return cached.tier;
+    _messageTiers[index] = (content: content, tier: current);
+    return current;
+  }
   /// 当前会话那行字：**标题 · 叶区名**。
   ///
   /// ⚠️ 标题 = **第一条用户发言**（`deriveConversationTitle`）⇒ ⇒
@@ -406,7 +426,10 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                       // ⚠️ **流式途中也可能是一段 OpenUI 程序** ——
                       // 判据用**稳定的语法特征**（第一行 `root =`）⇒ ⇒
                       // 不会在流式中途从「文字」翻成「面」⇒ ⇒ 界面不说假话。
+                      // ⚠️ **`text` 档的旁路**：那一档里程序**不当程序画**
+                      // ⇒ ⇒ 这段流式文本按**普通文本**显示。
                       final streamingIsOpenUi =
+                          chatState.renderTier != RenderTier.text &&
                           looksLikeOpenUiProgram(chatState.streamingText);
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,8 +470,18 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                     // ⚠️ **这一条消息是不是一段 OpenUI Lang 程序** ——
                     // 判据在协议层（`looksLikeOpenUiProgram`）⇒ ⇒ 与桌面端
                     // 那份**同一条规则**⇒ ⇒ 两端认的是同一种东西。
+                    //
+                    // ⚠️ **按哪一档画** —— 那一档是这条消息**第一次被画出来**
+                    // 时的档（切档**只影响后续**消息 ⇒ ⇒ 历史那条不改观感）。
+                    final RenderTier messageTier = _tierOfMessage(
+                      index,
+                      msg.content,
+                      chatState.renderTier,
+                    );
                     final isOpenUiProgram =
-                        isAssistant && looksLikeOpenUiProgram(msg.content);
+                        isAssistant &&
+                        messageTier != RenderTier.text &&
+                        looksLikeOpenUiProgram(msg.content);
                     final bubble = Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -552,7 +585,15 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                               ? OpenUiSurfaceBlock(program: msg.content)
                               : MessageBubble(
                                   key: ValueKey(index),
-                                  message: _toChatMessage(msg.content, role),
+                                  message: _toChatMessage(
+                                    msg.content,
+                                    role,
+                                    // ⚠️ **主动消息带一个标**（l10n）——
+                                    //   与普通助手回复**分得开**。
+                                    label: msg.proactive
+                                        ? l10n.proactiveTitle
+                                        : null,
+                                  ),
                                 ),
                         ),
                         if (isAssistant &&
@@ -777,28 +818,27 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                     onChanged: (ChatSendMode mode) =>
                         ref.read(chatProvider.notifier).changeSendMode(mode),
                   ),
-                // ⚠️ **OpenUI 模式**（移动端 OpenUI Lang 那一刀）—— 这一枚
-                // 开关决定**下一轮**要不要用 OpenUI Lang 回。
+                // ⚠️ **渲染档**（默认渲染档 ＋ 对话内临时覆盖）—— 这一枚
+                // 芯片决定**下一轮**按哪一档渲染。
                 //
-                // ⚠️ **默认关** ⇒ ⇒ 普通对话**一个字都不受影响**。
-                // ⚠️ 开着的时候模型回的是**一段程序** ⇒ ⇒ 那一轮画成面。
+                // ⚠️ **临时覆盖优先于默认档**（对话内临时芯片 ＞ 设置里的
+                // 默认档）⇒ ⇒ 芯片上显示的是**当前生效的那一档**。
                 //
                 // ⚠️ **为什么不在长对话那条路上** —— 长对话那条路**没有**
                 // 输入框（桌面端那一格同样没有）⇒ ⇒ 那一格没有「下一轮」
-                // 可选 ⇒ ⇒ 这一枚开关只跟着**普通输入区**走。
+                // 可选 ⇒ ⇒ 这一枚芯片只跟着**普通输入区**走。
                 if (!isConversationMode)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: _ModeChip(
-                        // ⚠️ **产品名不翻译** ⇒ ⇒ 不新增 l10n key。
-                        label: 'OpenUI',
-                        hint: '让这一轮用 OpenUI Lang 回（画成界面）',
-                        selected: chatState.openUiMode,
-                        onTap: () => ref
+                      child: _RenderTierChip(
+                        tier: chatState.renderTier,
+                        defaultTier: chatState.defaultTier,
+                        overridden: chatState.renderTierOverride != null,
+                        onPick: (RenderTier? tier) => ref
                             .read(chatProvider.notifier)
-                            .setOpenUiMode(!chatState.openUiMode),
+                            .setRenderTierOverride(tier),
                       ),
                     ),
                   ),
@@ -1102,12 +1142,18 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
     }
   }
 
-  ChatMessage _toChatMessage(String content, MessageRole role) {
+  ChatMessage _toChatMessage(
+    String content,
+    MessageRole role, {
+    String? label,
+  }) {
     switch (role) {
       case MessageRole.user:
         return ChatMessage.user(content);
       case MessageRole.assistant:
-        return ChatMessage.assistant(content);
+        return label == null
+            ? ChatMessage.assistant(content)
+            : ChatMessage.assistantLabelled(content, label);
       case MessageRole.system:
         return ChatMessage.system(content);
     }
@@ -1261,6 +1307,150 @@ class _SendModeBar extends StatelessWidget {
 }
 
 /// **模式那一枚小钮**（排队 / 打断）。
+/// **渲染档那一枚芯片** —— 显示**当前生效**的那一档 ＋ 点它临时改。
+///
+/// ⚠️ **临时覆盖优先于默认档** ⇒ ⇒ 芯片上显示的是**生效档**（不是默认档）。
+/// ⚠️ 芯片**高亮**＝「当前有临时覆盖」（不是「OpenUI 开着」）⇒ ⇒ 用户一眼
+/// 看得出「这一轮跟设置里的默认值不一样」。
+class _RenderTierChip extends StatelessWidget {
+  final RenderTier tier;
+  final RenderTier defaultTier;
+  final bool overridden;
+  final ValueChanged<RenderTier?> onPick;
+
+  const _RenderTierChip({
+    required this.tier,
+    required this.defaultTier,
+    required this.overridden,
+    required this.onPick,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Tooltip(
+      message: l10n.chatRenderTierHint,
+      child: InkWell(
+        onTap: () => _pick(context),
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: overridden
+                ? scheme.primary.withValues(alpha: 0.16)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: overridden ? scheme.primary : scheme.outlineVariant,
+            ),
+          ),
+          child: Text(
+            renderTierLabel(l10n, tier),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: overridden ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// **临时改这一轮** —— 底部那张单子里选一档（或「跟随默认」清掉覆盖）。
+  Future<void> _pick(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await showShadSheet<Object?>(
+      context: context,
+      side: ShadSheetSide.bottom,
+      builder: (sheetContext) {
+        return ShadSheet(
+          title: Text(l10n.chatRenderTierSheetTitle),
+          description: Text(l10n.chatRenderTierSheetDesc),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 「跟随默认」—— 清掉这次临时覆盖（回到设置里那一档）。
+                _RenderTierOption(
+                  title: l10n.chatRenderTierFollowDefault,
+                  subtitle: renderTierLabel(l10n, defaultTier),
+                  selected: !overridden,
+                  onTap: () => Navigator.of(sheetContext).pop(_followDefault),
+                ),
+                for (final option in RenderTier.values)
+                  _RenderTierOption(
+                    title: renderTierLabel(l10n, option),
+                    subtitle: renderTierDesc(l10n, option),
+                    selected: overridden && option == tier,
+                    onTap: () => Navigator.of(sheetContext).pop(option),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked == null) return; // 取消 ≠ 改档
+    onPick(picked == _followDefault ? null : picked as RenderTier);
+  }
+}
+
+/// 「跟随默认」那一个的**哨兵**（`null` ＝ 用户取消了 ⇒ 不能拿来当它）。
+const Object _followDefault = Object();
+
+/// 底单里的一行（一档 ＋ 一句说明 ＋ 选中标记）。
+class _RenderTierOption extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _RenderTierOption({
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    // ⚠️ **不用 `InkWell`** —— 那张底单是 shad 的面（**没有 Material 祖先**）
+    // ⇒ ⇒ `InkWell` 在那儿会抛「No Material widget found」⇒ ⇒ 用手势自己接。
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, style: theme.textTheme.bodyMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected) Icon(Icons.check, size: 18, color: scheme.primary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ModeChip extends StatelessWidget {
   final String label;
   final String hint;

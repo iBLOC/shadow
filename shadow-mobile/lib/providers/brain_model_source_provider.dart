@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../asr_engine.dart';
+import '../services/asr/asr_readiness.dart';
 import '../services/database/app_settings.dart';
 import '../services/encephalon/encephalon_client.dart';
 import '../tts_engine.dart';
@@ -2484,6 +2486,26 @@ void applyTtsModelConfigured(AsyncValue<BrainModelDefaultsView> next) {
   if (view == null) return;
   final id = (view.defaults['tts'] ?? '').trim();
   TtsEngine.hasConfiguredTtsModel = id.isNotEmpty;
+}
+
+/// **把「这台大脑的 asr 档现在指到谁」推给转写引擎** —— 宿主侧接线
+/// （与 [applyTtsModelConfigured] 同形）。
+///
+/// ⚠️ **为什么这一格能作废一条失败** —— 大脑的 voice 面（`api/voice.rs`
+/// 的 `select_asr`）：**asr 档没指** ⇒ ⇒ 才回落「按注册表挑」⇒ ⇒ 挑
+/// 不出来才是 `NoRegisteredModel`；**asr 档指了** ⇒ ⇒ 走那一枚 ⇒ ⇒ 挑
+/// 不出来是 `ModelNotRegistered` ⇒ ⇒ 客户端**不递语种** ⇒ ⇒ **「这台
+/// 大脑还没装语音识别引擎」那句话只在「档没指」的时候才成立** ⇒ ⇒ 档
+/// 一指上 ⇒ ⇒ 那句话当场不算数 ⇒ ⇒ 旧失败作废。
+///
+/// ⚠️ **只作废「没装引擎」那一句** —— 「配的那枚还没注册」可能仍然成立
+/// ⇒ ⇒ **不许把真错误一起吞掉**。
+void applyAsrModelConfigured(AsyncValue<BrainModelDefaultsView> next) {
+  final view = next.valueOrNull;
+  if (view == null) return;
+  final id = (view.defaults[asrCapability] ?? '').trim();
+  AsrEngine.hasConfiguredAsrModel = id.isNotEmpty;
+  if (id.isNotEmpty) AsrEngine.invalidateNoEngineFailure();
 }
 
 /// **内存账本判读，按裸名 id 索引**（2026-12-05「选得进 ≠ 跑得动」刀）

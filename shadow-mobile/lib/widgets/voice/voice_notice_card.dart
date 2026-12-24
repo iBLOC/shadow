@@ -82,6 +82,10 @@ class _VoiceNoticeCardState extends ConsumerState<VoiceNoticeCard> {
   StreamSubscription<String>? _skipSub;
   StreamSubscription<String>? _downgradeSub;
   StreamSubscription<String>? _asrSub;
+
+  /// **「刚才那条失败不算了」那条流** —— 配置变了 ⇒ ⇒ 屏上这一块自己收掉。
+  StreamSubscription<int>? _asrInvalidSub;
+
   StreamSubscription<A2uiRendererAction>? _actionSub;
 
   /// 这一条是什么（null ⇒ 没有告警）。
@@ -203,6 +207,21 @@ class _VoiceNoticeCardState extends ConsumerState<VoiceNoticeCard> {
       }
     });
 
+    // ⚠️ **「那条失败不再是当前事实」也进这条卡** —— 配置已经就绪了 ⇒ ⇒
+    // 屏上那一块必须**自己收掉**（不许等下一次失败来盖住它 ⇒ ⇒ 用户会
+    // 一直看着一条已经不成立的告警）。
+    _asrInvalidSub = AsrEngine.invalidations.listen((_) {
+      if (!mounted) return;
+      // ⚠️ **只收「配置缺口族」那一类** —— 真失败族（HTTP 500 那种）不许
+      // 因为旁边发生了一次作废就跟着消失 ⇒ ⇒ **不许把真错误一起吞掉**。
+      if (_kind != _NoticeKind.asr) return;
+      if (_asrKind != AsrFailureKind.noEngineRegistered &&
+          _asrKind != AsrFailureKind.modelNotRegistered) {
+        return;
+      }
+      _clearNotice();
+    });
+
     // ⚠️ **A2UI 面里的按钮动作** —— 官方处理器把 action 解成
     // A2uiRendererAction，只从这一个回调出去 ⇒ ⇒ 不接 ⇒ 卡片上的按钮
     // 看得见、点了没反应（假按钮）。
@@ -234,6 +253,7 @@ class _VoiceNoticeCardState extends ConsumerState<VoiceNoticeCard> {
     _skipSub?.cancel();
     _downgradeSub?.cancel();
     _asrSub?.cancel();
+    _asrInvalidSub?.cancel();
     _actionSub?.cancel();
     super.dispose();
   }
@@ -408,25 +428,29 @@ class _VoiceNoticeCardState extends ConsumerState<VoiceNoticeCard> {
     }
     // ⚠️ **跳走了就把这一条收掉** —— 用户已经跟着出口去了新页 ⇒ ⇒ 这一条
     // 「去配置」的话**已经过期** ⇒ ⇒ 留着＝旧出口追着人跑。
+    //
+    // ⚠️ **连引擎那一格一起清**（同「手动关掉」）—— 不许下一次卡片重建
+    // 又把它弹回来。
+    _acknowledgeEngineState();
     if (mounted) {
-      ref
-          .read(localNoticeServiceProvider)
-          .clear(LocalNoticeService.voiceNoticeSurfaceId);
-      setState(() {
-        _surfaceDrawn = false;
-        _kind = null;
-        _reason = null;
-        _asrKind = null;
-        _ttsKind = null;
-      });
+      _clearNotice();
     }
   }
 
   /// **关掉这一条**（手动）。
   void _dismiss() {
+    // ⚠️ **先记「用户看过了」再收界面** —— 引擎那一格的族别要看
+    // `_kind`（收了就没了）。
+    _acknowledgeEngineState();
+    _clearNotice();
+  }
+
+  /// **把屏上这一块收掉**（清面 ＋ 清本地状态）。
+  void _clearNotice() {
     ref
         .read(localNoticeServiceProvider)
         .clear(LocalNoticeService.voiceNoticeSurfaceId);
+    if (!mounted) return;
     setState(() {
       _surfaceDrawn = false;
       _kind = null;
@@ -434,6 +458,30 @@ class _VoiceNoticeCardState extends ConsumerState<VoiceNoticeCard> {
       _asrKind = null;
       _ttsKind = null;
     });
+  }
+
+  /// **「这一条用户已经看过了」** ⇒ ⇒ 引擎那一格也要记下来。
+  ///
+  /// ⚠️ **为什么必须记** —— 只收界面 ⇒ ⇒ 引擎那边还留着 ⇒ ⇒ 下一次卡片
+  /// 重建（换页 / 冷启 / 路由变化）它**又自己回来** ⇒ ⇒ **「持续弹出」**
+  /// ⇒ ⇒ 用户关不掉。
+  ///
+  /// ⚠️ **按族清，不是一锅端** —— 停泊区一次只显示一条 ⇒ ⇒ 其余各族可
+  /// 能还压着一条**从没显示过**的 ⇒ ⇒ 顺手清掉 ⇒ ⇒ 那一条就永远不出
+  /// 来了 ⇒ ⇒ **真失败不许被吞掉**。
+  void _acknowledgeEngineState() {
+    switch (_kind) {
+      case _NoticeKind.asr:
+        AsrEngine.clearFailure();
+      case _NoticeKind.tts:
+        TtsEngine.clearFailure();
+      case _NoticeKind.skip:
+        TtsEngine.clearSkip();
+      case _NoticeKind.downgrade:
+        TtsEngine.clearDowngrade();
+      case null:
+        break;
+    }
   }
 
   @override

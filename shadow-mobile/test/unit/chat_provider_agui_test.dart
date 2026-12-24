@@ -4,11 +4,14 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/multimodal/multimodal.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
+import 'package:shadow_mobile/providers/render_tier.dart';
 import 'package:shadow_mobile/services/capabilities/capability.dart';
 import 'package:shadow_mobile/services/client_tools/client_tool_registry.dart';
+import 'package:shadow_mobile/services/database/app_settings.dart';
 import 'package:shadow_mobile/agui/lobe_tool_result.dart';
 
 import 'agui_fakes.dart';
+import 'fake_app_settings.dart';
 
 /// 移动端那一格的 **AG-UI 接线**判据。
 ///
@@ -20,6 +23,7 @@ void main() {
     required FakeAguiBrain brain,
     ClientToolRegistry? tools,
     AuthorizationMode Function(Capability capability)? modeFor,
+    AppSettingsRepository? settings,
   }) {
     return ChatNotifier(
       MockTts(),
@@ -27,6 +31,7 @@ void main() {
       clientTools: tools,
       capabilityModeFor: modeFor,
       aguiHttpClient: brain,
+      settings: settings,
     );
   }
 
@@ -367,7 +372,8 @@ void main() {
         <String>[aguiText('好'), aguiFinished()],
       ]);
       final notifier = notifierWith(brain: brain);
-      notifier.setOpenUiMode(true);
+      // ⚠️ **临时覆盖**（对话内那枚芯片）⇒ ⇒ 覆盖赢过默认档。
+      notifier.setRenderTierOverride(RenderTier.openui);
 
       await notifier.generateResponse('列个任务');
 
@@ -390,6 +396,32 @@ void main() {
       // **直接拼起来**（`join("")`）⇒ ⇒ 不给换行 ⇒ ⇒ 用户那句会**粘在**
       // 提示词最后一行后面 ⇒ ⇒ 模型读到的是一句被粘住的话。
       expect(instruction.endsWith('\n'), isTrue);
+    });
+
+    test('**默认档＝openui** ⇒ ⇒ 不用碰芯片也注入（默认档真的在管事）', () async {
+      final brain = FakeAguiBrain(rounds: <List<String>>[
+        <String>[aguiText('好'), aguiFinished()],
+      ]);
+      // ⚠️ **盘上那一档就是 openui** ⇒ ⇒ 新 notifier 读盘读到它。
+      final repo = FakeAppSettings();
+      repo.values[renderTierSettingKey] = 'openui';
+      final notifier = notifierWith(brain: brain, settings: repo);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(notifier.state.defaultTier, RenderTier.openui);
+      expect(notifier.state.openUiMode, isTrue);
+
+      await notifier.generateResponse('列个任务');
+
+      final List<dynamic> messages =
+          brain.requests.single['messages'] as List<dynamic>;
+      final List<dynamic> content =
+          (messages.single as Map)['content'] as List<dynamic>;
+      expect(content, hasLength(2));
+      expect((content.first as Map)['type'], 'text');
+      expect(
+        (content.first as Map)['text'],
+        contains('Answer this turn as an OpenUI Lang program'),
+      );
     });
   });
 }

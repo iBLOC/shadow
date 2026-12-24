@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../services/error_exit.dart';
 import '../services/group_service.dart';
 import '../services/prefrontal_client.dart';
 
@@ -27,8 +28,12 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
 
   Future<void> _createGroup() async {
     if (_pinController.text.length != 6) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('PIN must be 6 digits')));
+      // ⚠️ **走错误出口** —— 失败语气（驻留、可关）。
+      ErrorExit.show(
+        'PIN must be 6 digits',
+        kind: ErrorExitKind.error,
+        context: context,
+      );
       return;
     }
 
@@ -42,8 +47,12 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
 
   Future<void> _joinGroup() async {
     if (_pinController.text.length != 6) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('PIN must be 6 digits')));
+      // ⚠️ **走错误出口** —— 失败语气（驻留、可关）。
+      ErrorExit.show(
+        'PIN must be 6 digits',
+        kind: ErrorExitKind.error,
+        context: context,
+      );
       return;
     }
 
