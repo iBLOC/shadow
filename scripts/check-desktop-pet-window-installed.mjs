@@ -41,6 +41,14 @@
  * | `PET_WINDOW_ALWAYS_ON_TOP` | 桌宠窗**置顶**吗（形象恒在桌面最上层 ⇒ 必须是 `true`） |
  * | `PET_WINDOW_FOCUSED` | 桌宠窗**占着键盘焦点**吗（不许占 ⇒ 必须是 `false`） |
  * | `MAIN_WINDOW_FOCUSED` | 主窗口**占着键盘焦点**吗（点应用窗后焦点仍在应用 ⇒ 必须是 `true`） |
+ * | `PET_SETTINGS_ENABLED` | 桌宠开关（**默认关** ⇒ 装机后首次启动应是 `false`） |
+ * | `PET_SETTINGS_SIZE_PERCENT` | 桌宠大小（百分比） |
+ * | `PET_SETTINGS_FPS` | 桌宠帧率（默认 `60`） |
+ * | `PET_SETTINGS_GAME_MODE` | 游戏模式（运行时态） |
+ * | `PET_SETTINGS_EFFECTIVE_VISIBLE` | 此刻桌宠**该不该在屏幕上**（＝ 开关 ＆ 非游戏模式） |
+ * | `PET_SETTINGS_FRAME_INTERVAL_MS` | 名义帧间隔（60 fps ⇒ `17` ms） |
+ * | `PET_SETTINGS_DISPLAY_PX` | 桌宠窗显示尺寸（物理像素） |
+ * | `PET_SETTINGS_FRAME_PX` | 离屏帧尺寸（**显示像素的 2 倍**） |
  *
  * 退出码：**0 绿 / 1 红 / 2 判不了**（包起不来／CDP 连不上／没有那个窗
  * ⇒ ⇒ 那是「这一格没验成」，**不是**「没问题」）。
@@ -231,6 +239,14 @@ export const PET_PROBE_EXPR = `(async () => {
     const s2 = await I.invoke('pet_window_state');
     state = s2 && typeof s2 === 'object' ? s2 : null;
   } catch (e) { state = null; }
+  // ⚠️ **桌宠设置那一格**（2026-12-25「桌宠可控面」）—— 真机读数：
+  //    开关／大小／帧率／游戏模式 ＋ **算出来的**间隔与尺寸。
+  //    ⇒ ⇒ 这一格是「设置值 → 实际节流」在**装机面**上的那把尺。
+  let settings = null;
+  try {
+    const s3 = await I.invoke('pet_settings_get');
+    settings = s3 && typeof s3 === 'object' ? s3 : null;
+  } catch (e) { settings = null; }
   return JSON.stringify({
     label: I.metadata.currentWindow.label,
     bootSplash: bs ? 'PRESENT' : 'GONE',
@@ -241,6 +257,7 @@ export const PET_PROBE_EXPR = `(async () => {
     ready,
     model,
     state,
+    settings,
   });
 })()`;
 
@@ -277,6 +294,19 @@ export function judge(r) {
   push('PET_WINDOW_CANVAS_PX', String(typeof r.px === 'number' ? r.px : -1));
   push('PET_WINDOW_AVATAR_READY', r.ready ? 'true' : 'false');
   if (r.model) push('PET_WINDOW_AVATAR_MODEL', r.model);
+
+  // ⚠️ **桌宠设置那一格**（2026-12-25）—— 装机级读数（**不新增判据条数**）。
+  //    ⚠️ **这些是读数不是判据** —— 「实际是不是 60 fps」「改大小有没有立刻生效」
+  //    「游戏模式有没有真隐藏」要人眼/计时确认 ⇒ ⇒ 那一格属**装机后**的验证。
+  const ps = r.settings || null;
+  push('PET_SETTINGS_ENABLED', ps ? String(ps.enabled) : '?');
+  push('PET_SETTINGS_SIZE_PERCENT', ps ? String(ps.sizePercent) : '?');
+  push('PET_SETTINGS_FPS', ps ? String(ps.fps) : '?');
+  push('PET_SETTINGS_GAME_MODE', ps ? String(ps.gameMode) : '?');
+  push('PET_SETTINGS_EFFECTIVE_VISIBLE', ps ? String(ps.effectiveVisible) : '?');
+  push('PET_SETTINGS_FRAME_INTERVAL_MS', ps ? String(ps.frameIntervalMs) : '?');
+  push('PET_SETTINGS_DISPLAY_PX', ps ? (ps.displayWidth + 'x' + ps.displayHeight) : '?');
+  push('PET_SETTINGS_FRAME_PX', ps ? (ps.frameWidth + 'x' + ps.frameHeight) : '?');
 
   // ⚠️ **新策略那四格** —— 「主窗口开着时桌宠还在不在」「置顶吗」
   //    「占不占键盘焦点」⇒ ⇒ 读数来自 Rust 那条真命令（宿主才知道）。

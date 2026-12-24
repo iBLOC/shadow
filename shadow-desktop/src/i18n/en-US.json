@@ -944,6 +944,20 @@
       "motionLibraryDescription": "List, import, delete, rename, preview — every one of them is executed by the library.",
       "openMotionLibrary": "Open motion library"
     },
+    "pet": {
+      "title": "Desktop pet",
+      "description": "How the avatar looks on the desktop — on/off, size and frame rate (stored in the desktop configuration, so it survives a restart).",
+      "enable": "Show the desktop pet",
+      "enableDescription": "Off by default — a fresh install or an upgrade does not show it on first launch.",
+      "size": "Desktop pet size",
+      "sizeDescription": "Scaled proportionally, never stretched; the offscreen buffer renders at 2x the display pixels.",
+      "fps": "Desktop pet frame rate",
+      "fpsDescription": "How often a frame is fetched (60 fps by default). On a slow machine the real frame rate drops by itself; the motion speed does not change.",
+      "gameMode": "Game mode",
+      "gameModeDescription": "Entering game mode hides the desktop pet; leaving it restores the pet according to the switch above.",
+      "sizeValue": "{{value}}%",
+      "fpsValue": "{{value}} fps"
+    },
     "saveChanges": "Save Changes",
     "appearance": "Appearance",
     "appearanceDesc": "Customize interface look and theme",

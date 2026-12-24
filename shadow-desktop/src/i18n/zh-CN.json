@@ -944,6 +944,20 @@
       "motionLibraryDescription": "列出、导入、删除、改名、预览 —— 每一件事都由动作库那边执行。",
       "openMotionLibrary": "打开动作库"
     },
+    "pet": {
+      "title": "桌宠",
+      "description": "虚拟形象在桌面上的样子 —— 开关、大小与帧率（存在桌面端的配置里，重启后还在）。",
+      "enable": "显示桌宠",
+      "enableDescription": "默认关闭 —— 新装与升级后首次启动都不显示它。",
+      "size": "桌宠大小",
+      "sizeDescription": "等比缩放，不拉伸；离屏按显示像素的 2 倍渲染。",
+      "fps": "桌宠帧率",
+      "fpsDescription": "取帧的节奏（默认 60 帧/秒）。机器跟不上时实际帧率会自己降，动作速度不变。",
+      "gameMode": "游戏模式",
+      "gameModeDescription": "进入游戏模式时隐藏桌宠；退出后按上面的「显示桌宠」恢复。",
+      "sizeValue": "{{value}}%",
+      "fpsValue": "{{value}} 帧/秒"
+    },
     "saveChanges": "保存更改",
     "appearance": "外观",
     "appearanceDesc": "自定义界面外观和主题",

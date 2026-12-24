@@ -81,10 +81,9 @@ pub struct PetVisibility {
     pub visible: bool,
 }
 
-/// 桌宠的**物理**宽（像素）。
-const PET_WIDTH_PX: f64 = 270.0;
-/// 桌宠的**物理**高（像素）。
-const PET_HEIGHT_PX: f64 = 480.0;
+// ⚠️ **桌宠窗的尺寸** —— **归设置那一格**了（2026-12-25「桌宠可控面」）：
+//    基准在 `pet_settings::BASE_DISPLAY_WIDTH／HEIGHT`（从离屏那一半推出来 ⇒ 单一出处），
+//    实际尺寸按用户那一档大小算 ⇒ ⇒ 这里**不再**留一份写死的常量。
 /// 离屏幕边缘留一点（物理像素）—— 别贴着边。
 const PET_MARGIN_PX: f64 = 24.0;
 
@@ -115,14 +114,16 @@ pub fn pet_visible<R: Runtime>(app: &AppHandle<R>) -> bool {
 /// 默认落位 —— 工作区**右下角**（用工作区而不是整屏 ⇒ ⇒ 不会被任务栏
 /// 压住半截）。
 fn default_position<R: Runtime>(app: &AppHandle<R>) -> (f64, f64) {
+    // ⚠ **按「当前那一格的大小设置」** —— 桌宠大小可调了（2026-12-25）。
+    let (pet_w, pet_h) = pet_size_px();
     match app.primary_monitor() {
         Ok(Some(monitor)) => {
             let area = monitor.work_area();
             let x = area.position.x as f64 + area.size.width as f64
-                - PET_WIDTH_PX
+                - pet_w
                 - PET_MARGIN_PX;
             let y = area.position.y as f64 + area.size.height as f64
-                - PET_HEIGHT_PX
+                - pet_h
                 - PET_MARGIN_PX;
             (x, y)
         }
@@ -147,13 +148,32 @@ fn tell_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
 ///   ❶ **不许** `set_focus()` —— 抢焦点 ＝ 用户在应用里打字时键被吞；
 ///   ❷ **焦点根本不许落在它身上** —— `set_focusable(false)`
 ///      （Windows 上是 `WS_EX_NOACTIVATE`）⇒ ⇒ **点它也不会**把焦点抢走。
+/// **桌宠窗该多大**（物理像素）—— **按当前那一格的大小设置**（不是写死的）。
+fn pet_size_px() -> (f64, f64) {
+    crate::pet_settings::display_size_px()
+}
+
+/// **按给定尺寸**把桌宠窗摆到该有的样子（**物理**像素）。
+///
+/// ⚠ **为什么单独一格** —— 改大小是**设置**那一层的事 ⇒ ⇒ 这里只负责把
+///    尺寸落到窗上（比例是设置那一层的口径 ⇒ ⇒ 不许在这里另算一遍）。
+pub fn apply_size<R: Runtime>(app: &AppHandle<R>, size: (f64, f64)) {
+    let Some(w) = app.get_webview_window(PET_LABEL) else {
+        return;
+    };
+    let _ = w.set_size(tauri::PhysicalSize::new(size.0, size.1));
+}
+
 pub fn open_pet<R: Runtime>(app: &AppHandle<R>) -> Result<(), PetWindowError> {
     let Some(w) = app.get_webview_window(PET_LABEL) else {
         return Err(PetWindowError::NotFound(PET_LABEL));
     };
     // ⚠️ **尺寸与坐标都按物理像素** ⇒ ⇒ 任何缩放下桌宠都是同样大小的
     //    物理像素（⇒ ⇒ 形象是超采样 ⇒ ⇒ 边缘不糊）。
-    let _ = w.set_size(tauri::PhysicalSize::new(PET_WIDTH_PX, PET_HEIGHT_PX));
+    // ⚠️ **按「当前那一格的大小设置」** —— 桌宠大小可调了（2026-12-25）
+    //    ⇒ ⇒ 窗宽高跟着设置走（不是写死的 270×480）。
+    let (pet_w, pet_h) = pet_size_px();
+    let _ = w.set_size(tauri::PhysicalSize::new(pet_w, pet_h));
     let (pos_x, pos_y) = match last_position().lock().ok().and_then(|p| *p) {
         Some(p) => p,
         None => default_position(app),
@@ -199,16 +219,9 @@ pub fn close_pet<R: Runtime>(app: &AppHandle<R>) -> Result<bool, PetWindowError>
     }
 }
 
-/// 开关桌宠（托盘「桌宠」那一项走的就是它 —— 显隐**桌宠自己**）。
-pub fn toggle_pet<R: Runtime>(app: &AppHandle<R>) -> Result<bool, PetWindowError> {
-    if pet_visible(app) {
-        close_pet(app)?;
-        Ok(false)
-    } else {
-        open_pet(app)?;
-        Ok(true)
-    }
-}
+// ⚠️ **「翻一下」那一格搬走了**（2026-12-25 桌宠可控面）—— 翻的是**设置**
+//    （并落盘）⇒ ⇒ 托盘与设置页那一格**不会漂**。
+//    ⇒ ⇒ 新的落点：`pet_settings::toggle_enabled`（读改写同一把锁）。
 
 /// **显示主窗口** —— 只管主窗口，**一根手指都不碰桌宠**。
 ///
@@ -248,9 +261,12 @@ pub async fn pet_window_close(app: AppHandle) -> Result<bool, String> {
 }
 
 /// 开关桌宠（托盘那一项走的就是它 —— 显隐**桌宠自己**）。
+///
+/// ⚠️ **走设置那一把尺**（2026-12-25）—— 翻的是**设置**（并落盘）
+///    ⇒ ⇒ 托盘与设置页那一格**不会漂**。
 #[tauri::command]
 pub async fn pet_window_toggle(app: AppHandle) -> Result<bool, String> {
-    toggle_pet(&app).map_err(|e| e.to_string())
+    crate::pet_settings::toggle_enabled(&app).await
 }
 
 /// **桌宠窗现在那几项状态** —— 装机机器判据要读的就是它们。
@@ -363,9 +379,14 @@ mod tests {
         // 形象是 540×960（9:16）⇒ ⇒ 桌宠窗口也得是 9:16 ⇒ ⇒ 不拉伸。
         // ⚠️ **读真常量，不写死数字**（2026-12-24）—— 帧尺寸那一刀把它
         //    从 360×640 提到了 540×960 ⇒ ⇒ 写死数字的判据会「绿着过期」。
-        let frame =
-            crate::mirage_avatar_core::FRAME_WIDTH as f64 / crate::mirage_avatar_core::FRAME_HEIGHT as f64;
-        let window = PET_WIDTH_PX / PET_HEIGHT_PX;
+        // ⚠ **而且要按「当前大小」比**（2026-12-25）—— 桌宠大小可调了 ⇒ ⇒
+        //    比的是**缩放后**的两边（缩放是等比的 ⇒ ⇒ 比例不变 ⇒ ⇒ 不拉伸）。
+        let (dw, dh) =
+            crate::pet_settings::display_size_for(crate::pet_settings::DEFAULT_SIZE_PERCENT);
+        let (fw, fh) =
+            crate::pet_settings::frame_size_for(crate::pet_settings::DEFAULT_SIZE_PERCENT);
+        let frame = fw as f64 / fh as f64;
+        let window = dw / dh;
         assert!(
             (frame - window).abs() < 0.001,
             "桌宠窗口的比例 {window} 与形象的比例 {frame} 对不上 ⇒ ⇒ 形象会被拉变形"

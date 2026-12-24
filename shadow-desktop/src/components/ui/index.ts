@@ -1,4 +1,8 @@
 export { Button, buttonVariants } from './button';
+// ⚠️ **开关／滑杆** —— 底座＝astryx（2026-12-25「桌宠可控面」那一刀）。
+//    设置页的桌宠开关与两个滑杆走它们 ⇒ ⇒ 不手搓、不加依赖。
+export { Switch } from './switch';
+export { Slider } from './slider';
 export { Input } from './input';
 export { Textarea } from './textarea';
 export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';

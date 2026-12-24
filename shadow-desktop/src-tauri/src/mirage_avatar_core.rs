@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 /// 帧的宽。
 ///
 /// ⚠️ **为什么是 540×960**（2026-12-24「清晰度」那一刀改的）—— 桌宠窗是
-///    **270×480 物理像素**（`pet_window.rs` 的 PET_WIDTH_PX／PET_HEIGHT_PX，
+///    **270×480 物理像素**（`pet_settings.rs` 的 BASE_DISPLAY_WIDTH／HEIGHT，
 ///    且本机 AppliedDPI=96 ⇒ ⇒ CSS 像素＝物理像素）
 ///    ⇒ ⇒ 渲染分辨率**正好是显示像素的 2 倍** ⇒ ⇒ **真超采样**
 ///    ⇒ ⇒ 每个显示像素摊到 4 个源像素 ⇒ ⇒ 边缘是平均出来的（不是硬拉）
@@ -64,8 +64,13 @@ pub const FRAME_HEIGHT: u32 = 960;
 ///    ⇒ ⇒ 动作时钟按**两次取帧之间真实经过的毫秒**推进
 ///    ⇒ ⇒ **帧率抖动不再改动作速度**（这一格退化成「真实时间模式没开成」时的兜底）；
 /// ❸ **采样点密度** —— 83 ms → 50 ms ⇒ ⇒ 每秒姿势采样点 **12 → 20**
-///    ⇒ ⇒ 「一跳一跳」的直接来源（采样太稀）被治掉。
-pub const NATURAL_STEP_MS: u32 = 50;
+///    ⇒ ⇒ 「一跳一跳」的直接来源（采样太稀）被治掉；
+///    ⚠ **2026-12-25 又提到 17 ms**（帧率默认 60）⇒ ⇒ 每秒 **60** 个采样点。
+///
+/// ⚠ **默认档（2026-12-25「桌宠可控面」）** —— 帧率默认 **60 fps**
+///    ⇒ ⇒ 名义帧间隔 **17 ms**（＝ round(1000/60)）⇒ ⇒ 这一格跟着**默认帧率**走。
+///    ⇒ ⇒ 用户改帧率时，**运行时**的步长跟着改（`Avatar::set_frame_interval`）。
+pub const NATURAL_STEP_MS: u32 = 17;
 
 /// 动作的**混合（渐变）时长**（毫秒）—— 进入与退出各用它。
 ///
@@ -198,6 +203,16 @@ pub struct Avatar {
     switches: VecDeque<AvatarSwitch>,
     /// 上一帧看到的「在播哪条」（用来发现切换）。
     last_natural_id: Option<String>,
+    /// **当前的离屏分辨率**（**显示像素的 2 倍**）—— 改大小 ⇒ ⇒ 重建。
+    frame_width: u32,
+    /// **当前的离屏分辨率**（高）。
+    frame_height: u32,
+    /// **动作步长**（＝ 前端帧间隔）—— 帧率那一格改的就是它。
+    step_ms: u32,
+    /// **自然动作层开着吗**（重建后要重放）。
+    natural_enabled: bool,
+    /// **自然动作层在「说话」那一档吗**（重建后要重放）。
+    speaking: bool,
 }
 
 /// 一次动作切换（**单调毫秒** ＋ 动作 id）。
@@ -288,6 +303,11 @@ impl Avatar {
                 started: Instant::now(),
                 switches: VecDeque::new(),
                 last_natural_id: None,
+                frame_width: FRAME_WIDTH,
+                frame_height: FRAME_HEIGHT,
+                step_ms: NATURAL_STEP_MS,
+                natural_enabled: false,
+                speaking: false,
             };
             // ⚠️ **默认把自然动作层开着** —— 桌面端形象**待机时也要有活气**
             // ⇒ ⇒ 宿主随时能关（`mirage_avatar_natural_enabled`）。
@@ -303,10 +323,11 @@ impl Avatar {
         AvatarStatus {
             ready: self.mirage.is_some(),
             reason: self.error.clone(),
-            width: FRAME_WIDTH,
-            height: FRAME_HEIGHT,
+            // ⚠ **尺寸跟着「当前那一格」走** —— 改大小 ⇒ ⇒ 重建 ⇒ ⇒ 状态要报新的。
+            width: self.frame_width,
+            height: self.frame_height,
             model: self.model.clone(),
-            natural_enabled: self.mirage.is_some(),
+            natural_enabled: self.natural_enabled,
         }
     }
 
@@ -365,6 +386,31 @@ impl Avatar {
 
     /// 开／关**自然动作层**。
     pub fn set_natural_enabled(&mut self, yes: bool) -> Result<(), AvatarError> {
+        // ⚠ **那一组设置先落**（步长／真实时间／渐变／呼吸）—— 见 apply_motion_settings。
+        self.apply_motion_settings()?;
+        let Some(mirage) = self.mirage.as_mut() else {
+            return Err(AvatarError::Unavailable(
+                self
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| "数字人还没起来".to_string()),
+            ));
+        };
+        mirage
+            .set_natural_enabled(yes)
+            .map_err(|e| AvatarError::Render(e.to_string()))?;
+        // ⚠ **记下来** —— 重建（改大小）后要**重放**这一格。
+        self.natural_enabled = yes;
+        if !yes {
+            self.last_natural_id = None;
+        }
+        Ok(())
+    }
+    /// **把那一组动作设置落到底层**（步长／真实时间／渐变／呼吸）。
+    ///
+    /// ⚠ **为什么抽出来** —— 重建（改大小）之后 mirage 是「出厂状态」
+    /// ⇒ ⇒ 这一组必须**重放** ⇒ ⇒ 两处不许各写一份。
+    fn apply_motion_settings(&mut self) -> Result<(), AvatarError> {
         let Some(mirage) = self.mirage.as_mut() else {
             return Err(AvatarError::Unavailable(
                 self
@@ -374,18 +420,17 @@ impl Avatar {
             ));
         };
         // ⚠️ **步长必须 > 0** —— 否则动作层**冻住**（自然动作层不会自己走）。
+        //    ⚠️ **步长 ＝ 帧间隔**（不是写死）—— 帧率那一格改的就是它。
         mirage
-            .set_motion_step(NATURAL_STEP_MS)
+            .set_motion_step(self.step_ms)
             .map_err(|e| AvatarError::Render(e.to_string()))?;
         // ⚠️ **真实时间模式** —— 动作时钟按**两次取帧之间真实经过的毫秒**推进
-        // ⇒ ⇒ 帧率抖动不再改动作速度（早先固定 100 ms/帧 ⇒ ⇒ 快约 20%）。
-        // ⇒ ⇒ 这一格要**新**的 mirage API ⇒ ⇒ 桌面端分支**先于**本条落地时编不过
-        // ⇒ ⇒ 那是**跨仓次序**，不是缺陷（见本刀的交付说明）。
+        // ⇒ ⇒ 帧率抖动不再改动作速度。
         mirage
             .set_motion_realtime(true)
             .map_err(|e| AvatarError::Render(e.to_string()))?;
         // ⚠️ **渐变** —— 动作**淡入**、播完**淡出**回 idle
-        // ⇒ ⇒ 观感不再「一格一格地蹦」（早先产品路径上这一格是**空的**）。
+        // ⇒ ⇒ 观感不再「一格一格地蹦」。
         mirage
             .set_blend_ms(BLEND_MS)
             .map_err(|e| AvatarError::Render(e.to_string()))?;
@@ -395,19 +440,75 @@ impl Avatar {
             .set_idle_enabled(true)
             .map_err(|e| AvatarError::Render(e.to_string()))?;
         mirage
-            .set_idle_step(NATURAL_STEP_MS)
+            .set_idle_step(self.step_ms)
+            .map_err(|e| AvatarError::Render(e.to_string()))?;
+        Ok(())
+    }
+    /// **改帧间隔（动作步长）** —— 跟着设置里的**帧率**走。
+    ///
+    /// ⚠ **为什么是「前后端同一步长」** —— 帧间隔变了 ⇒ ⇒ 动作的采样点密度变了
+    /// ⇒ ⇒ 步长不跟着走 ⇒ ⇒ 动作的速度会被帧间隔错开。
+    pub fn set_frame_interval(&mut self, step_ms: u32) -> Result<(), AvatarError> {
+        let step = step_ms.max(1);
+        self.step_ms = step;
+        let Some(mirage) = self.mirage.as_mut() else {
+            return Err(AvatarError::Unavailable(
+                self
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| "数字人还没起来".to_string()),
+            ));
+        };
+        mirage
+            .set_motion_step(step)
             .map_err(|e| AvatarError::Render(e.to_string()))?;
         mirage
-            .set_natural_enabled(yes)
+            .set_idle_step(step)
             .map_err(|e| AvatarError::Render(e.to_string()))?;
-        if !yes {
-            self.last_natural_id = None;
+        Ok(())
+    }
+    /// **按新的离屏分辨率重建**（**显示像素的 2 倍**）。
+    ///
+    /// ⚠ **为什么必须重建** —— 离屏渲染器的分辨率是**建的时候**定的
+    ///    （mirage 侧没有 resize 那一格）⇒ ⇒ 换显示尺寸 ⇒ ⇒ 换分辨率
+    /// ⇒ ⇒ 只能重建（重载 VRM ＋ 重编着色器 ⇒ ⇒ **要十几秒**）
+    /// ⇒ ⇒ **只在用户改尺寸时走这一格**（不是每帧）。
+    ///
+    /// ⚠ **失败不许把旧的也弄坏** —— 新的先建好，建成了才换 ⇒ ⇒
+    ///    失败时桌宠仍是旧尺寸（**说得出为什么**），不是一片空白。
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), AvatarError> {
+        if width == self.frame_width && height == self.frame_height {
+            return Ok(());
         }
+        let Some(path) = find_model() else {
+            return Err(AvatarError::Unavailable(
+                "没找到 VRM 模型文件（设 SHADOW_MIRAGE_VRM 指一个 .vrm，或把模型放进 exe 同级的 models/）"
+                    .to_string(),
+            ));
+        };
+        let model = path.to_string_lossy().into_owned();
+        let renderer = BevyRenderer::with_vrm_shot(width, height, &path, VrmShot::FullBody)
+            .map_err(|e| AvatarError::Render(e.to_string()))?;
+        let mirage = Mirage::with_renderer(16_000, Box::new(renderer));
+        // ⚠ **建好了才换** —— 失败时旧的还能用。
+        self.mirage = Some(mirage);
+        self.error = None;
+        self.model = Some(model);
+        self.frame_width = width;
+        self.frame_height = height;
+        self.last_natural_id = None;
+        // ⚠ **重放那一组设置** —— 新建出来的 mirage 是「出厂状态」。
+        let natural = self.natural_enabled;
+        let speaking = self.speaking;
+        self.set_natural_enabled(natural)?;
+        self.set_natural_speaking(speaking)?;
         Ok(())
     }
 
     /// 切自然动作的**状态**（待机／说话）—— 两档的动作倾向不同。
     pub fn set_natural_speaking(&mut self, speaking: bool) -> Result<(), AvatarError> {
+        // ⚠ **记下来** —— 重建（改大小）后要**重放**这一格。
+        self.speaking = speaking;
         let Some(mirage) = self.mirage.as_mut() else {
             return Err(AvatarError::Unavailable(
                 self
@@ -613,7 +714,12 @@ fn build() -> (Option<Mirage>, Option<String>, Option<String>) {
     match BevyRenderer::with_vrm_shot(FRAME_WIDTH, FRAME_HEIGHT, &path, VrmShot::FullBody) {
         Ok(renderer) => {
             tracing::info!(model = %model, "数字人起来了（真 VRM ＋ 全身取景）");
-            let mirage = Mirage::with_renderer(16_000, Box::new(renderer));
+            let mut mirage = Mirage::with_renderer(16_000, Box::new(renderer));
+            // ⚠ **默认档的步长** —— 与前端 `FRAME_INTERVAL_MS` 逐字相等（17 ms）。
+            //    （用户改帧率时，`set_frame_interval` 会把它换掉。）
+            if let Err(e) = mirage.set_motion_step(NATURAL_STEP_MS) {
+                tracing::warn!(error = %e, "默认步长落不下去（动作层会走真实时间那一档）");
+            }
             (Some(mirage), None, Some(model))
         }
         Err(e) => {

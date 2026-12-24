@@ -43,6 +43,7 @@ import { fetchAvatarStatus, type AvatarStatus } from '../../lib/mirageAvatar';
 import { useAvatarFrames } from '../../lib/useAvatarFrames';
 import { safeInvokeOrThrow } from '../../lib/tauriSafe';
 import { subscribePetVisibility } from '../../lib/petWindow';
+import { usePetSettingsStore } from '../../stores/petSettingsStore';
 
 /** 按下多久之后还没挪动 ⇒ 算「拖动」而不是「点击」（毫秒）。 */
 const DRAG_THRESHOLD_MS = 140;
@@ -60,6 +61,9 @@ export function PetSurface() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [status, setStatus] = useState<AvatarStatus | null>(null);
   const [reason, setReason] = useState<string | null>(null);
+  // ⚠️ **桌宠设置** —— 尺寸变了 ⇒ ⇒ 离屏重建 ⇒ ⇒ 帧的宽高跟着变
+  //    ⇒ ⇒ canvas 的后备存储必须跟上（否则新帧会被裁掉）。
+  const petSettings = usePetSettingsStore((s) => s.settings);
 
   // ⚠️ **第一帧那张启动画片在这里退场** —— 它是「React 还没接手」那一瞬的
   //    占位 ⇒ ⇒ 平时由 `StartupScreen` 摘掉
@@ -149,7 +153,8 @@ export function PetSurface() {
   useEffect(() => {
     if (!visible) return;
     void readStatus();
-  }, [visible, readStatus]);
+    // ⚠️ **尺寸变了要重新问一次** —— 帧的宽高跟着状态走（2026-12-25）。
+  }, [visible, readStatus, petSettings?.frameWidth, petSettings?.frameHeight]);
 
   // ⚠️ **还没起来 ⇒ ⇒ 继续问** —— 不许停在第一次的坏消息上
   //    （那是「失败长得像成功」的亲戚：画布永远不挂 ⇒ ⇒ 人偶永远不出现）。
