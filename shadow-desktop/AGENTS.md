@@ -1,3 +1,39 @@
+**Updated**: 2026-12-24 (㴒 **「桌面端跟着间脑（diencephalon）一起改名 —— 而这一刀真正的收获:**「**桌面这一侧改的不是名字，是那把面板的入口 —— 访问器组、面板组件、状态字段、i18n，四处必须同时改，否则界面会「看得见、点不动」**」**」** —— 本条记桌面端那一侧的落点与读数；完整叙述见父仓同日 **U+3DB0（㶰）** 条.)
+
+> 信封：epoch=2026-12-24 | authority=measured | scope=project | source=同父仓 U+3DB0（用户逐字「间脑这一层随端脑一起废除」） | 改动=**shadow-desktop**〔38 文件／＋165／−234，提交 `c1fae3b`，分支 `feat/diencephalon-retire-shadow-20261224`〕 | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **Rust 那一面** —— `encephalon::diencephalon::Thalamus` → **`encephalon::gateway::DataGateway`**（`shadow-desktop/src-tauri/src/lib.rs`）｜`Embedded::thalamus()` → **`gateway()`**｜`Encephalon.diencephalon` → **`.gateway`**｜`state.thalamus` → **`state.gateway`**｜Tauri command **`push_thalamus` → `push_gateway`**｜状态字段 `thalamus_sensor_count`／`thalamus_sensors`／`thalamus_video_cameras` → **`gateway_*`**
+　❷ **前端那一面** —— `src/lib/encephalonClient.ts` 的 `Thalamus*` 类型 → **`Gateway*`**｜访问器组 `thalamus` → **`gateway`**｜8 条路径 → **`/api/encephalon/gateway/*`**｜`ThalamusPanel` → **`GatewayPanel`**（`src/components/subsystem/SubsystemPanel.tsx`）｜`src/pages/JdmEditorPage.tsx` 一并改｜i18n 中英两份：`subsystem.thalamus` → **`subsystem.gateway`**，标题「丘脑（传感器）」→「**数据网关（传感器）**」
+　❸ **MCP 目录那一面** —— 目录 server 名 `diencephalon` → **`data_gateway`**；6 个工具名加 `data_gateway_` 前缀（`shadow-desktop/src-tauri/src/mcp_catalog.rs`）
+　❹ **契约测试 ＋ 两个 store 测试** —— 3 个契约测试文件与两个 store 测试同步改名（前端这一面没有漏网的旧名）
+
+② **⚠ 桌面端这一侧的真撞** ——
+　❶ **访问器组、面板组件、状态字段、i18n 是**四张**表 —— 少改一张，界面就「看得见、点不动」⇒ ⇒ 本刀四处逐张对着改（Rust 侧 6 处 + 前端 5 个文件 + i18n 2 份 + 测试 5 个文件）
+　❷ **桌面端 MCP 目录**本来只列 **6 个**工具（HEAD 就是 6 个，真服务器 7 个）—— `zenoh_query` 是**既有目录缺口**，本刀**未补**：补它要改测试的期望值 `total == 28` ⇒ ⇒ 越界 ⇒ ⇒ 记成欠账（见 ⑤❸），**不夹带**
+
+③ **⚠ 桌面端这一侧也一起改的闸与 CI** ——
+　❶ `scripts/lib/legacy-registry.mjs` —— **按端脑先例**把 `diencephalon` 放进 `RETIRED_REPOS`（`mergedInto: 'encephalon'`）⇒ ⇒ 闸「认得它，但不再管它」（否则闸会报「有闸但漏了仓」）
+　❷ **叶区面 4 → 3** —— `scripts/lib/brain-loaded-repos.mjs` 的夹具与断言（5→4／4→3）｜`scripts/check-neuron-ownership.mjs` 的 N17 文案、N18 孪生夹具、2831／2835 叶区面夹具、2855 反向孪生夹具、2978 `OLD_LIST` 去掉 `diencephalon`
+　❸ CI 名单 11 处 —— `ci.yml`／`release.yml`（3 处 pinned checkout ＋ 1 处 workspaces ＋ 注释）／`.github/actions/ibloc-siblings/action.yml`／`neuron-accel-chain.yml`／`family-version-align.yml`／`msrv-floor-drift.yml`／`scripts/build-android-clean-mirror.ps1`／`scripts/census-msrv-floor.mjs`／`scripts/check-family-version-align.mjs`／`scripts/check-neuron-accel-chain.mjs`／`scripts/lib/neuron-invariant-scan.mjs`
+
+④ **⚠ 读数（桌面端这一侧，分档）** ——
+　❶ **判据级 —— 绿** —— `scripts/lib/brain-loaded-repos.mjs` **EXIT=0／自检 12／12 全绿**｜`scripts/check-neuron-ownership.mjs --self-test` **EXIT=0／自检 124／124 全绿**｜`scripts/check-neuron-ownership.mjs`（活跑）**EXIT=1／阻断 1 项＝N15** —— **对着脑仓主检出判的存量红**（主检出干净、等于 `9bc9d2c`）⇒ ⇒ 与本刀无关
+　❷ **三道闸**判不了 —— `check-family-version-align.mjs` **EXIT=2**（家族根不在位）｜`check-neuron-accel-chain.mjs` **EXIT=2**（9 判不了 ＋ 9 红，桌面端 manifest 读不动）｜`check-brain-route-surface.mjs` **EXIT=2**（Android 产物 `libencephalon.so` 不在，gitignored，要出包）⇒ ⇒ **2 ＝ 判不了，不许退化成判红、也不许当绿**
+　❸ **⚠ 闸的叶区面实时读数现在还是 4** —— `叶区面（被大脑实际装载的兄弟仓，发现）：diencephalon、hippocampus、prefrontal、synapse` ⇒ ⇒ 因为闸读的是**脑仓主检出的 `Cargo.toml`**，主检出还没合本刀的线 ⇒ ⇒ **合线后这一格变 3** ⇒ ⇒ 那两处夹具改动**必须与脑仓合线同批**落
+　❹ **⚠ 桌面端编译级 —— 未测到** —— ① 离线 registry 缺 `enigo`（主检出同样红）⇒ 需要联网或预热索引；② 影子工作树在 `.worktrees/` 下时 `../../../../../encephalon` 解析得到，但**主检出**那份路径是 3 级 ⇒ 主检出与工作树的 path 依赖**层数不一致**（既有布局问题，非本刀造成）⇒ ⇒ 缺的就是这两项数据
+　❺ **⚠ 桌面端 `tsc --noEmit` —— 未测到** —— EXIT=2，缺 `@a2ui/react@0.16.1`／`@a2ui/web_core@0.16.1`（store 只有 0.8.0）／`@astryxdesign/core@0.7.17`／`@astryxdesign/theme-neutral@0.7.17`／`@openuidev/lang-core@1.3.0`＋`@openuidev/react-lang@1.3.0`／`@univerjs/core@0.6.10`＋presets＋sheets ⇒ ⇒ **要联网 `pnpm install` 或一份完整 node_modules 快照才拿得到这一格**；报出来的错**全部**是 `TS2307` 及连带项，本刀改动的 5 个文件（`encephalonClient.ts`／`subsystemStore.ts`／`encephalonStore.ts`／`SubsystemPanel.tsx`／`JdmEditorPage.tsx`）**未出现在错误列表里**
+　❻ **提交／未推未合／回滚** —— 影子仓 `iBLOC/shadow`｜分支 `feat/diencephalon-retire-shadow-20261224`｜提交 **`c1fae3bd449727166b2da62355948024bc2854a6`**（38 文件／＋165／−234；基线 `fffdbdda`＝`origin/master`）｜`origin/master..HEAD` ＝ **1 笔**｜**未推**｜**未合**｜回滚＝`git reset --hard fffdbdda`（未推 ⇒ 零副作用）｜补丁 `0001-feat-shadow-4-3.patch`（可在 `origin/master` 干净应用）
+
+⑤ **⚠ 仍然欠着的（桌面端这一侧）** ——
+　❶ 桌面端 Rust 编译读数未测到（见 ④❹）｜桌面端 `tsc --noEmit` 未测到（见 ④❺）｜真机／出包未测到
+　❷ 闸的叶区面实时读数仍是 4（等脑仓合线，见 ④❸）
+　❸ 桌面端 MCP 目录**第 7 个工具**（`data_gateway_zenoh_query`）**没补** —— 本刀口径是 6 个，且补它要改测试期望值 `total == 28` ⇒ ⇒ 既有目录缺口，**记欠账不改**
+　❹ 影子桌面端 `Cargo.lock` 里**仍有** `name = "diencephalon"` 包条目（它的 path 依赖指向脑仓**主检出**，主检出未合线）⇒ ⇒ **脑仓合线后必须重生成锁文件**
+　❺ 端脑的远端 `iBLOC/telencephalon` 已是 404（先例）⇒ ⇒ 间脑的远端 `iBLOC/diencephalon` **仍在**，等用户拍板再删（**不归本刀**）
+
+⑥ **⚠️ 圈码** —— 本条占 **U+3D12（㴒）** —— 取号闸（落笔前）＝**双零 CLEAN**（字形命中 0 ／ 码位串命中 0；负控 U+3DAF 是字形 12 ／ 串 28 ⇒ ⇒ 扫描器**不是恒零的假读数**）｜候选窗口是 `--next` 现算的（桌面端水位 U+3D0F 之上）⇒ ⇒ **U+3D11 已被占用**（字形 0 ／ 串 8 ⇒ 「说过话」就算占用）⇒ ⇒ **换号到 U+3D12**｜本条与父仓那一枚**互不相同**（U+3D12 ／ U+3DB0）｜按仓规「**新的在前**」插在顶部。
+
 **Updated**: 2026-12-22 (㴏 **「B1+B2 那一刀（**桌面端那一侧**：文档面）—— 完整叙述见父仓同日 **U+3D8F（㶏）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
 
 > 信封：epoch=2026-12-22 | authority=measured | scope=project | source=同父仓 U+3D8F（用户逐字「修 B1+B2（shadow 仓）」） | 改动=**shadow-desktop**〔改 `README.md`（纯 Web 那段＋目录树里的 bind 口＋地址优先级那一段＋**新**出包门那条）｜改 `web/README.md`（默认口那一行＋示例＋nginx 五条 proxy_pass）〕｜**零产品代码改动** | 读数=见 ③ | status=active | supersedes=none
