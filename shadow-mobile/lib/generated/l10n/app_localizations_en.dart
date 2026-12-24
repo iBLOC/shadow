@@ -4428,4 +4428,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get neuronTypeUnknownGroup => 'neuron gave no type';
+
+  @override
+  String get proactiveTitle => 'Proactive update';
+
+  @override
+  String proactiveNotificationText(String label, String body) {
+    return '$label: $body';
+  }
 }

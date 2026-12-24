@@ -2410,5 +2410,17 @@
   "neuronCategoryHardwareInsufficient": "硬件不够（这台机器放不下）",
   "neuronCategoryArchitectureUnsupported": "架构不支持",
   "neuronTypeFaceUnavailable": "模型类型面读不到 —— 下面的分组暂时退回旧的引擎分组口径（下载与删除照常用）。",
-  "neuronTypeUnknownGroup": "neuron 没给类型"
+  "neuronTypeUnknownGroup": "neuron 没给类型",
+  "proactiveTitle": "主动消息",
+  "proactiveNotificationText": "{label}：{body}",
+  "@proactiveNotificationText": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -13,6 +13,7 @@ import 'providers/theme_provider.dart';
 import 'providers/log_provider.dart';
 import 'theme/glass_theme.dart';
 import 'theme/shad_scheme.g.dart';
+import 'l10n/current_l10n.dart';
 import 'services/app_config_service.dart';
 import 'services/error_reporter.dart';
 import 'services/background/background_run_provider.dart';
@@ -25,6 +26,7 @@ import 'services/encephalon/encephalon_mobile_provider.dart';
 import 'providers/encephalon_provider.dart';
 import 'providers/visual_task_monitor_provider.dart';
 import 'services/reminder_inbox.dart';
+import 'services/proactive_delivery.dart';
 import 'services/asr_self_test_binding.dart';
 import 'services/background/background_run_service.dart';
 
@@ -144,11 +146,35 @@ void main() async {
   // ⇒ ⇒ 提醒**留在大脑的待办里** ⇒ ⇒ 下个周期再送 ⇒ ⇒ 绝不确认掉一条用户
   // 没看到的提醒。
   final reminderClient = container.read(encephalonClientProvider);
+  // ⚠️ **会话内呈现那一半的落点** —— 同一个容器里的那个聊天 notifier
+  //   （对话页读的就是它）⇒ ⇒ 主动消息插进去 ⇒ ⇒ 用户**在对话里看得见**。
+  //
+  // ⚠️ **现读、不在启动时造**：启动就造聊天 notifier ⇒ ⇒ 顺带把 TTS 引擎与
+  //   录音管理器也造出来（那两个不该在用户没开口话时就起）⇒ ⇒ 只在
+  //   **真的有主动消息要送**的那一刻去读。
+  final proactiveDelivery = ProactiveDelivery(
+    ports: ProactiveDeliveryPorts(
+      appendToConversation: (text) =>
+          container.read(chatProvider.notifier).appendProactiveMessage(text),
+      notify: (text) => BackgroundRunService().showReminder(text),
+      notificationText: (body) {
+        final l10n = currentL10n();
+        return l10n.proactiveNotificationText(l10n.proactiveTitle, body);
+      },
+    ),
+  );
   ReminderInbox(
     baseUrl: () => reminderClient.baseUrl,
     shadowKey: () => reminderClient.apiKey,
     adminToken: () => reminderClient.adminToken,
-    deliver: (n) => BackgroundRunService().showReminder(n.message),
+    deliver: (n) => deliverNotification(
+      n,
+      // ⚠️ **「主动消息」那一族** —— 走到这里说明前额叶**评估通过**了
+      //   ⇒ ⇒ 客户端**不许**再判一次「该不该说」⇒ ⇒ 只管送到用户眼前。
+      deliverProactive: (x) => proactiveDelivery.deliver(x),
+      // ⚠️ **普通提醒** —— 走既有那条（常驻通知）⇒ ⇒ 一行没动。
+      deliverReminder: (x) => BackgroundRunService().showReminder(x.message),
+    ),
   ).start();
 
   // 视觉监控那一格的手机侧泵（2026-11-23 这一刀）—— App 可见时轮询大脑

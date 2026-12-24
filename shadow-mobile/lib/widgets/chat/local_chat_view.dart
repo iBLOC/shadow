@@ -585,7 +585,15 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                               ? OpenUiSurfaceBlock(program: msg.content)
                               : MessageBubble(
                                   key: ValueKey(index),
-                                  message: _toChatMessage(msg.content, role),
+                                  message: _toChatMessage(
+                                    msg.content,
+                                    role,
+                                    // ⚠️ **主动消息带一个标**（l10n）——
+                                    //   与普通助手回复**分得开**。
+                                    label: msg.proactive
+                                        ? l10n.proactiveTitle
+                                        : null,
+                                  ),
                                 ),
                         ),
                         if (isAssistant &&
@@ -1134,12 +1142,18 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
     }
   }
 
-  ChatMessage _toChatMessage(String content, MessageRole role) {
+  ChatMessage _toChatMessage(
+    String content,
+    MessageRole role, {
+    String? label,
+  }) {
     switch (role) {
       case MessageRole.user:
         return ChatMessage.user(content);
       case MessageRole.assistant:
-        return ChatMessage.assistant(content);
+        return label == null
+            ? ChatMessage.assistant(content)
+            : ChatMessage.assistantLabelled(content, label);
       case MessageRole.system:
         return ChatMessage.system(content);
     }
