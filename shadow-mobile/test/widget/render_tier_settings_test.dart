@@ -165,7 +165,8 @@ void main() {
       await pumpSettings(tester);
 
       final l10n = l10nOf(tester);
-      expect(find.text(l10n.renderTierAuto), findsOneWidget);
+      // ⚠ 2026-12-24 19:3x 起默认档＝openui ⇒ ⇒ 行上显示的是「完整 OpenUI」。
+      expect(find.text(l10n.renderTierOpenUi), findsOneWidget);
 
       final Finder select = find.byType(ShadSelect<RenderTier>);
       await tester.ensureVisible(select);
@@ -176,7 +177,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.renderTierText), findsOneWidget);
-      expect(find.text(l10n.renderTierAuto), findsNothing);
+      expect(find.text(l10n.renderTierOpenUi), findsNothing);
     });
   });
 
@@ -227,6 +228,9 @@ void main() {
   group('`text` 档的旁路 ＋ 切档只影响后续消息', () {
     testWidgets('auto 档 ⇒ ⇒ 同一段程序画成面', (tester) async {
       final notifier = _SeedableChatNotifier(repo);
+      // ⚠ 2026-12-24 起**默认档是 openui** ⇒ ⇒ 这一条要量的是「auto 那一档
+      // 本身」⇒ ⇒ 显式把它钉住（否则量的是默认档，不是 auto）。
+      notifier.setRenderTierOverride(RenderTier.auto);
       notifier.seedMessages(<ChatMessageModel>[
         ChatMessageModel(program, ChatRole.assistant),
       ]);

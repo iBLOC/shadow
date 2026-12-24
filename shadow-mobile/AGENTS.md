@@ -1,3 +1,30 @@
+**Updated**: 2026-12-24 (㯺 **「移动端默认渲染档翻成 `openui` —— 而这一刀真正的收获:**「**默认值是最容易被漏抄的那份配置 —— 两端各写一份，就等于两个决定**」**」** —— 本条记移动端那一侧的落点与读数；跨端叙述见父仓同日 **U+3DE9（㷩）** 条.)
+
+> 信封：epoch=2026-12-24 | authority=measured | scope=mobile | source=同父仓 U+3DE9（用户 2026-12-24 19:3x 逐字「可以默认openui」） | 改动=**shadow-mobile 3 文件**〔改 `lib/providers/render_tier.dart`（`defaultRenderTier` 由 `RenderTier.auto` → `RenderTier.openui`；注释改口：已拍板 ＋ 日期与出处 ＋ 「老用户落盘那一档照旧」）｜改 `test/unit/render_tier_test.dart`｜改 `test/widget/render_tier_settings_test.dart`〕—— **零 Rust 改动**｜零 neuron／零端脑｜零 Cargo｜零版本号改动｜零新增闸｜零删闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 移动端那一侧落了什么** ——
+　❶ **那一处常量翻了** —— `lib/providers/render_tier.dart` 的 `defaultRenderTier` 由 `RenderTier.auto` → **`RenderTier.openui`** ⇒ ⇒ 设置页「外观」组那一行（`lib/widgets/settings/appearance_section.dart`）／对话内那枚芯片（`lib/widgets/chat/local_chat_view.dart`）／注入那一格（`lib/providers/chat_provider.dart` 的 `state.openUiMode`）**全部**跟着走 —— 移动端**没有第二处**默认值（`RenderTier.parse` 的坏值回落也读这一个常量）⇒ ⇒ 改一处＝改全部。
+　❷ **老用户落盘那一档照旧** —— `app_settings` 的 `chat.default_render_tier` 里存过的值**不被改写**（`_restoreDefaultTier` 读盘优先）⇒ ⇒ 这一刀只对**没选过**的会话与新用户生效。
+　❸ **判据跟着改口径** —— `test/unit/render_tier_test.dart`（两处 `RenderTier.auto` → `RenderTier.openui`；派生量 `openUiMode` 的期望值**跟着**翻）｜`test/widget/render_tier_settings_test.dart`（设置页行上显示的那一档 → 「完整 OpenUI」；「auto 档 ⇒ 同一段程序画成面」那条用例**显式钉住 auto**——否则量的是默认档，不是 auto）。
+　❹ **⚠ 移动端没有 `HISTORY_RENDER_TIER` 那一格** —— 它记的是「第一次被画出来时」的那一档（`local_chat_view.dart` 的 `_messageTiers`）⇒ ⇒ 「历史消息回放」在移动端**本来就**与默认值解耦 ⇒ ⇒ 本刀**不需要**处置那一格（桌面端那一格的处置依据见那本台账同日条目）。
+
+② **⚠ 真撞（移动端那一侧）** ——
+　❶ **派生量会跟着翻** —— `openUiMode`（＝ `renderTier == RenderTier.openui`）是**派生量** ⇒ ⇒ 默认档一翻它**跟着**翻 ⇒ ⇒ 只改 `renderTier` 的期望值、漏掉 `openUiMode` ⇒ ⇒ 判据红 ⇒ ⇒ 本刀两处一起改。
+　❷ **「默认值」与「把默认值写死的断言」是两处** —— 枚举面那条用例断言的是**常量本身**（`defaultRenderTier`）⇒ ⇒ 它**不需要**改（自动跟着常量走）⇒ ⇒ 要改的是**把默认值写死成 `RenderTier.auto`** 的那两条 ⇒ ⇒ 改多了也不红，但那是把判据写成假 ⇒ ⇒ 本刀只改那两处。
+
+③ **⚠ 读数（分档）** ——
+　❶ **判据级** —— `flutter test --no-pub test/unit/render_tier_test.dart test/widget/render_tier_settings_test.dart` ⇒ ⇒ **+18 全过／0 红，EXIT=0**（单测 10 ＋ widget 8）。
+　❷ **静态级** —— `flutter analyze --no-pub lib/providers/render_tier.dart test/unit/render_tier_test.dart test/widget/render_tier_settings_test.dart` ⇒ ⇒ **No issues found!，EXIT=0**。
+　❸ **闸级** —— `scripts/check-mobile-test-assertions.mjs` **EXIT=0**（309 文件／2358 用例／6702 断言，零恒真／零零断言）｜`check-cross-client.mjs` **EXIT=2（判不了）**（要 APK／`libencephalon.so` 在位 ⇒ ⇒ 那一格**没验**）。
+　❹ **零 Rust 改动 ⇒ ⇒ 不抢编译窗** —— 全刀**零** cargo/rustc ⇒ ⇒ 移动端那台出包编译窗**未被本刀占用**｜⚠ **本刀未编 APK、未装机** ⇒ ⇒ 真机那一格仍欠（见 ④❷）。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **ⓘ 移动端已发布的那个 arm64 APK 里仍是旧默认** —— 本刀**未出包** ⇒ ⇒ 装在手机上的那份**不含**本刀改动 ⇒ ⇒ 下一版移动端包要以含本刀的 master 尖端重出。
+　❷ **真机级 —— 未测到（如实记，不是「测不过」）** —— 缺两格实拍：「设置页『外观』组那一行默认显示『完整 OpenUI』」＋「真机上那一轮真的注入了 OpenUI 规则提示词」⇒ ⇒ 补测条件＝**出含本刀的 APK ＋ 装机（`install -r`，不卸载）**。
+　❸ **CI 级 —— 未测到** —— 本刀**未推远端**（纪律：零 push）⇒ ⇒ 远端 Actions 读数等它跑完。
+
+⑤ **⚠ 圈码** —— 本条占 U+3BFA（㯺）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（落笔前那一遍，HEAD `e6be96e0` ＝ master 面）⇒ ⇒ 移动端水位 **U+3BEF** ⇒ ⇒ 候选窗＝它之上的 8 枚（U+3BF1…U+3BF7 ＋ 末枚 **U+3BFA**）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 Depth 7 ＝ 203 本 AGENTS.md ＋ 本仓三面 × 3 面）⇒ ⇒ 前七枚**全被占**（码位串命中 20～40）⇒ ⇒ 只有末枚**双零** ⇒ ⇒ 取它｜负控＝官方那条命令自带的负控（父仓水位那一枚，字形命中 42 ／ 码位串命中 72）⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀父仓那条占 U+3DE9／桌面端那条占 U+3D4E ⇒ ⇒ **三枚互不相同**。
+
 **Updated**: 2026-12-23 (㯯 **「移动端设置页落了『默认渲染档』—— 而这一刀真正的收获:**「**『默认』今天**根本不存在** —— 只有一枚对话内的临时芯片，重启即丢 ⇒ ⇒ 补上它要动的是**落盘**，不是界面**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-23 | authority=measured | scope=mobile | source=用户逐字「在设置页面设置默认使用完整的openui方案」（2026-12-23 11:5x 拍板；核查刀 12:4x 结论：两端今天都**没有**「默认渲染档」这一格） | 改动=**shadow-mobile 14 个文件**〔**新** `lib/providers/render_tier.dart`（枚举三档 ＋ 默认常量 ＋ 落盘键 ＋ l10n 名字）｜改 `lib/providers/chat_provider.dart`（ChatState 默认档／临时覆盖／派生量；ChatNotifier 读盘＋落盘＋覆盖；provider 注入仓储）｜改 `lib/widgets/settings/appearance_section.dart`（外观组新增「默认渲染档」三选一行）｜改 `lib/widgets/chat/local_chat_view.dart`（芯片改「显示生效档＋临时覆盖」＋ `text` 旁路 ＋ 到达档捕获）｜改 `lib/l10n/app_zh.arb`／`app_en.arb`（12 键 ×2）＋ gen-l10n 三份生成物｜**新** `test/unit/fake_app_settings.dart`（内存替身）｜**新** `test/unit/render_tier_test.dart`（10 例）｜**新** `test/widget/render_tier_settings_test.dart`（8 例）｜改 `test/unit/chat_provider_agui_test.dart`（注入判据换新 API ＋ 新增「默认档＝openui ⇒ ⇒ 也注入」）｜改 `shadow-mobile/AGENTS.md`（本条）〕—— **零 Rust 改动**｜零 neuron／零端脑｜零 Cargo｜未改任何产品版本号｜未改弱任何既有闸｜**未合 master、未推远端**（本轮约定：合线与推送交回主对话）｜分支 `feat/auto-20261223-0b2bf58a`（隔离工作树 `shadow/.worktrees/feat-auto-20261223-0b2bf58a`）｜⚠️ 本条那一次提交的 sha **写不进本节**（自指）⇒ ⇒ 以 `git log` 为准 | 读数=见 ③ | status=active | supersedes=none

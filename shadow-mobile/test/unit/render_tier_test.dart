@@ -76,10 +76,13 @@ void main() {
   });
 
   group('档位透出（临时覆盖 ＞ 默认档）', () {
-    test('没有覆盖 ⇒ ⇒ 生效档＝默认档', () {
+    test('没有覆盖 ⇒ ⇒ 生效档＝默认档（2026-12-24 起＝openui）', () {
       final notifier = notifierWith(FakeAppSettings());
-      expect(notifier.state.renderTier, RenderTier.auto);
-      expect(notifier.state.openUiMode, isFalse);
+      expect(notifier.state.renderTier, RenderTier.openui);
+      // ⚠ 默认档翻成 openui ⇒ ⇒ 派生量 `openUiMode`（＝ `renderTier ==
+      // openui`）**跟着**翻 ⇒ ⇒ `renderProgramsAsText` 只在 text 档为真
+      // ⇒ ⇒ 仍是假。
+      expect(notifier.state.openUiMode, isTrue);
       expect(notifier.state.renderProgramsAsText, isFalse);
     });
 
@@ -98,7 +101,7 @@ void main() {
       final notifier = notifierWith(FakeAppSettings());
       notifier.setRenderTierOverride(RenderTier.openui);
       notifier.setRenderTierOverride(null);
-      expect(notifier.state.renderTier, RenderTier.auto);
+      expect(notifier.state.renderTier, RenderTier.openui);
     });
   });
 }

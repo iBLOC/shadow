@@ -28,8 +28,9 @@ describe('默认渲染档 —— 枚举面', () => {
   });
 
   it('默认值收在**单一常量**里（翻它只改一处）', () => {
-    expect(DEFAULT_RENDER_TIER).toBe('auto');
-    // ⚠ **历史消息那一格独立于默认值** ⇒ ⇒ 默认值将来翻成 openui 之后
+    // ⚠ 2026-12-24 19:3x 用户逐字「可以默认openui」⇒ ⇒ 默认值＝openui。
+    expect(DEFAULT_RENDER_TIER).toBe('openui');
+    // ⚠ **历史消息那一格独立于默认值** ⇒ ⇒ 默认值**已经**翻成 openui 之后
     // ⇒ ⇒ 盘上的老消息**仍然**按今天的行为画（不许观感突变）。
     expect(HISTORY_RENDER_TIER).toBe('auto');
   });
