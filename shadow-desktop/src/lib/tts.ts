@@ -1,5 +1,7 @@
 import { encephalonClient } from './encephalonClient';
 import { probeDeviceAudio } from './deviceAudio';
+import { pushAvatarPcm, resetAvatarLipsync } from './mirageAvatar';
+import { LipsyncTrack, decodeBlobToLipsyncPcm, startLipsyncFeeder } from './mirageLipsync';
 
 /**
  * TTS (Text-to-Speech) service for desktop.
@@ -157,6 +159,62 @@ let activeRounds = 0;
  */
 let playbackEpoch = 0;
 
+/**
+ * **口型那一半的接线** —— 进程里**只有一份**（一次只朗读一轮）。
+ *
+ * ⚠️ **为什么要有这一格** —— 「TTS 出声 ⇒ 桌宠嘴动」这条线的前端那一半：
+ * 解码出 PCM ⇒ ⇒ 随播放进度一段一段递给数字人驱动 ⇒ ⇒ 驱动那份时间轴
+ * 跟着音频走 ⇒ ⇒ 嘴型与声音同一拍。
+ */
+let lipsyncStopFeed: (() => void) | null = null;
+
+/**
+ * **把这一轮的口型收掉** —— 停喂 ＋ 清驱动里那一份音频。
+ *
+ * ⚠️ **为什么必须清** —— 一轮放完（或被掐断）之后，驱动里还留着那一轮最后
+ * 几十毫秒 ⇒ ⇒ 「当前秒数」停在最后一个音上 ⇒ ⇒ 权重非零
+ * ⇒ ⇒ 嘴**卡在**那个口型上不动 ⇒ ⇒ 必须显式清。
+ *
+ * ⚠️ **清缓冲必须同时清时间轴** —— 那一格在驱动侧成对做
+ * （只清一半 ⇒ ⇒ 窗口落空 ⇒ ⇒ 口型静默不动，而错误码全是 0）。
+ */
+function closeLipsync(): void {
+  if (lipsyncStopFeed) {
+    lipsyncStopFeed();
+    lipsyncStopFeed = null;
+  }
+  void resetAvatarLipsync();
+}
+
+/**
+ * **把这一轮的声音接上嘴** —— 解码 ＋ 随播放进度往驱动里喂。
+ *
+ * ⚠️ **失败不许影响朗读** —— 解不出来（编解码器不认识／WebAudio 不在）
+ * ⇒ ⇒ 嘴闭着，但**声音照旧** ⇒ ⇒ 只留一行日志（不许红条：用户要的是声音）。
+ *
+ * ⚠️ **为什么解码要并行做** —— 解码要几十毫秒 ⇒ ⇒ 串在播放前面会推迟出声
+ * ⇒ ⇒ 这里让解码与播放**同时**跑 ⇒ ⇒ 嘴在开头慢半拍（可接受），
+ * 而不是让声音晚半拍（不可接受）。
+ */
+async function attachLipsync(audio: HTMLAudioElement, url: string): Promise<void> {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} ${response.statusText}`);
+    }
+    const pcm = await decodeBlobToLipsyncPcm(await response.blob());
+    if (pcm.length === 0) {
+      return;
+    }
+    const track = new LipsyncTrack(pcm);
+    lipsyncStopFeed = startLipsyncFeeder(audio, track, (chunk) => {
+      void pushAvatarPcm(chunk);
+    });
+  } catch (e) {
+    console.warn('[tts] 口型没接上（嘴会闭着，朗读照常）:', e);
+  }
+}
+
 function cacheKey(text: string, opts: Required<TtsOptions>): string {
   return `${opts.model}|${opts.voice}|${opts.speed}|${text}`;
 }
@@ -293,6 +351,11 @@ export const ttsService = {
     if (isWebSpeechAvailable() && window.speechSynthesis.speaking) {
       window.speechSynthesis.cancel();
       currentUtterance = null;
+    }
+    // ⚠️ **嘴也得闭嘴** —— 打断时那一轮的口型音频还留在驱动里
+    // ⇒ ⇒ 「当前秒数」停在最后一个音上 ⇒ ⇒ 嘴会**卡在**那个口型上不动。
+    if (lipsyncStopFeed) {
+      closeLipsync();
     }
   },
 
@@ -488,13 +551,18 @@ export const ttsService = {
       settleCurrentPlayback = settle;
       audio.onended = () => {
         if (currentAudio === audio) currentAudio = null;
+        // ⚠️ **这一轮说完了 ⇒ ⇒ 嘴得闭上**（驱动里还留着最后那几十毫秒）。
+        closeLipsync();
         settle({ spoke: true, interrupted: false });
       };
       audio.onerror = () => {
         if (currentAudio === audio) currentAudio = null;
+        closeLipsync();
         settle({ spoke: false, interrupted: false });
       };
       currentAudio = audio;
+      // ⚠️ **口型接线** —— 与播放**并行**开始（解码几十毫秒，串行会推迟出声）。
+      void attachLipsync(audio, url);
       audio.play().catch(() => {
         if (currentAudio === audio) currentAudio = null;
         settle({ spoke: false, interrupted: false });

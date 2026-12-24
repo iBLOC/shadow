@@ -6,6 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { AsrTranscribeError, asrFailureText, type AsrFailureKind } from '@/lib/asrFailure';
 import { transcribeBlobToText } from '@/lib/voiceTranscribe';
 import { ttsService } from '@/lib/tts';
+import { readSelectedMicrophoneId, readSelectedMicrophonePlatformPath } from '@/lib/wakeListener';
 
 interface VoiceButtonProps {
   onTranscription: (text: string) => void;
@@ -35,7 +36,15 @@ export function VoiceButton({ onTranscription, onError, disabled, className }: V
     try {
       // ⚠️ **2026-12-21 换原生面**：webview 的 getUserMedia({audio}) 在
       // wry 0.55.1 下恒被拒 ⇒ 录音走 Rust 的 WASAPI（`mic_record_start`）。
-      await invoke('mic_record_start');
+      // ⚠️ **设备选择必须递下去**（2026-12-25 语音链诊断那一刀）：原生侧按
+      // `device_id` 走（`wake/capture.rs:188-196`：`default` ＝ 不点名 ＝ 系统默认，
+      // 否则点名那一台）⇒ ⇒ 这里**不递** ⇒ ⇒ 设置页选的麦克风对语音钮
+      // **不生效**（「选了没用」）⇒ ⇒ 与唤醒/录音侧**同一把尺**：
+      // 读设备 store 的「麦克风」那一栏（哨兵值 `default` 原生侧认）。
+      await invoke('mic_record_start', {
+        deviceId: readSelectedMicrophoneId(),
+        platformPath: readSelectedMicrophonePlatformPath(),
+      });
       recordingRef.current = true;
       setState('recording');
       setRecordingTime(0);

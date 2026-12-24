@@ -267,6 +267,34 @@ export function setAvatarNaturalSpeaking(speaking: boolean): Promise<AvatarCall<
   return callAvatar<boolean>('mirage_avatar_natural_speaking', { speaking });
 }
 
+/**
+ * **喂一段 PCM 给数字人驱动** —— 「TTS 出声 ⇒ 桌宠嘴动」的那条线。
+ *
+ * ⚠️ **约定** —— **单声道 i16**、采样率＝驱动要的那个（16 000）
+ * ⇒ ⇒ 重采样在调用方做（这一层不做隐式转换）。
+ *
+ * ⚠️ **时间基准不在宿主手里** —— 驱动那份时间轴跟着缓冲一起走
+ * ⇒ ⇒ 宿主只递字节 ⇒ ⇒ 不会出现「两份时间轴打架」那个坑。
+ *
+ * ⚠️ **为什么走 number[] 而不是二进制** —— Tauri 的命令参数走 JSON
+ * ⇒ ⇒ 一次 40 ms 的块＝640 个数 ≈ 4 KB 文本（可接受）
+ * ⇒ ⇒ 真要省带宽得另开一条原始字节通道（`tauri::ipc::Request`）—— 那是另一刀。
+ */
+export function pushAvatarPcm(pcm: Int16Array): Promise<AvatarCall<boolean>> {
+  return callAvatar<boolean>('mirage_avatar_push_pcm', { pcm: Array.from(pcm) });
+}
+
+/**
+ * **把口型那一份音频丢掉** —— 缓冲与时间轴**一起**清。
+ *
+ * ⚠️ **为什么必须有这一格** —— 一轮朗读放完（或被掐断）之后，驱动里还留着
+ * 那一轮最后几十毫秒 ⇒ ⇒ 「当前秒数」停在最后一个音上 ⇒ ⇒ 权重非零
+ * ⇒ ⇒ 嘴**卡在**那个口型上不动。
+ */
+export function resetAvatarLipsync(): Promise<AvatarCall<boolean>> {
+  return callAvatar<boolean>('mirage_avatar_lipsync_reset');
+}
+
 /** **「现在在播哪条」** —— 可核读数。 */
 export function fetchAvatarNaturalState(): Promise<AvatarCall<AvatarNaturalState>> {
   return callAvatar<AvatarNaturalState>('mirage_avatar_natural_state');

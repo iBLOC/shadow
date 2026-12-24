@@ -323,8 +323,13 @@ impl Avatar {
             };
             let desc = mirage.desc();
             let mut rgba = vec![0u8; desc.byte_len()];
+            // ⚠️ **时间基准归库侧** —— 早先这里写死 `0.0`（＝「永远取第 0 秒的窗口」）
+            // ⇒ ⇒ 驱动那份缓冲里的音频**永远取不到** ⇒ ⇒ 权重恒为 ZERO
+            // ⇒ ⇒ 桌宠此刻嘴 100% 闭着（而所有错误码都是 0 —— 失败长得像成功）。
+            // ⇒ ⇒ 现在改成 `render_now`：**库侧自己算「已缓冲音频的当前秒数」**
+            // ⇒ ⇒ 宿主不必（也不许）自己维护时间轴 ⇒ ⇒ 不会与驱动那份漂。
             mirage
-                .render(0.0, &mut rgba)
+                .render_now(&mut rgba)
                 .map_err(|e| AvatarError::Render(e.to_string()))?;
             (desc, rgba)
         };
@@ -337,6 +342,49 @@ impl Avatar {
             height: desc.height,
             rgba,
         })
+    }
+
+    /// **喂一段 PCM 进去** —— 「TTS 出声 ⇒ 桌宠嘴动」的这一半接线。
+    ///
+    /// ⚠️ **约定：单声道 i16，采样率＝驱动要的那个**（桌面端建 mirage 时给的是
+    /// **16 000**）⇒ ⇒ **重采样由调用方做**（这一层不做隐式转换，
+    /// 否则「听起来对、口型飘」这种故障会很难定位）。
+    ///
+    /// ⚠️ **时间基准由库侧管** —— 这里只递字节 ⇒ ⇒ 驱动那份时间轴与缓冲
+    /// 一起走 ⇒ ⇒ 宿主不维护时间轴 ⇒ ⇒ 不会踩 `reset()` 只清一半那个坑。
+    pub fn push_pcm(&mut self, pcm: &[i16]) -> Result<(), AvatarError> {
+        let Some(mirage) = self.mirage.as_mut() else {
+            return Err(AvatarError::Unavailable(
+                self
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| "数字人还没起来".to_string()),
+            ));
+        };
+        mirage.push_pcm(pcm);
+        Ok(())
+    }
+
+    /// **把口型那一份音频丢掉** —— 缓冲与时间轴**一起**清。
+    ///
+    /// ⚠️ **为什么要有这一格** —— 一轮朗读放完（或被掐断）之后，驱动里还留着
+    /// 那一轮的最后几十毫秒 ⇒ ⇒ 「当前秒数」停在**最后一个音**上
+    /// ⇒ ⇒ 权重非零 ⇒ ⇒ 嘴**卡在**那个口型上不动 ⇒ ⇒ 必须显式清。
+    ///
+    /// ⚠️ **清缓冲必须同时清时间轴** —— 只清缓冲不清时间轴 ⇒ ⇒ 之后的
+    /// `weights_at(t)` 指向的是清之前的绝对时间 ⇒ ⇒ 窗口落空
+    /// ⇒ ⇒ 口型静默不动，而所有错误码都是 0（失败长得像成功）。
+    pub fn reset_lipsync(&mut self) -> Result<(), AvatarError> {
+        let Some(mirage) = self.mirage.as_mut() else {
+            return Err(AvatarError::Unavailable(
+                self
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| "数字人还没起来".to_string()),
+            ));
+        };
+        mirage.reset();
+        Ok(())
     }
 
     /// 记一次动作切换（**只在真的换了那条时记**）。

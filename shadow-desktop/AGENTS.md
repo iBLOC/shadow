@@ -1,3 +1,31 @@
+**Updated**: 2026-12-25 (㵴 **「桌面端 TTS 出声 ⇒ 桌宠嘴动（第一刀）—— 而这一刀真正的收获:**「**『出声了』不等于『嘴在动』—— 中间那根线只能用真 PCM 量**」**」** —— 本条记桌面端这一侧的落点与读数；本条是**合入时补的台账**，那一笔原本没动台账（提交钩子放行了「这一笔没动台账」）.)
+
+> 信封：epoch=2026-12-25 | authority=measured | scope=desktop | source=诊断报告 `C:\Projects\iBLOC\.local\reports\lipsync-desktop-wiring-20261225\report.md`（7,720 B，主对话已核对通过） | 改动=**shadow-desktop 17 文件**〔`src-tauri/src/lib.rs`｜`src-tauri/src/mirage_avatar.rs`｜`src-tauri/src/mirage_avatar_core.rs`｜`src-tauri/tests/mirage_lipsync_criterion.rs`（新）｜`src/lib/mirageLipsync.ts`（新）｜`src/lib/mirageAvatar.ts`｜`src/lib/tts.ts`｜`src/lib/__tests__/mirageLipsync.criterion.test.ts`（新）｜`src/lib/__tests__/mirageLipsync.driverParity.test.ts`（新）｜`src/lib/__tests__/mirageLipsync.wiring.test.ts`（新）｜`src/lib/__tests__/helpers/resonanceDriverMirror.ts`（新）｜`src/lib/__tests__/fixtures/voxcpm-rust-0.5b-device.wav`（真 TTS PCM 夹具）｜`src-tauri/src/mic.rs`｜`src-tauri/src/wake/mod.rs`｜`src-tauri/src/wake/asr.rs`｜`src/components/ui/voice-button.tsx`｜`src/components/ui/__tests__/voice-button.test.tsx`〕—— **零组件库改动**｜零版本号改动｜零新依赖｜**零 Rust 编译级读数** | 读数=见 ② | status=active | supersedes=none
+
+① **✅ 桌面端这一侧落了什么** ——
+　❶ **接线那一刀（TTS PCM ⇒ 驱动 ⇒ morph）** —— `src/lib/tts.ts` 拿到 TTS 的 PCM ⇒ ⇒ `src/lib/mirageLipsync.ts` 那一层按帧算嘴形权重 ⇒ ⇒ `src/lib/mirageAvatar.ts` 把权重递给驱动 ⇒ ⇒ 桌宠小窗那张脸**在出声期间真的动**。
+　❷ **原生那一侧（`src-tauri/src/mirage_avatar.rs` ＋ `mirage_avatar_core.rs` ＋ `lib.rs` 三行）** —— 驱动侧接上 PCM 与 morph 的通道 ⇒ ⇒ 跨端那一根线两头都在。
+　❸ **判据用真 TTS PCM（这一刀最硬的一格）** —— 夹具 `voxcpm-rust-0.5b-device.wav` 是**真 VoxCPM 0.5B 设备档的真实语音输出**（16 k 单声道）⇒ ⇒ 不是合成的方波、也不是正弦 ⇒ ⇒ 静音段权重**恰 0**｜峰值 **> 0.2**｜dominant 元音 **≥ 3 种**｜两次跑**逐位一致**｜对齐最佳位移 **0 帧** ⇒ ⇒ **反例也钉住**：喂静音**恰红**、时间基准挪 2 窗口**恰红** ⇒ ⇒ 尺子有牙，不是恒绿。
+　❹ **顺带两件小修（另一支）** —— `src/components/ui/voice-button.tsx` 把设备选择（`deviceId`／`platformPath`）递下去（原生侧按 `device_id` 走）｜`src-tauri/src/mic.rs` ＋ `wake/mod.rs` ＋ `wake/asr.rs` 最小埋点（采集起停、录音字节数、唤醒命中、ASR 出词与耗时）⇒ ⇒ **不是装饰性日志**，是下一刀要量的那一格。
+　❺ **跨仓那一格（mirage 侧入口）** —— 桌面端要的那一个入口在 **mirage** 仓：`crates/mirage-embed/src/lib.rs`（`a0da5a8`，1 文件 ＋53：库侧自算「已缓冲音频的当前秒数」＋ 按它画帧 `render_now`）⇒ ⇒ 桌面端**不重复实现**那一层 ⇒ ⇒ 两端各改各的、各留各的台账。
+
+② **⚠ 读数（分档；这一刀自己那份，本条合入时**未复跑**）** ——
+　❶ **判据级 ✔（主对话实读报告）** —— 本刀 **3 文件／22 条 EXIT=0**｜受影响面 **5 文件／32 条 EXIT=0**。
+　❷ **全量桌面 vitest —— 半读数** —— 全量 **312 文件／2530 条，红 22**，**A/B 基线红 21 ⇒ 零新增红** ⇒ ⇒ 那一格**不是「全绿」**（基线本身有 21 条存量红）｜⚠️ **全量跑两次都被运行时重启打断**，本条合入时**未复跑**。
+　❸ **编译级（类型面）✔** —— `pnpm exec tsc --noEmit` ⇒ ⇒ **EXIT=0**｜**静态级 ✔** —— `pnpm exec eslint` ⇒ ⇒ **EXIT=0**（同上，未复跑）。
+　❹ **Rust 编译级 —— 未测到** —— 这一把**零 cargo**（编译窗让给 neuron 那把）⇒ ⇒ `src-tauri` 那一侧**编没编过**不知道 ⇒ ⇒ **不许当绿**。
+　❺ **真机级／装机级 —— 未测到** —— 真机那一格要**新尖端出包 ＋ 装机**才量得到（桌宠嘴动是不是真跟着出声动）⇒ ⇒ **那一格本条未取**。
+　❻ **台账三闸（合入后在隔离工作树里复跑）** —— 撞号 **EXIT=0**｜可读性 **EXIT=0**｜替换字符 **EXIT=0**｜取号 **EXIT=1**（**存量红**：父仓那条 `U+3DAE` 同读数 ⇒ ⇒ **零新增**）。
+
+③ **⚠ 真撞（写给下一刀）** ——
+　❶ **「这一笔原本没动台账」这件事本身是台账的一个洞** —— 提交钩子判的是「有没有少条目」，**不是「该有的条目有没有写」** ⇒ ⇒ 一笔**纯新增**的刀可以**整条不见于台账**而照样合线 ⇒ ⇒ 本条是合线时补的 ⇒ ⇒ **补的这一条也要记住「那一笔原本没动台账」**（本条标题即记）。
+　❷ **判据必须喂真 PCM** —— 用合成音（正弦／方波）测嘴形，**静音段的权重不会真等于 0** ⇒ ⇒ 尺子会绿成假 ⇒ ⇒ 夹具必须是**真 VoxCPM 0.5B 设备档输出**（16 k 单声道）⇒ ⇒ 并且**反例要钉住**（喂静音恰红、时间基准挪 2 窗口恰红）。
+　❸ **驱动那一侧在 `src-tauri`，读数却在 `src/**`** —— 嘴形那一格跨了两层（TS 判据 ＋ Rust 驱动）⇒ ⇒ **Rust 编译级没跑 ⇒ 那一格就还是空的** ⇒ ⇒ 别用 TS 全绿冒充整条链绿。
+
+④ **⚠ 圈码** —— 本条占 **U+3D74（㵴）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-25，在隔离工作树 `shadow/.worktrees/merge-lipsync-20251225` 面）⇒ ⇒ 桌面端**提交树面**水位 ＝ **U+3D69（㵩）** ⇒ ⇒ 官方候选窗 ＝ 水位之上的 **8 枚**（`U+3D6A`／`U+3D6B`／`U+3D6D`／`U+3D70`／`U+3D71`／`U+3D72`／`U+3D73`／`U+3D74`）⇒ ⇒ 逐枚双查（字形 ＋ 码位串，禁正则）⇒ ⇒ 取**窗内最高**的那一枚双零 ＝ **U+3D74**｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打｜⚠️ 取号纪律：占用即占号，预留也算；**本条不写别的裸号当候选**。
+
+⑤ **⚠ 仍然欠着的（如实记）** —— **Rust 编译级**（`src-tauri` 那一侧编没编过）｜**真机级／装机级**（桌宠嘴动真跟着出声动的那一格）｜**全量桌面 vitest 复跑**（两次被运行时重启打断，本条未复跑）｜**台账只追加不改写** —— 本条是**补写**，那一笔的旧条目**一字未改**。
+
 **Updated**: 2026-12-25 (㵩 **「桌面端大脑状态栏切页闪动 —— 桌面端这一侧的落点:**「**『探活』这件事不许写进『大脑在不在』那个字段**」**」** —— 本条记桌面端那一侧的落点与读数；完整叙述见父仓同日 **U+3DF8（㷸）** 条.)
 
 > 信封：epoch=2026-12-25 | authority=measured | scope=desktop | source=同父仓 U+3DF8（诊断报告 `C:\Projects\iBLOC\.local\reports\desktop-brain-status-flicker-20261225\report.md`，已核对通过） | 改动=**shadow-desktop 2 文件**〔`src/stores/encephalonStore.ts`（**改** `refreshStatus()` 写入时机，1 行逻辑＋5 行注释）｜**新** `src/stores/__tests__/encephalonStoreStatusStability.test.ts`（3 条用例）〕—— **零组件改动**｜零 Rust 改动｜零新依赖｜零协议改动｜未推远端 | 读数=见 ② | status=active | supersedes=none

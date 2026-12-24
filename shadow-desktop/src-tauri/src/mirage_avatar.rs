@@ -204,6 +204,52 @@ pub async fn mirage_avatar_user_event(kind: String) -> Result<AvatarUserEventOut
     }
 }
 
+/// **喂一段 PCM 给数字人驱动** —— 「TTS 出声 ⇒ 桌宠嘴动」的那条线。
+///
+/// ⚠️ **约定（与驱动契约同一条）** —— **单声道 i16**、采样率＝驱动要的那个
+/// （桌面端建 mirage 时给的是 **16 000**）⇒ ⇒ 重采样在**调用方**做
+/// ⇒ ⇒ 这一层不做隐式转换（否则「听起来对、口型飘」很难定位）。
+///
+/// ⚠️ **时间基准不在宿主手里** —— 驱动那份时间轴跟着缓冲一起走
+/// ⇒ ⇒ 宿主只递字节 ⇒ ⇒ 不会出现「两份时间轴打架」那个坑。
+///
+/// ⚠️ **失败要说得出为什么** —— 数字人没起来时**明确报错**，
+/// 不许静默吞掉（否则界面以为接上了，嘴却一直闭着）。
+#[tauri::command]
+pub async fn mirage_avatar_push_pcm(pcm: Vec<i16>) -> Result<bool, AvatarError> {
+    let out = tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = avatar().lock().unwrap_or_else(|e| e.into_inner());
+        guard.push_pcm(&pcm)?;
+        Ok::<bool, AvatarError>(true)
+    })
+    .await;
+    match out {
+        // ⚠️ **双层 Result** —— 阻塞线程里那层是 `Result<bool, AvatarError>`
+        // ⇒ ⇒ 原样交出去（拆不掉就当失败说清楚，别吞）。
+        Ok(r) => Ok(r?),
+        Err(e) => Err(AvatarError::Render(format!("喂音频的任务没跑完：{e}"))),
+    }
+}
+
+/// **把口型那一份音频丢掉** —— 缓冲与时间轴**一起**清（驱动契约 `reset()`）。
+///
+/// ⚠️ **为什么要有这一格** —— 一轮朗读放完／被掐断之后，驱动里还留着那一轮
+/// 的最后几十毫秒 ⇒ ⇒ 「当前秒数」停在最后一个音上 ⇒ ⇒ 权重非零
+/// ⇒ ⇒ 嘴**卡在**那个口型上不动 ⇒ ⇒ 必须显式清。
+#[tauri::command]
+pub async fn mirage_avatar_lipsync_reset() -> Result<bool, AvatarError> {
+    let out = tauri::async_runtime::spawn_blocking(|| {
+        let mut guard = avatar().lock().unwrap_or_else(|e| e.into_inner());
+        guard.reset_lipsync()?;
+        Ok::<bool, AvatarError>(true)
+    })
+    .await;
+    match out {
+        Ok(r) => Ok(r?),
+        Err(e) => Err(AvatarError::Render(format!("清口型音频的任务没跑完：{e}"))),
+    }
+}
+
 /// 回中性 —— 姿态清空 ＋ 动作停掉。
 #[tauri::command]
 pub async fn mirage_avatar_reset() -> Result<bool, AvatarError> {
