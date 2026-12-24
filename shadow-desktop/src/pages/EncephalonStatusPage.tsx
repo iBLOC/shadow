@@ -23,6 +23,33 @@ interface EncephalonStatus {
   hint: string;
 }
 
+/**
+ * **档位与降级原因**（透传 neuron 的 `/v1/runtime/ep-status`）。
+ *
+ * ⚠ **纯显示，不参与决策** —— 选档判断归 neuron 内部（用户 2026-12-24 口径）；
+ * 这一页只负责把「它退回 CPU 了」讲给用户看。
+ */
+interface RuntimeTierInfo {
+  reachable?: boolean;
+  probed?: boolean;
+  currentEp?: string | null;
+  currentTier?: string | null;
+  hint?: string;
+  degradations?: Array<{
+    leg: string;
+    from: string;
+    to: string;
+    reason: string;
+    atUnix: number;
+  }>;
+  tier?: {
+    reasons?: string[];
+    unavailable?: string[];
+    bundledComponents?: Array<{ id: string; provides?: string | null; source?: string }>;
+    vram?: { totalBytes?: number | null; freeBytes?: number | null; note?: string } | null;
+  } | null;
+}
+
 interface EncephalonLogs {
   log_path: string;
   line_count: number;
@@ -42,6 +69,8 @@ export function EncephalonStatusPage() {
   const apiKey = useEncephalonStore((s) => s.connection.apiKey);
   const [status, setStatus] = useState<EncephalonStatus | null>(null);
   const [logs, setLogs] = useState<EncephalonLogs | null>(null);
+  // ⚠ **档位与降级原因**（2026-12-24）—— 读不到就不显示（**不猜**）。
+  const [runtimeTier, setRuntimeTier] = useState<RuntimeTierInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'status' | 'logs'>('status');
@@ -118,6 +147,28 @@ export function EncephalonStatusPage() {
     }
   }, [baseUrl]);
 
+  /**
+   * 拉一次**档位与降级原因**。
+   *
+   * ⚠ **读不到就不显示** —— 那一格取不到时**不猜、不报错**：
+   * 档位是**附加信息**，不该把「取不到」变成整页的错。
+   */
+  const fetchRuntimeTier = useCallback(async () => {
+    try {
+      const resp = await fetch(`${baseUrl}/api/encephalon/runtime/tier`, {
+        headers: await readDoorHeaders(encephalonClient.getApiKey()),
+      });
+      if (!resp.ok) {
+        setRuntimeTier(null);
+        return;
+      }
+      const data = (await resp.json()) as RuntimeTierInfo;
+      setRuntimeTier(data);
+    } catch {
+      setRuntimeTier(null);
+    }
+  }, [baseUrl]);
+
   const fetchLogs = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -142,9 +193,14 @@ export function EncephalonStatusPage() {
 
   useEffect(() => {
     fetchStatus();
+    fetchRuntimeTier();
     const id = setInterval(fetchStatus, 5000);
-    return () => clearInterval(id);
-  }, [fetchStatus]);
+    const idTier = setInterval(fetchRuntimeTier, 5000);
+    return () => {
+      clearInterval(id);
+      clearInterval(idTier);
+    };
+  }, [fetchStatus, fetchRuntimeTier]);
 
   useEffect(() => {
     if (activeTab === 'logs') {
@@ -296,6 +352,54 @@ export function EncephalonStatusPage() {
 
       {activeTab === 'status' && status && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {/* ⚠ **档位与降级原因**（2026-12-24）—— 用户原话「不能让用户看不到
+              『它退回 CPU 了』」⇒ ⇒ 这一格**纯显示**：选档判断归 neuron 内部，
+              客户端不参与决策。 */}
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Cpu size={18} className="text-muted-foreground" />
+                <h2 className="text-sm font-medium text-foreground">
+                  {t('encephalonStatus.runtimeTierSection', '推理档位（GPU / CPU）')}
+                </h2>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    {t('encephalonStatus.currentEp', '当前档位')}
+                  </span>
+                  <Badge variant={runtimeTier?.currentEp === 'cuda' ? 'default' : 'secondary'}>
+                    {runtimeTier?.currentTier || t('encephalonStatus.runtimeTierUnknown', '读不到')}
+                  </Badge>
+                </div>
+                {runtimeTier?.degradations && runtimeTier.degradations.length > 0 && (
+                  <div
+                    className="text-xs text-yellow-600 dark:text-yellow-400"
+                    data-testid="encephalon-runtime-degradations"
+                  >
+                    {runtimeTier.degradations.map((d) => (
+                      <div key={`${d.leg}-${d.from}-${d.to}-${d.atUnix}`}>
+                        {d.leg}: {d.from} → {d.to} —— {d.reason}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {runtimeTier?.tier?.reasons && runtimeTier.tier.reasons.length > 0 && (
+                  <ul className="text-xs text-muted-foreground list-disc pl-4">
+                    {runtimeTier.tier.reasons.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                )}
+                {runtimeTier?.tier?.vram?.note && (
+                  <div className="text-xs text-muted-foreground">{runtimeTier.tier.vram.note}</div>
+                )}
+                {runtimeTier && runtimeTier.probed === false && runtimeTier.hint && (
+                  <div className="text-xs text-muted-foreground">{runtimeTier.hint}</div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-3">
