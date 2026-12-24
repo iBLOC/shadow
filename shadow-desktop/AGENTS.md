@@ -1,3 +1,27 @@
+**Updated**: 2026-12-24 (㵠 **「动作库页退不出去 —— 桌面端这一侧的落点：**「**进得来的页面，必须自己给退出口**」**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3DF0（㷰）** 条.)
+
+> 信封：epoch=2026-12-24 | authority=measured | scope=desktop | source=同父仓 U+3DF0（用户 2026-12-24 21:0x 逐字「动作库无法退出到上一层」） | 改动=**shadow-desktop 6 文件**〔`src/pages/MotionLibraryPage.tsx`｜`src/pages/SettingsPage.tsx`｜`src/pages/__tests__/MotionLibraryPage.test.tsx`｜**新** `src/pages/__tests__/SettingsPage.section.test.tsx`｜`src/i18n/zh-CN.json`｜`src/i18n/en-US.json`〕—— **零 Rust 改动**｜零版本号改动｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **页头加了一颗返回键** —— `src/pages/MotionLibraryPage.tsx`：新增 `useLocation`／`useNavigate`／`ArrowLeft`，页头右侧一颗 `data-testid="motion-library-back"` 的按钮（文案 `motionLibrary.back`，提示 `motionLibrary.backHint`）⇒ ⇒ 范式照仓里既有那一颗（`src/pages/DocumentPage.tsx:93-99`）⇒ ⇒ **不另立一套**。
+　❷ **退历史退不动时改走具体的一条路** —— `location.key === 'default'`（深链直接进来）⇒ ⇒ 兜底 `navigate('/settings?section=digitalHuman')` ⇒ ⇒ 「不许退不动」。
+　❸ **设置页的「当前那一节」可寻址** —— `src/pages/SettingsPage.tsx`：`?section=` 读入（合法取值＝`SECTIONS` 的 id；不合法回落「服务」）＋ 切节时 `replace` 跟上 ⇒ ⇒ 「设置·数字人 ⇒ ⇒ 动作库 ⇒ ⇒ 返回」落在**同一节**｜⚠ 传了 `initialSection` 的那一族（`/agents`／`/identity`）**不动 URL**。
+　❹ **i18n 两端各两键** —— `motionLibrary.back`（返回）／`motionLibrary.backHint`（回到上一层）。
+
+② **⚠ 真撞（桌面端这一侧）** ——
+　❶ **只加返回键不够** —— 设置页那一节原先只是组件状态 ⇒ ⇒ 退回来落在「服务」⇒ ⇒ 必须连「那一节可寻址」一起改。
+　❷ **判据得给路由上下文** —— 页面新增 `useNavigate`／`useLocation` ⇒ ⇒ 旧判据直接渲染会红 ⇒ ⇒ 判据改用 `MemoryRouter` 包裹 ＋ 一枚 `LocationProbe` 把当前地址显示出来（断言「退到哪一层」，不许只看按钮在不在）。
+
+③ **⚠ 读数（桌面端这一侧）** ——
+　❶ **判据级 ✔** —— 本刀两个文件 **2 文件／15 条全绿**（EXIT=0）。
+　❷ **全量判据级 ✔（零新增红）** —— 全量 **309 文件／2507 条**，红 23；同口径 7 文件 A/B：master **21 红** ＝ 本刀 **21 红**（逐字同数），另 2 条为并发负载下的超时抖动（单跑 29/29 全绿）。
+　❸ **类型面 ✔** —— `pnpm exec tsc --noEmit` EXIT=0｜**eslint 零新增**（1 条红与 master 同处同句，属存量）。
+　❹ **浏览器级 ✔** —— web 构建 ＋ Playwright/Chrome：修复前返回键数 **0**；修复后 **1**，点它落点 **`/settings?section=digitalHuman`**（同一节）。
+　❺ **装机级 —— 未测到**（本刀不开编译窗；缺「用新 master 尖端出包 ＋ 装机」）｜**CI 级 —— 未测到**（未推远端）。
+
+④ **⚠ 圈码** —— 本条占 **U+3D60（㵠）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-24 21:4x，HEAD `bf7361b4`）⇒ ⇒ 桌面端水位 **U+3D4E** ⇒ ⇒ 候选窗 U+3D50／U+3D51／U+3D52／U+3D53／U+3D54／U+3D55／U+3D57／U+3D58 ⇒ ⇒ **八枚逐枚双查全部已被占** ⇒ ⇒ 继续往上逐枚双查（U+3D59…U+3D60）⇒ ⇒ U+3D59（串 18）／U+3D5B（串 4）／U+3D5C（串 18）／U+3D5D（串 91）／U+3D5E（串 18）／U+3D5F（字形 90／串 234）**全被占** ⇒ ⇒ **U+3D60 双零** ⇒ ⇒ 取它｜负控＝官方命令自带的负控（U+3DE9）⇒ ⇒ 字形 38 ／串 74 ⇒ ⇒ 扫描器不是恒零的假读数 ✔｜⚠ 取号纪律：占用即占号，预留也算。
+
+⑤ **⚠ 仍然欠着的** —— **装机级**（出包 ＋ 装机）与 **CI 级**（未推远端）见 ③❺；「视频源／设备」口径与 IP 摄像头两问的结论见父仓同日 U+3DF0 条 ⑤。
 **Updated**: 2026-12-24 (㵎 **「桌面端默认渲染档翻成 `openui` —— 而这一刀真正的收获:**「**默认值只有一个出处，但『历史消息那一档』不是默认值 —— 它是观感的保险丝**」**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3DE9（㷩）** 条.)
 
 > 信封：epoch=2026-12-24 | authority=measured | scope=desktop | source=同父仓 U+3DE9（用户 2026-12-24 19:3x 逐字「可以默认openui」） | 改动=**shadow-desktop 3 文件**〔改 `src/lib/openui/renderTier.ts`（`DEFAULT_RENDER_TIER` 由 `'auto'` → `'openui'`；两段注释改口：已裁决 ＋ 拍板日期与出处；`HISTORY_RENDER_TIER` **不动** ＋ 补写处置依据）｜改 `src/lib/openui/__tests__/renderTier.test.ts`｜改 `src/pages/__tests__/conversationRenderTier.test.tsx`〕—— **零 Rust 改动**｜零版本号改动｜零新增闸｜零删闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none

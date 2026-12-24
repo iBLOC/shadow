@@ -1,3 +1,38 @@
+**Updated**: 2026-12-24 (㷰 **「动作库退不出去 —— 而这一刀真正的收获:**「**进得来的页面，必须自己给退出口 —— 打包端没有浏览器后退键**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-24 | authority=measured | scope=project | source=用户 2026-12-24 21:0x 逐字三问「动作库无法退出到上一层」「设置中的视频源和设备是不是有点冲突」「ip摄像头视频源如何添加」 | 改动=**shadow-desktop 6 文件**〔`src/pages/MotionLibraryPage.tsx`｜`src/pages/SettingsPage.tsx`｜`src/pages/__tests__/MotionLibraryPage.test.tsx`｜**新** `src/pages/__tests__/SettingsPage.section.test.tsx`｜`src/i18n/zh-CN.json`｜`src/i18n/en-US.json`〕＋**父仓 1 文件**〔`scripts/check-mirage-desktop.mjs`〕＝ **7 文件／＋233／−16** —— **零 Rust 改动**｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **根因不是「事件没绑」而是「这一页压根没有出口」** —— master 上的 `shadow-desktop/src/pages/MotionLibraryPage.tsx` **没有 import `react-router-dom`**（连 `useNavigate` 都没有）⇒ ⇒ 页头（master 428-434 行）只有 `<h1>` ＋ `<p className="subtitle">` ⇒ ⇒ **没有返回键、没有 ESC、没有遮罩点关闭** ⇒ ⇒ 而这一页是「从设置·数字人点进来的**一层**」（`src/pages/SettingsPage.tsx:176` 的 `navigate('/motion-library')`）⇒ ⇒ 打包端是 WebView2（**没有浏览器外壳 ⇒ 没有后退键**）⇒ ⇒ 唯一的出口只剩全局侧栏 ⇒ ⇒ 用户看到的现象＝「进得来、退不出去」。
+　❷ **退出去也退不回「上一层」** —— 设置页的「当前那一节」原先只是**组件状态**（master 的 `src/pages/SettingsPage.tsx`：`useState<SettingsSection>(initialSection)`）⇒ ⇒ 一退回来就重挂载 ⇒ ⇒ 落在「**服务**」那一节 ⇒ ⇒ 「退回去了，但不是我来的那一节」。
+　❸ **按仓内既有范式修** —— 范式取仓里既有那一颗返回键（`src/pages/DocumentPage.tsx:93-99`：ArrowLeft ＋ 一句「返回」＋ 退上一层）⇒ ⇒ 不另立一套：页头加一颗 `data-testid="motion-library-back"` 的返回键（新增 import `useLocation`／`useNavigate` ＋ `ArrowLeft`）。
+　❹ **「有没有上一层」要自己判** —— react-router 的 `location.key === 'default'` 即**第一条历史**（深链直接进来）⇒ ⇒ 那种情形 `navigate(-1)` **退不动**（失败长得像成功）⇒ ⇒ 兜底改走**具体**的一条路：`/settings?section=digitalHuman` ⇒ ⇒ 「不许退不动」。
+　❺ **设置页的「当前那一节」住进 URL** —— `?section=`（合法取值＝`SECTIONS` 的 id；不合法 ⇒ ⇒ 回落「服务」）⇒ ⇒ 切节时 `replace` 跟上（不在历史里堆一串）⇒ ⇒ 「设置·数字人 ⇒ ⇒ 动作库 ⇒ ⇒ 返回」落在**同一节**。
+　❻ **闸钉住** —— `scripts/check-mirage-desktop.mjs` ＋1 条判据「动作库管理页**有退出口**」＋1 条变异探针（摘掉 `motion-library-back` ⇒ ⇒ 红）＋ 文案键清单补 `back`／`backHint` 两键。
+
+② **⚠ 真撞** ——
+　❶ **「修好页面」不等于「修好退出口」** —— 只加返回键 ⇒ ⇒ 退回来落在「服务」那一节 ⇒ ⇒ 用户仍然觉得「不是上一层」⇒ ⇒ 必须连「设置页那一节可寻址」一起改。
+　❷ **深链进来时退历史是静默的** —— 只有一条历史时 `navigate(-1)` 什么都不发生 ⇒ ⇒ 必须自己判 `location.key`。
+　❸ **闸会把自己占的那一枚算成命中** —— 落笔后 `--verify` 的命中源逐条查清是**本刀自己那两本台账** ⇒ ⇒ 那是**自占读数**，不是撞号。
+　❹ **PowerShell 的 `Set-Content -NoNewline` 会把文件压成一行** —— 临时换 master 版本取「修复前」截图时踩到（`git show | Set-Content -NoNewline` ⇒ ⇒ 整个文件变成一行 ⇒ ⇒ 前端编译炸 ⇒ ⇒ 改用 `Out-File` 逐行写才逐字对得上）。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级（vitest，本刀两个文件）✔** —— `pnpm exec vitest run src/pages/__tests__/MotionLibraryPage.test.tsx src/pages/__tests__/SettingsPage.section.test.tsx` ⇒ ⇒ **2 文件／15 条全绿**，EXIT=0。
+　❷ **全量判据级 ✔（零新增红）** —— 全量 vitest ⇒ ⇒ **309 文件／2507 条**：红 **23**；A/B 同一批 7 个文件：master **21 红／40 过／1 跳** ＝ 本刀 **21 红／40 过／1 跳**（逐字同数）⇒ ⇒ 另 2 条（`src/lib/__tests__/clientTools.videoGen.test.ts` 一条超时 10 102 ms ＋ `tests/e2e/conversation-lifecycle.test.tsx` 一条空态）是**并发负载下的超时抖动** ⇒ ⇒ 单跑这两文件 **29/29 全绿** ⇒ ⇒ **零新增红**。
+　❸ **编译级（类型面）✔** —— `pnpm exec tsc --noEmit` ⇒ ⇒ **EXIT=0**（零错误输出）。
+　❹ **静态级 ✔（零新增）** —— `pnpm exec eslint`（改动那四个文件）⇒ ⇒ **1 条红**，但 master 主检出**同处同句**（`i18next/no-literal-string`，`MotionLibraryPage.tsx` 里那句 `{' · '}`）⇒ ⇒ **零新增**。
+　❺ **闸级 ✔** —— `scripts/check-mirage-desktop.mjs` ⇒ ⇒ **157 条判据、0 条不成立**（EXIT=0）；`--self-test` ⇒ ⇒ **69/69**（EXIT=0）｜`scripts/check-i18n-key-completeness.mjs` ⇒ ⇒ **34 条问题（存量）**，master 同口径**逐字同数**（被引用键 1482→1484、词表 2009→2011，两端各 +2）⇒ ⇒ **零新增**｜`scripts/check-desktop-test-assertions.mjs` ⇒ ⇒ master **347 文件／2694 用例／5907 断言／R5=1** ＝ 本刀 **348／2699／5918／R5=1**（同一条 R5：`src/components/business/__tests__/CapabilityDefaultsCard.test.tsx:478`，**存量红**）⇒ ⇒ **零新增**。
+　❻ **浏览器级（真界面，web 构建 ＋ Playwright/Chrome）✔** —— 修复前：动作库页**返回键数 = 0**（页头只有标题与副标题）；修复后：**返回键数 = 1**，点它 ⇒ ⇒ 落点 **`/settings?section=digitalHuman`**（**同一节**）✔。
+　❼ **装机级 —— 未测到** —— 本刀**不开编译窗**（出包链占着）⇒ ⇒ 打包 exe 里的那一格**没测**；缺什么＝「用新的 master 尖端出包 ＋ 装机」。
+　❽ **CI 级 —— 未测到** —— 本刀**未推远端**（零 push／零 force）⇒ ⇒ 远端 Actions 读数等它跑完。
+
+④ **⚠ 圈码** —— 本条占 **U+3DF0（㷰）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-24 21:4x，HEAD `bf7361b4`）⇒ ⇒ 父仓水位 **U+3DE9** ⇒ ⇒ 候选窗＝它之上的 **8 枚**（U+3DEA…U+3DF1）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 `C:\Projects\iBLOC` Depth 7 ＝ 237 本 AGENTS.md）⇒ ⇒ **U+3DEA**（码位串 43，**已被占**）与 **U+3DF1**（字形 4／串 6，**已被占**）⇒ ⇒ 其余六枚（U+3DEB…U+3DF0）**全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3DF0**｜负控＝官方那条命令自带的负控（父仓水位那一枚 U+3DE9）⇒ ⇒ 字形命中 **38** ／ 码位串命中 **74** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀桌面端那一条占 **U+3D60（㵠）**（桌面端水位 U+3D4E ⇒ ⇒ 窗内 U+3D50…U+3D58 **八枚全被占** ⇒ ⇒ 继续往上逐枚双查 ⇒ ⇒ U+3D59／U+3D5A／U+3D5B／U+3D5C／U+3D5D／U+3D5E／U+3D5F／U+3D60 里只有 **U+3D60 双零**）｜⚠ 取号纪律：占用即占号，预留也算；候选窗内**逐枚双查**，取**最高**的那一枚双零。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **②「视频源」与「设备」两处 —— 只给建议，未擅改** —— 逐项判定：摄像头那一格**重复**、其余**互补**；真正的根因是**取帧链两处都不传 deviceId**（`src/lib/videoFrameSampler.ts:79` ＋ `src/pages/ConversationPage.tsx:576`）⇒ ⇒ 「两处都在选摄像头，而选了没用」⇒ ⇒ **需要用户拍板的那一点**：设置页这两节**要不要合成一节**、「视频源」这一节**改不改名** ⇒ ⇒ 未获拍板前**不动产品面**。
+　❷ **③ IP 摄像头 —— 当下不支持** —— 桌面端相机链只到 **Media Foundation 的 VIDCAP 设备**（`src-tauri/src/camera/msmf.rs`）⇒ ⇒ 协议层（**RTSP／ONVIF／WebRTC**）在桌面端**零实现**、`src-tauri/Cargo.toml` **零流媒体依赖** ⇒ ⇒ 当下能用的只有「让 IP 摄像头被驱动注册成 Windows 视频捕获设备」这一条旁路 ⇒ ⇒ 真支持的落点与人日见该刀交付。
+　❸ **装机级 / CI 级** —— 见 ③❼／③❽。
+　❹ **取帧链的两处仍未点名设备** —— 属陪伴模式视觉链那一把，本刀**不越界**。
 **Updated**: 2026-12-24 (㷩 **「默认渲染档翻成 `openui` —— 而这一刀真正的收获:**「**默认值不是一行代码 —— 它是两端各写一份的同一个决定**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-24 | authority=measured | scope=project | source=用户 2026-12-24 19:3x 逐字拍板「可以默认openui」（销 2026-12-23 11:5x「在设置页面设置默认使用完整的openui方案」那一格待裁决） | 改动=**shadow-desktop 3 文件**〔`src/lib/openui/renderTier.ts`（`DEFAULT_RENDER_TIER` 由 `auto` → `openui`；注释改口：已裁决 ＋ 拍板日期与出处；`HISTORY_RENDER_TIER` **不动** ＋ 补写处置依据）｜`src/lib/openui/__tests__/renderTier.test.ts`｜`src/pages/__tests__/conversationRenderTier.test.tsx`〕＋**shadow-mobile 3 文件**〔`lib/providers/render_tier.dart`（`defaultRenderTier` 由 `RenderTier.auto` → `RenderTier.openui`；注释改口）｜`test/unit/render_tier_test.dart`｜`test/widget/render_tier_settings_test.dart`〕＝ **6 文件／11 处** —— **零 Rust 改动**｜零版本号改动｜零新增闸｜零删闸｜零弱闸｜未推远端 | 读数=见 ④ | status=active | supersedes=none
