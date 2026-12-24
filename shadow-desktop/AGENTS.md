@@ -1,3 +1,24 @@
+**Updated**: 2026-12-23 (㴰 **「桌面端 wasmtime 直接依赖删除（**桌面端那一侧**：清单 ＋ 锁文件）—— 完整叙述见父仓同日 **U+3DD2（㷒）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
+
+> 信封：epoch=2026-12-23 | authority=measured | scope=project | source=同父仓 U+3DD2（用户逐字「大脑里提供wasm runtime就可以了 shadow客户端里面不需要提供」） | 改动=**shadow-desktop**〔改 `src-tauri/Cargo.toml`（删 wasmtime 20 直接依赖 ＋ 删掉解释它的那段 profiling 注释 ＋ `rust-version` 1.97→1.98 ＋ MSRV 注释口径改实况）｜改 `src-tauri/Cargo.lock`（重解：27 个包退场）〕—— **零产品源码改动**｜未动 wasmtime 版本线｜未动三条 vendored 副本与 `[patch.crates-io]` 段｜未改五条 path 依赖字面量 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **清单三处** —— `src-tauri/Cargo.toml`：**删** `wasmtime = { version = "20", default-features = false, features = ["cranelift","runtime","wat"] }`（含解释它的那段 profiling 注释）｜`rust-version` **1.97 → 1.98**｜`Cargo.toml:8` 那句「整图最高 MSRV ＝ 1.97.0（wasmtime 50 / cranelift 系）」**改写为实况**（wasm runtime 归大脑 ⇒ ⇒ 那一族的 1.98 地板由兄弟仓那一侧承担 ⇒ ⇒ 消费者承诺 ≥ 提供者承诺）｜清单 diff ＝ **8 insertions / 16 deletions**。
+　❷ **锁文件** —— 重解 ⇒ **27 个包退场**（wasmtime 20 代 9 个 ＋ cranelift 0.107.2 十个 ＋ `wasmparser` 0.202.0 ＋ 重复世代单版本包 7 个：gimli 0.28.1／hashbrown 0.13.2／mach2 0.4.3／object 0.33.0／regalloc2 0.9.3／slice-group-by 0.3.1／target-lexicon 0.12.16）｜**added 0／version-changed 0** ⇒ ⇒ 零新增、零顺手升级｜锁文件 diff ＝ **33 insertions / 373 deletions**（清单那笔 **8 insertions / 16 deletions** ＋ 它 ＝ 合计 41 insertions / 389 deletions）。
+　❸ **传递那条仍在** —— 改后锁文件实读：wasmtime **50.0.3**／cranelift-codegen **0.137.3**／wasmparser **0.261.0 ＋ 0.263.0**；`ittapi` 0.4.0／`ittapi-sys` 0.4.0／`fxprof-processed-profile` 0.8.1 **逐条仍在** ⇒ ⇒ 桌面端的 `libittnotify.dll` → 0xc0000139 那个坑**没被本刀关掉** ⇒ ⇒ 装载级结论见 ③。
+　❹ **桌面端零 wasmtime 代码引用** —— `src-tauri/src/**` 全目录检索，**唯一命中是 `src/wake/core.rs:10` 一句散文注释** ⇒ ⇒ 零 crate 引用 ⇒ ⇒ API 破坏面在桌面端是**空集**。
+
+② **⚠ 真撞（桌面侧）** ——
+　❶ **主检出编不动这条 crate** —— 五条 path 依赖是 5 级 ⇒ ⇒ 主检出 `cargo metadata --offline` 实测 **EXIT=101**（failed to read `C:\encephalon\Cargo.toml`）⇒ ⇒ 本刀只能在 `shadow/.worktrees/<名>/shadow-desktop/src-tauri` 这层做（同一命令 EXIT=0）⇒ ⇒ **任何在主检出复跑本刀读数的做法都会先撞上这条**。
+　❷ **同窗覆盖 ⇒ 等了 Tauri 家族升级刀合线** —— 它改的是同一份 `Cargo.toml` ＋ `Cargo.lock` ⇒ ⇒ 本刀基点经 `git merge --ff-only`（无 force／无 reset）四跳落到它合线后的 **`ee5728aa`** 才动那两份文件。
+　❸ **锁文件行尾** —— cargo 写出的锁文件是 LF、仓里工作树约定是 CRLF ⇒ ⇒ 「内容零差异但 status 报 M」的假脏 ⇒ ⇒ 按仓规转回 CRLF（`git ls-files --eol` ⇒ `w/crlf`）后再提交。
+　❹ **冷编这一格没有热缓存可借** —— 本机 cargo 1.100 的自动 GC 已把主检出 `target/release/deps`（rlib **0** 个）与 `C:\ct\tauri\debug\deps`（**目录不存在**）清空 ⇒ ⇒ 本刀的出包与单测两格**全部冷编** ⇒ ⇒ 构建时显式设 `CARGO_GC_AUTO_FREQ=never`。
+　❺ **缺 gitignore 的 `resources/` 会让编译假红** —— 第一次 `cargo check` EXIT=101 ＝ `resource path 'resources\bin\sherpa-onnx-c-api.dll' doesn't exist` ⇒ ⇒ 从主检出 robocopy 补齐 14 个文件／64.2 MB 后即绿。
+
+③ **⚠ 桌面端读数** —— **出包级（桌面端那一侧，同口径）** —— 基点 **608480768 B**／改后 **608479232 B** ⇒ ⇒ 同口径可归因字节差 **-1536 B**（改后 − 基点）｜**三串命中（基点／改后）** —— 「wasmtime-20.0.2」基点 0 ／ 改后 0｜「cranelift-codegen-0.107.2」基点 0 ／ 改后 0｜「wasmparser-0.202.0」基点 0 ／ 改后 0 ⇒ ⇒ 逐项全 0 ⇒ ⇒ 被删的那条直接依赖**在二进制里零字节**｜**单测级（桌面端那一侧）** —— 测试目标 **EXIT=101**，红在**链接期**（`CVT1100` × 2、`LNK1123` × 2）⇒ ⇒ 归属判定：既有面（基点同一命令同样红在 CVT1100／LNK1123 ⇒ ⇒ 本刀未引入）｜**0xc0000139** —— **本刀未关闭该坑**（传递那条 wasmtime 50.0.3 的 profiling 链仍在二进制里，命中与基点逐项相同）⇒ ⇒ **装载级那一格未测到（链接期就红）**｜**兄弟仓** —— synapse **EXIT=0**／encephalon **EXIT=0**／prefrontal **EXIT=0**／mirage **EXIT=0**（只读，各自主检出；在飞面见父仓同日那条 ③❻）｜**四道闸（桌面端那一侧）** —— msrv-floor 改前 EXIT=1（7 项）→ 改后 EXIT=1（1 项）｜abi 改前改后 EXIT=0 11/11（须带 `LEDGER_FAMILY_ROOT=C:\Projects\iBLOC`）｜family 改前改后 EXIT=1 1/165（红项逐字相同）｜drift 改前改后 **EXIT=2（判不了，不是绿）**
+
+④ **⚠️ 仍然欠着的（如实记）** —— **① 真机装机与端到端未测到**（本刀只到出包级 exe）｜**② dev 档 `cargo test` 未跑到装载级**（链接期就红；补测条件见父仓同日那一条的 ④）｜**③ 桌面端 wasmtime 版本线未闭合** —— 传递那条仍记 wasmtime 50.0.3（兄弟仓那一刀只推远端、本机未快进）⇒ ⇒ 本刀按纪律不夹带｜**④ 锁文件相对清单不同步**（既有债）⇒ ⇒ `cargo metadata --locked` 在 CI 上本来就红 ⇒ ⇒ 只报不改｜**⑤ `check-family-version-align.mjs` 那 1/165 红项**（别刀工作树目录没进清单）⇒ ⇒ 本刀不许动｜**⑥ `check-msrv-floor.mjs` 剩 1 项**（`smallvec 2.0.0-beta.5 -> 1.100`，既有债）｜**⑦ `check-msrv-floor-drift.mjs` 本机恒 EXIT=2**（6 个兄弟仓不在位）｜**⑧ 本刀未合线 master、未推远端**（零 push 零 force）
+
 **Updated**: 2026-12-23 (㴟 **「桌面端 Tauri 家族升级（**桌面端那一侧**：Rust crate ＋ npm 侧同落 2.13）—— 完整叙述见父仓同日 **U+3DC3（㷃）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
 
 > 信封：epoch=2026-12-23 | authority=measured | scope=project | source=同父仓 U+3DC3（用户逐字「tauri 版本更新到最新」） | 改动=**shadow-desktop**〔改 `src-tauri/Cargo.toml`（tauri `~2.11`→`~2.13`／tauri-build `~2.6`→`~2.8`／tauri-macros `~2.6`→`~2.8`／opener `~2.5`→`~2.7`／single-instance `"2"`→`~2.5`／wdio `"1.3"`→`"2.0"`／store `2.4.4`→`~2.5`／updater `2.10.1`→`~2.14`／autostart `2.5.0`→`~2.7`／notification `2.3.0`→`~2.8`）｜改 `src-tauri/Cargo.lock`（重锁 94 包）｜改 `package.json`（api／cli `~2.11.0`→`~2.13.0`／plugin-autostart `2.7.0`／plugin-notification `2.8.1`／plugin-opener `~2.7.3`）｜改 `pnpm-lock.yaml`｜改 `src-tauri/vendor/tauri-plugin-wdio-webdriver/`（1.4.0→2.0.0 整目录）〕 —— **零产品 TS 改动**｜**零闸判据代码改动**｜**零产品版本号改动**｜**未夹带 wasmtime 20→52**（锁文件里 wasmtime 仍 20.0.2 ＋ 50.0.3） | 读数=见 ③ | status=active | supersedes=none
