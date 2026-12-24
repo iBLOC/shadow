@@ -1,0 +1,104 @@
+{
+  "note": "桌面端**随包**的 CUDA 运行物（第三本账）—— 「CPU 与 CUDA 打进同一个安装包」那一刀的物理落点。",
+  "discipline": [
+    "**kind 只有两种**：archive-member（从上游归档里解出指定成员）／file（裸文件直取）。",
+    "**sha256 与 bytes 都是「解出来的那个成员」的**，不是归档的 ⇒ ⇒ 逐件可核。",
+    "⚠ **落位＝exe 同级**（裸文件名）⇒ ⇒ 两条链（ORT 的 provider 命名约定 ＋ cudarc 的 Windows DLL 搜索顺序）都覆盖它 ⇒ ⇒ 不需要新增任何搜索路径机制。",
+    "⚠ **许可原文必须随件落盘**（MIT 要随附许可；NVIDIA SDK SLA §1.1.2 也要随附许可原文）⇒ ⇒ licenses/ 那三件是**必随**件，不是可选。",
+    "⚠ **cuDNN 与 cuFFT 不在里面**（2026-12-24 实跑 PE 导入表：providers_cuda.dll 不导入它们）⇒ ⇒ 照旧清单装会白带 1.01 GiB 落盘 ＋ 698 MB 安装包。",
+    "⚠ **CUDA 大版本统一到 13 一代**（链 A 按构建机 CUDA 13.4 钉死 ⇒ ⇒ 链 B 必须对齐 ⇒ ⇒ 不带两套）。",
+    "⚠ **onnxruntime.dll 这一件是 CUDA-EP 版**（它替换原先随包那份 CPU-EP 版，同名只能有一份）⇒ ⇒ CPU-EP 版自带 CPU EP ⇒ ⇒ 无卡机器上照样跑 CPU。"
+  ],
+  "models": [
+    {
+      "id": "ort-cuda13-dll",
+      "file": "bin/onnxruntime.dll",
+      "kind": "archive-member",
+      "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-win-x64-gpu_cuda13-1.32.0.zip",
+      "archive_member": "onnxruntime-win-x64-gpu_cuda13-1.32.0/lib/onnxruntime.dll",
+      "sha256": "482EF0CED4D3DD035E61066E8672BAE02B32AB835DC49A2FFC154809C94149C6",
+      "bytes": 21034296
+    },
+    {
+      "id": "ort-cuda13-providers",
+      "file": "bin/onnxruntime_providers_cuda.dll",
+      "kind": "archive-member",
+      "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-win-x64-gpu_cuda13-1.32.0.zip",
+      "archive_member": "onnxruntime-win-x64-gpu_cuda13-1.32.0/lib/onnxruntime_providers_cuda.dll",
+      "sha256": "A101B256C0DC39280542B517D911E006BDE3719AAF5B3E7AD8B5AF74642B967F",
+      "bytes": 195548512
+    },
+    {
+      "id": "ort-cuda13-providers-shared",
+      "file": "bin/onnxruntime_providers_shared.dll",
+      "kind": "archive-member",
+      "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-win-x64-gpu_cuda13-1.32.0.zip",
+      "archive_member": "onnxruntime-win-x64-gpu_cuda13-1.32.0/lib/onnxruntime_providers_shared.dll",
+      "sha256": "C65BEC36D453AE3439C6EEAC993D6C989C1328A0AE11E079C9CDD9F7FBC6EEC9",
+      "bytes": 21816
+    },
+    {
+      "id": "ort-cuda13-tensorrt",
+      "file": "bin/onnxruntime_providers_tensorrt.dll",
+      "kind": "archive-member",
+      "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-win-x64-gpu_cuda13-1.32.0.zip",
+      "archive_member": "onnxruntime-win-x64-gpu_cuda13-1.32.0/lib/onnxruntime_providers_tensorrt.dll",
+      "sha256": "7D214B5E721935DFF736D652E51F1918D96C85A7B92FEEF244FF260550BA85EA",
+      "bytes": 890720
+    },
+    {
+      "id": "ort-cuda13-license",
+      "file": "licenses/ORT-LICENSE.txt",
+      "kind": "archive-member",
+      "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-win-x64-gpu_cuda13-1.32.0.zip",
+      "archive_member": "onnxruntime-win-x64-gpu_cuda13-1.32.0/LICENSE",
+      "sha256": "C250D6278F0B47A6439FB7592B08B58A55EB9F535AA49A1DB63211C3F982B674",
+      "bytes": 1094
+    },
+    {
+      "id": "ort-cuda13-third-party",
+      "file": "licenses/ORT-ThirdPartyNotices.txt",
+      "kind": "archive-member",
+      "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-win-x64-gpu_cuda13-1.32.0.zip",
+      "archive_member": "onnxruntime-win-x64-gpu_cuda13-1.32.0/ThirdPartyNotices.txt",
+      "sha256": "BF8073FD6A112AC2A656BB60799652127E881689E51D37AD20DF446CD5188B2D",
+      "bytes": 341120
+    },
+    {
+      "id": "cuda-cudart13",
+      "file": "bin/cudart64_13.dll",
+      "kind": "archive-member",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/windows-x86_64/cuda_cudart-windows-x86_64-13.4.92-archive.zip",
+      "archive_member": "cuda_cudart-windows-x86_64-13.4.92-archive/bin/x64/cudart64_13.dll",
+      "sha256": "D26FD1C2629594759AF569A5252F94E4568D4EBECA67DC323834DEB141AA278A",
+      "bytes": 551024
+    },
+    {
+      "id": "cuda-cublas13",
+      "file": "bin/cublas64_13.dll",
+      "kind": "archive-member",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/libcublas-windows-x86_64-13.4.1.3-archive.zip",
+      "archive_member": "libcublas-windows-x86_64-13.4.1.3-archive/bin/x64/cublas64_13.dll",
+      "sha256": "91200C2FF57B8477E94254A4501030D75E1BB35A2DE3A476E7AB66DF897CB046",
+      "bytes": 51572848
+    },
+    {
+      "id": "cuda-cublaslt13",
+      "file": "bin/cublasLt64_13.dll",
+      "kind": "archive-member",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/libcublas-windows-x86_64-13.4.1.3-archive.zip",
+      "archive_member": "libcublas-windows-x86_64-13.4.1.3-archive/bin/x64/cublasLt64_13.dll",
+      "sha256": "8F54D7B3E5173BF2659F45BAD6AE789FFEF8218AB6254F10C0CC0CC5E3EC874C",
+      "bytes": 455685232
+    },
+    {
+      "id": "cuda-nvidia-license",
+      "file": "licenses/NVIDIA-CUDA-LICENSE.txt",
+      "kind": "archive-member",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/libcublas-windows-x86_64-13.4.1.3-archive.zip",
+      "archive_member": "libcublas-windows-x86_64-13.4.1.3-archive/LICENSE",
+      "sha256": "088381BC2D891E719A2A9398645B00BB45F3B24231473A8283AC7E3E66B8A028",
+      "bytes": 68070
+    }
+  ]
+}

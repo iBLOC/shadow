@@ -10,9 +10,11 @@
  *
  * # 契约
  *
- * - 读**两本清单**（两份真相源，各管一域）：
+ * - 读**三本清单**（三份真相源，各管一域）：
  *   · `scripts/neuron-bundled-models.json` —— neuron 推理权重；
  *   · `scripts/avatar-bundled-assets.json` —— 数字人资产（VRM 形象本体）；
+ *   · `scripts/cuda-runtime-artifacts.json` —— **随包的 CUDA 运行物**
+ *     （CUDA 13 一代七件 ＋ 许可原文三件；「CPU 与 CUDA 打进同一个安装包」那一刀）；
  *   （数字人模型**不是**推理权重 ⇒ ⇒ 不塞进第一本）；
  * - 逐个文件：已在位且 sha256 对得上 ⇒ 跳过（幂等）；
  * - 否则下载 ⇒ 校验 sha256 ⇒ **对不上就删掉并以退出码 2 失败**（不装坏字节）；
@@ -38,6 +40,9 @@ const ROOT = resolve(HERE, '..');
 const MANIFESTS = [
   join(HERE, 'neuron-bundled-models.json'),
   join(HERE, 'avatar-bundled-assets.json'),
+  // ⚠ **CUDA 运行物那一本**（2026-12-24）—— 合包形态 ⇒ ⇒ 这一族**必随**，
+  //    不是「按需下载」⇒ ⇒ 缺件 ⇒ ⇒ 出包前那一遍必须先拉（不带 --check）。
+  join(HERE, 'cuda-runtime-artifacts.json'),
 ];
 
 const argv = process.argv.slice(2);
@@ -250,6 +255,14 @@ async function main() {
       rmSync(target, { force: true });
     } else if (CHECK_ONLY) {
       console.error('[FAIL] ' + m.id + ' 不在位（' + target + '）');
+      // ⚠ **合包形态的提示**（2026-12-24）—— CUDA 那一族是**必随**件：
+      //    缺了它 ⇒ ⇒ 这一版装出来**没有 CUDA 腿** ⇒ ⇒ 不是「少个可选件」。
+      if (/cuda|ort-cuda/i.test(m.id)) {
+        console.error(
+          '       ⇒ ⇒ 这一件是**随包的 CUDA 运行物**（合包形态 ⇒ ⇒ 必随）' +
+            ' ⇒ ⇒ 先跑一次不带 --check 的拉取（node scripts/fetch-bundled-models.mjs）'
+        );
+      }
       failed++;
       continue;
     }
