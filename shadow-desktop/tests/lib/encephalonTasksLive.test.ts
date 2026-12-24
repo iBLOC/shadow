@@ -12,7 +12,7 @@
  * ## 怎么跑（真的大脑 ⇒ 真请求）
  *
  * ```powershell
- * # 1. 起一个真的大脑（独立形态：间脑+大脑+海马体+neuron 一个进程）
+ * # 1. 起一个真的大脑（独立形态：数据网关+大脑+海马体+neuron 一个进程）
  * $env:ENCEPHALON_ADMIN_KEY = 'live-admin-token'
  * $env:ENCEPHALON_TASKS_FILE = 'C:/Projects/iBLOC/shadow/.local/live-tasks.json'
  * C:/Projects/iBLOC/encephalon/target/debug/encephalon-server.exe --port 60190 --bind 127.0.0.1

@@ -1,13 +1,13 @@
 // R-01 — audio event notification chip rendered inside
 // ConversationPage when the encephalon SSE stream emits an
 // `audio_event`. Pairs with the BC-01..05 baby-cry monitoring scenario
-// (diencephalon audio pipeline → Notification → ACP → 颞叶 →
+// (brain audio pipeline → Notification → ACP → 颞叶 →
 // ConversationPage). Until the encephalon-side audio classification
 // pipeline is wired end-to-end, this component renders when the
 // type lands; no live data flows today but the surface is in place.
 //
-// The shape mirrors the `diencephalon::audio::AudioDetections`
-// class the runtime will populate: class id + confidence + source
+// The shape mirrors the brain's audio-detection class the runtime
+// will populate: class id + confidence + source
 // label. We deliberately keep this thin — no spectrogram / waveform
 // / playback — because the user already sees the audio happen
 // (the agent is reacting to live audio on the host machine) and

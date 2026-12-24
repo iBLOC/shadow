@@ -2,8 +2,8 @@
 //! agent↔MCP 绑定的 tauri command 面。
 //!
 //! 让 agent 选择加入哪些 MCP server：shadow-desktop 内建了
-//! 5 个 MCP server（feishu / diencephalon / computer_use /
-//! preview / recording），每个包含若干工具。agent 通过
+//! 4 个 MCP server（feishu / computer_use / preview /
+//! recording），每个包含若干工具。agent 通过
 //! encephalon McpStore 的 McpAgentBinding 绑定 server 后
 //! 即可在运行时使用那些工具。
 //!
@@ -11,7 +11,7 @@
 //! ❶ `builtin_servers()` 在全仓**只被它自己与本文件的测试引用**
 //!    ⇒ ⇒ 桌面端**没有任何 tauri command** 把这份目录发出去
 //!    ⇒ ⇒ 前端也拿不到它。
-//! ❷ 五个条目**都没有对应的 MCP server 实现**（只有 `feishu_mcp`
+//! ❷ 四个条目**都没有对应的 MCP server 实现**（只有 `feishu_mcp`
 //!    有一个 `mcp_server()` 构造器，而它自己也标注「还没被挂载」）
 //!    ⇒ ⇒ **目录里写的工具名，agent 一个都调不到**。
 //! ⇒ ⇒ 所以下面 computer_use 那条目录**必须**写清楚「未挂载」，
@@ -35,7 +35,7 @@ pub struct McpToolInfo {
     pub description: String,
 }
 
-/// shadow-desktop 内建的 5 个 MCP server 目录。
+/// shadow-desktop 内建的 4 个 MCP server 目录。
 pub fn builtin_servers() -> Vec<McpServerInfo> {
     vec![
         McpServerInfo {
@@ -48,19 +48,6 @@ pub fn builtin_servers() -> Vec<McpServerInfo> {
                 tool("feishu_sheet_share", "分享表格给指定用户"),
                 tool("feishu_sheet_delete", "删除飞书表格"),
                 tool("feishu_set_enabled", "开关飞书集成"),
-            ],
-        },
-        McpServerInfo {
-            name: "diencephalon".into(),
-            description: "间脑 MCP — 传感数据查询 + 音视频事件 + 采集".into(),
-            source: "diencephalon".into(),
-            tools: vec![
-                tool("query", "DataFusion SQL 查询传感环形缓冲区"),
-                tool("sensor_stats", "传感器统计"),
-                tool("sensor_tail", "最近 N 条样本"),
-                tool("archive_clip", "存档视频片段到 L2"),
-                tool("subscribe_audio", "订阅音频事件"),
-                tool("unsubscribe_audio", "取消音频事件订阅"),
             ],
         },
         McpServerInfo {
@@ -119,13 +106,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn five_servers_with_tools() {
+    fn four_servers_with_tools() {
         let servers = builtin_servers();
-        assert_eq!(servers.len(), 5);
+        assert_eq!(servers.len(), 4);
         let names: Vec<&str> = servers.iter().map(|s| s.name.as_str()).collect();
         assert_eq!(
             names,
-            vec!["feishu", "diencephalon", "computer_use", "preview", "recording"]
+            vec!["feishu", "computer_use", "preview", "recording"]
         );
         // 每个至少 3 个工具，每个工具有名称和描述。
         for s in &servers {
@@ -138,8 +125,8 @@ mod tests {
     }
 
     #[test]
-    fn total_tool_count_is_28() {
+    fn total_tool_count_is_25() {
         let total: usize = builtin_servers().iter().map(|s| s.tools.len()).sum();
-        assert_eq!(total, 28, "5+6+11+3+6 = 28");
+        assert_eq!(total, 25, "4 servers: 5+11+3+6 = 25");
     }
 }

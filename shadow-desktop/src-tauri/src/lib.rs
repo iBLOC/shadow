@@ -83,7 +83,9 @@ use acp_dispatch::AcpDispatcher;
 use brain_face::{BrainFaceHandle, BrainFaceStatus};
 use computer_use::ComputerUse;
 use config_manager::{AppConfig, DatabaseConfig, ProviderConfig, SecureAuth};
-use encephalon::diencephalon::Thalamus;
+// ⚠️ **过渡期别名** —— 脑仓那一层正在合并进大脑仓（跨仓模块路径由脑仓
+//    那把刀改）⇒ ⇒ 本地侧先脱掉「间脑」字样，跨仓路径只留这一处。
+use encephalon::diencephalon::Thalamus as BrainGateway;
 use encephalon::a2a::client::EncephalonStreamEvent as Tse;
 use encephalon::{AgentId, Encephalon};
 use feishu_mcp::{FeishuMcp, FeishuOps, FeishuSheet, MockFeishu, OpenLarkFeishu};
@@ -102,7 +104,7 @@ use ws_client::MtlsWebSocketClient;
 
 struct AppState {
     encephalon: Arc<Encephalon>,
-    thalamus: Arc<Thalamus>,
+    gateway: Arc<BrainGateway>,
     ws_client: Arc<MtlsWebSocketClient>,
     model_storage: Arc<EncryptedStorage>,
     secure_auth: Arc<SecureAuth>,
@@ -122,7 +124,7 @@ struct AppState {
     /// 嵌在进程里的大脑本体。
     ///
     /// 它只做一件事：**钉住生命周期** —— `Arc<Embedded>` 是 neuron 监听
-    /// （`:8085`）、thalamus 与 ACP 总线的持有者，放掉它就等于把推理
+    /// （`:8085`）、数据网关与 ACP 总线的持有者，放掉它就等于把推理
     /// 后端一起关掉。客户端**不能**直接用它推理：那条路绕过大脑和叶区，
     /// 桌面端因此收不到 `tool_call`（见 `encephalon_http.rs`）。
     #[allow(dead_code)]
@@ -268,8 +270,8 @@ pub fn run() {
     logger::init();
     logger::log_startup_diagnostics();
 
-    // Initialise the embedded encephalon in-process: thalamus
-    // (间脑) + ACP bus + hippocampus (海马体) + the single neuron
+    // Initialise the embedded encephalon in-process: data gateway
+    // (传感器网关) + ACP bus + hippocampus (海马体) + the single neuron
     // inference instance (owned by encephalon). The embedded
     // encephalon is the ONLY place shadow gets inference from — no
     // direct neuron dependency, no second runtime. Protocol note:
@@ -409,11 +411,12 @@ pub fn run() {
         });
     }
 
-    let thalamus: Arc<encephalon::diencephalon::Thalamus> = stack.thalamus().clone();
+    // ⚠️ `stack.thalamus()` 是**跨仓**调用（脑仓 accessor）⇒ ⇒ 迁移期不改。
+    let gateway: Arc<BrainGateway> = stack.thalamus().clone();
     // JDM editor (`/jdm-editor` page) calls `jdm_try_run_rule`
-    // which delegates to `Thalamus::try_run_graph` — that builds
+    // which delegates to the gateway's `try_run_graph` — that builds
     // a fresh ZenRuleEngine per call (no global state needed on
-    // the thalamus side). The thalamus hot path uses the
+    // the gateway side). The gateway hot path uses the
     // broadcaster (notify_tx) but not the JDM editor; we leave
     // the hot-path engine set to None here.
     let encephalon = stack.encephalon().clone();
@@ -421,7 +424,7 @@ pub fn run() {
 
     let app_state = AppState {
         encephalon: encephalon.clone(),
-        thalamus: thalamus.clone(),
+        gateway: gateway.clone(),
         ws_client: Arc::new(MtlsWebSocketClient::new()),
         model_storage: Arc::new(EncryptedStorage::new()),
         secure_auth: secure_auth.clone(),
@@ -712,7 +715,7 @@ pub fn run() {
             video_source::enumerate_uvc,
             video_source::probe_capabilities,            device_notifications::notification_read_events,
 
-            video_source::push_thalamus,
+            video_source::push_gateway,
             video_source::sync_health,
             video_source::camera_capture,
             video_source::camera_formats,
@@ -885,8 +888,8 @@ fn hide_window(app: tauri::AppHandle) -> Result<(), String> {
 /// without going through the hot path. The JDM editor page
 /// (`src/pages/JdmEditorPage.tsx`) calls this with the
 /// currently-edited graph (GoRules JDM JSON) + a sample input;
-/// diencephalon (in-process in the Tauri shell) builds a fresh
-/// `ZenRuleEngine`, evaluates, and returns the
+/// the brain's data gateway (in-process in the Tauri shell) builds a
+/// fresh `ZenRuleEngine`, evaluates, and returns the
 /// `DecisionOutcome`. No global state is mutated.
 ///
 /// Wire format:
@@ -900,7 +903,7 @@ fn jdm_try_run_rule(
     graph: serde_json::Value,
     input: serde_json::Value,
 ) -> Result<serde_json::Value, String> {
-    encephalon::diencephalon::Thalamus::try_run_graph(graph, &input)
+    BrainGateway::try_run_graph(graph, &input)
         .map(|o| serde_json::to_value(o).map_err(|e| e.to_string()))
         .map_err(|e| e.to_string())?
 }
@@ -911,9 +914,9 @@ fn jdm_register_rule(
     rule_id: String,
     graph: serde_json::Value,
 ) -> Result<(), String> {
-    // Publish: store the graph on the embedded thalamus. Hot path
+    // Publish: store the graph on the embedded brain gateway. Hot path
     // picks it up next sensor event automatically.
-    state.thalamus.register_rule(rule_id, graph)
+    state.gateway.register_rule(rule_id, graph)
 }
 
 #[tauri::command]
@@ -951,9 +954,9 @@ async fn resolve_resonance(name: String) -> Result<Option<mdns::DiscoveredServic
 async fn encephalon_status(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
     Ok(serde_json::json!({
         "bus_receivers": state.encephalon.bus.receiver_count(),
-        "thalamus_sensor_count": state.thalamus.sensor_count(),
-        "thalamus_sensors": state.thalamus.sensor_names(),
-        "thalamus_video_cameras": state.thalamus.video_cameras(),
+        "sensor_count": state.gateway.sensor_count(),
+        "sensors": state.gateway.sensor_names(),
+        "video_cameras": state.gateway.video_cameras(),
         "encephalon_attached": state.encephalon.encephalon.is_some(),
     }))
 }

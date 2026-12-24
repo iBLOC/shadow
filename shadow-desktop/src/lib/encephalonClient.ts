@@ -377,7 +377,7 @@ export interface StreamEvent {
   /** clarification event payload (visual QA). */
   clarification?: unknown;
   /** Audio event payload (BC-01..05). Present when type ===
-   *  'audio_event'. `classId` matches the diencephalon audio
+   *  'audio_event'. `classId` matches the brain's audio
    *  classifier id (e.g. "baby_cry"); `confidence` is 0..1. */
   audio?: {
     classId: string
@@ -1058,7 +1058,7 @@ export interface EncephalonVideoSourcesSnapshot {
   device?: DeviceBlock | null;
 }
 
-export interface ThalamusSensorStats {
+export interface SensorStats {
   name: string;
   capacity: number;
   length: number;
@@ -1066,12 +1066,12 @@ export interface ThalamusSensorStats {
   newest_ts_ms: number | null;
 }
 
-export interface ThalamusSample {
+export interface SensorSample {
   ts_ms: number;
   value: number;
 }
 
-export interface ThalamusSensorList {
+export interface SensorList {
   sensors: string[];
 }
 
@@ -3199,21 +3199,21 @@ export class EncephalonClient {
     return resp.headers.get('ETag') || '';
   }
 
-  thalamus = {
+  sensors = {
     listSensors: (): Promise<string[]> =>
-      this.request<ThalamusSensorList>('/api/encephalon/thalamus/preview/sensors').then((r) => r.sensors),
-    getStats: (name: string): Promise<ThalamusSensorStats> =>
-      this.request<ThalamusSensorStats>(`/api/encephalon/thalamus/preview/sensors/${encodeURIComponent(name)}/stats`),
-    tail: (name: string, limit?: number): Promise<ThalamusSample[]> => {
+      this.request<SensorList>('/api/encephalon/thalamus/preview/sensors').then((r) => r.sensors),
+    getStats: (name: string): Promise<SensorStats> =>
+      this.request<SensorStats>(`/api/encephalon/thalamus/preview/sensors/${encodeURIComponent(name)}/stats`),
+    tail: (name: string, limit?: number): Promise<SensorSample[]> => {
       const qs = limit ? `?limit=${limit}` : '';
-      return this.request<{ samples: ThalamusSample[] }>(
+      return this.request<{ samples: SensorSample[] }>(
         `/api/encephalon/thalamus/preview/sensors/${encodeURIComponent(name)}/tail${qs}`
       ).then((r) => r.samples);
     },
-    query: (template: string, sensor: string, limit?: number): Promise<ThalamusSample[]> => {
+    query: (template: string, sensor: string, limit?: number): Promise<SensorSample[]> => {
       const body: Record<string, unknown> = { template, sensor };
       if (limit) body.limit = limit;
-      return this.request<{ samples?: ThalamusSample[] }>('/api/encephalon/thalamus/preview/query', {
+      return this.request<{ samples?: SensorSample[] }>('/api/encephalon/thalamus/preview/query', {
         method: 'POST',
         body: JSON.stringify(body),
       }).then((r) => r.samples ?? []);

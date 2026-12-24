@@ -407,7 +407,7 @@
       "notesTitle": "说明",
       "noteWindows": "Windows 主机走完整的 element-based 路径（UIA）—— click_ui_by_name / read_ui_text 等，见 lib.rs 里 4 个 Windows-only cu_* 命令。",
       "noteOther": "macOS / Linux 走坐标点击 + 键盘（enigo）。坐标在窗口 resize / 移动时会失效；优先用 Windows 路径。",
-      "noteMcp": "agent 驱动的使用，cu_* 原语由后续改造包装为 MCP 工具。MCP 包装沿用 feishu_mcp 的模式 —— 与 diencephalon 同一 substrate。"
+      "noteMcp": "agent 驱动的使用，cu_* 原语由后续改造包装为 MCP 工具。MCP 包装沿用 feishu_mcp 的模式 —— 同一 substrate。"
     },
     "tokenStats": {
       "summary": "{{tokens}} tokens · {{speed}} tok/s",
@@ -1584,7 +1584,7 @@
     "canvasReady": "画布就绪",
     "loading": "加载中…",
     "publishing": "发布中…",
-    "publish": "发布到丘脑",
+    "publish": "发布到大脑",
     "published": "已发布 \"{{id}}\" —— 热路径会在每个事件上求值",
     "publishFailed": "发布失败: {{detail}}",
     "syncFromCanvas": "从画布同步",
@@ -2102,10 +2102,10 @@
     "common": {
       "refreshAll": "刷新全部"
     },
-    "thalamus": {
-      "title": "丘脑（传感器）",
-      "sensors": "已注册的传感器",
-      "noSensors": "暂无注册的传感器",
+    "sensors": {
+      "title": "传感器",
+      "registered": "已注册的传感器",
+      "none": "暂无注册的传感器",
       "refresh": "刷新"
     },
     "hippocampus": {

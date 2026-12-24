@@ -16,8 +16,8 @@
   "dimensions": [
     {
       "id": "rule-engine",
-      "name": "规则判定（thalamus 热路径规则引擎）",
-      "subject": "diencephalon 内嵌 zen-engine（非 LLM；确定性对照）",
+      "name": "规则判定（大脑热路径规则引擎）",
+      "subject": "大脑内嵌 zen-engine（非 LLM；确定性对照）",
       "status": "measured",
       "caliber_level": "判据级",
       "caliber": "实测（判据级：本机本仓、零网络零 LLM、repeat=3 全部通过）",

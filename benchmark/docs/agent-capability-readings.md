@@ -32,9 +32,9 @@
 
 ## 二、逐格明细（命令 · 输出 · 出处）
 
-### `rule-engine` —— 规则判定（thalamus 热路径规则引擎）
+### `rule-engine` —— 规则判定（大脑热路径规则引擎）
 
-- 被测对象：diencephalon 内嵌 zen-engine（非 LLM；确定性对照）
+- 被测对象：大脑内嵌 zen-engine（非 LLM；确定性对照）
 - 口径：实测（判据级：本机本仓、零网络零 LLM、repeat=3 全部通过）
 - 跑测：本会话在隔离工作树 feat-auto-20261221-68cbd211 实跑
 - 命令：`cd benchmark && cargo run --bin bench -- run --suite suites/rule-engine-smoke.json --agents agents-tb.toml --only rule-engine-zen --repeat 3 --out reports/rule-engine-20261221`

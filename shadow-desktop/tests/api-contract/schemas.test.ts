@@ -32,7 +32,7 @@ import {
  *
  * ⚠️ **三种状态码不是「端点的问题」** ⇒ ⇒ **跳过并说清原因**，而不是 throw：
  *   · **401/403** —— 门要**它自己的**钥匙（下游服务/写门）⇒ ⇒ 形状**测不了**；
- *   · **503** —— 路由在，但它依赖的下游**没就绪**（diencephalon 等）⇒ ⇒ 同样测不了。
+ *   · **503** —— 路由在，但它依赖的下游**没就绪**（大脑侧的数据网关等）⇒ ⇒ 同样测不了。
  * ⇒ ⇒ 「跳过」在这里是**诚实声明**（不是假绿）⇒ ⇒ 而真跑级读数里会**点名**它们。
  */
 async function probe<T>(
@@ -120,7 +120,7 @@ describe('GET /api/encephalon/admin/agents/installed', () => {
   }, 15_000);
 });
 
-interface ThalamusSensorList {
+interface SensorList {
   sensors: string[];
 }
 
@@ -131,7 +131,7 @@ describe('GET /api/encephalon/thalamus/preview/sensors', () => {
       ctx.skip(); // server absent — report as skipped, not passed
       return;
     }
-    const body = await probe<ThalamusSensorList>(
+    const body = await probe<SensorList>(
       ctx,
       '/api/encephalon/thalamus/preview/sensors',
     );

@@ -19,7 +19,7 @@
 //!
 //! `FeishuMcp::mcp_server()` returns a
 //! `synapse::mcp::SimpleMcpServer` with the tools registered below.
-//! Any host (the Tauri backend, a stand-alone `diencephalon::MCP`
+//! Any host (the Tauri backend, a stand-alone brain-side MCP
 //! server, or a peer `encephalon` instance over A2A) can mount
 //! it.
 //!
@@ -199,7 +199,7 @@ impl FeishuMcp {
 
     /// Build the `synapse::mcp::SimpleMcpServer` exposing the v1 tool
     /// set. The wire-format follows the same MCP substrate used by
-    /// diencephalon (P1) and hippocampus, so any peer can mount this
+    /// the brain's own gateway server (P1) and hippocampus, so any peer can mount this
     /// server without bespoke glue.
     ///
     /// ⚠️ **还没被挂载**（2026-11-08）：桌面端目前没把这个 server 挂到
