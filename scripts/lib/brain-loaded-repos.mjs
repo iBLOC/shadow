@@ -107,7 +107,6 @@ if (process.argv[1] && process.argv[1].endsWith('brain-loaded-repos.mjs')) {
     'neuron = { path = "../neuron", default-features = false }',
     'hippocampus-core = { path = "../hippocampus/hippocampus-core" }',
     'hippocampus-server = { path = "../hippocampus/hippocampus-server", optional = true }',
-    'diencephalon = { path = "../diencephalon", default-features = false }',
     'uuid = { version = "1", features = ["v4", "serde"] }',
     '[dev-dependencies]',
     'tokio-util = { version = "0.3", features = ["rt"] }',
@@ -115,8 +114,8 @@ if (process.argv[1] && process.argv[1].endsWith('brain-loaded-repos.mjs')) {
     'reqwest = { git = "https://github.com/seanmonstar/reqwest", tag = "v0.13.4" }',
   ].join('\n');
   const loaded = loadedSiblingRepos(REAL);
-  check('path 依赖 ⇒ ⇒ 认出来（synapse/prefrontal/neuron/hippocampus/diencephalon）',
-    ['synapse', 'prefrontal', 'neuron', 'hippocampus', 'diencephalon'].every((r) => loaded.has(r)),
+  check('path 依赖 ⇒ ⇒ 认出来（synapse/prefrontal/neuron/hippocampus）',
+    ['synapse', 'prefrontal', 'neuron', 'hippocampus'].every((r) => loaded.has(r)),
     [...loaded].join(','));
   check('crates.io 依赖（tokio/uuid）⇒ ⇒ 不算兄弟仓',
     !loaded.has('tokio') && !loaded.has('uuid'), [...loaded].join(','));
@@ -130,8 +129,8 @@ if (process.argv[1] && process.argv[1].endsWith('brain-loaded-repos.mjs')) {
   check('排除项（neuron/encephalon/encephalon）⇒ ⇒ 不在叶区面里',
     !lobes.includes('neuron') && !lobes.includes('encephalon') && !lobes.includes('encephalon'),
     lobes.join(','));
-  check('叶区面 = 大脑真装上的那些（synapse/prefrontal/hippocampus/diencephalon）',
-    ['synapse', 'prefrontal', 'hippocampus', 'diencephalon'].every((r) => lobes.includes(r)),
+  check('叶区面 = 大脑真装上的那些（synapse/prefrontal/hippocampus）',
+    ['synapse', 'prefrontal', 'hippocampus'].every((r) => lobes.includes(r)),
     lobes.join(','));
 
   // ❸ **注释里的 path 不算一条边** ⇒ ⇒ 注释里提到 ../foo 不该把 foo 拉进来。

@@ -8,24 +8,24 @@ import { RefreshCw } from 'lucide-react';
 //   现在与它们同用共享皮（`data-settings-card` 是它的机器可判锚点）。
 import { SettingsCard, SettingRow } from '../../settings/SettingsCard';
 
-function ThalamusPanel() {
+function GatewayPanel() {
   const { t } = useTranslation();
   const store = useSubsystemStore();
   // ⚠️ **形状闸（最后一道防线）** —— 大脑答歪了 ⇒ ⇒ 客户端会交出 `undefined`
   //   ⇒ ⇒ `sensors.length` ⇒ ⇒ **整页崩**（React 树被卸载）⇒ ⇒ 而
   //   TypeScript 对此**一声不吭** ⇒ ⇒ 这一格不许直接信。
-  const sensors = Array.isArray(store.thalamusSensors) ? store.thalamusSensors : [];
+  const sensors = Array.isArray(store.gatewaySensors) ? store.gatewaySensors : [];
   const refreshAll = store.refreshAll;
 
   return (
-    <SettingsCard title={t('subsystem.thalamus.title')} icon={<RefreshCw size={16} />}>
+    <SettingsCard title={t('subsystem.gateway.title')} icon={<RefreshCw size={16} />}>
       <div className="mb-4">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium">{t('subsystem.thalamus.sensors')}</span>
+          <span className="text-sm font-medium">{t('subsystem.gateway.sensors')}</span>
           <Badge variant="outline">{sensors.length}</Badge>
         </div>
         {sensors.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t('subsystem.thalamus.noSensors')}</p>
+          <p className="text-xs text-muted-foreground">{t('subsystem.gateway.noSensors')}</p>
         ) : (
           <div className="flex flex-wrap gap-1">
             {sensors.map((s) => (
@@ -34,7 +34,7 @@ function ThalamusPanel() {
           </div>
         )}
       </div>
-      <SettingRow label={t('subsystem.thalamus.refresh')}>
+      <SettingRow label={t('subsystem.gateway.refresh')}>
         <button
           onClick={() => void refreshAll()}
           className="text-xs text-primary hover:underline"
@@ -179,7 +179,7 @@ export function SubsystemPanel() {
           {t('common.refreshAll')}
         </button>
       </div>
-      <ThalamusPanel />
+      <GatewayPanel />
       <HippocampusPanel />
       <NeuronPanel />
     </div>

@@ -1095,14 +1095,6 @@ jobs:
           path: amygdala
           token: ${{ secrets.IBLOC_TOKEN }}
 
-      - name: Checkout diencephalon
-        uses: actions/checkout@v7
-        continue-on-error: true
-        with:
-          repository: iBLOC/diencephalon
-          path: diencephalon
-          token: ${{ secrets.IBLOC_TOKEN }}
-
       - name: Checkout hengjian
         uses: actions/checkout@v7
         continue-on-error: true

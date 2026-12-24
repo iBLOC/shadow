@@ -98,14 +98,6 @@ jobs:
           path: hippocampus
           token: ${{ env.IBLOC_TOKEN }}
 
-      - name: Checkout diencephalon（间脑）
-        if: ${{ env.IBLOC_TOKEN != '' }}
-        uses: actions/checkout@v7
-        with:
-          repository: iBLOC/diencephalon
-          path: diencephalon
-          token: ${{ env.IBLOC_TOKEN }}
-
       - name: Checkout prefrontal（前额叶）
         if: ${{ env.IBLOC_TOKEN != '' }}
         uses: actions/checkout@v7
@@ -159,7 +151,7 @@ jobs:
       #    ⚠️ 凭据在 .git/config 里（actions/checkout 留的）⇒ ⇒ 命令行里**不出现 token**。
       - name: 取各仓的标签与默认分支 refs
         run: |
-          for d in shadow neuron synapse encephalon ziti-rust hippocampus diencephalon prefrontal occipital parietal temporal amygdala hengjian; do
+          for d in shadow neuron synapse encephalon ziti-rust hippocampus prefrontal occipital parietal temporal amygdala hengjian; do
             [ -d "$d/.git" ] || continue
             git -C "$d" fetch --no-tags --depth 1 origin '+refs/heads/*:refs/remotes/origin/*' || echo "::warning::$d 的分支 refs 没取下来。"
             git -C "$d" fetch --tags --depth 1 origin || echo "::warning::$d 的标签没取下来。"

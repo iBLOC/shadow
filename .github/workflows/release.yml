@@ -22,7 +22,7 @@ name: Release
 #      fail to load the manifests.
 #
 # The closure this job needs (transitive `path` deps, comments stripped):
-#   synapse, diencephalon, hippocampus, neuron, prefrontal,
+#   synapse, hippocampus, neuron, prefrontal,
 #   encephalon, encephalon, ziti-rust
 
 on:
@@ -96,7 +96,7 @@ jobs:
           if [ -z "$IBLOC_TOKEN" ]; then
             echo "::error::secrets.IBLOC_TOKEN is not configured."
             echo "::error::The iBLOC stack is a local-path workspace. encephalon,"
-            echo "::error::prefrontal, hippocampus, diencephalon, neuron, synapse,"
+            echo "::error::prefrontal, hippocampus, neuron, synapse,"
             echo "::error::encephalon and ziti-rust are private siblings and cannot"
             echo "::error::be checked out with the default GITHUB_TOKEN, which is"
             echo "::error::scoped to iBLOC/shadow only."
@@ -105,7 +105,7 @@ jobs:
 
       # ⚠️⚠️ **钉版清单 —— 与下面 `desktop` job 的那份逐条相同** ⇒ ⇒
       #    改一处就要改两处（闸与产物必须是同一批 commit）。
-      #      encephalon 9027e3d · diencephalon 7d1f596
+      #      encephalon 9027e3d
       #      synapse 28979f9 · prefrontal e62af06 · hippocampus ae6b73a
       #      neuron c14b77f · ziti-rust 2403c57
       - name: Checkout encephalon
@@ -114,13 +114,6 @@ jobs:
           repository: iBLOC/encephalon
           path: encephalon
           ref: 9027e3dd17cb74643a476e3d31e1eb7b8507b976
-          token: ${{ secrets.IBLOC_TOKEN }}
-      - name: Checkout diencephalon
-        uses: actions/checkout@v7
-        with:
-          repository: iBLOC/diencephalon
-          path: diencephalon
-          ref: 7d1f596ce1495d21562c65236f300880e53a5d4c
           token: ${{ secrets.IBLOC_TOKEN }}
 
       - name: Checkout synapse
@@ -184,7 +177,6 @@ jobs:
           workspaces: |
             encephalon
             encephalon
-            diencephalon
             synapse
             prefrontal
             hippocampus
@@ -346,7 +338,7 @@ jobs:
           if [ -z "$IBLOC_TOKEN" ]; then
             echo "::error::secrets.IBLOC_TOKEN is not configured."
             echo "::error::The iBLOC stack is a local-path workspace. encephalon,"
-            echo "::error::prefrontal, hippocampus, diencephalon, neuron, synapse,"
+            echo "::error::prefrontal, hippocampus, neuron, synapse,"
             echo "::error::encephalon and ziti-rust are private siblings and cannot"
             echo "::error::be checked out with the default GITHUB_TOKEN, which is"
             echo "::error::scoped to iBLOC/shadow only."
@@ -359,7 +351,7 @@ jobs:
       #    升级钉版是一件**有意的**事：改这一处的 SHA + 跑一次发布。
       #    （顺带把「发布产物不可复现」那一格也闭上了。）
       #    钉版清单（2026-11-05）：
-      #      encephalon 9027e3d · diencephalon 7d1f596
+      #      encephalon 9027e3d
       #      synapse 28979f9 · prefrontal e62af06 · hippocampus ae6b73a
       #      neuron c14b77f · ziti-rust 2403c57   (neuron 含 macOS 内存探针修复)
       - name: Checkout encephalon
@@ -370,13 +362,6 @@ jobs:
           ref: 9027e3dd17cb74643a476e3d31e1eb7b8507b976
           token: ${{ secrets.IBLOC_TOKEN }}
 
-      - name: Checkout diencephalon
-        uses: actions/checkout@v7
-        with:
-          repository: iBLOC/diencephalon
-          path: diencephalon
-          ref: 7d1f596ce1495d21562c65236f300880e53a5d4c
-          token: ${{ secrets.IBLOC_TOKEN }}
 
       - name: Checkout synapse
         uses: actions/checkout@v7
@@ -701,13 +686,6 @@ jobs:
           ref: 9027e3dd17cb74643a476e3d31e1eb7b8507b976
           token: ${{ secrets.IBLOC_TOKEN }}
 
-      - name: Checkout diencephalon
-        uses: actions/checkout@v7
-        with:
-          repository: iBLOC/diencephalon
-          path: diencephalon
-          ref: 7d1f596ce1495d21562c65236f300880e53a5d4c
-          token: ${{ secrets.IBLOC_TOKEN }}
 
       - name: Checkout synapse
         uses: actions/checkout@v7

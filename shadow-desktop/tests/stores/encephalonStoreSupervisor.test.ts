@@ -65,9 +65,9 @@ describe('encephalonStore — encephalon-backed supervisor mapping', () => {
     mockHealth.mockResolvedValueOnce({ id: 'encephalon-test' });
     mockSafeInvoke.mockResolvedValueOnce({
       bus_receivers: 1,
-      thalamus_sensor_count: 0,
-      thalamus_sensors: [],
-      thalamus_video_cameras: 0,
+      gateway_sensor_count: 0,
+      gateway_sensors: [],
+      gateway_video_cameras: 0,
       encephalon_attached: false,
     });
     const { useEncephalonStore } = await import('../../src/stores/encephalonStore');
@@ -81,9 +81,9 @@ describe('encephalonStore — encephalon-backed supervisor mapping', () => {
     mockHealth.mockResolvedValueOnce({ id: 'encephalon-test' });
     mockSafeInvoke.mockResolvedValueOnce({
       bus_receivers: 2,
-      thalamus_sensor_count: 3,
-      thalamus_sensors: ['mic', 'camera'],
-      thalamus_video_cameras: 1,
+      gateway_sensor_count: 3,
+      gateway_sensors: ['mic', 'camera'],
+      gateway_video_cameras: 1,
       encephalon_attached: true,
     });
     const { useEncephalonStore } = await import('../../src/stores/encephalonStore');

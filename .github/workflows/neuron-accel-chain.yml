@@ -41,14 +41,6 @@ jobs:
           ref: 9027e3dd17cb74643a476e3d31e1eb7b8507b976
           token: ${{ secrets.IBLOC_TOKEN }}
 
-      - name: Checkout diencephalon
-        uses: actions/checkout@v7
-        with:
-          repository: iBLOC/diencephalon
-          path: diencephalon
-          ref: 7d1f596ce1495d21562c65236f300880e53a5d4c
-          token: ${{ secrets.IBLOC_TOKEN }}
-
       - name: Checkout synapse
         uses: actions/checkout@v7
         with:

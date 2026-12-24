@@ -21,7 +21,6 @@ outputs:
       prefrontal
       hippocampus
       neuron
-      diencephalon
       temporal
       occipital
       ziti-rust
@@ -41,7 +40,7 @@ runs:
         if [ -z "$IBLOC_TOKEN" ]; then
           echo "::error::secrets.IBLOC_TOKEN is not configured."
           echo "::error::The iBLOC stack is a local-path workspace. encephalon,"
-          echo "::error::prefrontal, hippocampus, diencephalon, temporal and"
+          echo "::error::prefrontal, hippocampus, temporal and"
           echo "::error::occipital are private siblings and cannot be checked out"
           echo "::error::with the default GITHUB_TOKEN, which is scoped to"
           echo "::error::iBLOC/shadow only. Add a PAT with read access to those"
@@ -89,13 +88,6 @@ runs:
       with:
         repository: iBLOC/neuron
         path: neuron
-        token: ${{ inputs.token }}
-
-    - name: Checkout diencephalon
-      uses: actions/checkout@v7
-      with:
-        repository: iBLOC/diencephalon
-        path: diencephalon
         token: ${{ inputs.token }}
 
     - name: Checkout temporal

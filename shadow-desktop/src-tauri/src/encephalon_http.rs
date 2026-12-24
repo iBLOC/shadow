@@ -308,7 +308,7 @@ async fn serve_inner(
     // ⚠️ 这是**显式**决定 —— 没有 `ZITI_CLIENT_IDENTITY` ⇒ ⇒ 不是客户端
     // ⇒ ⇒ 行为与今天一模一样。
     //
-    // ⚠️ 本地那栈（thalamus / JDM 编辑器 / 进程内推理）**照旧起** ——
+    // ⚠️ 本地那栈（数据网关 / JDM 编辑器 / 进程内推理）**照旧起** ——
     // 桌面端自己的功能还要用它 ⇒ ⇒ 客户端模式换掉的只是「前端这一张面」。
     if encephalon::ziti_client::is_client_mode() {
         match serve_client_proxy(&face).await {

@@ -556,7 +556,7 @@ check('G12', '移动端打包脚本不带 GPU 档', () => {
 // ⚠ 某个仓**不在本机** ⇒ ⇒ 那一格**未覆盖**（出声，**不判红**）——
 // 「没查」不是「已判无问题」，但也不是「有违规」。
 const CI_CHECKOUT_REPOS = [
-  'amygdala', 'diencephalon', 'encephalon', 'hengjian', 'hippocampus',
+  'amygdala', 'encephalon', 'hengjian', 'hippocampus',
   'lance-graph', 'neuron', 'occipital', 'parietal', 'prefrontal', 'synapse',
   'encephalon', 'temporal', 'ziti-rust',
 ];

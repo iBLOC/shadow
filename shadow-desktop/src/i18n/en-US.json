@@ -402,7 +402,7 @@
       "notesTitle": "Notes",
       "noteWindows": "Windows hosts get the full element-based path via UIA — click_ui_by_name, read_ui_text, etc. — see the 4 Windows-only cu_* commands in lib.rs.",
       "noteOther": "macOS / Linux use coordinate-based mouse + keyboard via enigo. Coordinates break when windows resize or move; prefer the Windows path when available.",
-      "noteMcp": "For agent-driven use, the cu_* primitives are wrapped as MCP tools by a future change. The MCP wrapper lives in feishu_mcp's pattern — same substrate as diencephalon."
+      "noteMcp": "For agent-driven use, the cu_* primitives are wrapped as MCP tools by a future change. The MCP wrapper lives in feishu_mcp's pattern — same substrate as the data gateway."
     },
     "tokenStats": {
       "summary": "{{tokens}} tokens · {{speed}} tok/s",
@@ -1570,7 +1570,7 @@
     "canvasReady": "canvas ready",
     "loading": "loading…",
     "publishing": "Publishing…",
-    "publish": "Publish to thalamus",
+    "publish": "Publish to the data gateway",
     "published": "published \"{{id}}\" — hot path will evaluate it on every event",
     "publishFailed": "publish failed: {{detail}}",
     "syncFromCanvas": "Sync from canvas",
@@ -2088,8 +2088,8 @@
     "common": {
       "refreshAll": "Refresh All"
     },
-    "thalamus": {
-      "title": "Thalamus (Sensors)",
+    "gateway": {
+      "title": "Data Gateway (Sensors)",
       "sensors": "Registered Sensors",
       "noSensors": "No sensors registered",
       "refresh": "Refresh"

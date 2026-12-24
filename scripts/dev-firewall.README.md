@@ -32,11 +32,11 @@ powershell -ExecutionPolicy Bypass -File C:\Projects\iBLOC\shadow\scripts\dev-fi
 | 8085 | neuron embedded (Tauri) |
 | 18082 | prefrontal serve |
 | 19082 | parietal-server (behavior stub) |
-| 8082 | encephalon a2a_server / diencephalon |
+| 8082 | encephalon a2a_server / data gateway |
 | 8081 | hippocampus |
 | 8080 | resonance |
 | 7447 | zenohd router |
-| 7777 | diencephalon MCP HTTP |
+| 7777 | data gateway MCP HTTP |
 | 1420 / 5173 | vite dev servers |
 
 ## 验证
