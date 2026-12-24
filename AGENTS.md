@@ -1,3 +1,43 @@
+**Updated**: 2026-12-25 (㷷 **「桌宠可关了、可调了、可藏了 —— 而这一刀真正的收获:**「**默认关闭不是一行代码 —— 它是「谁在启动时问它」**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-25 | authority=measured | scope=project | source=用户 2026-12-25 逐字四问「虚拟形象默认应该是关闭的」「在 shadow 系统设置里可以开关、可以调节桌宠大小」「允许设置桌宠帧率，默认 60 帧」「游戏模式需要隐藏桌宠」＋事项「帧率必须打通『设置值→前端帧泵 mirageAvatar.ts→Rust 帧泵／传输→离屏渲染』全链，不许只改 UI 数字；改桌宠大小不得拉伸变形，离屏按显示像素 2 倍自适应」 | 改动=**shadow-desktop 18 文件**〔**新** `src-tauri/src/pet_settings.rs`｜改 `src-tauri/src/config_manager.rs`｜改 `src-tauri/src/lib.rs`｜改 `src-tauri/src/mirage_avatar_core.rs`｜改 `src-tauri/src/pet_window.rs`｜**新** `src/lib/petSettings.ts`｜**新** `src/stores/petSettingsStore.ts`｜**新** `src/components/ui/switch.tsx`｜**新** `src/components/ui/slider.tsx`｜**新** `src/components/settings/PetSettingsCard.tsx`｜**新** `src/lib/__tests__/petSettings.test.ts`｜改 `src/lib/mirageAvatar.ts`｜改 `src/components/pet/PetSurface.tsx`｜改 `src/pages/SettingsPage.tsx`｜改 `src/components/ui/index.ts`｜改 `src/main.tsx`｜改 `src/i18n/zh-CN.json`｜改 `src/i18n/en-US.json`〕＋**父仓 4 文件**〔**新** `scripts/check-desktop-pet-settings.mjs`｜改 `scripts/check-desktop-pet-policy.mjs`｜改 `scripts/check-mirage-desktop.mjs`｜改 `scripts/check-desktop-pet-window-installed.mjs`〕＋**台账 2 文件**〔`AGENTS.md`（本条）｜`shadow-desktop/AGENTS.md`（桌面端那一条）〕—— **零版本号改动**｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **默认关闭落在启动路径上** —— `PetConfig.enabled` 默认 **false**（`src-tauri/src/pet_settings.rs:95`）＋ `AppConfig.pet` 带 `#[serde(default)]`（`src-tauri/src/config_manager.rs:39-41`）⇒ ⇒ 老配置**反序列化不失败**、桌宠也**不自动打开**；启动时显隐改由 `pet_settings::effective_visible()` 守卫（`src-tauri/src/lib.rs:551`）⇒ ⇒ **新装与升级后首次启动都不显示桌宠窗**（`tauri.conf.json` 的 pet 窗本就是 `visible:false`）。
+　❷ **三项持久化＝一把尺** —— 真源＝Rust `config.json` 的 `pet` 那一格（`config_manager.rs:150/251/256/265`）⇒ ⇒ 前端**不存第二份**（不 localStorage、zustand 不 persist）⇒ ⇒ 托盘与设置页走**同一条** `pet_settings::toggle_enabled`（`pet_settings.rs:309`，读改写同一把锁）⇒ ⇒ 「一处落盘、多处显隐」。
+　❸ **设置页三项 ＋ 游戏模式** —— `src/components/settings/PetSettingsCard.tsx`：开关（`settings.pet.enable`）／大小滑杆 **50–150**／帧率滑杆 **15–60**／游戏模式开关 ⇒ ⇒ 挂进 `src/pages/SettingsPage.tsx:195`（数字人那一节之前）⇒ ⇒ 控件用仓内 astryx 现成原语（**新** `src/components/ui/switch.tsx`／`slider.tsx` 两个包装件）⇒ ⇒ **不手搓、不加依赖**。
+　❹ **帧率全链打通（不是只改 UI 数字）** —— 设置值 → `pet_settings::frame_interval_for(fps)`（`pet_settings.rs:192`，`round(1000/fps)`）→ 前端帧泵 `src/lib/mirageAvatar.ts:148` `FRAME_INTERVAL_MS = 17`（＝`round(1000/60)`）＋ `:156` `DEFAULT_FPS = 60` ＋ `:203` `setAvatarFrameRate(fps)`（改间隔会重起泵）→ 泵由 `setInterval` 改成**累加器 `setTimeout`**（`:241`）⇒ ⇒ 16/17 毫秒交替 ⇒ ⇒ **长期平均正好 60 fps**（不是每帧精确 16.67）→ Rust 侧 `NATURAL_STEP_MS = 17`（`src-tauri/src/mirage_avatar_core.rs:73`）与前端**逐字相等**（既有 Rust 单测**直接读前端源文件**比对，`:884-905`）＋ 新闸 R5 双向钉死 ⇒ ⇒ 用户改帧率时**运行时**步长跟着改（`set_frame_interval`，`:451`）⇒ ⇒ **不靠常量**；mirage 侧 `set_motion_realtime(true)` 已开 ⇒ ⇒ **提帧率不改动作速度**。
+　❺ **改大小不拉伸** —— 改**桌宠窗物理尺寸**（`src-tauri/src/pet_window.rs:152/160`，`apply_size`）＋ **离屏按显示像素 2 倍重建**（`mirage_avatar_core.rs:479` `resize`）⇒ ⇒ 窗口与离屏**共用 `display_size_for`**（`pet_settings.rs:203/217`）⇒ ⇒ 宽高比恒等 ⇒ ⇒ **不变形**。
+　❻ **游戏模式压过开关** —— `visible_for(enabled, game_mode) = enabled && !game_mode`（`pet_settings.rs:178`）＋ 托盘「游戏模式」项（`lib.rs:250-253`）＋ 设置页那一格（`PetSettingsCard.tsx:111-118`）⇒ ⇒ 进游戏模式 ⇒ ⇒ **隐藏**；退出 ⇒ ⇒ **按开关状态恢复**。
+　❼ **闸钉住（零删闸、零弱闸）** —— **新** `scripts/check-desktop-pet-settings.mjs`（**14 条**：R1 默认关闭＋serde default／R2 三项落盘／R3 前端不许存第二份／R4 帧率默认 60／R5 前后端步长对齐／R6 帧泵不许写死／R7 帧率落泵／R8 步长跟帧间隔／R9 离屏＝显示×2／R10 同一比例源不拉伸／R11 游戏模式压过开关＋托盘 game 项＋设置页开关／R12 启动按设置／R13 三项都在设置页／R14 astryx 原语），自检用**对真实源码做变异**（**17 条**变异探针）⇒ ⇒ 负控有效；改写 `check-desktop-pet-policy.mjs` 的 R8／R10（**条数仍 22**）＋ `check-mirage-desktop.mjs` ❽（钉 `pet_settings::toggle_enabled`）。
+
+② **⚠ 真撞** ——
+　❶ **「默认关闭」的真正落点不是 UI 开关** —— `tauri.conf.json` 的 pet 窗**本来就** `visible:false` ⇒ ⇒ 真正让桌宠出现的是**启动路径** ⇒ ⇒ 只改守卫才算真改。
+　❷ **`#[serde(default)]` 少一个就是真事故** —— `AppConfig.pet` 少了它 ⇒ ⇒ **老用户那份 `config.json` 反序列化失败** ⇒ ⇒ 用户**全部设置被清空**。
+　❸ **「20 fps」不止一处** —— 前端 `FRAME_INTERVAL_MS`（50 ms）＋ Rust `NATURAL_STEP_MS`（50 ms）**两处各写一份** ⇒ ⇒ 改一处 ⇒ ⇒ 两边不等 ⇒ ⇒ 必须有闸钉死。
+　❹ **`setInterval` 定不住 60** —— `1000/60 = 16.67` ⇒ ⇒ 整数毫秒下 `setInterval(17)` 实际只能到 ≈58.8 fps ⇒ ⇒ 改成**累加器 `setTimeout`**（落后超一整个间隔就**重新对齐、不追帧**）⇒ ⇒ **长期平均正好 60**。
+　❺ **「大小」有两个可能的落点** —— mirage 的 `set_size(AvatarSize)` 是**模型世界缩放**，FullBody 取景下画面占比**不变** ⇒ ⇒ 设了**没效果** ⇒ ⇒ 只能改**离屏渲染分辨率** ＋ **窗口物理尺寸**；⚠ mirage 侧**没有**运行时 resize API ⇒ ⇒ 换分辨率只能**重建 `BevyRenderer`**（重载 158 MB VRM ＋ 重编着色器 ⇒ 十几秒量级）⇒ ⇒ 这条真实耗时**只能在装机面量**。
+　❻ **「游戏模式」在仓内零实现** —— 全家族零命中 ⇒ ⇒ 本刀**自行定义**为**显式开关**（设置页＋托盘，运行时态、**不落盘**）⇒ ⇒ 这是**本刀的口径**，不是既有概念的兑现；全屏前台窗**自动检测未实现**。
+　❼ **「实际节流值」只能读到帧泵** —— 实际节流的**唯一**节流点＝前端泵；离屏渲染侧**无帧率上限**（mirage `offscreen.rs` 只有轮询 2 ms／超时）⇒ ⇒ 读数口径＝**泵的实际间隔**（装机级读数由 `check-desktop-pet-window-installed.mjs` 出：`PET_SETTINGS_FPS`／`FRAME_INTERVAL_MS`／`DISPLAY_PX`／`FRAME_PX`）。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级 ✔** —— **新** `src/lib/__tests__/petSettings.test.ts` **5/5 全绿**；定向 vitest（`src/components/pet` ＋ 该文件 ＋ `src/pages/__tests__`）**24 文件／130 条全过**（EXIT=0）。
+　❷ **全量判据级 ✔（零新增红）** —— 全量 vitest **310 文件／2512 条：红 21**（EXIT=1，**因存量红**）；同口径 6 文件 A/B（基线工作树 `.worktrees/baseline-origin-master-48c70366` ＝ HEAD `48c70366` **零改动**）：基线 **5 文件红／21 条红／16 errors** ＝ 本刀 **5 文件红／21 条红／16 errors** ⇒ ⇒ **逐字同数** ⇒ ⇒ **零新增红**（那 21 条＝`ConversationPageAgui` 4＋`settings-persistence` 14＋`inlineDefaultKeys` 1＋`ConversationPageTokenStats` 1＋`lanDiscoveryRemoved` 1）。
+　❸ **编译级（类型面）✔** —— `pnpm exec tsc --noEmit` **EXIT=0**｜**eslint 零新增**（改动那 11 个前端文件 EXIT=0、零输出）。
+　❹ **闸级 ✔** —— `check-desktop-pet-settings.mjs` **14/14**（EXIT=0）、其 `--self-test` **17/17**（EXIT=0）｜`check-desktop-pet-policy.mjs` **22/22**（EXIT=0）、其 `--self-test` **25/25**（EXIT=0）｜`check-desktop-pet-window.mjs` **14/14**（EXIT=0）｜`check-desktop-pet-window-installed.mjs --self-test` **16/16**（EXIT=0）。
+　❺ **存量红（零新增）** —— `check-mirage-desktop.mjs` 157 条判据 **1 条不成立**＝`❻′ 数字人模型在资产清单里`（主检出 master 同样红）｜`check-i18n-key-completeness.mjs` **34 条**（master 同为 34；被引用键 1484→1496、词表 2011→2023，两端各 +12）｜`check-desktop-test-assertions.mjs` **349 文件／2704 用例／5931 断言／R5=1**（存量 `CapabilityDefaultsCard.test.tsx:478`）。
+　❻ **编译级（Rust）—— 未测到** —— 本刀**零 cargo 编译**（编译窗归 neuron 那把）⇒ ⇒ `pet_settings.rs`／`mirage_avatar_core.rs`／`lib.rs`／`config_manager.rs`／`pet_window.rs` 的 Rust **语法与类型未经编译器验证** ⇒ ⇒ 缺什么＝**`cargo check` ＋ `cargo test`**（获准后）⇒ ⇒ 只到「读码自证 ＋ 闸脚本」级。
+　❼ **装机级 —— 未测到** —— 缺「用新 master 尖端出包 ＋ 装机」⇒ ⇒ 那一格没验：① 三项在真机上落盘、重启后复原；② 真机上那一轮真的 ≈60 fps（读数 `PET_SETTINGS_FPS`／`FRAME_INTERVAL_MS`）；③ 改大小后窗口物理尺寸与离屏 `FRAME_PX` ＝ 显示像素 ×2 且**不变形**；④ 进游戏模式真隐藏、退出后按开关恢复；⑤ 换大小那一次重建离屏的**真实耗时**。
+　❽ **CI 级 —— 未测到** —— 本刀**零 push**。
+
+④ **⚠ 圈码** —— 本条占 **U+3DF7（㷷）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-25 06:2x，HEAD `48c70366`；另在**临时 detached 工作树**（master `0b84e958`）上实跑一遍 ⇒ ⇒ 三个面水位**逐字一致**）⇒ ⇒ 父仓水位 **U+3DF0** ⇒ ⇒ 候选窗 **U+3DF1…U+3DF8** ⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 `C:\Projects\iBLOC` Depth 7 ＝ **253 本 AGENTS.md** ＋ 本仓三面）⇒ ⇒ 窗内两枚**已被占**（第一枚字形 6／串 40；末枚字形 12／串 16）⇒ ⇒ 其余六枚**全双零** ⇒ ⇒ 取**窗内最高**的那一枚双零 ＝ **U+3DF7（㷷）**｜负控＝官方命令自带的负控（父仓水位那一枚 U+3DF0）⇒ ⇒ 字形命中 **33** ／ 码位串命中 **74** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀桌面端那一条占 **U+3D66（㵦）**（桌面端水位 U+3D60 ⇒ ⇒ 窗内四枚**已被占** ⇒ ⇒ 取窗内最高双零 ＝ U+3D66）｜⚠ 取号纪律：占用即占号，预留也算；⚠ **未占用的中间几枚一律不写裸号**（写了就是占号）。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **Rust 编译级／单测级** —— 缺「`cargo check` ＋ `cargo test`」（获准后）⇒ ⇒ `pet_settings.rs` 的 7 条单测与 `mirage_avatar_core.rs` 的**前后端步长对齐**单测都**未跑**。
+　❷ **装机级 / CI 级** —— 见 ③❼／③❽。
+　❸ **游戏模式的自动判定** —— 本刀只有**显式开关** ⇒ ⇒ 「进游戏 ⇒ ⇒ 自动隐藏」的那条**真判定**未实现（需前端窗口事件或主进程前台窗口侦测）。
+　❹ **帧率上限 60** —— `MAX_FPS = 60`（`pet_settings.rs:46`）、区间 15–60 ⇒ ⇒ 「允许到 120」是**未裁决**项（用户只逐字说了「默认 60 帧」）。
+　❺ **离屏重建耗时** —— 换大小 ⇒ ⇒ 重建离屏渲染器 ⇒ ⇒ 十几秒卡顿**未测**（装机级）。
 **Updated**: 2026-12-24 (㷰 **「动作库退不出去 —— 而这一刀真正的收获:**「**进得来的页面，必须自己给退出口 —— 打包端没有浏览器后退键**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-24 | authority=measured | scope=project | source=用户 2026-12-24 21:0x 逐字三问「动作库无法退出到上一层」「设置中的视频源和设备是不是有点冲突」「ip摄像头视频源如何添加」 | 改动=**shadow-desktop 6 文件**〔`src/pages/MotionLibraryPage.tsx`｜`src/pages/SettingsPage.tsx`｜`src/pages/__tests__/MotionLibraryPage.test.tsx`｜**新** `src/pages/__tests__/SettingsPage.section.test.tsx`｜`src/i18n/zh-CN.json`｜`src/i18n/en-US.json`〕＋**父仓 1 文件**〔`scripts/check-mirage-desktop.mjs`〕＝ **7 文件／＋233／−16** —— **零 Rust 改动**｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none

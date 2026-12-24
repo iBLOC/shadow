@@ -1,3 +1,28 @@
+**Updated**: 2026-12-25 (㵦 **「桌宠三档可调 —— 桌面端这一侧的落点:**「**帧率不是一行数字 —— 它是「泵的实际间隔」**」**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3DF7（㷷）** 条.)
+
+> 信封：epoch=2026-12-25 | authority=measured | scope=desktop | source=同父仓 U+3DF7（用户 2026-12-25 逐字四问「桌宠默认关闭」「设置里可开关可调大小」「帧率默认 60」「游戏模式隐藏桌宠」） | 改动=**shadow-desktop 18 文件**〔**新** `src-tauri/src/pet_settings.rs`｜改 `src-tauri/src/config_manager.rs`｜改 `src-tauri/src/lib.rs`｜改 `src-tauri/src/mirage_avatar_core.rs`｜改 `src-tauri/src/pet_window.rs`｜**新** `src/lib/petSettings.ts`｜**新** `src/stores/petSettingsStore.ts`｜**新** `src/components/ui/switch.tsx`｜**新** `src/components/ui/slider.tsx`｜**新** `src/components/settings/PetSettingsCard.tsx`｜**新** `src/lib/__tests__/petSettings.test.ts`｜改 `src/lib/mirageAvatar.ts`｜改 `src/components/pet/PetSurface.tsx`｜改 `src/pages/SettingsPage.tsx`｜改 `src/components/ui/index.ts`｜改 `src/main.tsx`｜改 `src/i18n/zh-CN.json`｜改 `src/i18n/en-US.json`〕—— **零版本号改动**｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **设置页那一格** —— `src/components/settings/PetSettingsCard.tsx`：开关／大小滑杆（50–150）／帧率滑杆（15–60）／游戏模式开关，挂进 `src/pages/SettingsPage.tsx:195` ⇒ ⇒ 控件走仓内 astryx 原语（**新** `src/components/ui/switch.tsx`／`slider.tsx`）。
+　❷ **帧泵那一处** —— `src/lib/mirageAvatar.ts:148` `FRAME_INTERVAL_MS = 17`／`:156` `DEFAULT_FPS = 60`／`:203` `setAvatarFrameRate`／`:241` 累加器 `setTimeout` ⇒ ⇒ 「设置值 → 实际节流」的那一段就在**这一处**。
+　❸ **后端那一侧** —— `src-tauri/src/pet_settings.rs`（**新**）：`DEFAULT_FPS = 60`／`frame_interval_for`／`visible_for`／`set_game_mode`／`toggle_enabled`；`src-tauri/src/mirage_avatar_core.rs:73` `NATURAL_STEP_MS = 17`（与前端**逐字相等**）＋ `:451` `set_frame_interval`（运行时跟设置值走）＋ `:479` `resize`（离屏按显示像素 **2 倍**重建）。
+　❹ **前端那一侧** —— `src/lib/petSettings.ts`（**新**，客户端 ＋ 事件订阅）／`src/stores/petSettingsStore.ts`（**新**，镜像 store，**不 persist** ⇒ ⇒ 前端不存第二份）／`src/main.tsx` 启动 `load()`。
+
+② **⚠ 真撞（桌面端这一侧）** ——
+　❶ **`setInterval` 定不住 60** ⇒ ⇒ 改累加器 `setTimeout`（16/17 毫秒交替 ⇒ ⇒ 长期平均正好 60）。
+　❷ **改大小会重建离屏渲染器** ⇒ ⇒ mirage 侧没有运行时 resize API ⇒ ⇒ 换分辨率＝重建 `BevyRenderer`（十几秒量级）⇒ ⇒ 真耗时要装机面量。
+　❸ **「游戏模式」仓内零实现** ⇒ ⇒ 本刀定义为显式开关（设置页＋托盘，运行时态、不落盘）。
+
+③ **⚠ 读数（桌面端这一侧）** ——
+　❶ **判据级 ✔** —— 新 vitest **5/5 全绿**；定向 vitest **24 文件／130 条全过**（EXIT=0）。
+　❷ **全量判据级 ✔（零新增红）** —— 全量 **310 文件／2512 条**，红 21；同口径 6 文件 A/B：基线（HEAD `48c70366` 零改动）**21 红／16 errors** ＝ 本刀 **21 红／16 errors**（逐字同数）。
+　❸ **编译级（类型面）✔** —— `tsc --noEmit` **EXIT=0**｜**Rust 编译级 —— 未测到**（本刀零 cargo，缺 `cargo check` ＋ `cargo test`）。
+　❹ **闸级 ✔** —— 新闸 **14/14** ＋ 自检 **17/17**；policy **22/22** ＋ 自检 **25/25**；pet-window **14/14**；installed 自检 **16/16**。
+　❺ **装机级 —— 未测到**（缺「出包 ＋ 装机」）；**CI 级 —— 未测到**（零 push）。
+
+④ **⚠ 圈码** —— 本条占 **U+3D66（㵦）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-25 06:2x，HEAD `48c70366`；master 面水位**逐字一致**）⇒ ⇒ 桌面端水位 **U+3D60** ⇒ ⇒ 候选窗 U+3D61…U+3D66／U+3D68／U+3D69 ⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则）⇒ ⇒ 窗内四枚**已被占**（U+3D64 字形 12／串 40；U+3D65 字形 12／串 71；U+3D68 串 44；U+3D69 字形 13／串 13）⇒ ⇒ 其余**双零** ⇒ ⇒ 取**窗内最高**的那一枚双零 ＝ **U+3D66（㵦）**｜负控＝官方命令自带的负控 ⇒ ⇒ 字形 33 ／ 串 74 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠ 取号纪律：占用即占号，预留也算。
+
+⑤ **⚠ 仍然欠着的** —— 装机级（出包 ＋ 装机）与 CI 级（未推远端）见 ③❺；Rust 编译级／单测级见父仓同日 **U+3DF7（㷷）** 条 ⑤❶。
 **Updated**: 2026-12-24 (㵠 **「动作库页退不出去 —— 桌面端这一侧的落点：**「**进得来的页面，必须自己给退出口**」**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3DF0（㷰）** 条.)
 
 > 信封：epoch=2026-12-24 | authority=measured | scope=desktop | source=同父仓 U+3DF0（用户 2026-12-24 21:0x 逐字「动作库无法退出到上一层」） | 改动=**shadow-desktop 6 文件**〔`src/pages/MotionLibraryPage.tsx`｜`src/pages/SettingsPage.tsx`｜`src/pages/__tests__/MotionLibraryPage.test.tsx`｜**新** `src/pages/__tests__/SettingsPage.section.test.tsx`｜`src/i18n/zh-CN.json`｜`src/i18n/en-US.json`〕—— **零 Rust 改动**｜零版本号改动｜未推远端 | 读数=见 ③ | status=active | supersedes=none
