@@ -51,6 +51,8 @@ mod opencode_manager;
 mod preview_window;
 /// **桌宠窗口** —— 透明背景的桌面宠物（独立的、无边框的、置顶的小窗）。
 mod pet_window;
+/// **桌宠设置**（开关／大小／帧率 ＋ 游戏模式）—— 2026-12-25「桌宠可控面」。
+mod pet_settings;
 mod provider_manager;
 mod quiet_process;
 mod recording;
@@ -189,9 +191,12 @@ fn setup_tray<R: Runtime>(app: &tauri::App<R>) -> Result<(), Box<dyn std::error:
     // ⚠️ **桌宠那一项** —— 数字人在桌面端的形态是**透明背景的桌面宠物**
     //    ⇒ ⇒ 它得**能被收起来**（否则用户没法把它请下屏幕）。
     let pet_i = MenuItem::with_id(app, "pet", "桌宠 / Pet", true, None::<&str>)?;
+    // ⚠ **游戏模式**（2026-12-25）—— 进入游戏模式 ⇒ ⇒ 桌宠隐藏；
+    //    退出 ⇒ ⇒ 按「桌宠开关」恢复。托盘这一项是**快入口**。
+    let game_i = MenuItem::with_id(app, "game", "游戏模式 / Game mode", true, None::<&str>)?;
     let quit_i = MenuItem::with_id(app, "quit", "退出 / Quit", true, None::<&str>)?;
 
-    let menu = Menu::with_items(app, &[&show_i, &hide_i, &pet_i, &quit_i])?;
+    let menu = Menu::with_items(app, &[&show_i, &hide_i, &pet_i, &game_i, &quit_i])?;
 
     // ⚠️ 托盘图标必须与窗口 / 任务栏 / exe / 安装包用**同一份**图标 ⇒ ⇒ 这里取
     // 编译期就嵌进二进制的 `default_window_icon`（Windows 上 = `icons/icon.ico`
@@ -229,11 +234,23 @@ fn setup_tray<R: Runtime>(app: &tauri::App<R>) -> Result<(), Box<dyn std::error:
                 pet_window::hide_main(app);
             }
             "pet" => {
-                // ⚠️ **显隐桌宠自己** —— 不是「切两态」了（形象恒在那只小窗里）
-                //    ⇒ ⇒ 出错也要**说出来**（不许静默失败）。
-                if let Err(e) = pet_window::toggle_pet(app) {
-                    tracing::error!("显隐桌宠失败：{e}");
-                }
+                // ⚠️ **落盘**（一把尺）—— 托盘这一项与设置页那一格必须同源：
+                //    ⇒ ⇒ 托盘翻的是**设置**（并落盘），不是窗口当下的可见性。
+                //    ⇒ ⇒ 落盘是异步的（读写 config.json）⇒ ⇒ 扔到异步运行时里。
+                let handle = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(e) = pet_settings::toggle_enabled(&handle).await {
+                        tracing::error!("显隐桌宠失败：{e}");
+                    }
+                });
+            }
+            "game" => {
+                // ⚠️ **游戏模式** —— 进入即隐藏桌宠；退出后按「桌宠开关」恢复。
+                //    ⇒ ⇒ 它是**运行时态**（不落盘）⇒ ⇒ 这里不用异步。
+                let next = !pet_settings::game_mode();
+                pet_settings::set_game_mode(next);
+                pet_settings::apply_visibility(app);
+                tracing::info!(game_mode = next, "游戏模式切换（桌宠按开关恢复）");
             }
             "quit" => {
                 app.exit(0);
@@ -325,6 +342,10 @@ pub fn run() {
     // builds its hippocampus state at **boot**, so reading it once here
     // is enough; a changed setting needs a desktop restart.
     let secure_auth = Arc::new(SecureAuth::new());
+    // ⚠ **桌宠设置**（2026-12-25）—— 盘上那份是真源 ⇒ ⇒ 启动时先灌进运行时。
+    //    ⚠ **默认关** ⇒ ⇒ 新装与升级后首次启动**都不显示**桌宠窗。
+    let pet_config = tauri::async_runtime::block_on(secure_auth.get_pet_config());
+    pet_settings::init_from_config(&pet_config);
     let configured_root = tauri::async_runtime::block_on(secure_auth.get_hippocampus_data_dir());
     // ⚠️ The configured root is probed **now**, not just when it was saved:
     // a path that worked yesterday may be gone today (an unplugged drive).
@@ -524,11 +545,15 @@ pub fn run() {
                 tracing::error!("Failed to setup tray: {}", e);
             }
 
-            // ⚠️ **启动就把形象叫出来** —— 形象**恒在**那只小窗里
-            //    ⇒ ⇒ 主窗口开着时它也**在**（在桌面最上层、压在应用窗之上）
-            //    ⇒ ⇒ 不再是「主窗口关掉之后才顶上来的那一只」。
-            if let Err(e) = pet_window::open_pet(app.handle()) {
-                tracing::error!("启动叫起床宠失败：{e}");
+            // ⚠️ **启动时的桌宠** —— **按持久化设置决定**（2026-12-25 桌宠可控面）。
+            //    ⚠️ **默认关** ⇒ ⇒ 新装与升级后首次启动**都不显示**桌宠窗；
+            //    ⇒ ⇒ 用户要它 ⇒ ⇒ 去设置里开（或托盘那一项）。
+            if pet_settings::effective_visible() {
+                if let Err(e) = pet_window::open_pet(app.handle()) {
+                    tracing::error!("启动叫起床宠失败：{e}");
+                }
+            } else {
+                tracing::info!("桌宠默认关闭（设置里可以打开）");
             }
 
             // Low-level keyboard hook for global shortcuts + Bluetooth
@@ -629,6 +654,14 @@ pub fn run() {
             // ⚠️ **桌宠现在看得见吗** —— 应用里那一格靠它判断
             //    「是不是已经有第二份形象了」（形象恒在 ⇒ 只有一份）。
             pet_window::pet_window_visible,
+            // ── 桌宠设置（开关／大小／帧率 ＋ 游戏模式）──────────────────
+            // ⚠️ **真相源在 Rust 那一侧**（config.json 的 pet 那一格）
+            //    ⇒ ⇒ 前端只调接口，不在 localStorage 里存第二份。
+            pet_settings::pet_settings_get,
+            pet_settings::pet_settings_set_enabled,
+            pet_settings::pet_settings_set_size,
+            pet_settings::pet_settings_set_fps,
+            pet_settings::pet_settings_set_game_mode,
             // ⚠️ **桌宠窗那几项状态**（可见／置顶／占不占焦点／主窗在场）
             //    ⇒ ⇒ 装机机器判据从这里取**真值**（不是前端猜的）。
             pet_window::pet_window_state,

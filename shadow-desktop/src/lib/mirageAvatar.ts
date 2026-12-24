@@ -130,25 +130,30 @@ export function parseAvatarFrame(payload: ArrayBuffer): AvatarCall<AvatarFrame> 
 }
 
 /**
- * 取帧的间隔（毫秒）—— **20 fps**。
+ * 取帧的**名义间隔**（毫秒）—— **默认 60 fps** ⇒ ⇒ 17 ms（＝ round(1000/60)）。
  *
- * ⚠️ **口径（2026-12-19 改钉）** —— 早先这里是 **83 ms（＝12 fps）**，
- *    而后端每帧推进 **100 ms** ⇒ ⇒ 每 83 ms 来一帧却每帧走 100 ms
- *    ⇒ ⇒ **动作比真实时间快约 20%** ⇒ ⇒ 这就是「动作太生硬」的第二真因。
+ * ⚠️ **口径（2026-12-25 改钉）** —— 这一格早先写的是 **50 ms（＝20 fps）**。
+ *    ⇒ ⇒ 用户逐字：「允许设置桌宠帧率，**默认 60 帧**」。
  *
- * ⚠️ **现在两个常量必须相等** —— 后端 `NATURAL_STEP_MS` 也是 **50**
+ * ⚠️ **现在两个常量必须相等** —— 后端 `NATURAL_STEP_MS` 也是 **17**
  *    ⇒ ⇒ 判据钉的是「**前后端对齐**」（后端那道判据直接读**这个文件**）
  *    ⇒ ⇒ 单边改会被逮到。
  *
- * ⚠️ **为什么提到 20 fps** —— 「一跳一跳」的直接来源是**每秒姿势采样点太少**
- *    ⇒ ⇒ 12 → 20 ⇒ ⇒ 采样密度 +67%。
- *    ⇒ ⇒ 带宽：540×960 RGBA ＝ 2 073 600 字节／帧 ⇒ ⇒ 20 fps ≈ **41.5 MB/s**
- *    ⇒ ⇒ （360×640 那档是 18.4 MB/s）⇒ ⇒ 帧走二进制 ArrayBuffer ⇒ ⇒ 一次 memcpy。
+ * ⚠️ **为什么是 17 而不是 16** —— 1000/60 ＝ 16.67 ⇒ ⇒ 截断成 16 会让
+ *    「名义帧率」变成 62.5 ⇒ ⇒ 取整 17 ⇒ ⇒ 离 60 更近（58.8 fps）。
  *
  * ⚠️ **兜底** —— 后端还切了**真实时间模式**（动作按真实经过时间推进）
  *    ⇒ ⇒ 机器跟不上时**帧率会自己降**，但**动作速度不会变**。
  */
-export const FRAME_INTERVAL_MS = 50;
+export const FRAME_INTERVAL_MS = 17;
+
+/**
+ * **默认帧率（fps）** —— 60（用户 2026-12-25 逐字）。
+ *
+ * ⚠️ **默认值只有这一处** —— Rust 侧 `pet_settings::DEFAULT_FPS` 也是 60
+ *    ⇒ ⇒ 两边必须一致（闸钉着）。
+ */
+export const DEFAULT_FPS = 60;
 
 /** 帧的订阅者 —— 一个**泵**取帧，**多块画布**共用。 */
 export type FrameListener = (frame: AvatarFrame | null, reason?: string) => void;
@@ -156,6 +161,15 @@ export type FrameListener = (frame: AvatarFrame | null, reason?: string) => void
 const frameListeners = new Set<FrameListener>();
 let pumpTimer: number | null = null;
 let pumpInFlight = false;
+/**
+ * **当前的帧间隔（毫秒，浮点）** —— 由设置里的**帧率**换来的。
+ *
+ * ⚠️ **为什么是浮点** —— 1000/60 ＝ 16.67 ms ⇒ ⇒ 累加器按它推进
+ *    ⇒ ⇒ 长时间平均**正好 60 帧/秒**（`setInterval(17)` 只有 58.8）。
+ */
+let frameIntervalMs = 1000 / DEFAULT_FPS;
+/** **下一次该出帧的时刻**（`performance.now()` 那一把尺）。 */
+let pumpDueAt = 0;
 
 async function pumpTick() {
   if (pumpInFlight) return;
@@ -180,18 +194,66 @@ async function pumpTick() {
  *    ⇒ ⇒ 两处各拉各的 ⇒ ⇒ 打开控制面板时，常驻那一块会被**分走一半帧率**
  *    ⇒ ⇒ 一个泵取一次、**广播**给所有画布 ⇒ ⇒ 谁都不掉帧。
  */
+/**
+ * **改帧率** —— 落到帧泵（**「设置值 → 实际节流」的那一环**）。
+ *
+ * ⚠️ **为什么泵要重起** —— 间隔变了 ⇒ ⇒ 旧的定时器还在按老间隔跑
+ *    ⇒ ⇒ 不重起就等于「设了不生效」（失败长得像成功）。
+ */
+export function setAvatarFrameRate(fps: number): void {
+  const next = 1000 / Math.max(1, Math.round(fps));
+  if (Math.abs(next - frameIntervalMs) < 0.001) return;
+  frameIntervalMs = next;
+  if (pumpTimer !== null) {
+    window.clearTimeout(pumpTimer);
+    pumpTimer = null;
+    pumpDueAt = 0;
+    startPump();
+  }
+}
+
+/** **起泵**（还没有订阅者时什么都不做）。 */
+function startPump(): void {
+  if (pumpTimer !== null) return;
+  if (frameListeners.size === 0) return;
+  pumpDueAt = 0;
+  schedulePump();
+}
+
+/**
+ * **排下一次出帧** —— 累加器推进（**不追帧**）。
+ *
+ * ⚠️ **为什么不用 `setInterval`** —— 间隔是浮点（16.67 ms）⇒ ⇒ `setInterval`
+ *    只能取整 ⇒ ⇒ 长期只有 58.8 fps ⇒ ⇒ 累加器把 16/17 毫秒交替发出去
+ *    ⇒ ⇒ 长时间平均**正好 60 帧/秒**。
+ */
+function schedulePump(): void {
+  if (frameListeners.size === 0) {
+    pumpTimer = null;
+    return;
+  }
+  const now = performance.now();
+  if (pumpDueAt + frameIntervalMs <= now) {
+    // ⚠️ **落后超过一整个间隔 ⇒ ⇒ 重新对齐** —— 追帧会变成雪崩（越慢越慢）。
+    pumpDueAt = now + frameIntervalMs;
+  }
+  const delay = Math.max(0, Math.round(pumpDueAt - now));
+  pumpTimer = window.setTimeout(() => {
+    pumpDueAt += frameIntervalMs;
+    void pumpTick();
+    schedulePump();
+  }, delay);
+}
+
 export function subscribeFrames(listener: FrameListener): () => void {
   frameListeners.add(listener);
-  if (pumpTimer === null) {
-    pumpTimer = window.setInterval(() => {
-      void pumpTick();
-    }, FRAME_INTERVAL_MS);
-  }
+  startPump();
   return () => {
     frameListeners.delete(listener);
     if (frameListeners.size === 0 && pumpTimer !== null) {
-      window.clearInterval(pumpTimer);
+      window.clearTimeout(pumpTimer);
       pumpTimer = null;
+      pumpDueAt = 0;
     }
   };
 }

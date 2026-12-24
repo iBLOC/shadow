@@ -507,9 +507,9 @@ export function judgeWiring(sources) {
   //    ⇒ ⇒ 新口径是「**形象恒在那只桌宠小窗里**」（单态）
   //    ⇒ ⇒ **条数不变、口径换新** —— 下面五条一条不少地钉住新契约。
   check(
-    '❽ 托盘能**显隐桌宠**（切陪伴形态）',
-    libRs.includes('"pet"') && libRs.includes('pet_window::toggle_pet'),
-    'lib.rs 的托盘菜单里没有桌宠那一项 ⇒ ⇒ 用户没法切陪伴形态（把桌宠请下屏幕／请回来）',
+    '❽ 托盘能**显隐桌宠**（走设置那一把尺 ⇒ ⇒ 落盘）',
+    libRs.includes('"pet"') && libRs.includes('pet_settings::toggle_enabled'),
+    'lib.rs 的托盘菜单里没有桌宠那一项（或它不走设置那一把尺）⇒ ⇒ 用户没法切陪伴形态（把桌宠请下屏幕／请回来）',
   );
   check(
     '❽ 形象**只**在那只桌宠小窗里（老的两态函数不许回来）',
@@ -892,7 +892,7 @@ function fixture() {
       COMMANDS.concat(NATURAL_COMMANDS).concat(USER_EVENT_COMMANDS).map((c) => 'mirage_avatar::' + c + ',').join('\n') +
       '\nmirage_avatar::mirage_avatar_play_motion_id,' +
       '\n' + MOTION_LIBRARY_COMMANDS.map((c) => 'mirage_motion_library::' + c + ',').join('\n') +
-      '\npet_window::toggle_pet\npet_window::show_main\npet_window::hide_main\n"pet"\nCloseRequested\n',
+      '\npet_settings::toggle_enabled\npet_window::show_main\npet_window::hide_main\n"pet"\nCloseRequested\n',
     ts: COMMANDS.concat(NATURAL_COMMANDS).concat(USER_EVENT_COMMANDS).concat(NATURAL_FNS).concat(USER_EVENT_FNS).join(' ') +
       'playAvatarMotionById' +
       '\nputImageData\nArrayBuffer\nFRAME_HEADER_BYTES\n',
@@ -1148,6 +1148,10 @@ function selfTest() {
   });
   add('托盘没有桌宠那一项 ⇒ ⇒ 红', () => {
     const v = with_({ libRs: good.libRs.replace('"pet"', '') });
+    return v.errors.some((e) => e.includes('陪伴形态'));
+  });
+  add('托盘那一项不落盘（只切窗口）⇒ ⇒ 红', () => {
+    const v = with_({ libRs: good.libRs.replace('pet_settings::toggle_enabled', 'pet_window::toggle_pet') });
     return v.errors.some((e) => e.includes('陪伴形态'));
   });
   add('主窗口一关不保形象恒在 ⇒ ⇒ 红', () => {

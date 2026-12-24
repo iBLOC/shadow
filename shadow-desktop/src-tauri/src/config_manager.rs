@@ -4,6 +4,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
+use crate::pet_settings::PetConfig;
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct AppConfig {
     pub password_hash: String,
@@ -30,6 +32,13 @@ pub struct AppConfig {
     /// The old store stays where it is. The settings page has to say so.
     #[serde(default)]
     pub hippocampus_data_dir: Option<String>,
+    /// **桌宠设置**（开关／大小／帧率）—— 2026-12-25「桌宠可控面」那一刀。
+    ///
+    /// ⚠ **默认关** —— 新装与升级后首次启动都不显示桌宠窗。
+    /// ⚠ **`#[serde(default)]` 不可省** —— 老用户的 config.json 里没有
+    ///    `pet` 那一格 ⇒ ⇒ 少了它整份配置反序列化失败 ⇒ ⇒ 用户全部设置被清空。
+    #[serde(default)]
+    pub pet: PetConfig,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -103,6 +112,7 @@ impl ConfigManager {
                 setup_step: String::new(),
                 provider_config: ProviderConfig::default(),
                 hippocampus_data_dir: None,
+                pet: PetConfig::default(),
             }
         };
 
@@ -135,6 +145,10 @@ impl ConfigManager {
 
     pub fn update_hippocampus_data_dir(&mut self, dir: Option<String>) {
         self.config.hippocampus_data_dir = dir;
+    }
+    /// **桌宠设置**（开关／大小／帧率）—— 落盘那一格。
+    pub fn update_pet_config(&mut self, pet: PetConfig) {
+        self.config.pet = pet;
     }
 
     pub fn mark_setup_complete(&mut self) {
@@ -233,6 +247,30 @@ impl SecureAuth {
         config.update_hippocampus_data_dir(dir);
         config.save()
     }
+    /// **桌宠设置（开关／大小／帧率）** —— 盘上那一份（真源）。
+    pub async fn get_pet_config(&self) -> PetConfig {
+        let config = self.config.lock().await;
+        config.get_config().pet.clone()
+    }
+    /// **落盘桌宠设置**。
+    pub async fn save_pet_config(&self, pet: PetConfig) -> Result<(), String> {
+        let mut config = self.config.lock().await;
+        config.update_pet_config(pet);
+        config.save()
+    }
+    /// **翻桌宠开关** —— **读改写在同一把锁里**（不许两把尺）。
+    ///
+    /// ⚠ **为什么不在前端翻** —— 前端那份是 localStorage ⇒ ⇒ 与盘上那份
+    ///    会漂 ⇒ ⇒ 「设置页显示开着、托盘翻了两下」这种怪事就是这么来的。
+    pub async fn toggle_pet_enabled(&self) -> Result<bool, String> {
+        let mut config = self.config.lock().await;
+        let mut pet = config.get_config().pet.clone();
+        pet.enabled = !pet.enabled;
+        let next = pet.enabled;
+        config.update_pet_config(pet);
+        config.save()?;
+        Ok(next)
+    }
 
     pub async fn update_setup_step(&self, step: &str) -> Result<(), String> {
         let mut config = self.config.lock().await;
@@ -264,6 +302,9 @@ mod tests {
         assert!(!config.setup_complete);
         assert!(config.provider_config.provider_type.is_empty());
         assert!(config.hippocampus_data_dir.is_none());
+        // ⚠ **桌宠默认关** —— 新装与升级后首次启动都不显示桌宠窗。
+        assert!(!config.pet.enabled);
+        assert_eq!(config.pet.fps, 60);
     }
 
     #[test]
@@ -334,6 +375,7 @@ mod tests {
             setup_step: "complete".to_string(),
             provider_config: ProviderConfig::default(),
             hippocampus_data_dir: None,
+            pet: PetConfig::default(),
         };
         let json = serde_json::to_string(&config).unwrap();
         assert!(json.contains("abc123"));

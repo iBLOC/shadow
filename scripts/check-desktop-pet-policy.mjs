@@ -242,14 +242,18 @@ export function evaluate(sources) {
     }
   }
 
-  // —— R8 —— 托盘「桌宠」那一项走 toggle_pet（显隐**桌宠自己**）
+  // —— R8 —— 托盘「桌宠」那一项走**设置那一把尺**（显隐**桌宠自己** ＋ **落盘**）
+  //
+  // ⚠️ **为什么改钉（2026-12-25「桌宠可控面」）** —— 老口径是「走 toggle_pet
+  //    （只切窗口的显隐）」⇒ ⇒ 托盘翻了、设置页那一格还写着「开」⇒ ⇒ 两把尺。
+  //    ⇒ ⇒ 现在托盘翻的是**设置**（并落盘）⇒ ⇒ 两边不会漂。
   const petBranch = trayBranch(libRs, 'pet');
   if (!petBranch) {
     add('R8', 'shadow-desktop/src-tauri/src/lib.rs', '托盘菜单里读不到「桌宠」那一项');
   } else {
-    if (!petBranch.includes('toggle_pet')) {
+    if (!petBranch.includes('toggle_enabled')) {
       add('R8', 'shadow-desktop/src-tauri/src/lib.rs',
-        '托盘「桌宠」那一项不走 toggle_pet ⇒ ⇒ 它在干别的事（多半又去切两态了）');
+        '托盘「桌宠」那一项不走设置那一把尺（toggle_enabled）⇒ ⇒ 它只切窗口不落盘 ⇒ ⇒ 托盘与设置页那一格会漂');
     }
     if (petBranch.includes('enter_pet_mode') || petBranch.includes('enter_app_mode')) {
       add('R8', 'shadow-desktop/src-tauri/src/lib.rs',
@@ -275,15 +279,24 @@ export function evaluate(sources) {
     }
   }
 
-  // —— R10 —— 启动就把形象叫出来（形象**恒在** ⇒ 启动就该在）
+  // —— R10 —— 启动时的桌宠**由持久化设置决定**（2026-12-25 改钉）
+  //
+  // ⚠️ **为什么改钉** —— 老口径是「启动就把形象叫出来（形象恒在 ⇒ 启动就该在）」。
+  //    ⇒ ⇒ 用户 2026-12-25 逐字：「虚拟形象默认应该是**关闭**的」
+  //    ⇒ ⇒ 新口径：**默认关** ⇒ ⇒ 启动时**按设置**决定要不要露面。
+  //    ⇒ ⇒ 「形象恒在」那一格仍由 R6／R11 钉着（主窗口开合不许收桌宠）。
   const setupAt = libRs.indexOf('setup_tray(app)');
   const openAt = libRs.indexOf('pet_window::open_pet(app.handle())');
+  const guardAt = libRs.indexOf('effective_visible()');
   if (openAt < 0) {
     add('R10', 'shadow-desktop/src-tauri/src/lib.rs',
-      '启动时没有把桌宠叫起来 ⇒ ⇒ 形象要等用户点一下托盘才在 ⇒ ⇒ 不是「恒在」');
-  } else if (setupAt < 0 || openAt < setupAt || openAt > setupAt + 2500) {
+      '启动时没有「叫起床宠」那一格 ⇒ ⇒ 用户在设置里开了开关也等不到它');
+  } else if (guardAt < 0) {
     add('R10', 'shadow-desktop/src-tauri/src/lib.rs',
-      '叫起床宠的那一行不在启动那一段里 ⇒ ⇒ 「启动即在」这一格没接上');
+      '叫起床宠那一行**没有按设置判**（effective_visible）⇒ ⇒ 「默认关闭」这一格破了 ⇒ ⇒ 新装/升级后首次启动仍会弹出桌宠窗');
+  } else if (setupAt < 0 || openAt < setupAt || openAt > setupAt + 2500 || guardAt < setupAt || guardAt > openAt) {
+    add('R10', 'shadow-desktop/src-tauri/src/lib.rs',
+      '叫起床宠的那一行不在启动那一段里（或没被设置那一格护着）⇒ ⇒ 「按设置决定」这一格没接上');
   }
 
   // —— R11 —— 关主窗**不许**藏桌宠
@@ -517,7 +530,10 @@ function selfTest() {
       '            pet_window::hide_main(app);',
       '        }',
       '        "pet" => {',
-      '            if let Err(e) = pet_window::toggle_pet(app) { tracing::error!("{e}"); }',
+      '            let h = app.clone();',
+      '            tauri::async_runtime::spawn(async move {',
+      '                if let Err(e) = pet_settings::toggle_enabled(&h).await { tracing::error!("{e}"); }',
+      '            });',
       '        }',
       '        "quit" => { app.exit(0); }',
       '        _ => {}',
@@ -525,7 +541,9 @@ function selfTest() {
       '}',
       'fn setup(app) {',
       '    setup_tray(app);',
-      '    if let Err(e) = pet_window::open_pet(app.handle()) { tracing::error!("{e}"); }',
+      '    if pet_settings::effective_visible() {',
+      '        if let Err(e) = pet_window::open_pet(app.handle()) { tracing::error!("{e}"); }',
+      '    }',
       '    window.on_window_event(move |event| {',
       '        if let WindowEvent::CloseRequested { api, .. } = event {',
       '            api.prevent_close();',
@@ -591,8 +609,9 @@ function selfTest() {
     ['R5', '露面时不再钉置顶', mutate(good, (c) => { c.petRust = c.petRust.replace('let _ = w.set_always_on_top(true);', ''); })],
     ['R6', '主窗口开合把桌宠收了', mutate(good, (c) => { c.petRust = c.petRust.replace('pub fn hide_main<R: Runtime>(app: &AppHandle<R>) {' + NL + '    let _ = w.hide();', 'pub fn hide_main<R: Runtime>(app: &AppHandle<R>) {' + NL + '    let _ = close_pet(app);' + NL + '    let _ = w.hide();'); })],
     ['R7', '老的两态函数回来了', mutate(good, (c) => { c.petRust += NL + 'pub fn enter_app_mode(app) { close_pet(app); }'; })],
-    ['R8', '托盘「桌宠」又去切两态', mutate(good, (c) => { c.libRs = c.libRs.replace('pet_window::toggle_pet(app)', 'pet_window::enter_pet_mode(app)'); })],
+    ['R8', '托盘「桌宠」只切窗口不落盘', mutate(good, (c) => { c.libRs = c.libRs.replace('pet_settings::toggle_enabled(&h).await', 'pet_window::toggle_pet(app)'); })],
     ['R9', '托盘「显示窗口」在动桌宠', mutate(good, (c) => { c.libRs = c.libRs.replace('pet_window::show_main(app);', 'pet_window::show_main(app); let _ = pet_window::close_pet(app);'); })],
+    ['R10', '启动不按设置决定（默认关闭破了）', mutate(good, (c) => { c.libRs = c.libRs.replace('if pet_settings::effective_visible() {', 'if true {'); })],
     ['R10', '启动不叫起床宠', mutate(good, (c) => { c.libRs = c.libRs.replace('if let Err(e) = pet_window::open_pet(app.handle()) { tracing::error!("{e}"); }', ''); })],
     ['R11', '关主窗把桌宠藏了', mutate(good, (c) => { c.libRs = c.libRs.replace('let _ = window_clone.hide();', 'let _ = window_clone.hide(); let _ = pet_window::close_pet(&h);'); })],
     ['R12', '可见性事件契约断了', mutate(good, (c) => { c.petWindowTs = c.petWindowTs.replace('pet://visibility', 'pet://gone'); })],

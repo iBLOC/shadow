@@ -66,6 +66,8 @@ import { BackgroundRunCard } from '../components/settings/BackgroundRunCard';
 import { WakeWordCard } from '../components/settings/WakeWordCard';
 // ⚠️ **设置页只有一张卡皮** —— 共享组件（2026-12-04 从页内私有抽出来的）。
 import { SettingsCard, SettingRow } from '../components/settings/SettingsCard';
+// ⚠️ **桌宠设置**（开关／大小／帧率 ＋ 游戏模式）—— 2026-12-25「桌宠可控面」。
+import { PetSettingsCard } from '../components/settings/PetSettingsCard';
 // ⚠️ **「应用信息」那一格**（2026-12-21）—— 版本／构建时间／构建提交／平台。
 import { AboutCard } from '../components/settings/AboutCard';
 import { SubsystemPanel } from '../components/business/SubsystemPanel/SubsystemPanel';
@@ -189,6 +191,8 @@ function DigitalHumanSection() {
   const navigate = useNavigate();
   return (
     <div className="space-y-4">
+      {/* ⚠️ **桌宠那一格在前** —— 形象本身（开关／大小／帧率）比动作库更常用。 */}
+      <PetSettingsCard />
       <SettingsCard
         title={t('settings.digitalHuman.title')}
         description={t('settings.digitalHuman.description')}
