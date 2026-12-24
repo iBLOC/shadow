@@ -7711,27 +7711,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "abd57806937c9cc163efc8ea3910e00a62e2aeb0b8119f1793a978088f8f6b04"
 
 [[package]]
-name = "diencephalon"
-version = "0.0.1"
-dependencies = [
- "anyhow",
- "arc-swap",
- "async-trait",
- "axum 0.8.9",
- "dashmap 6.2.1",
- "datafusion",
- "parking_lot",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "synapse",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "zenoh",
-]
-
-[[package]]
 name = "digest"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8365,6 +8344,7 @@ name = "encephalon"
 version = "0.0.1"
 dependencies = [
  "anyhow",
+ "arc-swap",
  "async-stream",
  "async-trait",
  "axum 0.8.9",
@@ -8373,7 +8353,6 @@ dependencies = [
  "curve25519-dalek 3.2.0",
  "dashmap 6.2.1",
  "datafusion",
- "diencephalon",
  "dirs 5.0.1",
  "futures",
  "futures-util",
