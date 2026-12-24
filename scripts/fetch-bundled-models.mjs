@@ -20,6 +20,15 @@
  * - 否则下载 ⇒ 校验 sha256 ⇒ **对不上就删掉并以退出码 2 失败**（不装坏字节）；
  * - `kind: "archive-member"` 的条目从 zip 里解出指定成员（自带最小 ZIP 解包器，
  *   不依赖 tar／unzip —— Windows／Linux／macOS 都能跑）；
+ * - `kind: "local-file"` 的条目从**本机源**取（不是下载）⇒ ⇒ 用户自有、
+ *   不入库、也没有公开下载地址的那一份（2026-12-24 起：产品默认那个新形象）；
+ *   源路径 = `--local-root`／`SHADOW_LOCAL_ASSETS_ROOT`／条目自己的 `localRoot`
+ *   ＋ 条目的 `localPath`；
+ * - `fetch: false` 的条目**跳过**（不进发行包）⇒ ⇒ 「测试替身」留在清单里
+ *   备查，但不会把同一路径上的产品默认那份还原掉；
+ * - 条目带 `redistribution` 段（`authorized` ＋ `basis`）⇒ ⇒ 按**显式授权**
+ *   放行并打印 `[LIC-AUTH]`（权利人＝用户自己、文件里的 meta 是导出器占位
+ *   默认值的那一份）⇒ ⇒ 第三方资产**仍走**严格闸（读文件自己写的 meta）。
  * - 落地目录默认 `shadow-desktop/src-tauri/resources/`（Tauri 的 bundle.resources 从这儿取）。
  *
  * # 退出码
@@ -59,6 +68,12 @@ const ONLY = onlyIdx >= 0
   : [];
 const outIdx = argv.indexOf('--out');
 const OUT_ROOT = resolve(outIdx >= 0 ? argv[outIdx + 1] : join(ROOT, 'shadow-desktop', 'src-tauri', 'resources'));
+// ⚠️ **本机源的根** —— 「用户自有、不入库、也没有公开下载地址」的那一份
+//    （2026-12-24：产品默认那个新形象 VRM）从这儿取。
+//    优先级：--local-root ＞ SHADOW_LOCAL_ASSETS_ROOT ＞ 条目自己的 localRoot。
+const localRootIdx = argv.indexOf('--local-root');
+const LOCAL_ROOT_OVERRIDE =
+  localRootIdx >= 0 ? argv[localRootIdx + 1] : process.env.SHADOW_LOCAL_ASSETS_ROOT || '';
 
 function sha256(buf) {
   return createHash('sha256').update(buf).digest('hex').toUpperCase();
@@ -188,6 +203,45 @@ function redistributionAllowed(bytes, id) {
   return { ok: true, why: id + ' 的许可允许再分发（avatarPermission=everyone／commercialUsage=allow）' };
 }
 
+
+/**
+ * 这一份**允许随包再分发**吗？—— 先看清单里的**显式授权**，再看文件自己写的 meta。
+ *
+ * ⚠️ **为什么要有显式授权这一档**（2026-12-24）：VRM 文件里的 meta 常是
+ *    **导出器未填字段时的占位默认值**（Blender 的 VRM 导出器默认写
+ *    allowRedistribution=false／avatarPermission=onlyAuthor）⇒ ⇒ 严格闸会把
+ *    **权利人自己**做的那一份也判红 ⇒ ⇒ 而严格闸**不能拆**（第三方资产正是
+ *    它要拦的）⇒ ⇒ 于是：**权利人＝用户自己**的那一份，由清单里**显式**记下
+ *    「谁、何时、凭什么」⇒ ⇒ 放行时**打印出来**（[LIC-AUTH]），不是静默放行。
+ *
+ * ⚠️ **没有 basis 就不许放行** —— 「有授权」三个字不构成授权。
+ * ⚠️ **第三方资产仍走严格闸** —— 没有 redistribution 段 ⇒ ⇒ 行为与 2026-12-20
+ *    那一刀完全一致（读文件自己写的字段）。
+ */
+function redistributionVerdict(bytes, m) {
+  const auth = m && m.redistribution;
+  if (auth && auth.authorized === true) {
+    const basis = String(auth.basis || '').trim();
+    if (!basis) {
+      return {
+        ok: false,
+        why: m.id + ' 的 redistribution 段写了 authorized 但没有 basis ⇒ ⇒ 判不了（不许「有授权就放行」）',
+      };
+    }
+    return {
+      ok: true,
+      why:
+        m.id + ' 的再分发由清单显式授权（' +
+        String(auth.authorizedBy || '未具名') +
+        '，' +
+        String(auth.authorizedAt || '未记日期') +
+        '）：' +
+        basis,
+    };
+  }
+  return redistributionAllowed(bytes, m.id);
+}
+
 async function main() {
   const all = [];
   for (const mf of MANIFESTS) {
@@ -223,9 +277,24 @@ async function main() {
     process.exitCode = 2;
     return;
   }
+  // ⚠️ **fetch:false ＝ 不进发行包**（2026-12-24）——「测试替身」那一条
+  //    留在清单里是为了「不许忘掉它」，**不是为了**把它打进包
+  //    ⇒ ⇒ 同一条路径上只能有一份被拉 ⇒ ⇒ 否则产品默认那份会被还原。
+  const wanted = models.filter((m) => m.fetch !== false);
+  const skippedCount = models.length - wanted.length;
+  for (const m of models) {
+    if (m.fetch === false) {
+      console.log('[SKIP] ' + m.id + ' —— fetch:false（不进发行包；supersededBy=' + String(m.supersededBy || '-') + '）');
+    }
+  }
+  if (!wanted.length) {
+    console.error('FAIL —— 点名的条目全是 fetch:false ⇒ ⇒ 一个都不该进包');
+    process.exitCode = 2;
+    return;
+  }
   const archives = new Map();
   let failed = 0;
-  for (const m of models) {
+  for (const m of wanted) {
     const target = join(OUT_ROOT, m.file);
     if (existsSync(target)) {
       const got = sha256(readFileSync(target));
@@ -234,7 +303,7 @@ async function main() {
         //    ⇒ ⇒ 逐个判「这份字节允许再分发吗」。
         const bytes = readFileSync(target);
         if (/\.vrm$/i.test(m.file)) {
-          const lic = redistributionAllowed(bytes, m.id);
+          const lic = redistributionVerdict(bytes, m);
           if (!lic.ok) {
             console.error('[FAIL] ' + lic.why);
             failed++;
@@ -271,6 +340,16 @@ async function main() {
       if (m.kind === 'archive-member') {
         if (!archives.has(m.url)) archives.set(m.url, await download(m.url));
         bytes = unzip(archives.get(m.url), m.archive_member);
+      } else if (m.kind === 'local-file') {
+        // ⚠️ **本机源**（不是下载）—— 用户自有、不入库的那一份。
+        const root = LOCAL_ROOT_OVERRIDE || m.localRoot || '';
+        if (!root) throw new Error('条目没写 localRoot，命令行也没给 --local-root');
+        const src = resolve(root, m.localPath || '');
+        if (!existsSync(src)) {
+          throw new Error('本机源不在：' + src + '（--local-root / SHADOW_LOCAL_ASSETS_ROOT / 条目 localRoot 三处都对一遍）');
+        }
+        bytes = readFileSync(src);
+        console.log('[LOCAL] ' + m.id + ' 取自 ' + src);
       } else {
         bytes = await download(m.url);
       }
@@ -290,7 +369,7 @@ async function main() {
       // ⚠️ **许可那一格（2026-12-20）** —— 刚下下来的字节同样要判许可
       //    ⇒ ⇒ 清单本身指向一份不许再分发的模型时 ⇒ 这里当场红。
       if (/\.vrm$/i.test(m.file)) {
-        const lic = redistributionAllowed(bytes, m.id);
+        const lic = redistributionVerdict(bytes, m);
         if (!lic.ok) {
           console.error('[FAIL] ' + lic.why);
           rmSync(target, { force: true }); // 不许留一份不许分发的字节在盘上
@@ -307,7 +386,7 @@ async function main() {
   }
   console.log('');
   if (failed) {
-    console.error('FAIL —— ' + failed + '/' + models.length + ' 个权重没就位');
+    console.error('FAIL —— ' + failed + '/' + wanted.length + ' 个权重没就位');
     // ⚠️ **不许在这里 `process.exit(2)`** —— 网络失败时 undici 的 socket 可能
     //    正处在「closing」态 ⇒ ⇒ Windows 上 `process.exit()` 会撞 libuv 的
     //    `UV_HANDLE_CLOSING` 断言 ⇒ ⇒ 退出码变成 3221226505（**不是**约定的 2）
@@ -317,7 +396,7 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  console.log('OK —— ' + models.length + ' 个权重就位且 sha256 全部通过（' + OUT_ROOT + '）');
+  console.log('OK —— ' + wanted.length + ' 个权重就位且 sha256 全部通过（' + OUT_ROOT + '）' + (skippedCount ? '；另跳过 ' + skippedCount + ' 条 fetch:false（不进包）' : ''));
   process.exitCode = 0;
 }
 

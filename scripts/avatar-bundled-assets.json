@@ -5,11 +5,34 @@
     "资产**不入库**（7.7 MB 二进制）⇒ ⇒ 发行构建前跑 scripts/fetch-bundled-models.mjs 拉下来并校验。",
     "许可必须逐条写清 —— 内置进安装包 = 随产品分发 ⇒ ⇒ 许可不清就是法务风险。",
     "「源码里有」与「产品里有」之间隔着一个**发行构建** —— 没跑 fetch 脚本的发行包 = 没有形象 ⇒ ⇒ 界面退回 2D 脸（规格 §6）。",
-    "**数字人模型不是 neuron 权重** ⇒ ⇒ 不进 scripts/neuron-bundled-models.json（那一本是「渠道 ↔ 推理权重」）⇒ ⇒ 两本清单各自一份真相源，拉取器两本都读。"
+    "**数字人模型不是 neuron 权重** ⇒ ⇒ 不进 scripts/neuron-bundled-models.json（那一本是「渠道 ↔ 推理权重」）⇒ ⇒ 两本清单各自一份真相源，拉取器两本都读。",
+    "**「产品默认」与「测试替身」分开登记**（2026-12-24）—— 同一条路径上只能有**一份**产品默认 ⇒ ⇒ 「测试替身」那条标 fetch:false（拉取器跳过）⇒ ⇒ 免得下一次拉取把产品默认那份还原成老形象（后写的覆盖先写的）。",
+    "**用户自有模型也要写清授权**（2026-12-24）—— VRM 文件里的 meta 常是导出器未填字段时的**占位默认值**（allowRedistribution=false／avatarPermission=onlyAuthor）⇒ ⇒ 对「权利人＝用户自己」的那一份，清单里用 redistribution 段记下**谁、何时、凭什么**授权 ⇒ ⇒ 拉取器据此放行并打印 [LIC-AUTH]（**不是**静默放行，第三方资产仍走严格闸）。"
   ],
   "assets": [
     {
+      "id": "avatar-vrm-shadow-v3",
+      "file": "models/anna.vrm",
+      "bytes": 158181240,
+      "sha256": "79AF10A4148AF7D98C1A00F780B3D8B027941D8C93BA9107F21BCF011EA1AF0D",
+      "license": "用户自有模型（用户用 shadow 默认形象图片生成并自行绑定导出）—— 随产品分发已获用户授权",
+      "upstream": "本机源：C:\\Projects\\iBLOC\\.local\\bundled-models\\new-avatar-v3.vrm（不入库 ⇒ 靠 kind=local-file 取）；原始导出另存 C:\\Projects\\iBLOC\\.local\\avatar-20261219\\work\\new-avatar-v3.vrm（同目录还有 .blend 与 v1/v2 两版）",
+      "kind": "local-file",
+      "localRoot": "C:\\Projects\\iBLOC\\.local",
+      "localPath": "bundled-models/new-avatar-v3.vrm",
+      "redistribution": {
+        "authorized": true,
+        "authorizedBy": "用户",
+        "authorizedAt": "2026-12-24",
+        "basis": "模型本体由用户自己用 shadow 默认形象（图片生成）建模并绑定导出，权利人是用户本人；文件里 extensions.VRMC_vrm.meta 的 allowRedistribution=false／avatarPermission=onlyAuthor／commercialUsage=personalNonProfit 是 Blender VRM 导出器未填这些字段时的占位默认值，不代表权利人的意思 ⇒ ⇒ 以用户逐字授权随产品分发为准（用户 2026-12-24 21:3x 拍板「使用我们后来用图片生成的 shadow 默认形象生成的 VRL 模型」）。"
+      },
+      "role": "数字人（mirage）**产品默认** VRM —— 桌面端数字人界面的形象本体（VRM 1.0／单网格 1 个／5 个 morph 目标（aa、ih、ou、ee、oh 五个口型）／humanoid 55 骨（含 jaw、leftEye、rightEye）／贴图 4096×4096 PNG 两张（baseColor ＋ normal）／顶点 1 267 605）",
+      "note": "**换成它是因为清晰度** —— 老替身那份是 2048×2048 的「low」贴图 ＋ 6 922 顶点 ⇒ ⇒ 桌宠那扇 270×480 物理像素的小窗里看着发糊；这一份贴图 4096²、顶点 183 倍 ⇒ ⇒ 同一取景下细节多得多。⚠️ **代价**（体检读数见 docs/2026-12-24-avatar-v3-health-report.md）：这份模型只做了 5 个口型 morph ⇒ ⇒ 情绪表情（happy/angry/sad/relaxed/surprised）与 blink 预设**键在但没有 morph 绑定** ⇒ ⇒ 驱动端写了也白写（老替身有）；也没有 springBone 扩展 ⇒ ⇒ 头发裙摆不会甩（老替身同样没有）。注视反而**更强**：lookAt.type=bone ＋ 有眼骨 ⇒ ⇒ 走逐眼映射；**眨眼要等 mirage 侧补「眼骨眨眼」才回来**。"
+    },
+    {
       "id": "avatar-vrm-anna",
+      "fetch": false,
+      "supersededBy": "avatar-vrm-shadow-v3",
       "file": "models/anna.vrm",
       "bytes": 7744412,
       "sha256": "8694D2A0C09014524D5BC7FDF870F55B6EFB8DBD5B399D91BDE353B779502779",
@@ -17,8 +40,8 @@
       "upstream": "Polygonal Mind「100 Avatars」（R3 #270）· 作者 0xded150f6c599b08950919cfb0b97516b6235a36b · 聚合站直链 vtubeme.com/media/free/cc0/anna/anna.vrm（出处清单：github.com/ToxSam/open-source-avatars 的 manifest.json）",
       "kind": "file",
       "url": "https://vtubeme.com/media/free/cc0/anna/anna.vrm",
-      "role": "数字人（mirage）默认 VRM —— 桌面端数字人界面的形象本体（VRM 0.0／单网格 1 个／9 个 morph 目标／humanoid 52 骨）",
-      "note": "**测试替身**：用户回头会用自己的 3D 生成模型 ⇒ ⇒ 接线只认「一个模型路径」，换一个路径就能用别的模型。许可以**文件自己写的字段**为准（extensions.VRM.meta：licenseName=CC0／licenseType=0／allowRedistribution=true）。"
+      "role": "**测试替身、非产品默认** —— 仓内 mirage 仓 crates/mirage-render/assets/anna.vrm 那份 tracked 副本仍是渲染判据（crates/mirage-render/tests/vrm_*.rs）与示例（apps/mirage-vr、crates/mirage-embed/examples/abi_host_probe.rs）的**唯一真模型**；随包位（models/anna.vrm）已换成产品默认的新形象",
+      "note": "⚠️ **不再随包**（fetch:false ⇒ 拉取器跳过它）⇒ ⇒ 免得下一次拉取把同一路径上的产品默认那份还原成老形象。⚠️ **两条路径同名**（都写 models/anna.vrm）⇒ ⇒ 判「产品默认是谁」只看 role 与 supersededBy：**产品默认是 avatar-vrm-shadow-v3**。⚠️ **仓内那份不许删** —— 删了整仓渲染判据面红。"
     }
   ]
 }
