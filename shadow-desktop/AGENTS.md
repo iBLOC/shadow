@@ -1,3 +1,40 @@
+**Updated**: 2026-12-24 (㴻 **「间脑对外名清理（**桌面端那一侧**：MCP 目录 ／ 快照键 ／ TS 命名空间 ／ i18n 文案）—— 完整叙述见父仓同日 **U+3DDA（㷚）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
+
+> 信封：epoch=2026-12-24 | authority=measured | scope=project | source=同父仓 U+3DDA（用户逐字「间脑参考端脑全面清理删除」「及时合并 提交 清理」） | 改动=**shadow-desktop**〔改 `src-tauri/src/mcp_catalog.rs`（删 diencephalon 条目 ＋ 6 工具 ＋ 两条测试断言 28→25）｜改 `src-tauri/src/lib.rs`（`AppState.thalamus`→`gateway` ＋ 本地别名 `BrainGateway` ＋ 快照三键 → `sensor_count/sensors/video_cameras` ＋ `push_thalamus`→`push_gateway`）｜改 `src-tauri/src/video_source.rs`｜改 `src-tauri/src/{encephalon_http.rs,feishu_mcp/mod.rs}`（措辞）｜改 `src/lib/encephalonClient.ts`（命名空间 `thalamus`→`sensors` ＋ 三个类型改名）｜改 `src/stores/{subsystemStore.ts,encephalonStore.ts}`｜改 `src/components/business/SubsystemPanel/SubsystemPanel.tsx`｜改 `src/i18n/{zh-CN,en-US}.json`｜改 `tests/**`（6 份）〕 —— **零跨仓契约面改动**｜**零闸判据代码改动**｜**零产品版本号改动**｜**未碰 HTTP 路由**｜**未真删间脑仓** | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **MCP 目录删条目**：4 server / 25 工具（顺带修掉既存红 28→25；测试改名 `four_servers_with_tools` ＋ `total_tool_count_is_25`）。
+　❷ **Rust 自有标识符**：`AppState.gateway` ＋ 本地别名 `BrainGateway`（跨仓路径原样）＋ `push_gateway` 命令 ＋ 快照三键 `sensor_count/sensors/video_cameras`（Rust↔TS 逐字对齐）。
+　❸ **TS 侧**：`sensors` 命名空间 ＋ `SensorStats/SensorSample/SensorList` ＋ `sensorNames/sensorStats` ＋ `SensorPanel` ＋ i18n `subsystem.sensors.*` ＋ 文案「传感器」「发布到大脑」。
+　❹ **零跨仓改动**：HTTP 路由／A2A 字段／脑仓 crate 路径一律不动（归属 Ubuntu 那把刀同批）。
+　❺ **影响面**：MCP 目录零 agent 影响（本来就调不到）｜`invoke('push_thalamus')` 仓外手敲方会收到「未知命令」（前端零调用点）｜`encephalon_status` 三键仓外读者需改读 `sensor_*`｜`encephalonClient.thalamus.*` 仓外调用方**编译期即红**｜i18n 旧键仓外覆盖方会读不到（无回退实现）。
+
+② **⚠ 真撞（桌面侧）** ——
+　❶ **快照三键曾处于「TS 已改、Rust 未改」的中间态** ⇒ ⇒ 补齐后才提交。
+　❷ **`schemas.test.ts` 只改声明没改引用点** ⇒ ⇒ `tsc` 抓出来才补（repl=1）。
+　❸ **`edit` 同行两次出现会失败** ⇒ ⇒ 改 `replace_all`（repl=2）。
+　❹ **编译窗被他人占用（cargo 2 ＋ rustc 1）⇒ 不占窗** ⇒ ⇒ 只取语法级读数。
+　❺ **工作树没有 node_modules** ⇒ ⇒ 在工作树内建 junction 指向主检出（只建在工作树里，不入仓）。
+　❻ **顶层 legacy 闸两树扫描面不同** ⇒ ⇒ 只看同一句话：「残留 3 处」两树逐字相同 ⇒ ⇒ 零新增。
+　❼ **取号被另一把刀顶了水位** ⇒ ⇒ 先合本地 master（快进到 5003ea43）再重算 ⇒ ⇒ 改占 U+3DDA／U+3D3B。
+
+③ **⚠ 读数（桌面侧）** ——
+　❶ **前端 ✔** —— `tsc --noEmit` **EXIT=0**（零类型错）｜`vite build` **EXIT=0**（9.21s，`dist/index.html` 5579 B）。
+　❷ **前端单测 —— 基线对照，不是「全绿」** —— 全量 `vitest run --maxWorkers=2`：**改后 19 红 / 2442 过 / 41 跳过（2502）／25 errors**；**基线（主检出 HEAD 5003ea43）逐字相同** ⇒ ⇒ 本刀**零新增红**；⚠️「全绿」不成立（基线本身 19 红 ⇒ 既存债）。**受影响 5 文件 25 条全过（EXIT=0）**。
+　❸ **闸批** —— i18n 完备 **EXIT=0**（1479／2021／2021／0）｜端脑残留 **EXIT=0**（7/7，2883 文件）｜落地页措辞 **EXIT=0**（12/12）｜读数对账 **EXIT=0**（10/10，维度 7）｜客户端↔大脑路由对照 **EXIT=1（既存红，改后与基线同 86 行，逐行只差对照表路径）**｜顶层 legacy **EXIT=1（既存红，残留 3 处两树逐字相同）**｜桌面端 legacy **EXIT=1（既存红，改后与基线逐字相同，diff 0）**。
+　❹ **语法级 ✔** —— `rustfmt` 解析 5 个改动 Rust 文件 **5/5 PARSE_OK**（⚠️ ≠ 类型层编得过）。
+　❺ **编译级 —— 未测到** —— 缺 `cargo check` 退出码与零 error 计数；本轮不占编译窗（他人 cargo/rustc 在跑）＋ 需短路径 `CARGO_TARGET_DIR=C:\ct\tauri` ＋ 冷编 76m37s ⇒ ⇒ 补测条件：编译窗空闲 ＋ 内存 ≥2 GiB（实测 2599 MB）＋ 磁盘 ≥100 GiB（实测 728.3 GiB）。
+　❻ **真机级 —— 未测到**（未出包、未装机）。
+　❼ **间脑仓** —— 本轮**不真删**（脑仓 `Cargo.toml:53` path 依赖仍在 ⇒ 真删即断脑仓编译）⇒ ⇒ 取证、待删清单与解除条件见父仓条 ④❶ ＋ 本刀交付报告。
+
+④ **⚠ 仍然欠着的（桌面侧）** ——
+　❶ 仓外消费者面（MCP 目录 JSON 读取方／`invoke('push_thalamus')` 手敲方／`encephalon_status` 载荷仓外读者）需各自跟一刀。
+　❷ `ARCHITECTURE.md:16,27,40,86,92,95` ＋ `src-tauri/Cargo.toml:183,186,289,290` 注释仍写「间脑」⇒ ⇒ 等脑仓迁移同批（否则文档先于代码说谎）。
+　❸ 编译级与真机级未测到（理由见 ③❺／③❻）。
+　❹ 移动端本刀零改动（实读证明无同类对外名）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D3B（㴻）** —— 取号纪律：先合入本地 master（`git merge master` ⇒ 快进到 **5003ea43**，零冲突）⇒ ⇒ 重跑 `node scripts/check-ledger-codepoint-take.mjs --next` ⇒ ⇒ 桌面端水位 **U+3D30**、候选窗 **U+3D31…U+3D3B** ⇒ ⇒ 整窗逐枚双查（U+3D34 被占 EXIT=1）⇒ ⇒ 取窗内**最高双零**＝**U+3D3B（EXIT=0）**⇒ ⇒ 高于现水位 ⇒ ⇒ **无回填空洞**；负控＝水位那一枚 U+3D30 ⇒ ⇒ 扫描器不是恒零的假读数 ✔；父仓那一枚见父仓同日条 ⑤。
+
 **Updated**: 2026-12-23 (㴰 **「桌面端 wasmtime 直接依赖删除（**桌面端那一侧**：清单 ＋ 锁文件）—— 完整叙述见父仓同日 **U+3DD2（㷒）** 条**」** —— 本条记桌面端那一侧的落点与读数.)
 
 > 信封：epoch=2026-12-23 | authority=measured | scope=project | source=同父仓 U+3DD2（用户逐字「大脑里提供wasm runtime就可以了 shadow客户端里面不需要提供」） | 改动=**shadow-desktop**〔改 `src-tauri/Cargo.toml`（删 wasmtime 20 直接依赖 ＋ 删掉解释它的那段 profiling 注释 ＋ `rust-version` 1.97→1.98 ＋ MSRV 注释口径改实况）｜改 `src-tauri/Cargo.lock`（重解：27 个包退场）〕—— **零产品源码改动**｜未动 wasmtime 版本线｜未动三条 vendored 副本与 `[patch.crates-io]` 段｜未改五条 path 依赖字面量 | 读数=见 ③ | status=active | supersedes=none
