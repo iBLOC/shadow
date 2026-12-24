@@ -1,3 +1,26 @@
+**Updated**: 2026-12-24 (㵎 **「桌面端默认渲染档翻成 `openui` —— 而这一刀真正的收获:**「**默认值只有一个出处，但『历史消息那一档』不是默认值 —— 它是观感的保险丝**」**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3DE9（㷩）** 条.)
+
+> 信封：epoch=2026-12-24 | authority=measured | scope=desktop | source=同父仓 U+3DE9（用户 2026-12-24 19:3x 逐字「可以默认openui」） | 改动=**shadow-desktop 3 文件**〔改 `src/lib/openui/renderTier.ts`（`DEFAULT_RENDER_TIER` 由 `'auto'` → `'openui'`；两段注释改口：已裁决 ＋ 拍板日期与出处；`HISTORY_RENDER_TIER` **不动** ＋ 补写处置依据）｜改 `src/lib/openui/__tests__/renderTier.test.ts`｜改 `src/pages/__tests__/conversationRenderTier.test.tsx`〕—— **零 Rust 改动**｜零版本号改动｜零新增闸｜零删闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **唯一真相源翻了** —— `src/lib/openui/renderTier.ts` 的 `DEFAULT_RENDER_TIER`（那一格自称**全仓唯一**的默认值出处）由 `'auto'` → **`'openui'`** ⇒ ⇒ 三个消费点**全跟着走**：设置页下拉（`src/pages/SettingsPage.tsx` 的 `NativeSelect`，值取自 store）／对话页那枚芯片（`src/pages/ConversationPage.tsx`，值取自 `selectEffectiveRenderTier`）／`src/stores/chatDisplayStore.ts` 的初值 ⇒ ⇒ **三个消费点没有一个单独写过 `'auto'`**（本刀逐个核过）⇒ ⇒ 改一处＝改三处。
+　❷ **`HISTORY_RENDER_TIER` ⇒ ⇒ 留在 `auto`（依据＝那个文件自身的注释）** —— 那段注释逐字写着：「**为什么它独立于 `DEFAULT_RENDER_TIER`**：切档**只影响后续消息** ⇒ ⇒ 切到 text 之后，盘上那些老的程序消息**仍然画成面**（观感不许突变）⇒ ⇒ 所以这一格**不能**跟着默认值翻」⇒ ⇒ 默认值翻成 openui 之后它**仍然留在 `auto`** ⇒ ⇒ 它管的是「**历史消息回放**」（盘上的老消息照旧画成面），**不是**「切档前的旧行为」⇒ ⇒ 且它与 `auto` 的差别**只在注入** ⇒ ⇒ 老消息（已经收到的字节）本来就没有注入那一格可谈。
+　❸ **判据跟着改口径** —— `src/lib/openui/__tests__/renderTier.test.ts`（默认值断言 → `'openui'`；`HISTORY_RENDER_TIER` 的断言**不动**）｜`src/pages/__tests__/conversationRenderTier.test.tsx`（❶ 芯片默认档 → `'openui'`；❺／❼ 两条 `auto` 档用例**保留**——那一档仍在，行为一个字没改——只改措辞）。
+　❹ **老用户盘上落过的那一档照旧** —— `chatDisplayStore` 的 `merge` 里 `normalizeRenderTier(saved?.renderTier)` ⇒ ⇒ 落过 `auto`／`text` 的**照旧**；**没落过**的（老 persist 数据缺这个字段）⇒ ⇒ 落回新默认值 `openui` ⇒ ⇒ 这一刀是「给还没选过的人定默认」，不是「给所有人改档」。
+
+② **⚠ 真撞（桌面端那一侧）** ——
+　❶ **改默认值不改判据 ⇒ ⇒ 判据当场红** —— 两处断言写死了旧默认值（枚举面 1 处 ＋ 芯片面 1 处）⇒ ⇒ 编译级绿**照样**红 ⇒ ⇒ 先改判据再跑。
+　❷ **闸的存量红** —— `scripts/check-desktop-test-assertions.mjs` **EXIT=1**（1 条 R5 替身空转 @`src/components/business/__tests__/CapabilityDefaultsCard.test.tsx:478`）⇒ ⇒ **A/B**：同一条命令跑在本刀基点（主检出 `e6be96e0`）⇒ ⇒ **读数逐字相同** ⇒ ⇒ **存量红，本刀零新增**。
+　❸ **两枚 `runRenderTier` 是同名陷阱** —— `scripts/check-desktop-menu-library.mjs`／`check-desktop-menu-width.mjs` 里带「RenderTier」字样 ⇒ ⇒ 实读实现＝「真浏览器里量菜单面」那一层 ⇒ ⇒ 与渲染档枚举无关 ⇒ ⇒ 不改。
+
+③ **⚠ 读数（分档）** ——
+　❶ **判据级** —— `pnpm exec vitest run`（4 个文件：`renderTier.test.ts`／`chatDisplayStore.renderTier.test.ts`／`conversationRenderTier.test.tsx`／`openui.mount.test.ts`）⇒ ⇒ **4 文件／24 条全绿，EXIT=0**。
+　❷ **编译级** —— `pnpm exec tsc --noEmit` ⇒ ⇒ **EXIT=0**（零错误输出）。
+　❸ **闸级** —— `check-desktop-test-assertions.mjs` **EXIT=1**（存量红 1 条，见 ②❷）｜`check-mobile-test-assertions.mjs` **EXIT=0**｜`check-cross-client.mjs` **EXIT=2（判不了）**（要 APK／`libencephalon.so` 在位 ⇒ ⇒ 那一格**没验**，不是「没问题」）。
+　❹ **零 Rust 改动 ⇒ ⇒ 不抢编译窗** —— 全刀**零** cargo/rustc ⇒ ⇒ 出包刀那台 CPU 档整包的编译窗**全程未被本刀占用**。
+
+④ **⚠ 圈码** —— 本条占 U+3D4E（㵎）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（落笔前那一遍，HEAD `e6be96e0` ＝ master 面）⇒ ⇒ 桌面端水位 **U+3D45** ⇒ ⇒ 候选窗＝它之上的 8 枚（首枚 U+3D46／末枚 U+3D4E）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 Depth 7 ＝ 203 本 AGENTS.md ＋ 本仓三面 × 3 面）⇒ ⇒ **U+3D48 码位串命中 55**（已被占）⇒ ⇒ 其余各枚**双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **本条占的这枚**｜负控＝官方那条命令自带的负控（父仓水位那一枚，字形命中 42 ／ 码位串命中 72）⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀父仓那条占 U+3DE9／移动端那条占 U+3BFA ⇒ ⇒ **三枚互不相同**。
+
 **Updated**: 2026-12-24 (㵅 **「桌面端跟着间脑（diencephalon）一起改名 —— 而这一刀真正的收获:**「**桌面这一侧改的不是名字，是那把面板的入口 —— 访问器组、面板组件、状态字段、i18n，四处必须同时改，否则界面会「看得见、点不动」**」**」** —— 本条记桌面端那一侧的落点与读数；完整叙述见父仓同日 **U+3DE2（㷢）** 条.)
 
 > 信封：epoch=2026-12-24 | authority=measured | scope=project | source=同父仓 U+3DE2（用户逐字「间脑这一层随端脑一起废除」） | 改动=**shadow-desktop**〔38 文件／＋165／−234，提交 `c1fae3b`，分支 `feat/diencephalon-retire-shadow-20261224`〕 | 读数=见 ④ | status=active | supersedes=none

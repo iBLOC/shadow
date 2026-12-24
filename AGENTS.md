@@ -1,3 +1,55 @@
+**Updated**: 2026-12-24 (㷩 **「默认渲染档翻成 `openui` —— 而这一刀真正的收获:**「**默认值不是一行代码 —— 它是两端各写一份的同一个决定**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-24 | authority=measured | scope=project | source=用户 2026-12-24 19:3x 逐字拍板「可以默认openui」（销 2026-12-23 11:5x「在设置页面设置默认使用完整的openui方案」那一格待裁决） | 改动=**shadow-desktop 3 文件**〔`src/lib/openui/renderTier.ts`（`DEFAULT_RENDER_TIER` 由 `auto` → `openui`；注释改口：已裁决 ＋ 拍板日期与出处；`HISTORY_RENDER_TIER` **不动** ＋ 补写处置依据）｜`src/lib/openui/__tests__/renderTier.test.ts`｜`src/pages/__tests__/conversationRenderTier.test.tsx`〕＋**shadow-mobile 3 文件**〔`lib/providers/render_tier.dart`（`defaultRenderTier` 由 `RenderTier.auto` → `RenderTier.openui`；注释改口）｜`test/unit/render_tier_test.dart`｜`test/widget/render_tier_settings_test.dart`〕＝ **6 文件／11 处** —— **零 Rust 改动**｜零版本号改动｜零新增闸｜零删闸｜零弱闸｜未推远端 | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **桌面端那一行翻了** —— `shadow-desktop/src/lib/openui/renderTier.ts` 的 `DEFAULT_RENDER_TIER`（那一格自称**全仓唯一**的默认值出处）由 `'auto'` → **`'openui'`** ⇒ ⇒ 设置页下拉（`SettingsPage.tsx` 的 `NativeSelect`，值取自 store）／对话页那枚芯片（`ConversationPage.tsx`，值取自 `selectEffectiveRenderTier`）／`chatDisplayStore` 的初值**全部**跟着走 —— 三个消费点**没有一个**单独写过 `'auto'`（本刀逐个核过）⇒ ⇒ 改一处＝改三处。
+　❷ **移动端那份并行定义也翻了** —— `shadow-mobile/lib/providers/render_tier.dart` 的 `defaultRenderTier` 由 `RenderTier.auto` → **`RenderTier.openui`** ⇒ ⇒ 移动端设置页「外观」组那一行（`appearance_section.dart`）／对话内那枚芯片（`local_chat_view.dart`）／注入那一格（`chat_provider.dart` 的 `state.openUiMode`）**全部**跟着走 ⇒ ⇒ **两端默认值从此一致**。
+　❸ **两处「待用户裁决」改成已拍板** —— 两份真相源的注释都写明「用户 2026-12-24 19:3x 逐字『可以默认openui』」⇒ ⇒ 那一格**不再是待决**（移动端那本台账与桌面端那本里「默认值待用户裁决」的旧读数由此**销账**）。
+　❹ **改的是「默认」，不是「存量」** —— 两端**已落盘**的那一档（`auto`／`text`）**照旧**（桌面端 persist 复原／移动端读盘都**优先于**默认值）⇒ ⇒ 这一刀只对**没选过**的会话与新用户生效 ⇒ ⇒ 老用户打开仍是旧那一档 ⇒ ⇒ 这是「给还没选过的人定默认」，不是「给所有人改档」。
+
+② **⚠ 全仓并行默认档盘点（逐条判定：同一件事 ⇒ 一并改；别的语义 ⇒ 不改 ＋ 理由）** ——
+　❶ **同一件事的并行定义 ⇒ 改了（6 个文件／11 处）** —— 桌面端 `renderTier.ts` 的 `DEFAULT_RENDER_TIER`｜桌面端判据 `renderTier.test.ts` 的默认值断言｜桌面端判据 `conversationRenderTier.test.tsx` 的芯片默认档断言（＋两条 `auto` 档用例只改措辞：那一档**仍在**，行为一个字没改）｜移动端 `render_tier.dart` 的 `defaultRenderTier`｜移动端判据 `render_tier_test.dart`（两处 `RenderTier.auto` ＋ 派生量 `openUiMode` 的期望值）｜移动端 widget 判据 `render_tier_settings_test.dart`（设置页行上显示的那一档 ＋「auto 档画成面」那条用例**显式钉住 auto**）。
+　❷ **`HISTORY_RENDER_TIER`（桌面端 `renderTier.ts`）⇒ ⇒ 不改 —— 依据是那个文件自身的注释** —— 那段注释逐字写着：「**为什么它独立于 `DEFAULT_RENDER_TIER`**：切档**只影响后续消息** ⇒ ⇒ 切到 text 之后，盘上那些老的程序消息**仍然画成面**（观感不许突变）⇒ ⇒ 所以这一格**不能**跟着默认值翻」⇒ ⇒ 默认值翻成 openui 之后，它**仍然留在 `auto`** ⇒ ⇒ 老消息**照旧画成面**｜⚠ 它与 `auto` 的差别**只在注入**（`auto` 不注入规则）⇒ ⇒ 老消息本来就是**已经收到**的字节 ⇒ ⇒ 注入那一格对它们**本来就没有语义** ⇒ ⇒ 这一格管的是「**历史消息回放**」，不是「切档前的旧行为」。
+　❸ **别的语义 ⇒ ⇒ 一律不改（逐条列名 ＋ 理由）** ——
+　　Ⓐ **引擎档**（不是正文渲染档）：`shadow-desktop/src/lib/__tests__/engineTierProbe.test.ts` 的 `requested: { llm: 'auto' }` ＋ 移动端 `test/unit/engine_tier_probe_test.dart` 同款 ⇒ ⇒ 那是**算力/引擎选档**。
+　　Ⓑ **客户端运行模式**：`shadow-desktop/public/manifest.web.json` 的 `"client_mode": "auto"`。
+　　Ⓒ **设备选档**：`benchmark/reports-neuron-android/**` 的 `"device": "auto"`（真机基准报告的既有快照）。
+　　Ⓓ **协议字段**：`benchmark/src/agent.rs` 的 `"tool_choice": "auto"`（OpenAI 协议的**工具选择**）。
+　　Ⓔ **MSRV 地板探测模式**：`scripts/check-msrv-floor.mjs`／`census-msrv-floor.mjs`／`probe-msrv-floor.mjs` 的 `mode`／`floor: 'auto'`。
+　　Ⓕ **YAML 解析器选择**：`scripts/check-yaml-valid.mjs` 的 `parser: 'auto'`。
+　　Ⓖ **门策略**：`scripts/lib/door-policy.mjs` 的 `DOORS` 含 `'auto'`（自动门）。
+　　Ⓗ **时区**：`shadow-desktop/src/lib/weatherClient.ts` ＋ 移动端 `lib/services/weather/weather_client.dart` 的 `timezone: 'auto'`。
+　　Ⓘ **自检声源选择**：移动端 `vad_self_test.dart`／`asr_self_test.dart`／`companion_self_test.dart`／`aec_probe_self_test.dart` 的 `play == 'auto'`。
+　　Ⓙ **模型来源标签**：移动端 `lib/providers/brain_model_source_provider.dart` 的 `BrainModelSource(${raw ?? 'auto'})`。
+　　⓫ **vendor 与 CSS**：`shadow-desktop/src-tauri/vendor/sherpa-onnx/**` 的 `language: Some("auto")`（ASR 语言）＋ CSS 关键字 `overflowY: "auto"`／`scrollbarWidth: "auto"` ⇒ ⇒ 不是本仓的档位。
+　　⓬ **同名不同义的函数**：`scripts/check-desktop-menu-library.mjs`／`check-desktop-menu-width.mjs` 里的 `runRenderTier(opts)` ⇒ ⇒ 实读实现：那是「**真浏览器里量菜单面**」那一层（`measureMenuWidths`）⇒ ⇒ 与渲染档枚举**毫无关系**（撞名而已）⇒ ⇒ 不改。
+　　⓭ **文档与脚本面** —— 全仓 Markdown（`docs/**` ＋ `shadow-mobile/README.md` ＋ 三本台账）逐字扫过 ⇒ ⇒ **没有任何一处**把「默认渲染档」写成 `auto`（唯一相关的一行是 2026-12-16 那份 astryx 架构件引用用户原话「对话内容支持 openui等三种」⇒ ⇒ 那是**引语**，不是默认值声明）⇒ ⇒ **零文档改动**。
+
+③ **⚠ 真撞（本刀自己撞出来的）** ——
+　❶ **「唯一的真相源」在**两个仓**里各有一份** —— 桌面端 `renderTier.ts` 自称「全仓**唯一**的默认值出处」，移动端 `render_tier.dart` 自称「**单一常量**」⇒ ⇒ 两份**都**自称唯一 ⇒ ⇒ 只改桌面端那份 ⇒ ⇒ 移动端默认值**仍留在 auto** ⇒ ⇒ 两端默认不一致 ⇒ ⇒ 「一个决定」被写成了**两个决定** ⇒ ⇒ 这一刀把两端**一起**翻了（这才是本刀真正的收获：默认值不是一行，是一个**跨端契约**）。
+　❷ **编译级绿 ≠ 改对了** —— 改默认值不改判据 ⇒ ⇒ 判据里**写死默认值**的断言会当场红（桌面 2 处 ＋ 移动 3 处）⇒ ⇒ 本刀先把 4 个判据文件里**写死默认值**的断言逐条改成新口径，再跑判据拿绿。
+　❸ **派生量也会跟着翻** —— 移动端 `openUiMode`（＝ `renderTier == RenderTier.openui`）是**派生量** ⇒ ⇒ 默认档一翻，它**跟着**翻 ⇒ ⇒ 那一条判据里 `openUiMode` 的期望值必须一起翻 ⇒ ⇒ 漏掉它 ⇒ ⇒ 判据红 ⇒ ⇒ 本刀**没有**漏（先核派生关系，再改断言）。
+　❹ **桌面端那条断言闸红** —— `scripts/check-desktop-test-assertions.mjs` ⇒ ⇒ **EXIT=1**，报 1 条 **R5 替身空转**（`shadow-desktop/src/components/business/__tests__/CapabilityDefaultsCard.test.tsx:478`）⇒ ⇒ **不是本刀引入** ⇒ ⇒ **A/B 归因**：同一条命令跑在**主检出**（＝ 本刀基点 `e6be96e0`）⇒ ⇒ **读数逐字相同**（文件 347／用例 2694／断言 5907／R5 **1**）⇒ ⇒ 存量红，本刀**零新增**。
+　❺ **闸的「同名」陷阱** —— 两枚 `runRenderTier`（`check-desktop-menu-library.mjs`／`check-desktop-menu-width.mjs`）名字里带「RenderTier」⇒ ⇒ 按名字搜会以为「还有两处渲染档要改」⇒ ⇒ 实读实现才看清那是「真渲染量测」那一层 ⇒ ⇒ **按名字改就改错了东西**。
+　❻ **改的是「默认值」，不是「产品行为」** —— `auto`／`openui` 两档**都会**把程序画成面（`allowsProgramSurface` 对两档都真）⇒ ⇒ 差别**只在注入**（openui 档把官方规则提示词随那一轮发出去）⇒ ⇒ 这一刀的真实效果＝「**每一轮都注入规则**」⇒ ⇒ 老用户若已落盘 `auto`／`text`，他们**不会**被这一刀改掉 ⇒ ⇒ 那是设计（见 ①❹），不是漏网。
+
+④ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级（桌面端，vitest）** —— `pnpm exec vitest run src/lib/openui/__tests__/renderTier.test.ts src/stores/__tests__/chatDisplayStore.renderTier.test.ts src/pages/__tests__/conversationRenderTier.test.tsx src/lib/openui/__tests__/openui.mount.test.ts` ⇒ ⇒ **4 文件／24 条全绿，EXIT=0**（条数与 2026-12-23 那一刀同款：24/24）。
+　❷ **判据级（移动端，flutter test）** —— `flutter test --no-pub test/unit/render_tier_test.dart test/widget/render_tier_settings_test.dart` ⇒ ⇒ **+18 全过／0 红，EXIT=0**（单测 10 ＋ widget 8）。
+　❸ **编译级（桌面端类型面）** —— `pnpm exec tsc --noEmit` ⇒ ⇒ **EXIT=0**（零错误输出）｜**静态级（移动端）** —— `flutter analyze --no-pub`（三个改动文件）⇒ ⇒ **No issues found!，EXIT=0**。
+　❹ **闸级** —— `scripts/check-mobile-test-assertions.mjs` **EXIT=0**（309 文件／2358 用例／6702 断言，零恒真／零零断言）｜`scripts/check-desktop-test-assertions.mjs` **EXIT=1**（**存量红 1 条 R5**，归因见 ③❹）｜`scripts/check-cross-client.mjs` **EXIT=2（判不了）** —— 3 个子闸要 **APK／`libencephalon.so`** 在位，干净检出里没有 ⇒ ⇒ **那一格没验**（不是「没问题」）；同批 2 个子闸通过（`check-agent-surface` 阻断 0／`check-client-tools` 阻断 0）｜**台账四闸**见 ⑥。
+　❺ **零 Rust 改动 ⇒ ⇒ 本刀不抢编译窗** —— 全刀**零** cargo/rustc ⇒ ⇒ 出包刀那台 CPU 档整包的编译窗**全程未被本刀占用**｜隔离工作树 `.worktrees/feat-default-render-tier-openui-20261224`（分支 `feat/default-render-tier-openui-20261224`，基点 `e6be96e0`）⇒ ⇒ 主检出的在飞面**一件未碰**。
+
+⑤ **⚠ 圈码** —— 本条占 U+3DE9（㷩）—— 取号纪律：官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-24 19:4x，HEAD `e6be96e0` ＝ master 面）⇒ ⇒ 父仓水位 **U+3DE2** ⇒ ⇒ 候选窗＝它之上的 **8 枚**（末枚 U+3DEA）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 `C:\Projects\iBLOC` Depth 7 ＝ **203** 本 AGENTS.md ＋ 本仓三面 × 3 面）⇒ ⇒ **U+3DEA 码位串命中 20**（已被占）⇒ ⇒ 其余七枚**全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **本条占的这枚**｜负控＝官方那条命令自带的负控（父仓水位那一枚 U+3DE2）⇒ ⇒ 字形命中 **42** ／ 码位串命中 **72** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀另两本各占一枚（桌面端那一条占 U+3D4E／移动端那一条占 U+3BFA）⇒ ⇒ **三枚互不相同、各自在各自 space 水位之上**（桌面端水位 U+3D45／移动端水位 U+3BEF）。
+
+⑥ **⚠ 仍然欠着的** ——
+　❶ **ⓘ 桌面端整包那一格：正在编的那一版仍带 `auto`** —— 出包刀那台 CPU 档整包的工作树（基点 `e6be96e0`）**不含本刀** ⇒ ⇒ **当前在编的包仍是旧默认** ⇒ ⇒ **下一版桌面端包必须以新的 master 尖端重出**（否则用户拿到的还是 `auto`）⇒ ⇒ 那一格归出包刀排期，本刀只负责把新的 master 尖端交出去。
+　❷ **真机级 —— 未测到（如实记，不是「测不过」）** —— 桌面端缺两格：「装机后设置页那一行默认显示哪一档」＋「真机上那一轮真的带上了 OpenUI 规则提示词」｜移动端缺两格：「装机后设置页『外观』组那一行默认显示『完整 OpenUI』」＋「那一轮真的注入了规则」⇒ ⇒ 补测条件＝**用新的 master 尖端出包 ＋ 装机**。
+　❸ **CI 级 —— 未测到** —— 本刀**未推远端**（纪律：零 push／零 force）⇒ ⇒ 远端 Actions 读数等它跑完。
+　❹ **存量债照旧** —— 桌面端那条断言闸的 1 条 R5（③❹）不归本刀 ⇒ ⇒ 留给归它的那把刀。
+　❺ **旧台账条目只追加、不改写** —— 两本客户端台账里「默认值待用户裁决」的旧读数是**史实**（当时确实待裁决）⇒ ⇒ 本刀**只追加**销账那一格，不改写旧条目。
+
 **Updated**: 2026-12-24 (㷢 **「间脑（diencephalon）这一层彻底废除 —— 而这一刀真正的收获:**「**搬代码只是内部动作 —— 换掉那三个对外名，才是那层真的没了**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-24 | authority=measured | scope=project | source=用户 2026-12-24 逐字拍板「间脑这一层随端脑一起废除」（架构级） | 改动=**brain（encephalon）**〔81 文件／＋10446／−1096，提交 `080fb00`，分支 `feat/diencephalon-retire-20261224`〕＋**shadow**〔38 文件／＋165／−234，提交 `c1fae3b`，分支 `feat/diencephalon-retire-shadow-20261224`〕 | 读数=见 ⑤ | status=active | supersedes=none
