@@ -59,7 +59,15 @@
       "resources/bin/sherpa-onnx-cxx-api.dll": "sherpa-onnx-cxx-api.dll",
       "resources/bin/onnxruntime.dll": "onnxruntime.dll",
       "resources/bin/onnxruntime_providers_shared.dll": "onnxruntime_providers_shared.dll",
-      "resources/models/anna.vrm": "models/anna.vrm"
+      "resources/models/anna.vrm": "models/anna.vrm",
+      "resources/bin/onnxruntime_providers_cuda.dll": "onnxruntime_providers_cuda.dll",
+      "resources/bin/onnxruntime_providers_tensorrt.dll": "onnxruntime_providers_tensorrt.dll",
+      "resources/bin/cudart64_13.dll": "cudart64_13.dll",
+      "resources/bin/cublas64_13.dll": "cublas64_13.dll",
+      "resources/bin/cublasLt64_13.dll": "cublasLt64_13.dll",
+      "resources/licenses/ORT-LICENSE.txt": "licenses/ORT-LICENSE.txt",
+      "resources/licenses/ORT-ThirdPartyNotices.txt": "licenses/ORT-ThirdPartyNotices.txt",
+      "resources/licenses/NVIDIA-CUDA-LICENSE.txt": "licenses/NVIDIA-CUDA-LICENSE.txt"
     },
     "icon": [
       "icons/32x32.png",

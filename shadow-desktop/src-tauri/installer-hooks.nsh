@@ -20,6 +20,7 @@
 !define SHADOW_DATA_DIR "$APPDATA\shadow"
 !define SHADOW_DELETE_FLAG "$TEMP\shadow-desktop-delete-userdata.flag"
 !define SHADOW_DATA_NOTICE "$APPDATA\shadow\DATA-NOTICE.txt"
+!define SHADOW_GPU_NOTICE "$APPDATA\shadow\GPU-NOTICE.txt"
 
 ; ── 装完：把「数据在哪、卸载会怎么处理」写成一份**用户可见**的说明 ──────────
 !macro NSIS_HOOK_POSTINSTALL
@@ -38,6 +39,47 @@
   FileWriteUTF16LE $0 "Shadow Desktop keeps your data (memory / identity / keys / providers) in: $APPDATA\shadow\"
   FileWriteUTF16LE $0 "$\r$\n"
   FileWriteUTF16LE $0 "· Upgrading never deletes it. Uninstalling keeps it unless you ask for deletion."
+  FileClose $0
+  ; ⚠ **GPU 加速那一半的说明**（2026-12-24）—— CUDA 组件**已随包**，
+  ;   但 **NVIDIA 驱动不能随包**（法律上也不该）⇒ ⇒ 这一句必须让用户看见。
+  ;   ⇒ ⇒ 写进同一个数据目录（卸载不会删它，用户随时找得到）。
+  FileOpen $0 "${SHADOW_GPU_NOTICE}" w
+  FileWriteUTF16LE $0 "Shadow Desktop 的 GPU 加速（CUDA）说明"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "· **CUDA 组件已经全部装进这个安装包了**（onnxruntime CUDA EP ＋ cudart ＋ cuBLAS）"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "  ⇒ ⇒ **不需要联网下载**，离线也能装上、也能用。"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "· **NVIDIA 驱动需要你自己装**（驱动不随包分发）—— 版本下限：**需支持 CUDA 13**"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "  （Windows 侧一般要 NVIDIA r580 及以上；**这一条下限待按 NVIDIA 官方 CUDA 13 发布说明核对**）。"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "  下载：https://www.nvidia.com/Download/index.aspx"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "· **首次运行自检**：程序启动时会自己探显卡与驱动。"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "  ⇒ ⇒ 探到 ⇒ 走 CUDA 档；**探不到或驱动太老 ⇒ ⇒ 自动退回 CPU 档**（不会装不上、不会崩溃），"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "  当前档位与降级原因可在「系统状态」里看到。"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "· 若装完仍提示 **ORT EP 加载失败**：多半是 **VC++ 2015-2022 运行库**没装"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "  （Windows 10/11 自带的大多数机器不用管；缺了就装：https://aka.ms/vs/17/release/vc_redist.x64.exe）"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "GPU acceleration (CUDA) notes for Shadow Desktop"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "· CUDA components are bundled in this installer (no download needed)."
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "· The NVIDIA **driver** is NOT bundled — please install it yourself (a CUDA 13 capable driver is required)."
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "· At first launch the app probes the GPU: with a usable driver it runs the CUDA tier;"
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "  without one it **falls back to CPU automatically** (the current tier and the reason are visible in System Status)."
+  FileWriteUTF16LE $0 "$\r$\n"
+  FileWriteUTF16LE $0 "· If you see ORT EP load failed, the Microsoft Visual C++ 2015-2022 redistributable is usually the cause."
+  FileWriteUTF16LE $0 "$\r$\n"
   FileClose $0
 !macroend
 
