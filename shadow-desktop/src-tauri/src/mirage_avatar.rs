@@ -47,9 +47,9 @@ pub async fn mirage_avatar_status() -> Result<AvatarStatus, AvatarError> {
 
 /// 取一帧 —— **真像素**（RGBA8，第 0 行是图像的上）。
 ///
-/// ⚠️ **走二进制**（不是 JSON）—— 帧是 360×640＝**921 600 字节**
-///    ⇒ ⇒ 走 JSON（`number[]`）每帧约 **3.7 MB 文本** ⇒ ⇒ 12 fps 就是
-///    **44 MB/s** 的字符串 ⇒ ⇒ 桌宠那种**连续取帧**根本扛不住
+/// ⚠️ **走二进制**（不是 JSON）—— 帧是 540×960＝**2 073 600 字节**
+///    ⇒ ⇒ 走 JSON（`number[]`）每帧约 **8.3 MB 文本** ⇒ ⇒ 20 fps 就是
+///    **166 MB/s** 的字符串 ⇒ ⇒ 桌宠那种**连续取帧**根本扛不住
 ///    ⇒ ⇒ 这里返回**原始字节**（`tauri::ipc::Response`）⇒ ⇒ 前端拿到
 ///    **ArrayBuffer**，一次 memcpy 就完事。
 ///

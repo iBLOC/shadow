@@ -137,7 +137,7 @@ fn main() {
     );
     let expect_len = (core::FRAME_WIDTH * core::FRAME_HEIGHT * 4) as usize;
     j.check(
-        "帧就是桌面端那一张（180×320 像素 ＝ 230 400 字节）",
+        "帧就是桌面端那一张（尺寸与字节数都由 FRAME_WIDTH/FRAME_HEIGHT 算出来）",
         f1.width == core::FRAME_WIDTH && f1.height == core::FRAME_HEIGHT && f1.rgba.len() == expect_len,
         format!("w={} h={} bytes={}", f1.width, f1.height, f1.rgba.len()),
     );

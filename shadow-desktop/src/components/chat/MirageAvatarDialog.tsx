@@ -140,7 +140,7 @@ export function MirageAvatarDialog({
             width={status.width}
             height={status.height}
             data-testid="mirage-canvas"
-            // ⚠️ **帧是 360×640**（桌宠要清晰）⇒ ⇒ 弹窗里按比例缩小显示
+            // ⚠️ **帧是 540×960**（桌宠要清晰）⇒ ⇒ 弹窗里按比例缩小显示
             //    ⇒ ⇒ 不许把它撑到弹窗外面去。
             className="h-auto max-h-[55vh] w-auto max-w-full rounded-md border border-border"
             style={{ aspectRatio: `${status.width} / ${status.height}` }}
