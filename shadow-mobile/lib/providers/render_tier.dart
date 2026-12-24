@@ -56,9 +56,12 @@ enum RenderTier {
 
 /// **全局默认档** —— **单一常量** ⇒ ⇒ 要翻默认值**只改这一处**。
 ///
-/// ⚠️ 2026-12-23：用户还没在 auto／openui 之间拍板 ⇒ ⇒ 这里暂定
-/// `auto`（＝ 今天的行为 ⇒ ⇒ 产线率与延迟全线不变）。
-const RenderTier defaultRenderTier = RenderTier.auto;
+/// ✅ **已拍板（2026-12-24 19:3x，用户逐字「可以默认openui」）** ⇒ ⇒ 翻成
+/// **`openui`**（＝ 2026-12-23「在设置页设置默认使用完整的 OpenUI 方案」的
+/// **字面读法**）⇒ ⇒ 改的就是**这一处**。
+/// ⚠️ **老用户盘上落过的那一档照旧** —— `app_settings` 里存过的值**不被
+/// 改写**（读盘优先于默认值）⇒ ⇒ 「默认」只管**没选过**的那些会话／新用户。
+const RenderTier defaultRenderTier = RenderTier.openui;
 
 /// **落盘键**（既有 `app_settings` 表 ⇒ **不新开表**）。
 const String renderTierSettingKey = 'chat.default_render_tier';

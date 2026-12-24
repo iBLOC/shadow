@@ -14,7 +14,7 @@ import { DEFAULT_RENDER_TIER } from '../../lib/openui/renderTier';
  * ## 这一格钉的是**行为**，不是源码形状
  *
  * ⚠ ① **注入**：openui 档把官方规则提示词随那一轮的用户内容发出去；
- *   auto／text 档**不注入**（auto ＝ 今天的行为）。
+ *   auto／text 档**不注入**（auto ＝ 不注入规则那一档）。
  * ⚠ ② **渲染分支**：text 档是**旁路**（程序按原文显示，不画成面）；
  *   auto 档照画成面（＝今天的行为）。
  * ⚠ ③ **临时芯片**：显示**当前生效的那一档**，且**临时覆盖优先于**
@@ -132,10 +132,11 @@ describe('默认渲染档 —— 三个消费点', () => {
     vi.unstubAllGlobals();
   });
 
-  it('❶ 芯片显示**当前默认档**（今天＝auto）', () => {
+  it('❶ 芯片显示**当前默认档**（默认＝openui）', () => {
     renderChat();
     const chip = screen.getByTestId('conversation-render-tier');
-    expect(chip.getAttribute('data-tier')).toBe('auto');
+    // ⚠ 2026-12-24 19:3x 用户逐字「可以默认openui」⇒ ⇒ 芯片默认显示 openui。
+    expect(chip.getAttribute('data-tier')).toBe('openui');
     expect(chip.getAttribute('data-overridden')).toBe('false');
   });
 
@@ -170,7 +171,7 @@ describe('默认渲染档 —— 三个消费点', () => {
     expect(captured[0].content[captured[0].content.length - 1].text ?? '').toBe('你好');
   });
 
-  it('❺ **auto 档 ⇒ ⇒ 不注入**（与今天的行为逐字一致）', async () => {
+  it('❺ **auto 档 ⇒ ⇒ 不注入**（这一档仍在 ＋ 行为一个字没改）', async () => {
     useChatDisplayStore.getState().setRenderTier('auto');
     renderChat();
     sendHello();
@@ -189,7 +190,7 @@ describe('默认渲染档 —— 三个消费点', () => {
     expect(screen.queryByTestId('openui-task-card')).toBeNull();
   });
 
-  it('❼ **auto 档 ⇒ ⇒ 程序照画成面**（今天的行为不许被这一刀改掉）', async () => {
+  it('❼ **auto 档 ⇒ ⇒ 程序照画成面**（这一档仍在 ＋ 行为一个字没改）', async () => {
     useChatDisplayStore.getState().setRenderTier('auto');
     renderChat();
     sendHello();
