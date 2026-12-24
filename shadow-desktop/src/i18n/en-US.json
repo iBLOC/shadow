@@ -171,6 +171,8 @@
   "motionLibrary": {
     "title": "Motion library",
     "subtitle": "The motions your avatar can play — import, delete, rename, preview; the library lives on the digital-human side.",
+    "back": "Back",
+    "backHint": "Back to the previous layer",
     "builtin": "Built-in",
     "user": "Mine",
     "builtinTitle": "Built-in motions",

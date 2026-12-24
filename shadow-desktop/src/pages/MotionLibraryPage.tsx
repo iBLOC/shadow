@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Download, Pencil, Play, RefreshCw, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Download, Pencil, Play, RefreshCw, Trash2 } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -177,6 +178,19 @@ function AvatarStage({
  */
 export function MotionLibraryPage() {
   const { t } = useTranslation();
+  // ⚠️ **退出口**（2026-12-24）—— 这一页是「从设置里点进来的一层」⇒ ⇒
+  //    打包端**没有浏览器后退键**（WebView2 无浏览器外壳）⇒ ⇒
+  //    页面自己得给一个回去的出口，否则「进得来、退不出去」。
+  const navigate = useNavigate();
+  const location = useLocation();
+  // ⚠️ **「有没有上一层」** —— react-router 给的 `location.key` 是 'default'
+  //    时说明这是**第一条**历史（深链直接进来的）⇒ ⇒ 退历史退不动
+  //    ⇒ ⇒ 那种情形改走「回设置页·数字人那一节」这条**具体**的路。
+  const canGoBack = location.key !== 'default';
+  const goBack = useCallback(() => {
+    if (canGoBack) navigate(-1);
+    else navigate('/settings?section=digitalHuman');
+  }, [canGoBack, navigate]);
   const [entries, setEntries] = useState<MotionEntry[] | null>(null);
   const [root, setRoot] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -431,6 +445,19 @@ export function MotionLibraryPage() {
           <h1>{t('motionLibrary.title')}</h1>
           <p className="subtitle">{t('motionLibrary.subtitle')}</p>
         </div>
+        {/* ⚠️ **退出口**（2026-12-24）—— 这一页进得来就**退得回去**。
+            范式照仓里既有的那一颗（`DocumentPage` 页头的返回键：
+            ArrowLeft ＋ 一句「返回」＋ 退回上一层）。 */}
+        <button
+          type="button"
+          data-testid="motion-library-back"
+          onClick={goBack}
+          title={t('motionLibrary.backHint')}
+          className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-muted"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          {t('motionLibrary.back')}
+        </button>
       </header>
 
       {webBuild && (
