@@ -124,6 +124,9 @@ const MOTION_LIBRARY_I18N_KEYS = [
   'missingFile', 'fps', 'keys',
   'emptyTitle', 'emptyDescription', 'userEmptyTitle', 'userEmptyDescription',
   'imported', 'renamed', 'deleted', 'previewUnavailable', 'webBuild',
+  // ⚠️ **退出口那两句**（2026-12-24）—— 这一页进得来就**退得回去**
+  //    ⇒ ⇒ 「返回」与它的提示语两端都要有（不许只在一端有）。
+  'back', 'backHint',
 ];
 
 /**
@@ -779,6 +782,14 @@ export function judgeWiring(sources) {
     settingsTs.includes('/motion-library'),
     '设置页里没有动作库的入口 ⇒ ⇒ 用户找不到那一页',
   );
+  // ⚠️ **退出口**（2026-12-24）—— 这一页是「从设置里点进来的一层」⇒ ⇒
+  //    打包端**没有浏览器后退键** ⇒ ⇒ 页面自己得给一个回去的出口
+  //    ⇒ ⇒ 只留侧栏等于把用户困在这一页（「进得来、退不出去」）。
+  check(
+    '❿ 动作库管理页**有退出口**（进得来也退得回去）',
+    motionPageTs.includes('motion-library-back') && motionPageTs.includes('useNavigate'),
+    '动作库管理页没有退出口 ⇒ ⇒ 用户进得去退不出来（打包端没有浏览器后退键）',
+  );
   let zhMotion = {};
   let enMotion = {};
   try {
@@ -965,7 +976,8 @@ function fixture() {
     motionPageTs:
       'registerMotion(\ndeleteMotion(\nrenameMotion(\nfetchMotionLibrary(\n' +
       'playAvatarMotionById\nmotion-failure-reason\n' +
-      'errorNotInstalled\nerrorOutOfScope\n',
+      'errorNotInstalled\nerrorOutOfScope\n' +
+      'motion-library-back\nuseNavigate\n',
     appTs: 'motion-library\nMotionLibraryPage\n',
     settingsTs: "/motion-library\n",
     capPet: JSON.stringify({
@@ -1270,6 +1282,12 @@ function selfTest() {
   add('设置里没入口 ⇒ ⇒ 红', () => {
     const v = with_({ settingsTs: '' });
     return v.errors.some((e) => e.includes('入口'));
+  });
+  add('动作库页没有退出口 ⇒ ⇒ 红', () => {
+    const v = with_({
+      motionPageTs: good.motionPageTs.replace('motion-library-back\n', ''),
+    });
+    return v.errors.some((e) => e.includes('退出口'));
   });
   add('动作库页的文案一端缺 ⇒ ⇒ 红', () => {
     const enObj = JSON.parse(good.en);

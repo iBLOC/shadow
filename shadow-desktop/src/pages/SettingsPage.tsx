@@ -9,7 +9,7 @@ import {
   Sparkles, Settings, Play, Camera, PlugZap, Bluetooth, Pipette, MonitorSpeaker,
   AudioWaveform,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { safeInvoke, safeInvokeOrThrow } from '../lib/tauriSafe';
 import { isTauri } from '../lib/platform';
 import { useThemeStore } from '../stores/themeStore';
@@ -93,6 +93,9 @@ const SECTIONS: { id: SettingsSection; icon: typeof Server; labelKey: string }[]
   { id: 'system', icon: Shield, labelKey: 'settings.section.system' },
 ];
 
+/** **设置页那些节的 id**（URL 里 `?section=` 的合法取值）。 */
+const SECTION_IDS: SettingsSection[] = SECTIONS.map((s) => s.id);
+
 /**
  * 设置页。
  *
@@ -105,16 +108,41 @@ const SECTIONS: { id: SettingsSection; icon: typeof Server; labelKey: string }[]
  * 不传 ⇒ ⇒ 与以前逐字一致（默认 `service`）。
  */
 export function SettingsPage({
-  initialSection = 'service',
+  initialSection,
 }: {
   initialSection?: SettingsSection;
 } = {}) {
+  // ⚠️ **当前那一节住在 URL 里**（2026-12-24）—— 「退到上一层」要能**逐字
+  //    回到同一节**（设置·数字人 ⇒ ⇒ 动作库 ⇒ ⇒ 回来还在数字人那一节）
+  //    ⇒ ⇒ 只留组件状态不够（重挂载就回到「服务」那一节）。
+  //
+  // ⚠️ **谁说了算** —— 显式传进来的 `initialSection`（`/agents`／`/identity`
+  //    那一族）**优先**；没有传 ⇒ ⇒ 看 URL；URL 也没有 ⇒ ⇒ 「服务」。
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sectionParam = searchParams.get('section');
+  const initial: SettingsSection =
+    initialSection ??
+    (sectionParam && SECTION_IDS.includes(sectionParam as SettingsSection)
+      ? (sectionParam as SettingsSection)
+      : 'service');
   const [activeSection, setActiveSection] =
-    useState<SettingsSection>(initialSection);
+    useState<SettingsSection>(initial);
+
+  const selectSection = useCallback(
+    (section: SettingsSection) => {
+      setActiveSection(section);
+      // ⚠️ **切节就把 URL 跟上**（`replace` ⇒ 不在历史里堆一串）⇒ ⇒
+      //    从这里点进「动作库」再退回来，落在**同一节**，不是「服务」。
+      //    ⚠️ **传了 `initialSection` 的那一族不动 URL**（`/agents`／`/identity`
+      //    的地址不该被设置页的节改写）。
+      if (!initialSection) setSearchParams({ section }, { replace: true });
+    },
+    [initialSection, setSearchParams],
+  );
 
   return (
     <div className="flex h-full gap-6 p-6">
-      <SettingsSidebar activeSection={activeSection} onSelect={setActiveSection} />
+      <SettingsSidebar activeSection={activeSection} onSelect={selectSection} />
       <main className="flex-1 overflow-y-auto pr-2">
         <SettingsHeader />
         {activeSection === 'service' && <ServiceAndAgentsSection />}

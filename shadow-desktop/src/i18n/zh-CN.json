@@ -171,6 +171,8 @@
   "motionLibrary": {
     "title": "动作库",
     "subtitle": "形象能做的那些动作 —— 导入、删除、改名、预览；动作库在数字人那边持有。",
+    "back": "返回",
+    "backHint": "回到上一层",
     "builtin": "内置",
     "user": "我的",
     "builtinTitle": "内置动作",

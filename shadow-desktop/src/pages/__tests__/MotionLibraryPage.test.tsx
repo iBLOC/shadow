@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { MotionLibraryPage } from '../MotionLibraryPage';
 import {
   deleteMotion,
@@ -113,6 +114,36 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/**
+ * **把当前地址显示出来** —— 断言「退到哪一层」用（不许只看按钮在不在）。
+ */
+function LocationProbe() {
+  const location = useLocation();
+  return (
+    <div
+      data-testid="probe-location"
+      data-path={location.pathname}
+      data-search={location.search}
+    />
+  );
+}
+
+/**
+ * **渲染那一页** —— 这一页**有路由**（返回键要退上一层）⇒ ⇒ 必须给路由上下文。
+ *
+ * ⚠️ `initialEntries` 给两条 ＋ `initialIndex=1` ⇒ ⇒ 有「上一层」；
+ *    只给一条 ⇒ ⇒ `location.key === 'default'` ⇒ ⇒ **没有上一层**（深链进来）。
+ */
+function renderPage(opts: { entries?: string[]; index?: number } = {}) {
+  const entries = opts.entries ?? ['/motion-library'];
+  return render(
+    <MemoryRouter initialEntries={entries} initialIndex={opts.index ?? 0}>
+      <MotionLibraryPage />
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+}
+
 /** 造一个 .mirage-motion 文件（jsdom 的 File 真能被 FileReader 读）。 */
 function motionFile(name = 'wave.mirage-motion', bytes = [1, 2, 3, 4]) {
   return new File([new Uint8Array(bytes)], name, { type: 'application/octet-stream' });
@@ -120,7 +151,7 @@ function motionFile(name = 'wave.mirage-motion', bytes = [1, 2, 3, 4]) {
 
 describe('动作库管理页 —— 列出／导入／删除／改名／预览', () => {
   it('❶ 清单渲染：内置与用户库分区，两条都在', async () => {
-    render(<MotionLibraryPage />);
+    renderPage();
 
     const builtin = await screen.findByTestId('motion-entry-greet_wave');
     const user = await screen.findByTestId('motion-entry-u_my_wave');
@@ -138,7 +169,7 @@ describe('动作库管理页 —— 列出／导入／删除／改名／预览',
   });
 
   it('❷ 导入成功：字节原样递过去 ＋ 清单刷新 ＋ 有回执', async () => {
-    render(<MotionLibraryPage />);
+    renderPage();
     await screen.findByTestId('motion-entry-u_my_wave');
 
     const input = screen.getByTestId('motion-import-input');
@@ -161,7 +192,7 @@ describe('动作库管理页 —— 列出／导入／删除／改名／预览',
       kind: 'failed',
       reason: 'x.mirage-motion 不是合法的 .mirage-motion：魔数是 "not "，要的是 "MGMO"',
     });
-    render(<MotionLibraryPage />);
+    renderPage();
     await screen.findByTestId('motion-entry-u_my_wave');
 
     const input = screen.getByTestId('motion-import-input');
@@ -177,7 +208,7 @@ describe('动作库管理页 —— 列出／导入／删除／改名／预览',
   });
 
   it('❹ 删除**要确认**：确认之前不许删，确认之后按 id 删', async () => {
-    render(<MotionLibraryPage />);
+    renderPage();
     await screen.findByTestId('motion-entry-u_my_wave');
 
     fireEvent.click(screen.getByTestId('motion-delete-u_my_wave'));
@@ -191,7 +222,7 @@ describe('动作库管理页 —— 列出／导入／删除／改名／预览',
   });
 
   it('❺ 改名：改的是**显示名**（id 不变）', async () => {
-    render(<MotionLibraryPage />);
+    renderPage();
     await screen.findByTestId('motion-entry-u_my_wave');
 
     fireEvent.click(screen.getByTestId('motion-rename-u_my_wave'));
@@ -209,7 +240,7 @@ describe('动作库管理页 —— 列出／导入／删除／改名／预览',
       kind: 'not_installed',
       reason: '动作库里没有 u_my_wave',
     });
-    render(<MotionLibraryPage />);
+    renderPage();
     await screen.findByTestId('motion-entry-u_my_wave');
 
     fireEvent.click(screen.getByTestId('motion-delete-u_my_wave'));
@@ -231,7 +262,7 @@ describe('动作库管理页 —— 列出／导入／删除／改名／预览',
       kind: 'out_of_scope',
       reason: 'x.mirage-motion 不在动作库目录里面',
     });
-    render(<MotionLibraryPage />);
+    renderPage();
     await screen.findByTestId('motion-entry-u_my_wave');
 
     fireEvent.click(screen.getByTestId('motion-delete-u_my_wave'));
@@ -251,7 +282,7 @@ describe('动作库管理页 —— 列出／导入／删除／改名／预览',
       ok: true,
       value: listOf([BUILTIN, USER, GONE]),
     });
-    render(<MotionLibraryPage />);
+    renderPage();
     await screen.findByTestId('motion-entry-u_gone');
 
     expect(screen.getByTestId('motion-entry-missing-u_gone')).toHaveTextContent(
@@ -269,13 +300,58 @@ describe('动作库管理页 —— 列出／导入／删除／改名／预览',
       kind: 'unavailable',
       reason: '动作库打不开：根目录建不出来',
     });
-    render(<MotionLibraryPage />);
+    renderPage();
 
     expect(await screen.findByTestId('motion-failure-reason')).toHaveTextContent(
       '根目录建不出来',
     );
     // ⚠️ **空态不许冒出来** —— 「读不到」≠「没有」（失败长得像成功）。
     expect(screen.queryByText('motionLibrary.emptyTitle')).not.toBeInTheDocument();
+  });
+
+  it('❾ **退出口**：有上一层 ⇒ ⇒ 退回**上一层**（不是乱退、不是退不动）', async () => {
+    renderPage({
+      entries: ['/settings?section=digitalHuman', '/motion-library'],
+      index: 1,
+    });
+    await screen.findByTestId('motion-entry-u_my_wave');
+
+    // ⚠️ **退出口必须在**（打包端没有浏览器后退键 ⇒ ⇒ 页面自己给）。
+    const back = screen.getByTestId('motion-library-back');
+    expect(back).toBeInTheDocument();
+    expect(back).toHaveTextContent('motionLibrary.back');
+
+    fireEvent.click(back);
+    await waitFor(() =>
+      expect(screen.getByTestId('probe-location')).toHaveAttribute(
+        'data-path',
+        '/settings',
+      ),
+    );
+    // ⚠️ **退回来还在同一节**（数字人）—— 「上一层」不许变成「服务」。
+    expect(screen.getByTestId('probe-location')).toHaveAttribute(
+      'data-search',
+      '?section=digitalHuman',
+    );
+  });
+
+  it('❿ **退出口**：没有上一层（深链进来）⇒ ⇒ **不许退不动**，去设置页·数字人', async () => {
+    // ⚠️ **只有一条历史** ⇒ ⇒ `location.key === 'default'` ⇒ ⇒ 退历史退不动。
+    renderPage();
+    await screen.findByTestId('motion-entry-u_my_wave');
+
+    fireEvent.click(screen.getByTestId('motion-library-back'));
+    await waitFor(() =>
+      expect(screen.getByTestId('probe-location')).toHaveAttribute(
+        'data-path',
+        '/settings',
+      ),
+    );
+    // ⚠️ **兜底也要落在数字人那一节**（这一页的入口就在那儿）。
+    expect(screen.getByTestId('probe-location')).toHaveAttribute(
+      'data-search',
+      '?section=digitalHuman',
+    );
   });
 
   it('⚠️ 内置那七条读不出来 ⇒ ⇒ **报出来**（静默缺失长得像成功）', async () => {
@@ -286,7 +362,7 @@ describe('动作库管理页 —— 列出／导入／删除／改名／预览',
         builtinError: '内置动作库读不出来：资产缺了一块',
       },
     });
-    render(<MotionLibraryPage />);
+    renderPage();
 
     expect(await screen.findByTestId('motion-failure-reason')).toHaveTextContent(
       '内置动作库读不出来',
