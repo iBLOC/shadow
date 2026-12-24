@@ -156,17 +156,24 @@ export const OVERLAY_SHADOW_TOKEN = '--shadow-overlay';
 /** 阴影族：这些文件里必须出现的「表面走浮层档」证据（每一处一个标记）。 */
 export const OVERLAY_SHADOW_ANCHORS = [
   {
-    rel: 'shadow-desktop/src/styles/menus.css',
+    rel: 'shadow-desktop/src/styles/overlays.css',
     marker: 'box-shadow: var(--shadow-overlay)',
-    why: '菜单面（四个面共用那把尺）的投影',
+    why: '**浮层投影的唯一出处**（菜单面／对话框面／浮条全在这一条规则里）'
+      + '—— 2026-12-24 之前这三族各自声明（menus.css ＋ index.css ＋ Tailwind 工具类）'
+      + '⇒ ⇒ 「同一个浮层语言」有三个拼法 ⇒ ⇒ 修了很久还没修完',
   },
   {
-    rel: 'shadow-desktop/src/index.css',
-    marker: 'box-shadow: var(--shadow-overlay)',
-    why: '对话框面（.dialog-surface）的投影 —— 组件库那一族自己画的是 --shadow-high ⇒ ⇒ 必须钉到浮层档',
+    rel: 'shadow-desktop/src/styles/overlays.css',
+    marker: '.menu-surface',
+    why: '菜单面（四个面共用那把尺）的表面类 —— 投影由上面那一条统一给',
   },
   {
-    rel: 'shadow-desktop/src/index.css',
+    rel: 'shadow-desktop/src/styles/overlays.css',
+    marker: '.dialog-surface',
+    why: '对话框面（.dialog-surface）的表面类 —— 组件库那一族自己画的是 --shadow-high ⇒ ⇒ 必须钉到浮层档',
+  },
+  {
+    rel: 'shadow-desktop/src/styles/overlays.css',
     marker: 'box-shadow: none',
     why: '**包裹层不许画第二道影**（.astryx-popover）—— 这一条就是「双影」的真因',
   },
@@ -623,7 +630,10 @@ export const POSITIVE_CONTROLS = [
     rule: 'L4',
     name: '负控 L4：对话框表面不走浮层档（阴影锚点被删）⇒ 必须判红',
     apply: (ctx) => {
-      ctx.sources['shadow-desktop/src/index.css'] = '.astryx-popover { box-shadow: none !important; }\n';
+      // ⚠️ 2026-12-24：锚点搬到 styles/overlays.css（浮层投影的**唯一出处**）
+      //   ⇒ ⇒ 这一条变异也得改同一处，否则它改不到任何锚点（判据被掏空而不自知）。
+      ctx.sources['shadow-desktop/src/styles/overlays.css'] =
+        '.overlay-surface, .menu-surface, .dialog-surface {}\n.astryx-popover { box-shadow: none !important; }\n';
     },
   },
   {

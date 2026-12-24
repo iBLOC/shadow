@@ -40,7 +40,7 @@
  */
 
 import { runGate, runPositiveControls, POSITIVE_CONTROLS, REPO_ROOT } from './lib/desktop-overlay-surface.mjs';
-import { RULE_COUNT } from './lib/desktop-overlay-surface-registry.mjs';
+import { RULE_COUNT, RULE_FAMILY_IDS } from './lib/desktop-overlay-surface-registry.mjs';
 
 const line = '='.repeat(72);
 
@@ -63,6 +63,10 @@ export function selfTest() {
 
   const controls = runPositiveControls();
   add('正控：全部变异用例都被抓住 ⇒ 判据都活着（空失败名单）', () => controls.failed.length === 0);
+  // ⚠️ **尺子自己也要被量** —— 族清单的数目必须等于登记的 RULE_COUNT
+  //   ⇒ ⇒ 改了一族忘了改读数 ⇒ ⇒ 这里当场红（不许「打印着 N 族、实际跑 N-1 族」）。
+  add('判据族数与 RULE_COUNT 一致（' + RULE_FAMILY_IDS.length + '/' + RULE_COUNT + '）',
+    () => RULE_FAMILY_IDS.length === RULE_COUNT);
 
   let passed = 0;
   const failed = [];
@@ -112,7 +116,7 @@ function main() {
   console.log('桌面端浮层与滚动条闸 —— 阴影走令牌、滚动条双写、浮层走原语');
   console.log(line);
   console.log('▶ 扫描面：' + res.files + ' 个文件（' + res.sources + ' 个 ts/tsx ＋ CSS）｜ 仓根 ' + res.root);
-  console.log('▶ 判据族：R1 阴影令牌化 / R2 滚动条双写 / R3 浮层走原语 / R4 孤儿浮层 / R5 单一真相源 / R6 菜单底座＝astryx / R7 astryx 阴影别名 / R8 浮层表面走浮层档 / R9 滚动条两套写法互斥 / R10 浮层内容层不许裸 border / R11 菜单面同一把尺 / R12 菜单滚动继承全局');
+  console.log('▶ 判据族：R1 阴影令牌化 / R2 滚动条双写 / R3 浮层走原语 / R4 孤儿浮层 / R5 单一真相源 / R6 菜单底座＝astryx / R7 astryx 阴影别名 / R8 浮层表面走浮层档 / R9 滚动条两套写法互斥 / R10 浮层内容层不许裸 border / R11 菜单面同一把尺 / R12 菜单滚动继承全局 / R13 旁支浮层走浮层档 / R14 投影全仓只有一个出处 / R15 浮层档只有一个拼法 / R16 一个浮层只画一个盒子');
   console.log('▶ 内建阴影刻度：' + (res.builtinScale ? res.builtinScale.join('／') : '（读不到）') + ' ｜ 来源：' + res.builtinScaleSource);
 
   if (res.violations.length) {

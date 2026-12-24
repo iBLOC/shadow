@@ -42,6 +42,7 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from './strip-comments.mjs';
 import {
   RULE_COUNT,
+  RULE_FAMILY_IDS,
   TAILWIND_BUILTIN_SHADOW_SCALE,
   ALLOWED_CUSTOM_OVERLAYS,
   ORPHAN_OVERLAYS,
@@ -70,6 +71,11 @@ import {
   MENU_SCROLLBAR_FORBIDDEN,
   MENU_SUBMENU_LIVE_MARKERS,
   MENU_SUBMENU_EXCLUDED_PREFIX,
+  OVERLAYS_CSS,
+  OVERLAY_SURFACE_CLASSES,
+  OVERLAY_SURFACE_STRUCTURAL,
+  OVERLAY_WRAPPER_CLASS,
+  FORBIDDEN_OVERLAY_SHADOW_CLASS,
 } from './desktop-overlay-surface-registry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -135,7 +141,11 @@ export function parseBoxShadowTable(text) {
     else if (ch === '}') { depth--; if (depth === 0) { end = k; break; } }
   }
   if (end < 0) return null;
-  const body = text.slice(open + 1, end);
+  // ⚠️ **先剥注释** —— 注释里写着「以前那一档是 overlay: "var(--shadow-overlay)"」
+  //   的话，naive 的解析会把它当成**一档真的存在** ⇒ ⇒ 判据读到的不是行为。
+  //   （2026-12-24 实测踩到：闸报「刻度里还留着 overlay 档」，而配置文件里那一行
+  //     早删了 —— 命中的其实是注释。）
+  const body = stripComments(text.slice(open + 1, end), {});
   const entries = [];
   const re = /(['"]?)([A-Za-z0-9_-]+)\1\s*:\s*(['"])([\s\S]*?)\3/g;
   let m;
@@ -506,7 +516,7 @@ export function ruleSingleScrollbarSource({ cssFiles }) {
  *   ⇒ ⇒ 但那一档是 2px 虚线 ⇒ ⇒ 暗色下落在近黑底上 ＝ 肉眼零分层
  *   ⇒ ⇒ 缺陷就这么漏过了闸 ⇒ ⇒ 这一族钉的是**档位**。
  */
-export function ruleOverlaySurfaceShadow({ indexCss, tokensCss, selectTsx }) {
+export function ruleOverlaySurfaceShadow({ overlaysCss, tokensCss, selectTsx }) {
   const violations = [];
 
   // ---- (a) astryx 浮层的**包裹层不许再画阴影**（2026-12-18 实测改判）----
@@ -519,15 +529,23 @@ export function ruleOverlaySurfaceShadow({ indexCss, tokensCss, selectTsx }) {
   //      ⇒ ⇒ **双影**（阴影比规格重一倍）
   //      ⇒ ⇒ 这就是「菜单阴影看着比组件库方案重」的机理。
   //   ⇒ ⇒ 这一族现在盯的是「**只许一道阴影**」；菜单面那道由 R11（menus.css）盯。
-  if (indexCss == null) {
+  if (overlaysCss == null) {
     violations.push(V(
-      'astryx-overlay-shadow-unreadable', INDEX_CSS, 0,
-      '读不到 ' + INDEX_CSS,
+      'astryx-overlay-shadow-unreadable', OVERLAYS_CSS, 0,
+      '读不到 ' + OVERLAYS_CSS,
       '⇒ ⇒ astryx 浮层包裹层有没有多画阴影**判不了** ⇒ ⇒ 不许当干净。',
     ));
   } else {
-    const code = stripCssComments(indexCss);
+    const code = stripCssComments(overlaysCss);
     const m = new RegExp('\\.' + ASTRYX_POPOVER_CLASS + '\\s*\\{[^}]*\\}').exec(code);
+    if (!m) {
+      violations.push(V(
+        'astryx-overlay-rule-missing', OVERLAYS_CSS, 0,
+        '没有 .' + ASTRYX_POPOVER_CLASS + ' 那条规则',
+        '⇒ ⇒ 包裹层不再被钉住 ⇒ ⇒ 它会退回组件库自己的表面（底色 ＋ 12px 圆角）'
+        + '⇒ ⇒ 面板边与投影边错位 ⇒ ⇒ 「菜单还有阴影」静默复发。',
+      ));
+    }
     const bs = m ? /box-shadow\s*:\s*([^;]+)/.exec(m[0]) : null;
     if (bs && !/^\s*none\b/i.test(bs[1])) {
       violations.push(V(
@@ -578,11 +596,17 @@ export function ruleOverlaySurfaceShadow({ indexCss, tokensCss, selectTsx }) {
         '认不出下拉内容层那串类名',
         '⇒ ⇒ 下拉内容层的阴影读不到 ⇒ ⇒ **判不了** ⇒ ⇒ 不许当干净。',
       ));
-    } else if (!/(^|\s)shadow-overlay(\s|$)/.test(cls)) {
+    } else if (!/(^|\s)menu-surface(\s|$)/.test(cls)) {
       violations.push(V(
         'select-shadow-not-overlay-tier', 'shadow-desktop/src/components/ui/select.tsx', 0,
         cls.slice(0, 160),
-        '⇒ ⇒ 下拉浮层没走浮层档（shadow-overlay）⇒ ⇒ 它和 astryx 菜单不是一个阴影语言 ⇒ ⇒ 用户看到的「菜单阴影不一样」就是这么来的。',
+        '⇒ ⇒ 下拉浮层没挂表面类（menu-surface）⇒ ⇒ 它拿不到浮层档投影 ⇒ ⇒ 与 astryx 菜单不是一个阴影语言 ⇒ ⇒ 用户看到的「菜单阴影不一样」就是这么来的。',
+      ));
+    } else if (/(^|\s)shadow-[a-z0-9-]+(\s|$)/.test(cls)) {
+      violations.push(V(
+        'select-shadow-utility-duplicated', 'shadow-desktop/src/components/ui/select.tsx', 0,
+        cls.slice(0, 160),
+        '⇒ ⇒ 下拉浮层又自带了一个 shadow-* 工具类 ⇒ ⇒ 同一个浮层档两种拼法 ⇒ ⇒ 投影有第二个出处。',
       ));
     }
   }
@@ -768,13 +792,25 @@ export function ruleOverlaySurfaceTier({ anchors, sources }) {
       continue;
     }
     const tokens = cls.split(/\s+/).filter(Boolean);
-    if (!tokens.includes('shadow-overlay')) {
+    // ⚠️ 2026-12-24：表面类由「三个入口类」承担（overlay-surface／menu-surface／
+    //   dialog-surface）⇒ ⇒ 投影只有一个出处（styles/overlays.css ①）。
+    const expect = Array.isArray(a.expect) ? a.expect : ['overlay-surface'];
+    if (expect.length && !expect.some((c) => tokens.includes(c))) {
       violations.push(V(
         'overlay-surface-not-overlay-tier', a.rel, 0,
         cls.slice(0, 160),
-        '⇒ ⇒ 这个浮层表面**没走浮层档**（shadow-overlay）⇒ ⇒ 它的投影停在 elevation 档、'
-        + '缺浮层档那道 1px 内描边 ⇒ ⇒ 与菜单面不是同一把尺 ⇒ ⇒ 用户看到「还有阴影」就是这么来的。',
+        '⇒ ⇒ 这个浮层表面**没挂表面类**（' + expect.join(' / ') + '）⇒ ⇒ 它拿不到浮层档投影'
+        + '⇒ ⇒ 与菜单面不是同一把尺 ⇒ ⇒ 用户看到「还有阴影」就是这么来的。',
       ));
+    }
+    for (const t of tokens) {
+      if (/^shadow-[a-z0-9-]+$/.test(t)) {
+        violations.push(V(
+          'overlay-shadow-utility-duplicated', a.rel, 0,
+          t,
+          '⇒ ⇒ 浮层表面又自带了一个 shadow-* 工具类 ⇒ ⇒ 同一个浮层档两种拼法 ⇒ ⇒ 投影有第二个出处。',
+        ));
+      }
     }
     for (const t of tokens) {
       if (/^shadow-(?:sm|md|lg|xl|2xl)$/.test(t)) {
@@ -830,11 +866,12 @@ export function ruleMenuSurfaceUnified({ menusCss, tokensCss, designTokensJson, 
         '没有菜单表面规则',
         '⇒ ⇒ 菜单面的底色／圆角／投影／内边距没有统一出处 ⇒ ⇒ 四种菜单四种长相 ⇒ ⇒ 用户看到的「菜单不一样」就是这么来的。',
       ));
-    } else if (!/box-shadow\s*:\s*var\(--shadow-overlay\)/.test(surfaceRule[0])) {
+    } else if (/box-shadow\s*:/.test(surfaceRule[0])) {
       violations.push(V(
-        'menu-surface-not-overlay-tier', MENU_CSS, 0,
+        'menu-surface-shadow-duplicated', MENU_CSS, 0,
         surfaceRule[0].slice(0, 160),
-        '⇒ ⇒ 菜单表面没走**浮层档**（--shadow-overlay）⇒ ⇒ 右键菜单与子菜单会退回 astryx 自己的 --shadow-low（一档 2px 虚线）⇒ ⇒ 暗色下＝单层黑硬边。',
+        '⇒ ⇒ 菜单文件里又声明了一次投影 ⇒ ⇒ 浮层投影有**第二处出处** ⇒ ⇒ 改一处别的面不动 ⇒ ⇒ 「修了很久还没修完」的机理。'
+        + '（投影的真身＝styles/overlays.css ① 那一条。）',
       ));
     }
     if (!/\[popover\]\s*>\s*\[role=['"]menu['"]\]/.test(code)) {
@@ -976,6 +1013,209 @@ export function ruleMenuScrollSingleSource({ menusCss }) {
   return violations;
 }
 
+/* ============================ R14 浮层投影：全仓只有一个出处 ============================ */
+/**
+ * **浮层投影只许有一处声明**（2026-12-24 浮层阴影单一来源那一刀）。
+ *
+ * ⚠️ **为什么这一族是根因那一刀**：
+ *   修不好的根不是「某一处写错」⇒ ⇒ 是**投影有三个出处**：
+ *     ❶ styles/menus.css 的表面规则（菜单面）
+ *     ❷ index.css 的 .dialog-surface（对话框）
+ *     ❸ **Tailwind 的 shadow-overlay 工具类**（两个浮条）
+ *   ⇒ ⇒ 每补一处、每迁一次组件库就掉一处 ⇒ ⇒ 永远修不完。
+ *   ⇒ ⇒ 这一族把「**只许一处**」钉成形状级判据：
+ *     · styles/overlays.css ① 那条规则**必须存在**，且取值必须是 var(--shadow-overlay)；
+ *     · 三个表面类 ＋ 结构兜底**必须都落在那一条规则里**；
+ *     · 别的 CSS 文件里**不许**再出现 box-shadow 声明；
+ *     · 产品源码（ts/tsx）里**不许**出现任何 box-shadow 声明（含行内样式）。
+ *
+ * ⚠️ **读不到＝判不了，不许当干净** —— 规则整体消失时判红（不放过）。
+ */
+export function ruleOverlayShadowSingleSource({ overlaysCss, cssFiles, sources }) {
+  const violations = [];
+
+  if (overlaysCss == null) {
+    violations.push(V(
+      'overlay-shadow-file-unreadable', OVERLAYS_CSS, 0,
+      '读不到 ' + OVERLAYS_CSS,
+      '⇒ ⇒ 浮层投影的出处读不到 ⇒ ⇒ 「是不是只有一处」**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+    return violations;
+  }
+  const code = stripCssComments(overlaysCss);
+
+  // ---- ❶ 那一条规则必须存在，且取值必须是浮层档令牌 ----
+  const rule = /\.overlay-surface[^{}]*\{[^{}]*\}/.exec(code);
+  if (!rule) {
+    violations.push(V(
+      'overlay-shadow-rule-missing', OVERLAYS_CSS, 0,
+      '没有 .overlay-surface 开头的那条投影规则',
+      '⇒ ⇒ 浮层投影的**唯一出处**没了 ⇒ ⇒ 投影散回各处 ⇒ ⇒ 又回到「一刀刀补」。',
+    ));
+    return violations;
+  }
+  const ruleText = rule[0];
+  if (!/box-shadow\s*:\s*var\(--shadow-overlay\)/.test(ruleText)) {
+    violations.push(V(
+      'overlay-shadow-not-token', OVERLAYS_CSS, 0,
+      ruleText.slice(0, 200),
+      '⇒ ⇒ 那条规则没有走 --shadow-overlay ⇒ ⇒ 浮层档被换成别的值（或写死）⇒ ⇒ 阴影真相源又劈成两半。',
+    ));
+  }
+
+  // ---- ❷ 三个表面类 ＋ 结构兜底必须都在那一条规则里 ----
+  for (const cls of OVERLAY_SURFACE_CLASSES) {
+    if (!ruleText.includes('.' + cls)) {
+      violations.push(V(
+        'overlay-surface-class-not-in-rule', OVERLAYS_CSS, 0,
+        ruleText.slice(0, 200),
+        '⇒ ⇒ 表面类 .' + cls + ' **不在这条规则里** ⇒ ⇒ 那一族浮层拿不到浮层档投影 ⇒ ⇒ 与其它浮层不是同一把尺。',
+      ));
+    }
+  }
+  const structural = OVERLAY_SURFACE_STRUCTURAL.replace(/\s+/g, '');
+  const normalizedRule = ruleText.replace(/\s+/g, '');
+  if (!normalizedRule.includes(structural)) {
+    violations.push(V(
+      'overlay-structural-fallback-missing', OVERLAYS_CSS, 0,
+      ruleText.slice(0, 200),
+      '⇒ ⇒ 结构兜底 ' + OVERLAY_SURFACE_STRUCTURAL + ' 不在那条规则里 ⇒ ⇒ 组件库内部画的那两面（右键菜单／子菜单）没有类名钩子 ⇒ ⇒ 拿不到浮层档。',
+    ));
+  }
+
+  // ---- ❸ 别的 CSS 文件里不许再声明 box-shadow ----
+  for (const f of cssFiles || []) {
+    if (f.rel === OVERLAYS_CSS) continue;
+    const css = stripCssComments(f.text);
+    css.split(/\r?\n/).forEach((ln, idx) => {
+      if (!/box-shadow\s*:/.test(ln)) return;
+      violations.push(V(
+        'overlay-shadow-second-source', f.rel, idx + 1, ln.trim(),
+        '⇒ ⇒ 这里又声明了一次投影 ⇒ ⇒ 浮层投影有**第二处出处** ⇒ ⇒ 改一处别的面不动 ⇒ ⇒ 这就是「修了很久还没修完」的机理。',
+      ));
+    });
+  }
+
+  // ---- ❹ 产品源码里不许有 box-shadow 声明（含行内样式） ----
+  for (const f of sources || []) {
+    const ts = stripComments(f.text, {});
+    ts.split(/\r?\n/).forEach((ln, idx) => {
+      if (!/box-?shadow\s*[:=]/i.test(ln)) return;
+      violations.push(V(
+        'overlay-shadow-inline', f.rel, idx + 1, ln.trim(),
+        '⇒ ⇒ 源码里写了投影 ⇒ ⇒ 绕过了令牌与那一处出处 ⇒ ⇒ 浮层投影又多一个真相源。',
+      ));
+    });
+  }
+  return violations;
+}
+
+/* ============================ R15 浮层档只有一个拼法 ============================ */
+/**
+ * **浮层档不许有两种拼法**。
+ *
+ * ⚠️ 为什么：Tailwind 的 shadow-overlay 工具类会把同一个令牌包成
+ *   --tw-shadow ＋ 四道透明层（inset／ring／ring-offset）
+ *   ⇒ ⇒ 实测：菜单面算出来 3 段、浮条算出来 7 段
+ *   ⇒ ⇒ **像素一样、计算值不同** ⇒ ⇒ 「同一个浮层语言」名存实亡。
+ * ⇒ ⇒ 这一族把拼法收到**一个**：
+ *   · Tailwind 的阴影刻度里**不许**再有 overlay 档；
+ *   · 产品源码里**不许**再出现 shadow-overlay 这个类名。
+ */
+export function ruleOverlayShadowOneSpelling({ tailwindConfig, sources, cssFiles }) {
+  const violations = [];
+
+  // ---- ❶ Tailwind 刻度里不许再有 overlay 档 ----
+  const table = parseBoxShadowTable(tailwindConfig);
+  if (!table) {
+    violations.push(V(
+      'overlay-spelling-table-missing', TAILWIND_CONFIG, 0,
+      'boxShadow 覆盖表读不到',
+      '⇒ ⇒ 刻度里有没有 overlay 档**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+  } else {
+    for (const e of table.entries) {
+      if (e.key !== 'overlay') continue;
+      violations.push(V(
+        'overlay-shadow-utility-kept', TAILWIND_CONFIG, 0,
+        'boxShadow.overlay = ' + e.value,
+        '⇒ ⇒ Tailwind 刻度里还留着浮层档 ⇒ ⇒ shadow-overlay 那个工具类'
+        + '⇒ ⇒ 会把同一个令牌包成另一套计算值 ⇒ ⇒ 浮层投影又有了第二种拼法。',
+      ));
+    }
+  }
+
+  // ---- ❷ 产品源码里不许再出现 shadow-overlay 这个类名 ----
+  const scanner = (rel, text, isCss) => {
+    const code = isCss ? stripCssComments(text) : stripComments(text, {});
+    code.split(/\r?\n/).forEach((ln, idx) => {
+      // 类名出现 ⇒ 前面必须是类名边界（空格／引号），不是 --shadow-overlay
+      if (!new RegExp('(^|[\\s"\'])shadow-overlay([\\s"\']|$)').test(ln)) return;
+      violations.push(V(
+        'overlay-shadow-forbidden-class', rel, idx + 1, ln.trim(),
+        '⇒ ⇒ 又用了 shadow-overlay（Tailwind 工具类）'
+        + '⇒ ⇒ 同一个浮层档两种拼法 ⇒ ⇒ 浮层投影又有了第二个出处。',
+      ));
+    });
+  };
+  for (const f of sources || []) scanner(f.rel, f.text, false);
+  for (const f of cssFiles || []) scanner(f.rel, f.text, true);
+  return violations;
+}
+
+/* ============================ R16 一个浮层只画一个盒子 ============================ */
+/**
+ * 组件库的包裹层（.astryx-popover）**不许画表面**。
+ *
+ * ⚠️ **为什么这是「菜单还有阴影」的观感来源**（2026-12-24 真渲染实测）：
+ *   astyx 的下拉菜单有**两层盒子** ——
+ *     ① 包裹层 .astryx-popover：底色 ＋ 圆角 **12px**（组件库自己的表面样式）
+ *     ② 内层 [role=menu]：底色 ＋ 圆角 **10px** ＋ **投影**
+ *   ⇒ ⇒ 看得见的面板边是 12px 那一层，画投影的是 10px 那一层
+ *      ⇒ ⇒ **四个角上投影比面板内缩 2px**（错位，不是太重）
+ *      ⇒ ⇒ 用户看到的「菜单还有阴影」就是它。
+ * ⇒ ⇒ 所以包裹层必须连底色／圆角／内边距一起归零
+ *      ⇒ ⇒ 面板 ＝ 投影的那个盒子 ＝ 令牌里的 --menu-surface-radius。
+ */
+export function ruleOverlayWrapperSingleBox({ overlaysCss }) {
+  const violations = [];
+  if (overlaysCss == null) {
+    violations.push(V(
+      'overlay-wrapper-file-unreadable', OVERLAYS_CSS, 0,
+      '读不到 ' + OVERLAYS_CSS,
+      '⇒ ⇒ 包裹层那条规则读不到 ⇒ ⇒ 包裹层有没有画表面**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+    return violations;
+  }
+  const code = stripCssComments(overlaysCss);
+  const m = new RegExp('\\.' + OVERLAY_WRAPPER_CLASS + '\\s*\\{[^}]*\\}').exec(code);
+  if (!m) {
+    violations.push(V(
+      'overlay-wrapper-rule-missing', OVERLAYS_CSS, 0,
+      '没有 .' + OVERLAY_WRAPPER_CLASS + ' 那条规则',
+      '⇒ ⇒ 包裹层不再被钉住 ⇒ ⇒ 它会退回组件库自己的表面（底色 ＋ 12px 圆角）'
+      + '⇒ ⇒ 面板边与投影边错位 ⇒ ⇒ 「菜单还有阴影」复发（静默复发，不报错）。',
+    ));
+    return violations;
+  }
+  const body = m[0];
+  const need = [
+    [/background\s*:\s*transparent/, '底色', '包裹层还画着底色 ⇒ ⇒ 面板边与投影边不是同一个盒子'],
+    [/border-radius\s*:\s*0/, '圆角', '包裹层还画着圆角 ⇒ ⇒ 面板边与投影边错位'],
+    [/padding\s*:\s*0/, '内边距', '包裹层还画着内边距 ⇒ ⇒ 面板尺寸与投影盒子不一致'],
+    [/box-shadow\s*:\s*none/, '投影', '包裹层还画着投影 ⇒ ⇒ 双影'],
+  ];
+  for (const [re, name, why] of need) {
+    if (re.test(body)) continue;
+    violations.push(V(
+      'overlay-wrapper-paints-surface', OVERLAYS_CSS, 0,
+      body.slice(0, 200),
+      '⇒ ⇒ 包裹层没有归零' + name + '（' + why + '）。',
+    ));
+  }
+  return violations;
+}
+
 /** ============================ 正控/负控（变异并入普通跑） ============================ */
 /**
  * ⚠️ **这几条不是「自检专属」** —— 它们在**普通跑**里也会执行。
@@ -1009,6 +1249,28 @@ const GOOD_TAILWIND = [
   "}",
 ].join('\n');
 
+/** R14/R15/R16 的正控夹具 —— 浮层投影的**单一出处**那一份（干净的样子）。 */
+const GOOD_OVERLAYS_CSS = [
+  '.overlay-surface,',
+  '.menu-surface,',
+  "[popover] > [role='menu']",
+  '.dialog-surface {',
+  '  box-shadow: var(--shadow-overlay) !important;',
+  '}',
+  '.astryx-popover {',
+  '  background: transparent !important;',
+  '  border-radius: 0 !important;',
+  '  padding: 0 !important;',
+  '  box-shadow: none !important;',
+  '}',
+].join('\n');
+
+/** Tailwind 刻度的干净版本 —— **没有** overlay 档（2026-12-24 那一刀之后）。 */
+const GOOD_TAILWIND_NO_OVERLAY = GOOD_TAILWIND
+  .split('\n')
+  .filter((l) => !l.includes('overlay:'))
+  .join('\n');
+
 const GOOD_SCROLLBAR_CSS = [
   '* {',
   '  scrollbar-width: thin;',
@@ -1024,7 +1286,7 @@ const GOOD_SCROLLBAR_CSS = [
 const GOOD_MENUS_CSS = [
   '.menu-surface,',
   "[popover] > [role='menu'] {",
-  '  box-shadow: var(--shadow-overlay) !important;',
+  '  padding: 4px;',
   '}',
   '.menu-row {',
   '  padding: 4px;',
@@ -1226,9 +1488,9 @@ export const POSITIVE_CONTROLS = [
     name: '负控 R8：astryx 浮层**包裹层**又画一道阴影 ⇒ 必须判红（双影）',
     run: () => {
       const r = ruleOverlaySurfaceShadow({
-        indexCss: '.astryx-popover { box-shadow: var(--shadow-overlay) !important; }',
+        overlaysCss: '.astryx-popover { box-shadow: var(--shadow-overlay) !important; }',
         tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
-        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] menu-surface'",
       });
       return r.some((x) => x.kind === 'astryx-overlay-double-shadow');
     },
@@ -1238,9 +1500,9 @@ export const POSITIVE_CONTROLS = [
     name: '负控 R8：包裹层留着 astryx 自己的 --shadow-low（黑硬边）⇒ 必须判红',
     run: () => {
       const r = ruleOverlaySurfaceShadow({
-        indexCss: '.astryx-popover { box-shadow: var(--shadow-low) !important; }',
+        overlaysCss: '.astryx-popover { box-shadow: var(--shadow-low) !important; }',
         tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
-        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] menu-surface'",
       });
       return r.some((x) => x.kind === 'astryx-overlay-double-shadow');
     },
@@ -1250,9 +1512,9 @@ export const POSITIVE_CONTROLS = [
     name: '正控 R8：包裹层阴影已清零 ⇒ 不许判红（尺子不许误伤）',
     run: () => {
       const r = ruleOverlaySurfaceShadow({
-        indexCss: '.astryx-popover { box-shadow: none !important; }',
+        overlaysCss: '.astryx-popover { box-shadow: none !important; }',
         tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
-        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] menu-surface'",
       });
       return r.length === 0;
     },
@@ -1262,9 +1524,9 @@ export const POSITIVE_CONTROLS = [
     name: '负控 R8：包裹层回到 --shadow-low（另一档）⇒ 同样必须判红',
     run: () => {
       const r = ruleOverlaySurfaceShadow({
-        indexCss: '.astryx-popover { box-shadow: var(--shadow-low) !important; }',
+        overlaysCss: '.astryx-popover { box-shadow: var(--shadow-low) !important; }',
         tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
-        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] menu-surface'",
       });
       return r.some((x) => x.kind === 'astryx-overlay-double-shadow');
     },
@@ -1274,7 +1536,7 @@ export const POSITIVE_CONTROLS = [
     name: '负控 R8：下拉浮层回到 shadow-md ⇒ 必须判红',
     run: () => {
       const r = ruleOverlaySurfaceShadow({
-        indexCss: '',
+        overlaysCss: '.astryx-popover { box-shadow: none !important; }',
         tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
         selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-md'",
       });
@@ -1286,9 +1548,9 @@ export const POSITIVE_CONTROLS = [
     name: '负控 R8：浮层档令牌不来自 elevation ⇒ 必须判红',
     run: () => {
       const r = ruleOverlaySurfaceShadow({
-        indexCss: '',
+        overlaysCss: '.astryx-popover { box-shadow: none !important; }',
         tokensCss: ':root { --shadow-overlay: 0 4px 8px rgba(0,0,0,0.3); }',
-        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] menu-surface'",
       });
       return r.some((x) => x.kind === 'overlay-token-not-composed');
     },
@@ -1324,7 +1586,7 @@ export const POSITIVE_CONTROLS = [
   },
   {
     rule: 'R11',
-    name: '负控 R11：菜单表面回到 --shadow-low ⇒ 必须判红',
+    name: '负控 R11：菜单文件里又写一份投影 ⇒ 必须判红（第二处出处）',
     run: () => {
       const r = ruleMenuSurfaceUnified({
         menusCss: '.menu-surface { box-shadow: var(--shadow-low) !important; }\n[popover] > [role=menu] { box-shadow: var(--shadow-low) !important; }\n.menu-row { padding: 4px; }',
@@ -1333,7 +1595,7 @@ export const POSITIVE_CONTROLS = [
         anchors: [],
         sources: [],
       });
-      return r.some((x) => x.kind === 'menu-surface-not-overlay-tier');
+      return r.some((x) => x.kind === 'menu-surface-shadow-duplicated');
     },
   },
   {
@@ -1478,13 +1740,157 @@ export const POSITIVE_CONTROLS = [
   },
   {
     rule: 'R13',
-    name: '正控 R13：表面走浮层档且无裸 border ⇒ 必须不红',
+    name: '正控 R13：表面挂表面类且无裸 border ⇒ 必须不红',
     run: () => {
       const r = ruleOverlaySurfaceTier({
-        anchors: [{ rel: 'a.tsx', marker: 'TOAST' }],
-        sources: [{ rel: 'a.tsx', text: "const x = 'fixed bottom-6 TOAST bg-card shadow-overlay'" }],
+        anchors: [{ rel: 'a.tsx', marker: 'TOAST', expect: ['overlay-surface'] }],
+        sources: [{ rel: 'a.tsx', text: "const x = 'fixed bottom-6 TOAST bg-card overlay-surface'" }],
       });
       return r.length === 0;
+    },
+  },
+  {
+    rule: 'R14',
+    name: '负控 R14：投影那一条规则的取值写死 ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlayShadowSingleSource({
+        overlaysCss: GOOD_OVERLAYS_CSS.replace('var(--shadow-overlay)', '0 4px 12px rgba(0,0,0,0.2)'),
+        cssFiles: [],
+        sources: [],
+      });
+      return r.some((x) => x.kind === 'overlay-shadow-not-token');
+    },
+  },
+  {
+    rule: 'R14',
+    name: '负控 R14：投影那一条规则整个没了 ⇒ 必须判红（不许放过）',
+    run: () => {
+      const r = ruleOverlayShadowSingleSource({
+        overlaysCss: '.astryx-popover { box-shadow: none !important; }',
+        cssFiles: [],
+        sources: [],
+      });
+      return r.some((x) => x.kind === 'overlay-shadow-rule-missing');
+    },
+  },
+  {
+    rule: 'R14',
+    name: '负控 R14：别的 CSS 文件里又声明一次投影 ⇒ 必须判红（第二处出处）',
+    run: () => {
+      const r = ruleOverlayShadowSingleSource({
+        overlaysCss: GOOD_OVERLAYS_CSS,
+        cssFiles: [{ rel: 'shadow-desktop/src/styles/menus.css', text: '.menu-surface { box-shadow: var(--shadow-overlay) !important; }' }],
+        sources: [],
+      });
+      return r.some((x) => x.kind === 'overlay-shadow-second-source');
+    },
+  },
+  {
+    rule: 'R14',
+    name: '负控 R14：源码里写行内 boxShadow ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlayShadowSingleSource({
+        overlaysCss: GOOD_OVERLAYS_CSS,
+        cssFiles: [],
+        sources: [{ rel: 'a.tsx', text: "const s = { boxShadow: '0 4px 12px rgba(0,0,0,0.2)' };" }],
+      });
+      return r.some((x) => x.kind === 'overlay-shadow-inline');
+    },
+  },
+  {
+    rule: 'R14',
+    name: '负控 R14：对话框那族没落在那一条规则里 ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlayShadowSingleSource({
+        overlaysCss: GOOD_OVERLAYS_CSS.replace('.dialog-surface', '.something-else'),
+        cssFiles: [],
+        sources: [],
+      });
+      return r.some((x) => x.kind === 'overlay-surface-class-not-in-rule');
+    },
+  },
+  {
+    rule: 'R14',
+    name: '负控 R14：结构兜底（组件库内部画的那一面）没了 ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlayShadowSingleSource({
+        overlaysCss: GOOD_OVERLAYS_CSS.replace("[popover] > [role='menu']", '.menu-surface'),
+        cssFiles: [],
+        sources: [],
+      });
+      return r.some((x) => x.kind === 'overlay-structural-fallback-missing');
+    },
+  },
+  {
+    rule: 'R15',
+    name: '负控 R15：Tailwind 刻度里还留着 overlay 档 ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlayShadowOneSpelling({
+        tailwindConfig: GOOD_TAILWIND,
+        sources: [],
+        cssFiles: [],
+      });
+      return r.some((x) => x.kind === 'overlay-shadow-utility-kept');
+    },
+  },
+  {
+    rule: 'R15',
+    name: '负控 R15：产品源码里又用了 shadow-overlay 工具类 ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlayShadowOneSpelling({
+        tailwindConfig: GOOD_TAILWIND_NO_OVERLAY,
+        sources: [{ rel: 'a.tsx', text: "const x = 'fixed bottom-6 TOAST shadow-overlay';" }],
+        cssFiles: [],
+      });
+      return r.some((x) => x.kind === 'overlay-shadow-forbidden-class');
+    },
+  },
+  {
+    rule: 'R16',
+    name: '负控 R16：包裹层那条规则没了 ⇒ 必须判红（静默复发不许放过）',
+    run: () => {
+      const r = ruleOverlayWrapperSingleBox({
+        overlaysCss: '.overlay-surface { box-shadow: var(--shadow-overlay) !important; }',
+      });
+      return r.some((x) => x.kind === 'overlay-wrapper-rule-missing');
+    },
+  },
+  {
+    rule: 'R16',
+    name: '负控 R16：包裹层还画着底色 ⇒ 必须判红（面板边与投影边不是同一个盒子）',
+    run: () => {
+      const r = ruleOverlayWrapperSingleBox({
+        overlaysCss: GOOD_OVERLAYS_CSS.replace('background: transparent', 'background: hsl(var(--popover))'),
+      });
+      return r.some((x) => x.kind === 'overlay-wrapper-paints-surface');
+    },
+  },
+  {
+    rule: 'R16',
+    name: '负控 R16：包裹层还画着投影 ⇒ 必须判红（双影）',
+    run: () => {
+      const r = ruleOverlayWrapperSingleBox({
+        overlaysCss: GOOD_OVERLAYS_CSS.replace('box-shadow: none', 'box-shadow: var(--shadow-overlay)'),
+      });
+      return r.some((x) => x.kind === 'overlay-wrapper-paints-surface');
+    },
+  },
+  {
+    rule: 'R14/R15/R16',
+    name: '正控：干净的那一份（单一出处 ＋ 单一拼法 ＋ 一个盒子）⇒ 必须不红',
+    run: () => {
+      const a = ruleOverlayShadowSingleSource({
+        overlaysCss: GOOD_OVERLAYS_CSS,
+        cssFiles: [{ rel: 'shadow-desktop/src/styles/menus.css', text: '.menu-surface { color: red; }' }],
+        sources: [],
+      });
+      const b = ruleOverlayShadowOneSpelling({
+        tailwindConfig: GOOD_TAILWIND_NO_OVERLAY,
+        sources: [{ rel: 'a.tsx', text: "const x = 'fixed bottom-6 TOAST overlay-surface';" }],
+        cssFiles: [],
+      });
+      const c = ruleOverlayWrapperSingleBox({ overlaysCss: GOOD_OVERLAYS_CSS });
+      return a.length === 0 && b.length === 0 && c.length === 0;
     },
   },
 ];
@@ -1532,56 +1938,86 @@ export function runGate({ root = REPO_ROOT } = {}) {
   }
 
   const violations = [];
-  violations.push(...ruleShadowTokens({ tailwindConfig, sources: sources.concat(cssFiles), builtinScale }));
-  violations.push(...ruleScrollbarDual({ scrollbarCss, tokensJson }));
-  violations.push(...ruleOverlayPrimitive({
-    sources,
-    allowedRels: ALLOWED_CUSTOM_OVERLAYS.map((x) => x.rel),
-    orphanRels: ORPHAN_OVERLAYS.map((x) => x.rel),
-  }));
-  violations.push(...ruleOrphanOverlays({ sources, orphans: ORPHAN_OVERLAYS }));
-  violations.push(...ruleSingleScrollbarSource({ cssFiles }));
+  // ⚠️ **浮层投影那份样式表**（R8／R14／R16 都要读它）—— 提到 families 前面，
+  //   因为下面那些跑法（thunk）会引用它 ⇒ ⇒ 早读就不会撞 TDZ。
+  const overlaysCss = readRel(root, OVERLAYS_CSS);
+  // ⚠️ **判据族清单** —— 族数由这个数组**派生**（不许手写一个会漂的数）。
+  //   每项 ＝ [族号, 跑法] ⇒ ⇒ 跑之前先跟注册表的 RULE_FAMILY_IDS 对账。
+  const families = [
+    ['R1', () => ruleShadowTokens({ tailwindConfig, sources: sources.concat(cssFiles), builtinScale })],
+    ['R2', () => ruleScrollbarDual({ scrollbarCss, tokensJson })],
+    ['R3', () => ruleOverlayPrimitive({
+      sources,
+      allowedRels: ALLOWED_CUSTOM_OVERLAYS.map((x) => x.rel),
+      orphanRels: ORPHAN_OVERLAYS.map((x) => x.rel),
+    })],
+    ['R4', () => ruleOrphanOverlays({ sources, orphans: ORPHAN_OVERLAYS })],
+    ['R5', () => ruleSingleScrollbarSource({ cssFiles })],
   // ⚠️ **2026-12-16**：R6（菜单底座＝astryx）＋ R7（astryx 阴影别名）
   //   —— 菜单迁到 astryx 之后，浮层的阴影必须**仍然**由我们的令牌算出来。
-  violations.push(...ruleASTRYXOverlayBase({
-    sources,
-    base: ASTRYX_MENU_BASE,
-    forbidden: FORBIDDEN_OVERLAY_IMPORTS,
-  }));
-  violations.push(...ruleASTRYXShadowAlias({
-    themeText: readRel(root, ASTRYX_THEME_FILE),
-    aliases: ASTRYX_SHADOW_ALIASES,
-  }));
+    // ⚠️ **2026-12-16**：R6（菜单底座＝astryx）＋ R7（astryx 阴影别名）
+    //   —— 菜单迁到 astryx 之后，浮层的阴影必须**仍然**由我们的令牌算出来。
+    ['R6', () => ruleASTRYXOverlayBase({
+      sources,
+      base: ASTRYX_MENU_BASE,
+      forbidden: FORBIDDEN_OVERLAY_IMPORTS,
+    })],
+    ['R7', () => ruleASTRYXShadowAlias({
+      themeText: readRel(root, ASTRYX_THEME_FILE),
+      aliases: ASTRYX_SHADOW_ALIASES,
+    })],
 
   // ⚠️ **2026-12-16**：R8（浮层表面阴影走「浮层档」）／R9（滚动条两套写法不许同时生效）
   //   ／R10（浮层内容层不许带裸 border 类）—— 这三格都是**真机原生窗口**实测出来的。
-  violations.push(...ruleOverlaySurfaceShadow({
-    indexCss: readRel(root, INDEX_CSS),
-    tokensCss: readRel(root, TOKENS_CSS),
-    selectTsx: readRel(root, 'shadow-desktop/src/components/ui/select.tsx'),
-  }));
-  violations.push(...ruleScrollbarEngineIsolation({ scrollbarCss }));
-  violations.push(...ruleOverlayContentBorder({ anchors: OVERLAY_CONTENT_ANCHORS, sources }));
-  // ⚠️ **2026-12-20**：R13（浮层表面必须走浮层档 ＋ 不许裸 border）——
-  //   菜单面那一族早已统一（实测四/五个面逐字同源），这一族盯的是**旁支浮层**：
-  //   横幅／维护态模态／toast —— 它们从来没进过浮层档 ⇒ ⇒ 两把尺。
-  violations.push(...ruleOverlaySurfaceTier({ anchors: OVERLAY_TIER_ANCHORS, sources }));
-
-  // R11/R12 **真正接线**（2026-12-18 那一刀）。
-  //   此前这两族的判据函数写好了，但 runGate **没有调用它们**
-  //   => => 闸只拿它们自己的合成夹具自测（变异用例会跑）
-  //   => => **真实仓从来没有被这两族扫过**
-  //   => => 闸自称「12 族全过」，实际只有 10 族在扫真仓 => => 失败长得像成功。
-  //   => => 现在两族都吃**真仓**的输入：menus.css / tokens.css / design-tokens.json
-  //      / 三个原语锚点 / 产品面（子菜单活体调用点）。
-  violations.push(...ruleMenuSurfaceUnified({
-    menusCss: readRel(root, MENU_CSS),
-    tokensCss: readRel(root, TOKENS_CSS),
-    designTokensJson: tjText,
-    anchors: MENU_SURFACE_ANCHORS,
-    sources,
-  }));
-  violations.push(...ruleMenuScrollSingleSource({ menusCss: readRel(root, MENU_CSS) }));
+    // ⚠️ **2026-12-16**：R8（浮层表面阴影走「浮层档」）／R9（滚动条两套写法不许同时生效）
+    //   ／R10（浮层内容层不许带裸 border 类）—— 这三格都是**真机原生窗口**实测出来的。
+    ['R8', () => ruleOverlaySurfaceShadow({
+      indexCss: readRel(root, INDEX_CSS),
+      tokensCss: readRel(root, TOKENS_CSS),
+      selectTsx: readRel(root, 'shadow-desktop/src/components/ui/select.tsx'),
+      overlaysCss: readRel(root, OVERLAYS_CSS),
+    })],
+    ['R9', () => ruleScrollbarEngineIsolation({ scrollbarCss })],
+    ['R10', () => ruleOverlayContentBorder({ anchors: OVERLAY_CONTENT_ANCHORS, sources })],
+    // R11/R12 **真正接线**（2026-12-18 那一刀）。
+    //   此前这两族的判据函数写好了，但 runGate **没有调用它们**
+    //   => => 闸只拿它们自己的合成夹具自测（变异用例会跑）
+    //   => => **真实仓从来没有被这两族扫过**
+    //   => => 闸自称「12 族全过」，实际只有 10 族在扫真仓 => => 失败长得像成功。
+    //   => => 现在两族都吃**真仓**的输入：menus.css / tokens.css / design-tokens.json
+    //      / 三个原语锚点 / 产品面（子菜单活体调用点）。
+    ['R11', () => ruleMenuSurfaceUnified({
+      menusCss: readRel(root, MENU_CSS),
+      tokensCss: readRel(root, TOKENS_CSS),
+      designTokensJson: tjText,
+      anchors: MENU_SURFACE_ANCHORS,
+      sources,
+    })],
+    ['R12', () => ruleMenuScrollSingleSource({ menusCss: readRel(root, MENU_CSS) })],
+    // ⚠️ **2026-12-20**：R13（浮层表面必须走浮层档 ＋ 不许裸 border）——
+    //   菜单面那一族早已统一（实测四/五个面逐字同源），这一族盯的是**旁支浮层**：
+    //   横幅／维护态模态／toast —— 它们从来没进过浮层档 ⇒ ⇒ 两把尺。
+    ['R13', () => ruleOverlaySurfaceTier({ anchors: OVERLAY_TIER_ANCHORS, sources })],
+    // ⚠️⚠️ **2026-12-24 浮层阴影单一来源那一刀**：R14／R15／R16 三族 ——
+    //   R14 投影**全仓只有一个出处**（styles/overlays.css ① 那条规则）
+    //   R15 浮层档**只有一个拼法**（Tailwind 刻度里不许再有 overlay 档）
+    //   R16 一个浮层**只画一个盒子**（包裹层不许画表面 ⇒ 面板边与投影边同源）
+    //   ⇒ ⇒ 这三族才是「为什么修了很久还没修完」的**根因那一层**：
+    //      前面的 R8/R11/R13 都是**点名**判据（盯某几处），
+    //      这三族盯的是**形状**（不许再有第二个出处／第二种拼法／第二个盒子）。
+    ['R14', () => ruleOverlayShadowSingleSource({ overlaysCss, cssFiles, sources })],
+    ['R15', () => ruleOverlayShadowOneSpelling({ tailwindConfig, sources, cssFiles })],
+    ['R16', () => ruleOverlayWrapperSingleBox({ overlaysCss })],
+  ];
+  // ⚠️ **对账** —— 族数不许漂：族号必须与注册表的 RULE_FAMILY_IDS 逐字同序同数。
+  //   对不上 ⇒ ⇒ 抛错 ⇒ ⇒ 退出码 2（判不了）
+  //   ⇒ ⇒ 「打印着 16 族、实际跑 15 族」这件事不许发生。
+  const familyIds = families.map((f) => f[0]);
+  if (familyIds.join(',') !== RULE_FAMILY_IDS.join(',')) {
+    throw new Error('判据族清单与 RULE_FAMILY_IDS 对不上：跑的是 [' + familyIds.join(',') +
+      ']，登记的是 [' + RULE_FAMILY_IDS.join(',') + '] ⇒ ⇒ 数目漂了 ⇒ ⇒ 判不了');
+  }
+  for (const [, run] of families) violations.push(...run());
 
   // ⚠️ **变异用例并入普通跑** ⇒ ⇒ 判据被掏空时，普通路径就红。
   const controls = runPositiveControls();

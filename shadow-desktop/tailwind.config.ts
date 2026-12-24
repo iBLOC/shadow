@@ -88,9 +88,16 @@ const config: Config = {
         lg: "var(--shadow-elevation-lg)",
         xl: "var(--shadow-elevation-lg)",
         "2xl": "var(--shadow-elevation-lg)",
-        // ⚠️ **浮层档**（2026-12-16）：菜单/下拉/对话框那一档 —— lg ＋ 一道内描边。
-        //    暗色下纯黑阴影落在近黑底上等于没有阴影 ⇒ ⇒ 边缘靠内描边画出来。
-        overlay: "var(--shadow-overlay)",
+        // ⚠️⚠️ **2026-12-24（浮层阴影单一来源那一刀）：浮层档从 Tailwind 刻度里拿掉**
+        //   以前这里有 overlay: "var(--shadow-overlay)" ⇒ ⇒ Tailwind 的
+        //   `shadow-overlay` 工具类会把同一个令牌包成
+        //   `--tw-shadow` ＋ 四道透明层（inset/ring/ring-offset）
+        //   ⇒ ⇒ **同一个令牌两种计算值**（实测：菜单面 3 段、浮条 7 段）
+        //   ⇒ ⇒ 浮层投影在全仓有了**两个出处** ⇒ ⇒ 每迁一次组件库就掉一处。
+        //   ⇒ ⇒ 现在浮层档**只有一处出处**：styles/overlays.css ① 那条规则
+        //      （取值仍是 var(--shadow-overlay)）⇒ ⇒ 工具类这一族整个撤掉。
+        //   ⚠️ 想要浮层档 ⇒ ⇒ 挂 `overlay-surface` / `menu-surface` /
+        //      `dialog-surface` 三个表面类之一（闸 R15 盯着这一格）。
         "2xs": "var(--shadow-elevation-sm)",
         xs: "var(--shadow-elevation-sm)",
         none: "none",

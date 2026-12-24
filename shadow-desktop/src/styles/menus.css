@@ -66,8 +66,9 @@
   background-color: hsl(var(--popover)) !important;
   color: hsl(var(--popover-foreground)) !important;
   border-radius: var(--menu-surface-radius) !important;
-  /* 投影走**浮层档**（elevation-lg ＋ 1px 内描边）—— 与对话框／其它浮层同一档 */
-  box-shadow: var(--shadow-overlay) !important;
+  /* ⚠️ 投影**不在这里声明** —— 全仓唯一出处＝styles/overlays.css ①
+     （2026-12-24 浮层阴影单一来源那一刀）⇒ ⇒ 菜单面与对话框／浮条
+     走**同一条规则、同一个令牌** ⇒ ⇒ 不再是「两处各写一遍」。 */
   padding: var(--menu-surface-padding) !important;
   min-width: var(--menu-surface-min-width) !important;
   /* ⚠️ **面宽上限** —— 见下一节「② 面宽上限」⇒ ⇒ 不是只有一个下限就够了 */
