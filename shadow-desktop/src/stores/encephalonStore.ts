@@ -132,9 +132,9 @@ try {
  *  closest equivalent. */
 interface EncephalonStatusPayload {
   bus_receivers: number;
-  thalamus_sensor_count: number;
-  thalamus_sensors: string[];
-  thalamus_video_cameras: number;
+  gateway_sensor_count: number;
+  gateway_sensors: string[];
+  gateway_video_cameras: number;
   encephalon_attached: boolean;
 }
 

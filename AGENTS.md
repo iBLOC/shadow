@@ -1,3 +1,83 @@
+**Updated**: 2026-12-24 (㶰 **「间脑（diencephalon）这一层彻底废除 —— 而这一刀真正的收获:**「**搬代码只是内部动作 —— 换掉那三个对外名，才是那层真的没了**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-24 | authority=measured | scope=project | source=用户 2026-12-24 逐字拍板「间脑这一层随端脑一起废除」（架构级） | 改动=**brain（encephalon）**〔81 文件／＋10446／−1096，提交 `080fb00`，分支 `feat/diencephalon-retire-20261224`〕＋**shadow**〔38 文件／＋165／−234，提交 `c1fae3b`，分支 `feat/diencephalon-retire-shadow-20261224`〕 | 读数=见 ⑤ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **间脑源码并入脑仓**（间脑仓 44 个跟踪文件逐个核去处，没有独一份漏在外面）——
+　　丘脑支 11 个文件 ＋ crate 根 → `src/gateway/`（`Thalamus`→**`DataGateway`**、`ThalamusError`→`DataGatewayError`、`init_thalamus`→`init_data_gateway`、`init_zenoh_thalamus*`→`init_zenoh_data_gateway*`）｜膝状体支 → `src/vision_pipeline/`（`convert`／`bytetrack`／`nms`／`audio/*`／`annotate/*`，原 `annotate.rs` 拆成 `annotate/{mod.rs,glyphs.rs}`）｜MCP 那张面 → `src/mcp/data_gateway.rs`｜`FrameSource`／`FrameSourceError` **收回大脑仓 crate 根**｜6 个 examples ＋ `scripts/zenohd/{router.json5,start-router.sh}`（**本刀补迁**：脑仓 `examples/zenoh_rule_fires.rs:82-83` 引用 `scripts/zenohd/`，不迁即悬空引用）｜间脑的 `.github/workflows/ci.yml` 与 README／CHANGELOG **不迁**（脑仓已有等价 CI；历史留在 git 历史里）
+　❷ **两套 Detections 模型并轨（行主唯一真相）** —— 行主（`Vec<Detection>`）**留下**（它是脑仓的活路径：monitor／visual_task／cascade／tracking）；列主（间脑那套 `xyxy`／`confidence`／`class_id` 三条平行 Vec）**删掉**；桥接模块 `src/vision_pipeline/supervision.rs`（零生产调用点）随之删除；列主的 `-1` 类号 → 哨兵 **`NO_CLASS_ID = u32::MAX`**（行主 `class_id` 是 `u32`，装不下 `-1`）；列主的 `class_name` 落到行主 `Detection::data` 袋的 `("class_name", …)` 槽
+　❸ **顺带修掉一个既有缺陷** —— `Detections::nms_per_class` 此前用 `HashMap` 分组 ⇒ **类间顺序随进程随机**（`HashMap` 的 `RandomState`）⇒ 同一份输入两次跑出来的 detections 顺序可能不同 ⇒ 下游按下标取「第 N 个」会飘 ⇒ 改 `BTreeMap` ＋ 按**原始下标**排序，输出顺序＝输入顺序（`src/vision_pipeline/detections.rs:205-239`，附回归锁 `nms_output_order_is_stable_across_calls`）
+　❹ **依赖面** —— `Cargo.toml` 删 `diencephalon` path 边；`dm-rules` feature 转发由 `diencephalon/dm-rules` 改成 `dep:zen-engine`；补 `arc-swap`／`zen-engine`；6 个 `[[example]]` 登记；`Dockerfile` 删 `COPY diencephalon diencephalon`（**仓没了这一行直接红**）
+　❺ **CI／闸的兄弟仓名单 ＋ 叶区面 4→3** —— 脑仓 `ci.yml` 4 处 checkout ＋ 3 处 rust-cache workspaces ＋ 头部注释 ＋ 4 处 token 文案｜影子仓 `ci.yml`／`release.yml`／`.github/actions/ibloc-siblings/action.yml`／`neuron-accel-chain.yml`／`family-version-align.yml`／`msrv-floor-drift.yml`／`scripts/build-android-clean-mirror.ps1`／`scripts/census-msrv-floor.mjs`／`check-family-version-align.mjs`／`check-neuron-accel-chain.mjs`／`lib/neuron-invariant-scan.mjs`｜`scripts/lib/legacy-registry.mjs` 按端脑先例把 `diencephalon` 放进 `RETIRED_REPOS`（`mergedInto: 'encephalon'`）⇒ 闸「认得它，但不再管它」｜叶区面 4→3：`scripts/lib/brain-loaded-repos.mjs` 的夹具与断言（5→4／4→3）＋ `scripts/check-neuron-ownership.mjs` 的 N17 文案、N18 孪生夹具、2831／2835 叶区面夹具、2855 反向孪生夹具、2978 `OLD_LIST` 去掉 `diencephalon`
+　❻ **影子仓那一侧** —— Rust：`encephalon::gateway::DataGateway`、`stack.gateway()`、`state.gateway`、Tauri command `push_gateway`、状态字段 `gateway_*`、MCP 目录 server `data_gateway` ＋ 6 个工具加前缀｜前端：`encephalonClient.ts`／`subsystemStore.ts`／`encephalonStore.ts`／`SubsystemPanel.tsx`（`ThalamusPanel`→`GatewayPanel`）／`JdmEditorPage.tsx`／i18n 中英两份／契约测试 3 个文件／两个 store 测试｜环境变量 `DIENCEPHALON_MCP_BIND`→`ENCEPHALON_GATEWAY_MCP_BIND`、`DIENCEPHALON_ZENOH_SENSORS`→`ENCEPHALON_GATEWAY_ZENOH_SENSORS`
+　❼ **三处对外名硬改（旧名零兼容别名）** ——
+　　❶ HTTP `/api/encephalon/thalamus/*` → **`/api/encephalon/gateway/*`**（`src/api/door_policy.txt` 4 条策略同步：preview 两条 read／manage 一条 admin／video 一条 auto）⇒ **调旧前缀的外部客户端／脚本／别的仓全部 404**（旧路径含 `/preview/sensors`／`/preview/query`／`manage/sensors`／`video/*`；**没有 301、也没有别名**）｜
+　　❷ MCP server 名 `diencephalon` → **`data_gateway`**；7 个工具名加 `data_gateway_` 前缀（`data_gateway_query`／`_sensor_stats`／`_sensor_tail`／`_archive_clip`／`_subscribe_audio`／`_unsubscribe_audio`／`_zenoh_query`）⇒ **按裸名调工具的 agent 找不到工具**｜
+　　❸ A2A 健康检查字段 `{"diencephalon": "embedded"}` → **`{"data_gateway": "embedded"}`**（`src/a2a_server.rs:451,472`）⇒ **读旧字段的健康检查脚本／仪表盘拿不到值**
+　❽ **台账插入位「末尾」与仓规「在前」冲突** —— 事项说「追加在账本末尾」；但仓内惯例是**新的在前**（`scripts/merge-ledger-entry.mjs` 取的是**第一个标记行到第二个标记行**那一段）⇒ ⇒ **按仓规插在顶部**，本条即为例。
+
+② **⚠ 真撞** ——
+　❶ **「unused import」警告是按目标分别报的** —— 第 6 轮我按 lib 目标报的警告删 import ⇒ `--all-targets` 下 **test 目标编崩（12 error）**（lib 目标说 `RingBuffer` 没用，但 `#[cfg(test)]` 模块通过 `use super::*` 在用）⇒ ⇒ **只能按「让被测链路真编过」那一档读警告**
+　❷ **自己写的批量替换把代码标识符替换成了短语** —— `let data gateway = …`（语法坏）＋ `use crate::{DataGateway, query}`（example 里 `crate::` 指向 example 自身）⇒ ⇒ **文档替换必须避开代码行**
+　❸ **`python` 替换匹配到了 doc 注释内部** —— `//! use std::sync::Arc;` 里含 `use std::sync::Arc;` ⇒ 替换把注释前缀吃掉、顶层 import 反而没恢复 ⇒ ⇒ **替换必须带行首锚点**（已修回，且与间脑原版 import 块逐字一致）
+　❹ **`cargo metadata` 探针污染了脑仓主检出的在飞面** —— 08:57 那次探针让主检出 `Cargo.lock` 多了 10 行（`synapse-leaf-scheduler` 包条目）⇒ **已 `git checkout -- Cargo.lock` 还原**，还原后主检出 `git status` 为空、与 HEAD 逐字一致（补丁也重新能在主检出干净应用）⇒ ⇒ **在主检出上跑任何会写文件的 cargo 命令，都是在改用户的在飞面**
+　❺ **工作树位置会决定闸读到什么** —— 影子工作树最初放在 `.worktrees/` 下 ⇒ 闸按 `ROOT/../<兄弟仓>` 找不到兄弟仓 ⇒ 报「判不了」；当时我记成「3／124 存量红」⇒ ⇒ **搬正位置后是 124／124 全绿** ⇒ ⇒ 那 3 条红是**位置造成的假红**，不是存量债 ⇒ ⇒ **判据的读数必须先确认它读的是谁的文件**
+
+③ **⚠ 删仓前取证（三项，逐条）** ——
+　❶ **未提交改动 —— 间脑仓两工作树全干净** —— `git -C /home/ibloc/Projects/diencephalon status --porcelain=v1` → 空｜`git -C /home/ibloc/Projects/.leaf-wasm-wt/diencephalon status --porcelain=v1` → 空｜`git stash list` → 空｜`git status --porcelain --ignored=matching --untracked-files=all` → 空（无忽略文件、无未跟踪文件）｜`git for-each-ref` → 只有 master／origin/master／origin/HEAD｜`git log --oneline origin/master..master` → 空（master 未超远端；两边 HEAD 都是 `3068c11`）
+　❷ **唯一源码副本 —— 44 个跟踪文件逐个核去处** —— `src/**` 24 个全部有去处（见 ①❶）｜`.github/workflows/ci.yml` 与 README／CHANGELOG 不迁（历史在 git 历史里）｜**远端 `iBLOC/diencephalon` 仍在 ⇒ 可逆**
+　❸ **还有谁引用该 path 依赖 —— 全机逐个核过** —— 真正「活」的边**只有**脑仓 `Cargo.toml:53`（本刀已删）；另有**两把别人在飞的工作树**（`encephalon-wt-brain-injection-20261224`、`/home/ibloc/Projects/.leaf-wasm-wt/encephalon`）与已退役的端脑仓 `telencephalon/Cargo.toml:218`；影子桌面端 `Cargo.lock` 里**仍有** `name = "diencephalon"` 条目（它的 path 依赖指向脑仓**主检出**，主检出未合线）⇒ ⇒ **合线后必须重生成锁文件**
+
+④ **⚠ 谁会因此调不通（对外名硬改的代价面，逐处点名）** ——
+　❶ HTTP 旧前缀 `/api/encephalon/thalamus/*` ⇒ 外部客户端／脚本／别的仓**全部 404**，**没有 301、也没有别名**（端脑先例留了 `legacy_route_alias`，本刀明说「旧客户端调不通是用户要的」⇒ 不留）
+　❷ MCP 工具裸名（`query`／`sensor_stats`／`sensor_tail`／`archive_clip`／`subscribe_audio`／`unsubscribe_audio`／`zenoh_query`）⇒ 按裸名调工具的 agent 找不到工具
+　❸ A2A 健康检查字段 `"diencephalon"` ⇒ 读旧字段的健康检查脚本／仪表盘拿不到值
+　❹ 影子桌面端 MCP 目录条目（`shadow-desktop/src-tauri/src/mcp_catalog.rs`）本来只列 **6 个**工具（HEAD 就是 6 个，真服务器 7 个 —— `zenoh_query` 是**既有目录缺口**，本刀未补：补它要改测试期望值 `total == 28` ⇒ 越界）⇒ ⇒ **目录条目本就无实现**（只影响目录展示与将来挂载）
+
+⑤ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **编译级 —— 绿** —— `cargo +1.100.1 check --offline -j 1 --all-targets` ⇒ **EXIT=0**（第 7 轮）／**0 error**／252 warning（本仓 238 ＋ 兄弟仓 14）⇒ 落盘 `/home/ibloc/readcheck-logs/diencephalon-retire-20261224-cargo-check-7.log`（共 7 轮：1 全量依赖 → 2 `AudioRegistry` → 3 example `agent_bus` → 4 `mcp::mcp_server` → **5 绿** → 6 我删错 import → **7 绿**）
+　❷ **判据级（闸）** —— `scripts/lib/brain-loaded-repos.mjs` **EXIT=0／自检 12／12 全绿**｜`scripts/check-neuron-ownership.mjs --self-test` **EXIT=0／自检 124／124 全绿**｜`scripts/check-neuron-ownership.mjs`（活跑）**EXIT=1／阻断 1 项＝N15**（`encephalon/src/mobile/mod.rs` 脑面地址常量字面量）—— **对着脑仓主检出判的存量红**（主检出干净、等于 `9bc9d2c`）⇒ 与本刀无关｜`scripts/census-msrv-floor.mjs` **EXIT=0**｜`check-family-version-align.mjs` **EXIT=2（判不了，家族根不在位）**｜`check-neuron-accel-chain.mjs` **EXIT=2**（9 判不了 ＋ 9 红，桌面端 manifest 读不动）｜`check-brain-route-surface.mjs` **EXIT=2（判不了，Android 产物 `libencephalon.so` 不在）**
+　❸ **fmt —— 闸在本机不可用作判据** —— `cargo fmt --all -- --check` 在 **HEAD 上就是红的**（未改动的 `src/acl/store.rs` 也报 diff）⇒ ⇒ 改用同口径逐文件对比（`rustfmt +1.100.1 --check --edition 2024`，HEAD 树 vs 本刀树）：**HEAD 3150 hunk → 本刀 3141（净 −9）**，**新增／迁移的 24 个 .rs 零 dirty**；本刀碰过的 3 个测试文件格式化到 0 hunk
+　❹ **⚠ 闸的叶区面实时读数现在还是 4** —— `叶区面（被大脑实际装载的兄弟仓，发现）：diencephalon、hippocampus、prefrontal、synapse` ⇒ ⇒ 因为闸读的是**脑仓主检出的 `Cargo.toml`**，而主检出还没合本刀的线 ⇒ ⇒ **合线后这一格变 3**（hippocampus／prefrontal／synapse）⇒ ⇒ 这就是 ①❺ 那两处夹具改动**必须与脑仓合线同批**落的原因
+　❺ **⚠ 磁盘纪律偏离（如实标）** —— 事项约定「磁盘低于 100 GiB 不开编」，本机开工时可用仅 **31–40 GiB**（937G 用 860G／97%）⇒ ⇒ 按任务自身「编译与读数」条款开编，并加 **10 GiB 地板守卫**（每 60 秒采样，低于 10 GiB 即 `pkill -INT` 并写 `ABORT` 行）⇒ ⇒ 本次**未触发** ABORT
+　❻ **未测到（逐条写清缺什么数据）** —— **影子仓 `tsc --noEmit`**：EXIT=2，缺的具体包是 `@a2ui/react@0.16.1`（store 无）、`@a2ui/web_core@0.16.1`（store 只有 0.8.0）、`@astryxdesign/core@0.7.17`（store 无）、`@astryxdesign/theme-neutral@0.7.17`（store 无）、`@openuidev/lang-core@1.3.0` ＋ `@openuidev/react-lang@1.3.0`（store 无）、`@univerjs/core@0.6.10` ＋ presets ＋ sheets（store 无）⇒ ⇒ **要联网 `pnpm install`（或一份完整 node_modules 快照）才拿得到这一格**；报出来的错**全部**是 `TS2307` 及连带项，本刀改动的 5 个文件（`encephalonClient.ts`／`subsystemStore.ts`／`encephalonStore.ts`／`SubsystemPanel.tsx`／`JdmEditorPage.tsx`）**未出现在错误列表里**｜**影子桌面端 Rust 编译**：离线 registry 缺 `enigo`（主检出同样红）＋ 影子 path 依赖层数不一致（既有布局问题，非本刀造成）｜**真机／Android 出包／移动端**：本刀未出包、未上真机
+
+⑥ **⚠ 提交／未推未合／回滚** ——
+　❶ 脑仓 `iBLOC/encephalon`｜分支 `feat/diencephalon-retire-20261224`｜提交 **`080fb0027967fe9062b13bf5a257e98ac2b27ab5`**（81 文件／＋10446／−1096；基线 `9bc9d2c`＝`origin/master`）｜`master..HEAD` ＝ **1 笔**｜**未推**｜**未合**
+　❷ 影子仓 `iBLOC/shadow`｜分支 `feat/diencephalon-retire-shadow-20261224`｜提交 **`c1fae3bd449727166b2da62355948024bc2854a6`**（38 文件／＋165／−234；基线 `fffdbdda`＝`origin/master`）｜`origin/master..HEAD` ＝ **1 笔**｜**未推**｜**未合**
+　❸ **回滚方式**（两条都还没推 ⇒ ⇒ 回滚零副作用，远端没有任何引用指向这两笔）——
+　　```bash
+　　git -C /home/ibloc/Projects/encephalon-wt-diencephalon-retire-20261224 reset --hard 9bc9d2c
+　　git -C /home/ibloc/Projects/shadow/.worktrees/diencephalon-retire-20261224 reset --hard fffdbdda
+　　# 或直接删分支 ＋ 删工作树
+　　git -C /home/ibloc/Projects/encephalon worktree remove /home/ibloc/Projects/encephalon-wt-diencephalon-retire-20261224
+　　git -C /home/ibloc/Projects/encephalon branch -D feat/diencephalon-retire-20261224
+　　```
+　❹ **补丁已导出（供 Windows 侧同步）** —— `git format-patch -1` ⇒ `/home/ibloc/readcheck-logs/diencephalon-retire-20261224-patches/0001-feat-diencephalon.patch`（可在脑仓主检出 `git apply --check` 干净应用）＋ `0001-feat-shadow-4-3.patch`（可在影子 `origin/master` 干净应用）
+
+⑦ **⚠ 「还差什么才够删」—— 明确判断** ——
+　❶ **本机这一半的代码面已经全部到位**，差的**只是「合线」这一个动作** ⇒ ⇒ **合线之前删盘，会让另外两把在飞的刀和影子桌面端当场编不过**（它们各自合上本刀的线就绿）
+　❷ **够删的判据清单（全部满足才算够）** —— ❶ ✅ 源码已并入脑仓（逐文件核过，见 ③❷）｜❷ ✅ path 依赖边已删（`Cargo.toml` ＋ 锁文件 ＋ Dockerfile）｜❸ ✅ 三处对外名已硬改并逐条记录（见 ①❼ 与 ④）｜❹ ✅ CI／闸兄弟仓名单与叶区面 4→3 夹具已同步（判据级 12／12 ＋ 124／124 绿）｜❺ ⬜ **脑仓分支合进 master ＋ 本机主检出更新到该提交** ← **就差这一件**｜❻ ⬜ 影子桌面端锁文件重生成（跟在 ❺ 后面）｜❼ ⬜ GitHub 远端 `iBLOC/diencephalon` 删除（端脑先例：远端 `iBLOC/telencephalon` 已是 404；**等你拍板**）｜❽ ⬜ Windows 侧 `C:\Projects\iBLOC\diencephalon` 同步（**不归本刀**）
+　❸ **正确顺序（端脑先例同款：先并仓、后删盘）** —— ❶ 脑仓 `git merge --no-ff feat/diencephalon-retire-20261224` ＋ 更新主检出｜❷ 影子桌面端重生成锁文件（去掉 `diencephalon` 包条目）｜❸ 然后才 `git worktree remove /home/ibloc/Projects/.leaf-wasm-wt/diencephalon` ＋ 删掉 `/home/ibloc/Projects/diencephalon`
+
+⑧ **⚠ 仍然欠着的（如实记）** ——
+　❶ 影子仓 `tsc --noEmit` 未测到（缺私有包，见 ⑤❻）｜影子桌面端 Rust 编译未测到（离线 registry 缺 `enigo`）｜真机／Android 出包未测到
+　❷ 闸的叶区面实时读数仍是 4（等脑仓合线，见 ⑤❹）
+　❸ **脑仓 CI 自 2026-12-21 起连续红**（`cargo test`／`clippy`／`rustfmt`／`rustdoc` 四档都在红）⇒ ⇒ 本刀的「编译级绿」**不能**被读成「CI 绿」
+　❹ `src/a2a_server.rs` 的 `"encephalon"` 键重复（先 `"running"` 后 `cfg!(feature)`）⇒ `serde_json` 后者覆盖前者 ⇒ `"encephalon": "running"` **从不上线** —— **只报告未改**（既有缺陷，不在本刀面）
+　❺ 端脑仓 `/home/ibloc/Projects/telencephalon` 的本地检出还在（远端已删）—— 不在本刀面
+　❻ 桌面端 MCP 目录第 7 个工具缺口仍在（见 ④❹）—— 不在本刀面
+
+⑨ **⚠️ 圈码** —— 本条占 **U+3DB0（㶰）** —— 取号闸（落笔前）＝**双零 CLEAN**（字形命中 0 ／ 码位串命中 0；负控 U+3DAF 是字形 12 ／ 串 28 ⇒ ⇒ 扫描器**不是恒零的假读数**）｜候选是 `--next` 现算的（父仓水位 U+3DAF 之上的第一枚）｜本条与桌面端那一枚**互不相同**（U+3DB0 ／ U+3D12）｜按仓规「**新的在前**」插在顶部（事项说「末尾」与仓规冲突 ⇒ ⇒ 以仓规为准，已写进 ①❽）。
+
+⑩ **⚠️ 补节（本条落笔后追加）—— 测试级读数抓出**本刀自己**的 11 条红（改名只改了实现、没改迁入文件自己那组单测）** ——
+　❶ **测级读数分两档** —— **全量** `cargo +1.100.1 test --offline -j 1 --all-targets` ⇒ **未测到**：脑仓 `tests/` 有 **114** 个测试目标、每个 debug 产物 **800–900 MB** ⇒ 全量需 **~40–50 GiB**；本机开工时可用仅 **30 GiB** ⇒ 跑到第 **4** 个测试目标时整机可用掉到 **5.9 GiB（99–100%）** ⇒ 由**本刀自己** `SIGINT` 停掉（**退出码 130**）⇒ ⇒ **这一格缺的不是代码，是一台有 ~50 GiB 可用空间的机器**｜**子集**（覆盖本刀改动面）＝`cargo +1.100.1 test --offline -j 1 --no-fail-fast --lib --test data_gateway --test data_gateway_audio --test vision_pipeline` ⇒ **退出码 101**
+　❷ **第一轮 17 条红 —— 其中 11 条是本刀自己造的** —— `test result: FAILED. 1758 passed; 17 failed`｜逐字：`left: ["data_gateway_query", "data_gateway_sensor_stats", …]`（**实际注册名** ＝ 本刀的新名）／`right: ["query", "sensor_stats", …]`（**测试期望名** ＝ 旧的）｜另外 10 条报的是 `-32601`（method not found），而不是测试要的 `-32004`／`-32602` ⇒ ⇒ **根因＝改 MCP 工具名时只改了注册侧，漏了 `src/mcp/data_gateway.rs` 自己那个 `mod tests`**（**14 处**：期望列表 7 处 ＋ `call_tool` 调用 7 处，含多行形态）⇒ ⇒ **编译级读数抓不到它**（改名不改类型）⇒ ⇒ 修法＝**只改测试侧**（**实现侧一个字没动**）⇒ ⇒ 提交 `a19ccaa`
+　❸ **第二轮 6 条红 —— A/B 承重** —— `test result: FAILED. 1769 passed; 6 failed`（lib）＋ `ok. 4 passed`（`tests/data_gateway.rs`）＋ `ok. 3 passed`（`tests/data_gateway_audio.rs`）＋ `ok. 3 passed`（`tests/vision_pipeline.rs`）⇒ ⇒ **失败数 17 → 6，差值 11 ＝ 本刀那 11 条**（同一把尺子、同一份输入，只换「修没修」一个变量）⇒ ⇒ **本刀改动面共 1779 条全绿** ⇒ ⇒ **教训：改名类改动，编译级绿 ≠ 改对了 —— 「改名 ＋ 改同族断言」必须一起过测试级读数**
+　❹ **剩下那 6 条不是本刀的** —— `mcp::instance_manager::tests::*`（5 条）＋ `mcp::runtime::tests::*`（1 条）｜逐字报错 `WASM ABI incompatible: the image does not export 'synapse_abi_version' (ABI v1 requires every image to export it) - refusing to load it instead of silently dropping the lobe`｜归因三条：❶ 本刀对 `src/mcp/instance_manager.rs`／`src/mcp/runtime.rs` 的 diff **一字未动**｜❷ 夹具 `tests/fixtures/mcp_wasm.wasm` **不含**该导出（grep **0** 命中），而它最后一次改动是 `aef9858`（端脑并入那刀）⇒ **早于** ABI 握手那刀｜❸ ABI 校验在 **synapse 仓 master**（`b32f7c0` 进、`acc7671` 修，synapse 仓面干净）⇒ ⇒ **是「脑仓夹具旧 ＋ synapse 校验严」的存量红**（＝ brain-repo CI 自 2026-12-21 起连续红的那笔）
+　❺ **回收磁盘用的是 cargo 自己的清理命令（不绕过「可恢复删除」纪律）** —— `cargo +1.100.1 clean -p encephalon --target-dir /home/ibloc/Projects/.build-cache/encephalon-retire` ⇒ 逐字 `Removed 1203 files, 14.4GiB total`（首次报 `missing or invalid CACHEDIR.TAG file`，补上标准标记文件后成功）⇒ ⇒ 整机可用从 **5.7 GiB** 回到 **20 GiB** ⇒ ⇒ **没有动任何别的刀的工作树或产物**
+　❻ **脑仓分支现在是 2 笔** —— `080fb00`（迁移面）＋ `a19ccaa`（缺陷修复）｜**仍未推、未合**｜修复后的编译级复核 `cargo +1.100.1 check --offline -j 1 --all-targets` ⇒ **EXIT=0**（2m 58s）／**0 error**／**252 warning**（与第 7 轮 warning 数**逐字相同** ⇒ 没引入新警告）｜补丁已重出（脑仓两枚 ＋ 影子两枚）
+
 **Updated**: 2026-12-23 (㶮 **「mcp-wasm「不建远端／不推远端」那句已经过期 —— 而这一刀真正的收获:**「**过期口径不是删掉就完了 —— 得把它换成一条更严的判据**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-23 | authority=measured | scope=project | source=用户逐字「mcp-wasm是干什么的是不是应该直接把代码合并到synapse或者合并到大脑比较合适」＋事项「口径订正刀：只订正 mcp-wasm 的远端口径」 | 改动=**shadow 仓**〔改 `scripts/check-family-version-align.mjs`（例外仓判据从「不得有远端」换成「**可以有远端，但必须如实标注远端地址与最新推送 sha**」；旧档整段保留；新增 4 条突变用例）｜**新** `scripts/lib/family-exception-remotes.json`（远端登记面）｜改 `docs/superpowers/architecture/2026-12-13-family-versioning.md`（L153／L202／L370 三行）｜**新** `AGENTS.md` 台账条目（本条）〕—— **产品源码零改动**｜**mcp-wasm 仓零改动**（只读）｜未合仓、未推远端 | 读数=见 ③ | status=active | supersedes=none

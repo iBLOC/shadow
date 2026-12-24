@@ -4,7 +4,7 @@ import type { NeuronModelSummary } from '../../src/lib/encephalonClient';
 
 vi.mock('../../src/lib/encephalonClient', () => ({
   encephalonClient: {
-    thalamus: {
+    gateway: {
       listSensors: vi.fn().mockResolvedValue(['sensor1', 'sensor2']),
     },
     hippocampus: {
@@ -27,8 +27,8 @@ vi.mock('../../src/lib/encephalonClient', () => ({
 describe('subsystemStore', () => {
   beforeEach(() => {
     useSubsystemStore.setState({
-      thalamusSensors: [],
-      thalamusStats: {},
+      gatewaySensors: [],
+      gatewayStats: {},
       hippocampusStats: null,
       hippocampusRecent: [],
       consolidatorState: null,
@@ -42,7 +42,7 @@ describe('subsystemStore', () => {
     await store.refreshAll();
 
     const state = useSubsystemStore.getState();
-    expect(state.thalamusSensors).toEqual(['sensor1', 'sensor2']);
+    expect(state.gatewaySensors).toEqual(['sensor1', 'sensor2']);
     expect(state.hippocampusStats).toEqual({ memory_count: 10, graph_node_count: 3, pending_consolidations: 5 });
     expect(state.consolidatorState).toEqual({ pending: 5, last_consolidated_id: 'uuid-123', last_run_at: '2026-01-01T00:00:00Z', last_status: 'success' });
     expect(state.neuronModels).toEqual([
@@ -53,13 +53,13 @@ describe('subsystemStore', () => {
 
   it('refreshAll swallows errors', async () => {
     const { encephalonClient } = await import('../../src/lib/encephalonClient');
-    vi.mocked(encephalonClient.thalamus.listSensors).mockRejectedValueOnce(new Error('network error'));
+    vi.mocked(encephalonClient.gateway.listSensors).mockRejectedValueOnce(new Error('network error'));
 
     const store = useSubsystemStore.getState();
     await expect(store.refreshAll()).resolves.not.toThrow();
 
     const state = useSubsystemStore.getState();
-    expect(state.thalamusSensors).toEqual([]);
+    expect(state.gatewaySensors).toEqual([]);
   });
 
   // ⚠️⚠️ **一格失败不许把整栏清空** —— 以前这里是 Promise.all ⇒ ⇒ **任一格失败**
@@ -80,7 +80,7 @@ describe('subsystemStore', () => {
     expect(state.neuronModels).toEqual([
       { capability: 'llm', model_id: 'gpt-4', engine: 'Candle' },
     ]);
-    expect(state.thalamusSensors).toEqual(['sensor1', 'sensor2']);
+    expect(state.gatewaySensors).toEqual(['sensor1', 'sensor2']);
     expect(state.hippocampusStats).toEqual({ memory_count: 10, graph_node_count: 3, pending_consolidations: 5 });
     expect(state.consolidatorState).toEqual({ pending: 5, last_consolidated_id: 'uuid-123', last_run_at: '2026-01-01T00:00:00Z', last_status: 'success' });
     expect(state.lastPollAt).toBeInstanceOf(Date);
@@ -115,7 +115,7 @@ describe('subsystemStore', () => {
     expect(text).toContain('neuron.models');
     expect(text).toContain('hippocampus.recent');
     // ⚠️ **不许把没失败的格也点进去** —— 点名要准，不许宁可多报
-    expect(text).not.toContain('thalamus.sensors');
+    expect(text).not.toContain('gateway.sensors');
     expect(text).not.toContain('hippocampus.stats');
   });
   // ⚠️⚠️ **形状闸** —— 大脑答歪了（客户端 `.then(r => r.sensors)` 那种）⇒ ⇒

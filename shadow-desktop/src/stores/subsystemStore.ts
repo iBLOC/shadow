@@ -2,8 +2,8 @@ import { create } from 'zustand';
 import { encephalonClient, ConsolidatorState, HippocampusMemory, HippocampusStats, NeuronModelSummary } from '../lib/encephalonClient';
 
 interface SubsystemState {
-  thalamusSensors: string[];
-  thalamusStats: Record<string, unknown>;
+  gatewaySensors: string[];
+  gatewayStats: Record<string, unknown>;
   hippocampusStats: HippocampusStats | null;
   hippocampusRecent: HippocampusMemory[];
   consolidatorState: ConsolidatorState | null;
@@ -36,8 +36,8 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 }
 
 export const useSubsystemStore = create<SubsystemState>((set, get) => ({
-  thalamusSensors: [],
-  thalamusStats: {},
+  gatewaySensors: [],
+  gatewayStats: {},
   hippocampusStats: null,
   hippocampusRecent: [],
   consolidatorState: null,
@@ -57,7 +57,7 @@ export const useSubsystemStore = create<SubsystemState>((set, get) => ({
   //   并且**说清是哪一格失败**（以前只有一句 `refresh failed`，看不出是谁）。
   refreshAll: async () => {
     const [sensors, hstats, recent, consolidator, models] = await Promise.allSettled([
-      encephalonClient.thalamus.listSensors(),
+      encephalonClient.gateway.listSensors(),
       encephalonClient.hippocampus.stats(),
       encephalonClient.hippocampus.recent({ limit: 10 }),
       encephalonClient.hippocampus.consolidator(),
@@ -84,9 +84,9 @@ export const useSubsystemStore = create<SubsystemState>((set, get) => ({
     //   的那一刻**（store 是**唯一的写入口**）。
     const sensorList: unknown = sensors.status === 'fulfilled' ? sensors.value : undefined;
     if (sensors.status === 'fulfilled' && Array.isArray(sensorList)) {
-      patch.thalamusSensors = sensorList as string[];
+      patch.gatewaySensors = sensorList as string[];
     } else {
-      failed.push(`thalamus.sensors（${describeCell(sensors, sensorList)}）`);
+      failed.push(`gateway.sensors（${describeCell(sensors, sensorList)}）`);
     }
 
     const statsValue: unknown = hstats.status === 'fulfilled' ? hstats.value : undefined;

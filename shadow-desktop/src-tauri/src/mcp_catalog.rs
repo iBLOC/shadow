@@ -2,7 +2,7 @@
 //! agent↔MCP 绑定的 tauri command 面。
 //!
 //! 让 agent 选择加入哪些 MCP server：shadow-desktop 内建了
-//! 5 个 MCP server（feishu / diencephalon / computer_use /
+//! 5 个 MCP server（feishu / data_gateway / computer_use /
 //! preview / recording），每个包含若干工具。agent 通过
 //! encephalon McpStore 的 McpAgentBinding 绑定 server 后
 //! 即可在运行时使用那些工具。
@@ -51,16 +51,16 @@ pub fn builtin_servers() -> Vec<McpServerInfo> {
             ],
         },
         McpServerInfo {
-            name: "diencephalon".into(),
-            description: "间脑 MCP — 传感数据查询 + 音视频事件 + 采集".into(),
-            source: "diencephalon".into(),
+            name: "data_gateway".into(),
+            description: "数据网关 MCP — 传感数据查询 + 音视频事件 + 采集".into(),
+            source: "data_gateway".into(),
             tools: vec![
-                tool("query", "DataFusion SQL 查询传感环形缓冲区"),
-                tool("sensor_stats", "传感器统计"),
-                tool("sensor_tail", "最近 N 条样本"),
-                tool("archive_clip", "存档视频片段到 L2"),
-                tool("subscribe_audio", "订阅音频事件"),
-                tool("unsubscribe_audio", "取消音频事件订阅"),
+                tool("data_gateway_query", "DataFusion SQL 查询传感环形缓冲区"),
+                tool("data_gateway_sensor_stats", "传感器统计"),
+                tool("data_gateway_sensor_tail", "最近 N 条样本"),
+                tool("data_gateway_archive_clip", "存档视频片段到 L2"),
+                tool("data_gateway_subscribe_audio", "订阅音频事件"),
+                tool("data_gateway_unsubscribe_audio", "取消音频事件订阅"),
             ],
         },
         McpServerInfo {
@@ -125,7 +125,7 @@ mod tests {
         let names: Vec<&str> = servers.iter().map(|s| s.name.as_str()).collect();
         assert_eq!(
             names,
-            vec!["feishu", "diencephalon", "computer_use", "preview", "recording"]
+            vec!["feishu", "data_gateway", "computer_use", "preview", "recording"]
         );
         // 每个至少 3 个工具，每个工具有名称和描述。
         for s in &servers {

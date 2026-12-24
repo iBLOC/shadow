@@ -3,8 +3,8 @@
  *
  * ⚠️ **为什么要有这一档**（2026-11-22 这一刀实测出来的）：
  *   闸原来的真相面＝「大脑**整仓**扫 `.route("…")`」⇒ ⇒ 那张表里**混着**
- *   **没挂到任何面上的路由** —— 实测：`thalamus::router` 那三条
- *   `/api/encephalon/thalamus/{sensors,push,query}` 在大脑里**写了**，
+ *   **没挂到任何面上的路由** —— 实测：`gateway::router` 那三条
+ *   `/api/encephalon/gateway/{sensors,push,query}` 在大脑里**写了**，
  *   但 `api/mod.rs` **压根没 merge 它** ⇒ ⇒ 全仓零调用点 ⇒ ⇒ 「大脑有这条
  *   路由」是个**假事实** ⇒ ⇒ 「产物里缺 N 条」这个数字**分不清**
  *   「产物真落后」与「本来就该没有」⇒ ⇒ **信号被稀释**。
@@ -170,7 +170,7 @@ export function stripComments(text) {
  *   `.route("/v1/models", …)` 这类声明（实测：大脑 providers.rs 3966 行、
  *   voice.rs 1189 行……）⇒ ⇒ 不剥 ⇒ ⇒ 「声明面」里多出**只在测试里存在**的
  *   路由 ⇒ ⇒ 「声明了但这张面没挂」那一族被**灌水**⇒ ⇒ 那个诊断就废了
- *   ⇒ ⇒ 而那 3 条 thalamus 死路由**恰恰被淹在里面**。
+ *   ⇒ ⇒ 而那 3 条数据网关死路由**恰恰被淹在里面**。
  */
 export function stripTestModules(text) {
   let src = String(text || '');

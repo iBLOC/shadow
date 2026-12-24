@@ -1,8 +1,8 @@
 //! Rule-engine adapter — runs the in-process zen rule engine as a
 //! bench "agent" (2026-10-24).
 //!
-//! Rationale: the zen backend lives in the thalamus hot path
-//! (diencephalon), which the A2A bench path (encephalon-prefrontal →
+//! Rationale: the zen backend lives in the data-gateway hot path
+//! (now `encephalon::gateway`), which the A2A bench path (encephalon-prefrontal →
 //! encephalon → prefrontal) never crosses. To keep the engine's
 //! notify/ignore semantics under the same regression regime as the
 //! LLM agents — same runner, same pass^k, same report tables —
@@ -10,13 +10,13 @@
 //! evaluation as a deterministic task.
 //!
 //! Dependency note: we depend on the `zen-engine` crate directly
-//! (not on diencephalon). Pulling diencephalon drags synapse,
+//! (not on the gateway). Pulling the whole gateway in drags synapse,
 //! which trips an a2a-lf version clash (0.3 direct vs 0.4 via
 //! a2a-server-lf — two distinct `SendMessageRequest` types) under
 //! this workspace's feature resolution. The graph-building code
-//! below mirrors `diencephalon::rule_engine`'s converter; the
+//! below mirrors `encephalon::gateway::rule_engine`'s converter; the
 //! semantic-parity contract (same inputs → same notify/ignore) is
-//! enforced by diencephalon's own test suite, and this adapter's
+//! enforced by the brain repo's own test suite, and this adapter's
 //! suite doubles as an independent check from the bench side.
 //!
 //! Task contract (rule-engine-smoke suite):
@@ -48,7 +48,7 @@ const BATH_GUARD: &[Cond] = &[
 
 /// Build the minimal GoRules JDM graph (inputNode + switchNode +
 /// notify/ignore expression nodes) from the comparison list —
-/// the same shape diencephalon::rule_engine emits.
+/// the same shape `encephalon::gateway::rule_engine` emits.
 fn conditions_to_graph(conditions: &[Cond]) -> serde_json::Value {
     use serde_json::json;
     let mut statements = Vec::new();
@@ -173,7 +173,7 @@ impl AgentAdapter for RuleEngineAgent {
         };
 
         // zen's future is !Send and block_on panics inside a runtime —
-        // same dance as diencephalon: hand off to block_in_place on
+        // same dance as the data gateway: hand off to block_in_place on
         // the multi-thread runner.
         let outcome = tokio::task::block_in_place(|| self.evaluate(&input));
 

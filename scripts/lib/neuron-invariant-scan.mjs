@@ -48,7 +48,6 @@ export const RUNTIME_MARKERS = ['run_embedded', 'CandleLlmRuntime'];
 const LOBE_HINTS = [
   'prefrontal',
   'hippocampus',
-  'diencephalon',
   'temporal',
   'parietal',
   'amygdala',

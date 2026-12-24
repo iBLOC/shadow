@@ -37,7 +37,7 @@ $portGroups = @{
     'parietal behavior stub (:19082)'               = @(19082)
     'resonance (:8080)'                             = @(8080)
     'zenoh router + peer tests (:7447-7460)'        = @(7447..7460)
-    'diencephalon MCP HTTP (:7777-7779)'            = @(7777, 7778, 7779)
+    'data gateway MCP HTTP (:7777-7779)'             = @(7777, 7778, 7779)
     'vite dev servers (:1420, :5173)'               = @(1420, 5173)
 }
 

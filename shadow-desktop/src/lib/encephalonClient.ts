@@ -377,7 +377,7 @@ export interface StreamEvent {
   /** clarification event payload (visual QA). */
   clarification?: unknown;
   /** Audio event payload (BC-01..05). Present when type ===
-   *  'audio_event'. `classId` matches the diencephalon audio
+   *  'audio_event'. `classId` matches the data gateway audio
    *  classifier id (e.g. "baby_cry"); `confidence` is 0..1. */
   audio?: {
     classId: string
@@ -1058,7 +1058,7 @@ export interface EncephalonVideoSourcesSnapshot {
   device?: DeviceBlock | null;
 }
 
-export interface ThalamusSensorStats {
+export interface GatewaySensorStats {
   name: string;
   capacity: number;
   length: number;
@@ -1066,12 +1066,12 @@ export interface ThalamusSensorStats {
   newest_ts_ms: number | null;
 }
 
-export interface ThalamusSample {
+export interface GatewaySample {
   ts_ms: number;
   value: number;
 }
 
-export interface ThalamusSensorList {
+export interface GatewaySensorList {
   sensors: string[];
 }
 
@@ -3199,36 +3199,36 @@ export class EncephalonClient {
     return resp.headers.get('ETag') || '';
   }
 
-  thalamus = {
+  gateway = {
     listSensors: (): Promise<string[]> =>
-      this.request<ThalamusSensorList>('/api/encephalon/thalamus/preview/sensors').then((r) => r.sensors),
-    getStats: (name: string): Promise<ThalamusSensorStats> =>
-      this.request<ThalamusSensorStats>(`/api/encephalon/thalamus/preview/sensors/${encodeURIComponent(name)}/stats`),
-    tail: (name: string, limit?: number): Promise<ThalamusSample[]> => {
+      this.request<GatewaySensorList>('/api/encephalon/gateway/preview/sensors').then((r) => r.sensors),
+    getStats: (name: string): Promise<GatewaySensorStats> =>
+      this.request<GatewaySensorStats>(`/api/encephalon/gateway/preview/sensors/${encodeURIComponent(name)}/stats`),
+    tail: (name: string, limit?: number): Promise<GatewaySample[]> => {
       const qs = limit ? `?limit=${limit}` : '';
-      return this.request<{ samples: ThalamusSample[] }>(
-        `/api/encephalon/thalamus/preview/sensors/${encodeURIComponent(name)}/tail${qs}`
+      return this.request<{ samples: GatewaySample[] }>(
+        `/api/encephalon/gateway/preview/sensors/${encodeURIComponent(name)}/tail${qs}`
       ).then((r) => r.samples);
     },
-    query: (template: string, sensor: string, limit?: number): Promise<ThalamusSample[]> => {
+    query: (template: string, sensor: string, limit?: number): Promise<GatewaySample[]> => {
       const body: Record<string, unknown> = { template, sensor };
       if (limit) body.limit = limit;
-      return this.request<{ samples?: ThalamusSample[] }>('/api/encephalon/thalamus/preview/query', {
+      return this.request<{ samples?: GatewaySample[] }>('/api/encephalon/gateway/preview/query', {
         method: 'POST',
         body: JSON.stringify(body),
       }).then((r) => r.samples ?? []);
     },
     register: (req: { name: string; kind?: string; capacity?: number }): Promise<{ name: string }> =>
-      this.request<{ name: string }>('/api/encephalon/thalamus/manage/sensors', {
+      this.request<{ name: string }>('/api/encephalon/gateway/manage/sensors', {
         method: 'POST',
         body: JSON.stringify(req),
       }),
     deregister: (name: string): Promise<void> =>
-      this.request<void>(`/api/encephalon/thalamus/manage/sensors/${encodeURIComponent(name)}`, {
+      this.request<void>(`/api/encephalon/gateway/manage/sensors/${encodeURIComponent(name)}`, {
         method: 'DELETE',
       }),
     updateConfig: (name: string, cfg: { capacity: number }): Promise<void> =>
-      this.request<void>(`/api/encephalon/thalamus/manage/sensors/${encodeURIComponent(name)}/config`, {
+      this.request<void>(`/api/encephalon/gateway/manage/sensors/${encodeURIComponent(name)}/config`, {
         method: 'PUT',
         body: JSON.stringify(cfg),
       }),

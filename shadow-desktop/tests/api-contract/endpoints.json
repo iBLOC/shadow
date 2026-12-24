@@ -344,50 +344,50 @@
     },
     {
       "method": "POST",
-      "path": "/api/encephalon/thalamus/manage/sensors",
-      "probePath": "/api/encephalon/thalamus/manage/sensors",
+      "path": "/api/encephalon/gateway/manage/sensors",
+      "probePath": "/api/encephalon/gateway/manage/sensors",
       "needsAdmin": false,
       "source": "src\\lib\\encephalonClient.ts:2922"
     },
     {
       "method": "DELETE",
-      "path": "/api/encephalon/thalamus/manage/sensors/{name}",
-      "probePath": "/api/encephalon/thalamus/manage/sensors/probe-agent",
+      "path": "/api/encephalon/gateway/manage/sensors/{name}",
+      "probePath": "/api/encephalon/gateway/manage/sensors/probe-agent",
       "needsAdmin": false,
       "source": "src\\lib\\encephalonClient.ts:2927"
     },
     {
       "method": "PUT",
-      "path": "/api/encephalon/thalamus/manage/sensors/{name}/config",
-      "probePath": "/api/encephalon/thalamus/manage/sensors/probe-agent/config",
+      "path": "/api/encephalon/gateway/manage/sensors/{name}/config",
+      "probePath": "/api/encephalon/gateway/manage/sensors/probe-agent/config",
       "needsAdmin": false,
       "source": "src\\lib\\encephalonClient.ts:2931"
     },
     {
       "method": "POST",
-      "path": "/api/encephalon/thalamus/preview/query",
-      "probePath": "/api/encephalon/thalamus/preview/query",
+      "path": "/api/encephalon/gateway/preview/query",
+      "probePath": "/api/encephalon/gateway/preview/query",
       "needsAdmin": false,
       "source": "src\\lib\\encephalonClient.ts:2916"
     },
     {
       "method": "GET",
-      "path": "/api/encephalon/thalamus/preview/sensors",
-      "probePath": "/api/encephalon/thalamus/preview/sensors",
+      "path": "/api/encephalon/gateway/preview/sensors",
+      "probePath": "/api/encephalon/gateway/preview/sensors",
       "needsAdmin": false,
       "source": "src\\lib\\encephalonClient.ts:2904"
     },
     {
       "method": "GET",
-      "path": "/api/encephalon/thalamus/preview/sensors/{name}/stats",
-      "probePath": "/api/encephalon/thalamus/preview/sensors/probe-agent/stats",
+      "path": "/api/encephalon/gateway/preview/sensors/{name}/stats",
+      "probePath": "/api/encephalon/gateway/preview/sensors/probe-agent/stats",
       "needsAdmin": false,
       "source": "src\\lib\\encephalonClient.ts:2906"
     },
     {
       "method": "GET",
-      "path": "/api/encephalon/thalamus/preview/sensors/{name}/tail{qs}",
-      "probePath": "/api/encephalon/thalamus/preview/sensors/probe-agent/tail{qs}",
+      "path": "/api/encephalon/gateway/preview/sensors/{name}/tail{qs}",
+      "probePath": "/api/encephalon/gateway/preview/sensors/probe-agent/tail{qs}",
       "needsAdmin": false,
       "source": "src\\lib\\encephalonClient.ts:2909"
     },

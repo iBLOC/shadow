@@ -106,7 +106,6 @@ const IN_SCOPE = [
   { dir: 'encephalon', label: '大脑仓 encephalon', kind: 'rust' },
   { dir: 'ziti-rust', label: 'ziti-rust', kind: 'rust' },
   { dir: 'hippocampus', label: '海马体 hippocampus', kind: 'rust' },
-  { dir: 'diencephalon', label: '间脑 diencephalon', kind: 'rust' },
   { dir: 'prefrontal', label: '前额叶 prefrontal', kind: 'rust' },
   { dir: 'occipital', label: '枕叶 occipital', kind: 'rust' },
   { dir: 'parietal', label: '顶叶 parietal', kind: 'rust' },

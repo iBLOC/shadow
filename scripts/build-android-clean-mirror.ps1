@@ -44,7 +44,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$repos = @('encephalon','encephalon','synapse','diencephalon','neuron','prefrontal','hippocampus','ziti-rust')
+$repos = @('encephalon','encephalon','synapse','neuron','prefrontal','hippocampus','ziti-rust')
 
 New-Item -ItemType Directory -Force -Path $MirrorRoot | Out-Null
 
