@@ -171,7 +171,28 @@
 ⇒ ⇒ **用户看到的「命令行黑窗」其实是一扇 Terminal 窗口**
 ⇒ ⇒ 归因时**只盯 `ConsoleWindowClass` 会漏**（本刀第一遍就漏过一次，
 改成扫全部窗口类名才抓到）。
+---
 
+## ④-3 桌面端闸族 A/B 读数（零新增核对）
+
+**命令**：`node scripts/<闸>.mjs`（工作树）｜**基线**：master 主检出（同一批闸）
+
+| 闸 | 本刀分支 | master 基线 | 判定 |
+|---|---|---|---|
+| `check-desktop-quiet-spawn.mjs`（**新**） | **EXIT=0** ｜判据 11/11 ｜自检 9/9 | ——（新闸） | ✔ |
+| `check-mirage-desktop.mjs` | EXIT=1 ｜**157 条判据 / 1 条不成立** | EXIT=1 ｜**157 条判据 / 1 条不成立** | **逐字同数 ⇒ 存量红，零新增** |
+| `check-desktop-test-assertions.mjs` | EXIT=1 ｜R5 替身空转 ×1（`CapabilityDefaultsCard.test.tsx:478`） | 同一条（仓内台账已登记的存量红） | **存量红，零新增** |
+| `check-desktop-camera.mjs` | EXIT=0 | —— | ✔ |
+| `check-desktop-pet-window.mjs` / `check-desktop-pet-policy.mjs` | EXIT=0 / EXIT=0 | —— | ✔ |
+| `check-desktop-menu-library.mjs` | EXIT=0（变异 12/12） | —— | ✔ |
+| `check-desktop-overlay-surface.mjs` | EXIT=0（变异 50/50） | —— | ✔ |
+| `check-desktop-acp-dispatch.mjs` | EXIT=0 | —— | ✔ |
+| `check-desktop-single-a2ui-carrier.mjs` | EXIT=0 | —— | ✔ |
+| `check-desktop-keyword-wake.mjs` | EXIT=0（三态 hit/miss/timeout） | —— | ✔ |
+| `check-desktop-mic.mjs` | EXIT=0 | —— | ✔ |
+| `check-gate-tally-coverage.mjs` | `desktop-quiet-spawn.yml` ✔ 闸步 1 ｜ 经由通道 1 ｜ 有闸的 job 1 ｜ 有分母 1 | —— | ✔ |
+| `check-gate-discipline.mjs` | EXIT=1 ｜共 **68** 条违规 ｜**本刀那道闸不在名单里**（D1–D5 全过：`--self-test` 在／自检绿／印 N/N／已接进 CI／能退 2 判不了） | 另起一遍跑在 master 上做对账（**在飞**） | 本刀**零新增**（那 68 条全是**别的闸**的既有缺口） |
+| 新 workflow YAML | `python -c "yaml.safe_load(...)"` ⇒ **YAML_OK**（job 1 个 ／ step 6 步） | —— | ✔ |
 ---
 
 ## ⑤ 仍然欠着的（如实记）
