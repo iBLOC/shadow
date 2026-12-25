@@ -1,3 +1,49 @@
+**Updated**: 2026-12-26 (㸨 **「debug 包的 logo 是黑色的、release 包是白色的 —— 而这一刀真正的收获:**「**图标从来只有一份 —— 差异不在变体，在旧资产**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-26 | authority=measured | scope=project | source=用户 2026-12-26 真机观察逐字「debug包logo颜色取反是黑色的 release包logo颜色是白色」 | 改动=**父仓 4 文件**〔新闸 `scripts/check-mobile-icon-parity.mjs`｜新 workflow `.github/workflows/mobile-icon-parity.yml`｜规范文档 `docs/superpowers/architecture/2026-10-29-shadow-logo.md`（§9）｜本台账条〕＝ 4 文件／＋729／−0 —— 零 Rust 改动｜零版本号改动｜零删闸｜零弱闸｜未动设备安装 | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3E28（㸨）。
+　❶ **根因不是「两个变体各带一份图标」—— 仓里从来只有一份** —— 变体源集（`shadow-mobile/android/app/src/debug/`、`src/profile/`）里**只有清单、零资源**（`debug/AndroidManifest.xml` 只加一条 INTERNET 权限）⇒ ⇒ Gradle 的 `getByName("debug")` 段（`shadow-mobile/android/app/build.gradle.kts:357-376`）只改 `applicationIdSuffix`（＝`.devicetest`）／签名／abiFilters，**零图标配置**，全文件**无** `productFlavors`／`sourceSets` ⇒ ⇒ 启动图标**只有** `src/main/res` 下那一份（5 张传统位图 ＋ 5 张前景位图 ＋ `mipmap-anydpi-v26/ic_launcher.xml` ＋ `drawable/ic_launcher_background.xml`）。
+　❷ **两个变体的产物逐像素相同（不是碰巧一样）** —— 取盘上那两个 APK 实测：debug APK（2026-12-25 出品，`com.ibloc.shadow.devicetest`）与 release APK（2026-12-23 出品，`com.ibloc.shadow`）里的图标资源**逐像素 diff ＝ 0**：传统位图 xxxhdpi `diff_px = 0 / 36864`、前景位图 xxxhdpi `diff_px = 0 / 186624`；`drawable/ic_launcher_background.xml` 的**编译产物** sha256 两边**同值** `225678EA…7499A` ⇒ ⇒ release 那几颗 PNG 的**字节**与仓内不同（aapt2 在 release 里重编码过），但**像素**相同。
+　❸ **那枚黑色是旧资产 —— 与浅底版互为取反** —— 2026-10-29 换装之前（`61cf330d^`）：自适应底色是**深蓝** `#0F0F23`＋`#1A1A3E`、前景是**手写矢量月牙** `#1A1A2E`（近黑）、传统位图还是 Flutter 默认图标 ⇒ ⇒ **整枚图标一片黑** ⇒ ⇒ 与今天的**浅底 `#F4F4F5` ＋ 近黑标记**那一版**恰好互为取反** ⇒ ⇒ 用户那句「取反」逐字是准的。
+　❹ **统一口径＝以 release 那版为准（资产一个字未改，只钉住）** —— 浅底 `#F4F4F5` ＋ 近黑标记 `#09090B` ＋ 主题色槽位 `#71717A`（白天配色）**就是现行品牌规范本身**（`brand/geom.mjs` 的 `TILE_LIGHT`／`INK_LIGHT`）⇒ ⇒ 深底那一套是 2026-10-29 **被替换掉**的旧资产 ⇒ ⇒ 以浅底为准是「回到现行规范」，不是「把旧版扶正」⇒ ⇒ **仓内图标资产一个字未改**（改了反而跑偏）。
+　❺ **钉住它的闸（新）** —— `scripts/check-mobile-icon-parity.mjs`（判据族 I，**11 条**）：I1 变体源集零图标资源｜I2 变体清单零 `android:icon` 覆盖｜I3 主清单入口唯一｜I4 Gradle 零按变体图标配置｜I5 自适应两层指向（前景必须是**位图**）｜I6 **白色口径底色**（深色族一律红）｜I7 五族齐全（10 张）｜I8 两层尺寸同源（前景 ＝ 传统 × 1.5）｜I9 资产与几何真相源同源｜I10 十张都是 RGBA｜I11 自指；CI 独立 workflow `.github/workflows/mobile-icon-parity.yml`（判据级 ＋ 自检 ＋ 带分母的判读汇总）。
+
+② **⚠ 真撞（三处，写给下一刀）** ——
+　❶ **「变体不一样」的直觉常常来自旧构建，不是来自构建配置** —— 用户看到的黑/白差异是真的，但它**不在** buildType／flavor／生成器任何一处 ⇒ ⇒ 先问一句「那两个包是什么时候、从哪个树编的」。
+　❷ **release 的 PNG 字节与仓内不同 —— 但像素相同** —— aapt2 在 release 里重编码过 PNG ⇒ ⇒ **比字节会误判成跑偏** ⇒ ⇒ 资产同一性必须**比像素**（本刀正是先被字节骗了一次，再逐像素复测才敢下结论）。
+　❸ **launcher 会缓存图标** ⇒ ⇒ 覆盖装一个换过图标的包，桌面图标可能仍是旧的 ⇒ ⇒ 「重出包就一致」这句有时还要补一句「必要时清 launcher 缓存」。
+
+③ **⚠ 这一刀没做的事（边界）** ——
+　❶ **未动设备**（不卸载／不清数据／不覆盖装）⇒ ⇒ 设备上那个旧 debug 包**此刻仍是黑图标** ⇒ ⇒ 要一致只需**用当前树重编 debug APK 并覆盖装**（属另刀的设备面动作）。
+　❷ **未编 APK、未跑 Flutter／Gradle** ⇒ ⇒ 本刀只动图标资产面与配置面 ⇒ ⇒ **零编译级读数**。
+　❸ **未动 Rust 侧、零 cargo**（编译窗被桌面整包重出刀占着）。
+
+④ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **产物级（两个 APK 实读）✔** —— debug APK（`.worktrees/feat-app-list-20261225/shadow-mobile/build/app/outputs/flutter-apk/app-debug.apk`，95,084,177 B，2026-12-25 14:21，`com.ibloc.shadow.devicetest`）与 release APK（`shadow-apk-release-20261223-arm64.apk`，203,212,114 B，`com.ibloc.shadow`）：`aapt2 dump badging` 两边 `application-icon-*` 都指向**自适应图标 XML**；`aapt2 dump resources` 逐条映射出 mipmap/ic_launcher（5 档）＋ ic_launcher_foreground（5 档）＋ drawable/ic_launcher_background；`aapt2 dump xmltree res/BW.xml` 读出两层指向（background 0x7f07007a ＋ foreground 0x7f0c0001）；底色 `fillColor=#fff4f4f5`。
+　❷ **像素级同一性 ✔** —— 自写 PNG 解码探针逐像素比对：repo ≡ debug ≡ release，传统位图 xxxhdpi `diff_px = 0 / 36864`、前景位图 xxxhdpi `diff_px = 0 / 186624`；三者颜色分布同序（`f4f4f5` 25692 px／`09090b` 7876 px／`71717a` 1542 px）。
+　❸ **资产级（sha256）✔** —— 仓内 10 张 PNG：传统位图 mdpi `245B6F9A…F249`／hdpi `35831314…CCCB`／xhdpi `4B51F07C…07BA`／xxhdpi `24862D9E…7C79`／xxxhdpi `775656FB…5559`；前景位图 mdpi `D30808FC…1EB8`／hdpi `C2CBB8DA…1414`／xhdpi `238846E5…3587`／xxhdpi `5FC726D4…6E5E`／xxxhdpi `7AED416D…F397`；debug APK 内 `res/mipmap-xxxhdpi-v4/ic_launcher.png` ＝ `775656FB…5559`（**逐字节同值**）。
+　❹ **判据级（新闸）✔** —— `node scripts/check-mobile-icon-parity.mjs` ⇒ ⇒ **11/11 条全绿，EXIT=0**；`--self-test` ⇒ ⇒ **基线 11/11 ＋ 7/7 条变异探针各自把对应判据打红，EXIT=0**（M1 buildTypes 塞 resValue ⇒ I4 红｜M2 debug 变体塞自己的 PNG ⇒ I1 红｜M3 底色退回 #0F0F23 ⇒ I6 红｜M4 前景退回 @drawable ⇒ I5 红｜M5 手改前景位图 ⇒ I9 红｜M6 前景尺寸改坏 ⇒ I8 红｜M7 debug 清单加 android:icon ⇒ I2 红）。
+　❺ **闸级 ✔** —— `node brand/gen-icons.mjs --check` ⇒ ⇒ **EXIT=0（零漂移）**｜`node scripts/check-yaml-valid.mjs` ⇒ ⇒ **66 个 YAML 文件零违规，EXIT=0**｜`node scripts/run-gate-once.mjs --strict scripts/check-mobile-icon-parity.mjs`（CI 通道）⇒ ⇒ **EXIT=0（⇒ ⇒ ✅ 绿）**｜台账四闸与闸接线／闸纪律读数见 ⑦。
+　❻ **设备级 —— 未测到（如实记，不是测不过）** —— MIX 4 未连（`adb devices` 只看到 Fold 5 与 LX04）⇒ ⇒ **设备上那个 debug 包内到底是不是旧资产**未取到逐字读数；LX04 上只有 release 包（firstInstallTime 2026-12-21 08:51:08）⇒ ⇒ 黑色那一格的**设备侧**读数缺。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **设备侧那一格** —— 要在 MIX 4 上逐字核：`adb shell pm path com.ibloc.shadow.devicetest` 取 APK 路径 → **只读** pull → 比对图标资源（只读，不许动安装）⇒ ⇒ 确认它是「旧资产」还是「launcher 缓存」（缓存那一支的读法＝拉下来的 APK 是新的、桌面图标还是黑的）。
+　❷ **重编 debug 包并覆盖装**（属另刀：设备面动作，本刀明令不许碰）⇒ ⇒ 装完桌面图标应与 release 同为浅底；仍是黑 ⇒ ⇒ 则是 launcher 缓存那一支。
+　❸ **CI 级** —— 见 ⑦（远端 Actions 读数等它跑完）。
+
+⑥ **⚠️ 圈码（两次取号 · 据实改占）** —— 本条占 **U+3E28（㸨）** —— ⚠️ **第一遍**：2026-12-26、HEAD `576d9908` 时按父仓水位 **U+3E18** 取了 **U+3E1F**（家族根 `C:\Projects\iBLOC` Depth 7 逐枚双查、窗内最高双零）⇒ ⇒ **落笔前远端 master 被另一把刀推进**（局域网共享那一刀落笔，据实改占 **U+3E20**）⇒ ⇒ 父仓水位抬到 **U+3E20** ⇒ ⇒ U+3E1F 落到水位之下（＝回填历史空洞）⇒ ⇒ 按纪律**重新取号**：官方 `--next` 窗口 **U+3E21…U+3E28**（父仓水位 U+3E20）⇒ ⇒ **整窗逐枚双查**（家族根 `C:\Projects\iBLOC` Depth 7 ＝ 234 本 AGENTS.md ＋ 本仓三面 × 3 面）⇒ ⇒ U+3E21…U+3E27 全双零、**U+3E28 双零**（字形 0 ／ 码位串 0）⇒ ⇒ 取**窗内最高**的那一枚 ＝ **本条占的这枚**｜负控＝官方那条命令自带的负控（U+3E1F：字形命中 3 ／ 码位串命中 4 ⇒ ⇒ 扫描器不是恒零的假读数 ✔）｜⚠️ **U+3E1F 不属本条**（那一枚已作废）—— 本行即**删除声明**；本条正文此后**只写 U+3E28**。
+
+⑦ **⚠️ 落笔后读数（台账四闸 ＋ 闸接线 ＋ 闸纪律 ＋ CI 现状）** ——
+　❶ **撞号闸**（`scripts/check-ledger-codepoints.mjs`）⇒ ⇒ **EXIT=0**（三面各 1290／1290／1289 条条目，码位两两不同 ＋ 注解与真实码位一致 ⇒ ⇒ 零违规；基线既存撞号 48 条由基线豁免挡着）。
+　❷ **可读性闸**（`scripts/check-ledger-readability.mjs`）⇒ ⇒ **EXIT=0**（三面各 6/6 条判据零违规）。
+　❸ **替换字符闸**（`scripts/check-replacement-chars.mjs`）⇒ ⇒ **EXIT=0**。
+　❹ **取号闸**（`scripts/check-ledger-codepoint-take.mjs`）⇒ ⇒ **EXIT=1**，但**唯一**那条红是**存量红** `A-backfill-hole U+3DAE @父仓 ffe2c725`（2026-12-23 那一笔）⇒ ⇒ 与本条占的 **U+3E28** 无关 ⇒ ⇒ 且 2026-12-25 那一条台账里登记过**同一读数** ⇒ ⇒ **本刀零新增**。
+　❺ **闸接线闸**（`scripts/check-gate-tally-coverage.mjs`）⇒ ⇒ **EXIT=0**（64 个 workflow；新 workflow 的闸步走判读通道 ＋ job 有带分母汇总 ＋ 落盘路径在仓外 ⇒ ⇒ 零违规）。
+　❻ **记账闸**（`scripts/check-bookkeeping.mjs`）⇒ ⇒ **EXIT=2（判不了，不是红）** —— 隔离工作树里**没有兄弟仓 checkout**（缺 `occipital/`）⇒ ⇒ 同一命令在**主检出**（`C:\Projects\iBLOC\shadow`）跑 ⇒ ⇒ **EXIT=0（18/18 条判据）** ⇒ ⇒ 属**工作树面结构性**判不了 ⇒ ⇒ 与本刀无关。
+　❼ **闸纪律闸**（`scripts/check-gate-discipline.mjs`）⇒ ⇒ **EXIT=1**，72 条红**全是别的闸**的存量债（`debt-missing` 族：mobile-builtin-models／mobile-logging-choke-point／neuron-android-report…）⇒ ⇒ **本条新闸不在名单里**（它已接进 `.github/workflows/mobile-icon-parity.yml` ⇒ ⇒ D4 判它「已接线」）⇒ ⇒ A/B 见 ⑧。
+　❽ **A/B（闸纪律闸）** —— 基点 `576d9908` 另开一棵工作树（`.worktrees/abl-gate-discipline-baseline`）跑**同一条**命令 ⇒ ⇒ **72 条违规 ↔ 72 条违规（逐字同数）** ⇒ ⇒ **零新增** ⇒ ⇒ 本条新闸在两边的名单里**都不在**（它已接进独立 workflow ⇒ ⇒ D4 判它「已接线」）⇒ ⇒ 那 72 条红**全是别的闸**的存量债（`debt-missing` 族）⇒ ⇒ 不归本刀。
+　❾ **CI 级 —— 未测到（如实记）** —— 本条**未在 CI 上跑过全量** ⇒ ⇒ 远端 Actions 的读数等它跑完（推远端后看 `Mobile Icon Parity` 那盏灯）。
 **Updated**: 2026-12-25 (㸠 **「能力页那一格裸错 —— 而这一刀真正的收获:**「**原生已经做完了，界面却报失败 —— 那不是失败，是回包形状没被翻译**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-25 | authority=measured | scope=project | source=用户 2026-12-25 13:13 真机截图逐字「这个地方有bug」（能力页 → 系统 → 局域网大脑共享那一格） | 改动=**shadow-mobile 4 文件**〔`android/app/src/main/kotlin/com/ibloc/shadow/lan/LanSharedBridge.kt`｜`lib/services/lan_shared.dart`｜`lib/widgets/settings/lan_shared_settings_group.dart`｜`test/unit/lan_shared_test.dart`〕＋**父仓 1 文件**〔`scripts/check-lan-shared-auth.mjs`〕＝ **5 文件／＋258／−25** —— 零 Rust 改动｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none

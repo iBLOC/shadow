@@ -167,3 +167,64 @@ brand/geom.mjs （唯一真相源）
 - **托盘图标仍是彩色底板版**（`src-tauri/icons/32x32.png`，Rust 侧 `setup_tray` 直接读它）。Windows 的模板图标（随任务栏反色）需要 `.ico` 级别的结构支持，本次没做 —— 托盘里看到的是浅底方块。
 - **移动端应用内没有 logo 位**，只换了启动图标。若要在「我」页放标记，`AppTokens.logoInkLight/Dark` 已就位。
 - **真机验证仍未做**（设备失联）：Android 自适应图标在各家 launcher 下的裁切效果未实测，只保证了标记落在中央 72dp 安全区内。
+
+## 9. 2026-12-26 · 启动图标配色统一（debug 与 release 同一份资产）
+
+### 9.1 现象
+
+用户真机观察到：「**debug 包的 logo 颜色是黑色的、release 包的是白色的**」
+（读起来像把图标取反了）⇒ ⇒ 第一直觉：**两个变体各带一份图标**。
+
+### 9.2 逐字节取证（结论：不是各带一份，是旧的那一份）
+
+| 取证点 | 读数 |
+| --- | --- |
+| 变体源集 | `shadow-mobile/android/app/src/` 下只有 `debug/`、`profile/` 两份**清单**（各只加一条 INTERNET 权限）⇒ ⇒ **零**图标资源 |
+| Gradle 变体面 | `android/app/build.gradle.kts:357-376` 的 `getByName("debug")` 只改 `applicationIdSuffix`（＝`.devicetest`）／签名／abiFilters ⇒ ⇒ **零**图标配置；全文件**无** `productFlavors`／`sourceSets` |
+| 仓内资产 | 启动图标只有一份：`res/mipmap-<dpi>/ic_launcher.png`（5 张）＋ `res/mipmap-<dpi>/ic_launcher_foreground.png`（5 张）＋ `res/mipmap-anydpi-v26/ic_launcher.xml` ＋ `res/drawable/ic_launcher_background.xml` |
+| debug APK（2026-12-25 出品） | `res/mipmap-*/ic_launcher*.png` 与仓内**逐字节相同**（例：xxxhdpi 传统位图 `775656FB…C5559`／前景 `7AED416D…EF397`）；`res/drawable/ic_launcher_background.xml` 编译产物 sha256 `225678EA…7499A` ＝ release APK 里那颗 |
+| release APK（2026-12-23 出品） | 同上；自适应底色 `fillColor=#fff4f4f5`（＝浅底 `#F4F4F5`） |
+| **像素级同一性** | 传统位图 xxxhdpi：repo ≡ debug ≡ release ⇒ 逐像素 `diff_px = 0 / 36864`；前景位图 xxxhdpi：⇒ `diff_px = 0 / 186624`（release 那几颗被 aapt2 重编码过，**字节不同但像素相同** ⇒ ⇒ 所以要比像素，不能比字节） |
+| 旧资产（2026-10-29 之前） | 底色 `#0F0F23`＋`#1A1A3E`（深蓝）、前景是手写矢量月牙 `#1A1A2E`（近黑）、传统位图还是 Flutter 默认图标 ⇒ ⇒ **整枚图标一片黑** ⇒ ⇒ 与今天的浅底版**互为取反** |
+
+⇒ ⇒ **结论**：仓内**从来没有**「debug 一份、release 一份」这回事；
+那枚黑色是**旧资产**（2026-10-29 换装之前那一套）⇒ ⇒ 设备上那个 debug 包是**旧构建**
+（或是 launcher 缓存了旧图标）⇒ ⇒ **用当前树重出包覆盖装即刻一致**。
+
+### 9.3 统一口径（钉死）
+
+> **移动端启动图标 ＝ 浅底 `#F4F4F5` ＋ 近黑标记 `#09090B` ＋ 主题色槽位 `#71717A`（白天配色）**
+> —— 即 **release 那版**。**不许**退回深色族（`#0F0F23`／`#1A1A3E`／`#1A1A2E`）。
+
+⚠️ 为什么选浅底这一版而不是反过来改成深底：**浅底是当前品牌规范本身**
+（影子落在被照亮的表面上、`brand/geom.mjs` 的 `TILE_LIGHT`），而深底那一套
+是 2026-10-29 **被替换掉**的旧资产（连同旧的手写矢量月牙一起删了）⇒ ⇒
+以浅底为准才是「统一到现行规范」，不是「把旧版扶正」。
+
+### 9.4 钉住它的闸
+
+新闸 `scripts/check-mobile-icon-parity.mjs`（判据族 I，共 11 条）：
+
+| id | 判什么 |
+| --- | --- |
+| I1 | 变体源集（debug/release/profile）里**零**图标资源 |
+| I2 | 变体清单里**零** `android:icon` 覆盖 |
+| I3 | 主清单的图标入口唯一（`@mipmap/ic_launcher`） |
+| I4 | Gradle 里**零**按变体的图标配置（buildTypes／productFlavors／sourceSets） |
+| I5 | 自适应清单两层指向（前景必须是**位图** `@mipmap/`） |
+| I6 | **白色口径**底色（深色族一律红） |
+| I7 | 五个密度族齐全（10 张） |
+| I8 | 两层尺寸同源（前景 ＝ 传统 × 1.5） |
+| I9 | 资产与几何真相源同源（`brand/gen-icons.mjs --check`） |
+| I10 | 十张位图都是 RGBA（带透明底） |
+| I11 | 覆盖面声明在位 |
+
+CI 独立 workflow：`.github/workflows/mobile-icon-parity.yml`。
+
+### 9.5 这一刀**没有**做的事
+
+- **未动设备**：不卸载、不清数据、不覆盖装 ⇒ ⇒ 设备上那个旧 debug 包**仍**是黑图标；
+  要一致只需**用当前树重编 debug APK 并覆盖装**（属另刀的设备面动作）。
+- **未编 APK**：本刀零 Flutter／Gradle 编译 ⇒ ⇒ 只动了图标资产面与配置面。
+
+undefined
