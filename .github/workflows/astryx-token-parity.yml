@@ -1,0 +1,75 @@
+name: Astryx Cross-End Token Parity
+
+# ⚠️ **它守的是什么** —— 「**两端渲染出来的结果一致**」这一格。
+#
+#   判据从「组件来源」（都用 astryx）换成「**两端实测值一致**」
+#   （桌面端 @astryxdesign/core 0.7.17 ／ 移动端社区移植 astryx_ui 0.0.8-dev，
+#   对齐上游 0.3.0 血统）⇒ ⇒ 两端底座不同 ⇒ ⇒ 「同一个角色在两端是不是同一个值」
+#   **只能靠读数判**，不能靠比源码。
+#
+#   · `scripts/check-astryx-token-parity.mjs` —— 8 条判据，逐条给退出码：
+#     R1 角色表结构完整（11）／R2 真源同步（12）／R3 注入集合完备（13）／
+#     R4 基线钉子（14）／R5 两端名义值彼此等值（15）／R6 两端渲染像素等值（16）／
+#     R7 no-equivalent 显式且完备（17）／R8 两端实测 == 角色表解析值（18）。
+#   · `scripts/astryx-parity/compare.mjs` —— 基准片逐格 ΔRGB 比对器
+#     （产物 `astryx-parity/delta-rgb.json` ＋ `delta-rgb.md`）。
+#
+# ⚠️ **为什么单独成文件**（与 `desktop-quiet-spawn.yml` 同理）——
+#   `ci.yml` 是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ **接线面零共享**。
+#   纪律闸 D4「闸必须接进 CI」认的是**任何一个** workflow ⇒ ⇒ 这一格照样成立。
+#
+# ⚠️ **本闸只读仓内已提交的读数**（两端渲染产物 + 角色表 + 解析结果）
+#   ⇒ ⇒ CI 上**不需要** Flutter／Chromium／node_modules ⇒ ⇒ 快且稳。
+#   重新渲染是**人工触发**的（见 astryx-parity/README 或文档）⇒ ⇒ 读数随代码走。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  astryx-token-parity:
+    name: Astryx Cross-End Token Parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖**所有**真跑的闸 ⇒ ⇒ 每道闸的结论都落到同一份记录里。
+      # ⚠️ 落在仓根会污染被测面 ⇒ ⇒ 用 RUNNER_TEMP。
+      # ⚠️ 落盘路径**不能**用表达式上下文（job 级 env 里不可用 ⇒ ⇒ 整个 workflow 文件会被拒绝加载）。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ `--strict`：退出码**原样透传** ⇒ ⇒ 「判不了」（退出码 2）也阻断
+      #   ⇒ ⇒ 因为读数是**仓内已提交**的产物，本仓这一格**本来就该判得了**
+      #   ⇒ ⇒ 判不了＝接线或树出了问题 ⇒ ⇒ 不当「环境缺」放过去。
+      - name: Astryx token parity check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-astryx-token-parity.mjs
+
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
+      # ⚠️ `--self-test` **不算闸步**（gate-coverage 的 NON_GATE_FLAGS）⇒ ⇒ **不动分母**。
+      - name: Astryx token parity check (self-test)
+        run: node scripts/check-astryx-token-parity.mjs --self-test
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 带分母的读数
+      # （真判 N ｜ 判不了 K ｜ 红 M）⇒ ⇒ 「判不了」不当红（它不是「有问题」）
+      # ⇒ ⇒ 但也不当绿（它不是「没问题」）⇒ ⇒ 缺口留在视野里。
+      # ⚠️ `if: always()` ⇒ ⇒ 闸红的时候分母照样在。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

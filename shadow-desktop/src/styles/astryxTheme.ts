@@ -8,11 +8,24 @@
  * 所以 astryx 只能当「组件词汇表 ＋ token 命名空间」，**不当数值来源**
  * ⇒ ⇒ 这里用 `defineTheme({ extends: neutralTheme, ... })` 把该改的改掉。
  *
- * ## 与上游同构的那一格（不用改）
+ * ## ⚠️ 2026-12-25（跨端 astryx 角色表那一刀）：**「主色是反色」搬了家**
  *
  * 上游 neutral 主题的 `--color-accent` 是 `light-dark(#1b1b1b, #f1f1f1)`
- * —— **暗色下近白、亮色下近黑** ⇒ ⇒ 与我们的硬规则②「**主色是反色**」
- * 逐字同构 ⇒ ⇒ 这一格**不需要覆盖**（B0 尖峰的暗/亮两张截图已实测坐实）。
+ * —— 暗色下近白、亮色下近黑 —— 与我们的硬规则②「**主色是反色**」同构。
+ *
+ * **但这一格现在不能留上游的**：astyx 主题层会**在自己的 wrapper 上再声明一遍**
+ * 这些槽 ⇒ ⇒ 主题层声明的值会**盖住**写在 `<html>` 上的运行时值 ⇒ ⇒ 用户选的
+ * 主题色（`themeStore.applyAppearance()` 写的那三槽）**根本进不到 astryx 组件里**
+ * （2026-12-25 的基准片实测坐实：桌面端那一格一直是上游中性色 #1b1b1b）。
+ *
+ * ⇒ ⇒ 修法＝**主题层不自己给值，只指**运行时那一格：
+ *   `--color-accent: var(--shadow-accent-tone)`，
+ *   运行时（`themeStore.ts`）把 `light-dark(lightTone, darkTone)` 写进
+ *   `--shadow-accent-tone` ⇒ ⇒ 「主色是反色」的语义**仍然在**（那对色调就是
+ *   `deriveAccentTones` 派生的反色档）⇒ ⇒ 但取值的**唯一出处**换成了运行时。
+ *
+ * ⚠️ 变量名带 `shadow-` 前缀（不是 `--color-*`）⇒ ⇒ 主题层不会重声明它 ⇒ ⇒
+ *   继承链能通到 `<html>` 上的内联值 ⇒ ⇒ 谁声明谁赢都指向同一处。
  *
  * ## 为什么字体要覆盖
  *
@@ -104,6 +117,37 @@ export const shadowAstryxTheme = defineTheme({
     //   色 ⇒ ⇒ 同一个界面里两种表面底色不同 ⇒ ⇒ 这里把它改写成**我们**的
     //   --background ⇒ ⇒ 底色只有一处真相源（与 --color-background-popover 同法）。
     '--color-background-surface': 'hsl(var(--background))',
+    // ⚠️⚠️ **2026-12-25（跨端 astryx 角色表那一刀）：基线角色集在两端都要**
+    //   **显式注入**。
+    //
+    //   上游 neutral 主题给的这些值（body #f1f1f1／card #ffffff／text #000000／
+    //   border 8% 黑／success #198100…）**不是本仓的设计数值** ⇒ ⇒ 同一个界面里
+    //   astryx 控件与 shad 控件会是两套颜色 ⇒ ⇒ 这里把基线角色集逐槽改写成
+    //   design-tokens.json 的投影（tokens.css 的具名槽）⇒ ⇒ 两端取同一值。
+    //   ⚠️ 具名槽是**唯一真源的投影**，不是抄值 ⇒ ⇒ 改 design-tokens.json 两端一起动。
+    '--color-background-body': 'hsl(var(--background))',
+    // ⚠️⚠️ **2026-12-25（跨端 astryx 角色表那一刀）查出来的真 bug**：
+    //   astryx 主题层会**在自己的 wrapper 上再声明一遍**这些槽（@scope 规则）
+    //   ⇒ ⇒ 它声明的值会**盖住**写在 <html> 上的运行时值（内联样式继承下来的）
+    //   ⇒ ⇒ 桌面端 astryx 组件的主题色一直是**上游中性色**（#1b1b1b），
+    //      用户选的主题色**根本没进到 astryx 组件里**（2026-11-28 那一刀想接的
+    //      就是这件事，被主题层悄悄吃掉了）。
+    //   修法：**主题层不自己给值，只指**运行时那一格 ⇒ ⇒ 谁声明谁赢都指向同一处。
+    //   ⚠️ 变量名带 shadow- 前缀（不是 --color-*）⇒ ⇒ 主题层不会重声明它 ⇒ ⇒
+    //   继承链能通到 <html> 上的内联值。
+    '--color-accent': 'var(--shadow-accent-tone)',
+    '--color-on-accent': 'var(--shadow-accent-tone-fg)',
+    '--color-accent-muted': 'var(--shadow-accent-soft)',
+    '--color-background-card': 'hsl(var(--card))',
+    '--color-background-muted': 'hsl(var(--muted))',
+    '--color-text-primary': 'hsl(var(--foreground))',
+    '--color-text-secondary': 'hsl(var(--muted-foreground))',
+    '--color-text-disabled': 'hsl(var(--text-disabled))',
+    '--color-border': 'hsl(var(--border))',
+    '--color-border-emphasized': 'hsl(var(--border-strong))',
+    '--color-success': 'hsl(var(--success))',
+    '--color-warning': 'hsl(var(--warning))',
+    '--color-error': 'hsl(var(--destructive))',
     '--shadow-low': 'var(--shadow-elevation-sm)',
     '--shadow-med': 'var(--shadow-elevation-md)',
     '--shadow-high': 'var(--shadow-elevation-lg)',
@@ -124,8 +168,31 @@ export function describeShadowAstryxTheme() {
     name: shadowAstryxTheme.name,
     fontBody: tokens['--font-family-body'] ?? '',
     fontCode: tokens['--font-family-code'] ?? '',
-    /** 上游那一格（不覆盖）—— 判据用它钉「反色语义还在」。 */
+    /**
+     * 主题色那一格 —— ⚠️ 2026-12-25 起**不再**是上游的 `light-dark(#1b1b1b,#f1f1f1)`
+     * （那一格会被主题层重新声明 ⇒ ⇒ 盖住运行时的用户主题色）⇒ ⇒ 现在它
+     * **指**运行时那一格：`var(--shadow-accent-tone)`。
+     * 「主色是反色」的语义搬到了运行时（`deriveAccentTones` 派生的两档）。
+     */
     accent: tokens['--color-accent'] ?? '',
+    /** 主题层是不是**只指**运行时那一格（不许自己给值 ⇒ 不许盖住用户主题色）。 */
+    accentPointsToRuntime: (tokens['--color-accent'] ?? '').includes('--shadow-accent-tone'),
+    /** 运行时那一格的变量名（主题层与运行时层必须对得上）。 */
+    accentRuntimeVar: '--shadow-accent-tone',
+    /** 基线角色集在主题层里的注入格数（跨端角色表那一刀加的）。 */
+    injectedRoleCount: [
+      '--color-background-body',
+      '--color-background-card',
+      '--color-background-muted',
+      '--color-text-primary',
+      '--color-text-secondary',
+      '--color-text-disabled',
+      '--color-border',
+      '--color-border-emphasized',
+      '--color-success',
+      '--color-warning',
+      '--color-error',
+    ].filter((name) => Boolean(tokens[name])).length,
     /** 继承链展开的证据：上游给的一堆 token 必须还在。 */
     tokenCount: Object.keys(tokens).length,
     hasInheritedBackground: Boolean(tokens['--color-background-body']),

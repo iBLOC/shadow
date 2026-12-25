@@ -141,14 +141,35 @@ function applyAppearance(appearance: Appearance, dark: boolean) {
     '--color-accent',
     `light-dark(${tones.lightTone}, ${tones.darkTone})`,
   );
+  // ⚠️ 2026-12-25（跨端 astryx 角色表那一刀）：同样这两个值，再写一份到
+  //   **不会被主题层重声明**的变量名上 ⇒ ⇒ 主题层的 --color-accent 指过来时
+  //   取到的就是这一份（否则主题层自己的上游中性色会盖住上面的内联值 ⇒ ⇒
+  //   用户的主题色进不了 astryx 组件）。
+  root.style.setProperty(
+    '--shadow-accent-tone',
+    `light-dark(${tones.lightTone}, ${tones.darkTone})`,
+  );
+  root.style.setProperty(
+    '--shadow-accent-tone-fg',
+    `light-dark(${tones.lightToneFg}, ${tones.darkToneFg})`,
+  );
   root.style.setProperty(
     '--color-on-accent',
     `light-dark(${tones.lightToneFg}, ${tones.darkToneFg})`,
   );
   // hover/pressed 用的 muted 档（astryx 的 accent-muted 语义）
+  // ⚠️ **2026-12-25（跨端 astryx 角色表那一刀）**：公式改成「**seed @ 12%**」。
+  //   桌面端原先是 color-mix(tone 80%, white/black)（一端混色），移动端是
+  //   seed @ alpha 0.12（一端叠色）⇒ ⇒ 两端算出来的是**两个不同的颜色** ⇒ ⇒
+  //   收成同一个公式（= design-tokens.json 的 color.accent.soft）。
   root.style.setProperty(
     '--color-accent-muted',
-    `light-dark(color-mix(in srgb, ${tones.lightTone} 80%, white), color-mix(in srgb, ${tones.darkTone} 80%, black))`,
+    `rgb(${r} ${g} ${b} / 0.12)`,
+  );
+  // ⚠️ 同上：accent-muted 的运行时值也写一份到主题层不重声明的变量名上。
+  root.style.setProperty(
+    '--shadow-accent-soft',
+    `rgb(${r} ${g} ${b} / 0.12)`,
   );
 
   // 玻璃强度：alpha 往 1 走就是「关掉玻璃」（落回实心表面）。

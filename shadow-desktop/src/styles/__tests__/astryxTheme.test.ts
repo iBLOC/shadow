@@ -39,11 +39,25 @@ describe('astryx 主题层（B1）', () => {
     expect(d.fontCode).toContain('monospace');
   });
 
-  it('❹ 反色语义还在：--color-accent 是 light-dark(深, 浅)', () => {
+  it('❹ 主题色那一格**只指**运行时，不自己给值（2026-12-25 跨端角色表改判）', () => {
     const d = describeShadowAstryxTheme();
-    expect(d.accent).toContain('light-dark(');
-    // 亮色那一端更暗、暗色那一端更亮 —— 逐字钉住上游的取值
-    expect(d.accent).toContain('#1b1b1b');
-    expect(d.accent).toContain('#f1f1f1');
+    // ⚠️ 这一条**改判过**：原来钉的是「--color-accent 逐字等于上游的
+    //   light-dark(#1b1b1b, #f1f1f1)」⇒ ⇒ 但 2026-12-25 的基准片实测坐实：
+    //   astryx 主题层会**在自己的 wrapper 上再声明一遍**这些槽 ⇒ ⇒ 它声明的
+    //   上游中性色会**盖住**写在 <html> 上的运行时值 ⇒ ⇒ 用户选的主题色
+    //   **根本没进到 astryx 组件里**（那一格一直显示 #1b1b1b）。
+    //   ⇒ ⇒ 现在主题层只**指**运行时那一格；「主色是反色」的语义搬到了
+    //   运行时（themeStore 的 deriveAccentTones 两档）。
+    expect(d.accentPointsToRuntime).toBe(true);
+    expect(d.accent).toContain(d.accentRuntimeVar);
+    // 主题层**不许**再自己声明这一格的值 ⇒ ⇒ 断言它不是上游那串字面量。
+    expect(d.accent).not.toContain('#1b1b1b');
+    expect(d.accent).not.toContain('#f1f1f1');
+  });
+
+  it('❺ 基线角色集在主题层里逐槽显式注入（跨端角色表的「注入集合 ⊇ 基线角色集」）', () => {
+    const d = describeShadowAstryxTheme();
+    // 11 格：表面 3 ＋ 文本 3 ＋ 边框 2 ＋ 状态 3（accent 三槽走运行时，另算）
+    expect(d.injectedRoleCount).toBe(11);
   });
 });
