@@ -726,11 +726,11 @@
 　　（读数口径：本刀 ⑦ 重新落下时那一遍，码位闸三面各 **1267** 条条目 —— 比 ⑥ 记的 1263 多 4 条 ＝ 并发那几把刀同期新落的条目 ⇒ ⇒ **本条自身仍只占 2 条**。）
 ⑧ **⚠ 桌面端那一枚据实改占（同一笔改号）** —— 桌面端先前占的那一枚（**已退役**）**低于桌面端账本 master 面的历史最高已声明（U+3D17）** ⇒ ⇒ 取号闸实跑判它「**A-backfill-hole（回填历史空洞）**」⇒ ⇒ 据实改占 ＝ 桌面端 **U+3D1F（㴟）**（桌面端 master 水位 U+3D17 之上、官方 `--next` 窗口末枚；字形 **0** ／ 码位串 **0**；负控 ＝ **U+3DC3（㷃）** 字形命中 **31** ／ 码位串命中 **82**）｜**父仓这一枚 U+3DC3（㷃）不动**（父仓 master 水位 U+3DC3 之上 ⇒ ⇒ 本仓无回填空洞）｜⚠ **据实更正 ⑤ 那一条**：先前写的「落笔即终号、两者都高于各自现水位 ⇒ ⇒ 无回填空洞」这一格**对桌面端那一枚已不成立** ⇒ ⇒ 以**桌面端台账**本刀那一条的 ⑤／⑧ 为准｜先前那一枚的**删除声明写在改号那一笔的提交信息里、独占一行**。
 
-**Updated**: 2026-12-23 (㶳 **「移动端『失败怎么呈现』统一到一个错误出口 —— 而这一刀真正的收获:**「**病根不在那 35 次调用，而在『统一入口自己』—— 病根长在 `ErrorReporter` 渲染的那两行上**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+**Updated**: 2026-12-23 (㸸 **「移动端『失败怎么呈现』统一到一个错误出口 —— 而这一刀真正的收获:**「**病根不在那 35 次调用，而在『统一入口自己』—— 病根长在 `ErrorReporter` 渲染的那两行上**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-23 | authority=measured | scope=project | source=用户逐字「这个错误弹窗从下方弹出这个交互太差 评估一下全局错误弹窗都是什么样的能不能统一使用组件库样式」＋（事项「移动端统一错误出口」）＋（用户 2026-12-23 11:4x 拍板「移动端与桌面端风格同步是核心需求」⇒ ⇒ 优先用 astryx_ui） | 改动=**shadow 仓内移动端**〔**新** `shadow-mobile/lib/services/error_exit.dart`（薄抽象 ＋ 退路 ＋ 暂存）｜**新** `shadow-mobile/lib/widgets/error_toast_host.dart`（astryx 后端 ＋ 根部宿主）｜**新** `shadow-mobile/test/unit/error_exit_test.dart`（10 例）｜**新** `shadow-mobile/test/widget/error_toast_host_test.dart`（6 例）｜改 `shadow-mobile/lib/services/error_reporter.dart`（`notify`／`notifyMessenger` 默认走新出口 ＋ `legacySnackBarMode` 回归开关）｜改 `shadow-mobile/lib/theme/astryx_bridge.dart`（`ShadowAstryxScope` 收下 toast 控制器与停位）｜改 `shadow-mobile/lib/main.dart`（根部挂 `ErrorToastHost`）｜收编三处私有 `_toast`（`logs_screen`／`providers_screen`／`capability_grants_section`）｜迁 15 处错误类直调（含两处「成功/失败同一条」的拆分）〕—— **零 Rust 改动**｜**未碰 `asr_engine.dart`／`voice_notice_card.dart`**（语音误报刀的在飞面）｜未改任何产品版本号｜未改任何既有闸的判据代码｜**主检出的在飞面一字未动**（全程在隔离工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-mobile-error-exit-20261223` 内 ＋ 分支 `feat/mobile-error-exit-20261223`）｜零推远端 ＋ 零 force | 读数=见 ③ | status=active | supersedes=none
 
-① **✅ 这一刀落了什么** —— 本条占 U+3DB3（㶳）。
+① **✅ 这一刀落了什么** —— 本条占 U+3E38（㸸）—— ⚠️ **据实更正（改号那一笔见 ⑧）**：先前那一枚 ＝ **U+3DB3**（**已退役** ⇒ ⇒ 正文此后**只以裸号**出现、**不带字形**）⇒ ⇒ 它在本刀把三支分支合进 master 后落到父仓水位之下（另一支 `feat/mobile-error-inventory-20251223` 那一枚 U+3DB7 落在**它之前**）⇒ ⇒ 取号闸实跑判它「**A-backfill-hole（回填历史空洞）**」⇒ ⇒ 据实改占 ＝ **U+3E38（㸸）**（取号依据与负控见 ⑧）。
 　❶ **组件库那一格实读出了答案：astryx_ui **有**完整 toast 家族** —— vendored `third_party/astryx_ui/lib/src/components/overlay/toast.dart` 里齐了：`AstryxToast`（`type: neutral|error`）／`AstryxToastController`（自带排队 ＋ `maxVisible` 默认 5）／`AstryxToastScope`／`AstryxToastHost`；另有 `surface/banner.dart`（`AstryxBanner`）与 `overlay/alert_dialog.dart` ⇒ ⇒ **不用 shadcn_ui 的 `ShadSonner`**（用户 11:4x 拍板「移动端与桌面端风格同步是核心需求」⇒ ⇒ 桌面端 React 侧是 `@astryxdesign/core` ⇒ ⇒ 移动端用**同一个 astryx** 的这一族 ＋ 两端本来共用的仓根 `design-tokens.json` 数值层）。
 　❷ **「无 Overlay 祖先」那个坑逐条排掉了** —— `AstryxToastHost` 源码注释原文「Uses an `Overlay`-free `Stack`」⇒ ⇒ 不需要 Navigator／Scaffold；关闭按钮是 `AstryxIconButton`（`action/icon_button.dart`）而它的 `tooltip` 参数**没传** ⇒ ⇒ 不走 `AstryxTooltip`／`AstryxAnchoredOverlay` ⇒ ⇒ **整张卡片零 Overlay 依赖**（2026-11-20 真机取证那条红屏坑是同一个门）｜且 `action/button_surface.dart` 实读**无** `InkWell`／`Material(` ⇒ ⇒ 连 Material 祖先都不需要。
 　❸ **三条语义定死** —— **位置**＝`AstryxToastPosition.bottomEnd`（右下角 ＋ 不是底部居中横幅）｜**驻留**＝失败 `Duration.zero`（**不自动走**）＋ 中性/成功 3 秒｜**可关**＝`dismissible: true`（关闭按钮 ＋ 侧滑）｜**连点**＝**排队**（可见上限 5 ＋ 多出来的等 ＋ 待显示上限 10 ⇒ ⇒ 溢出丢**最旧**的那条 ⇒ ⇒ 最新的永远排得到）。
@@ -781,6 +781,12 @@
 　❹ **右下角与停泊区的位置关系** —— 本刀把失败放到右下角 ＋ 而停泊区那两张卡在**底部**⇒ ⇒ 两族都在底部 ⇒ ⇒ 真机可能叠 ⇒ ⇒ 停泊区**位置**本刀不做（需真机复验 ＋ 另行安排）⇒ ⇒ 真机若叠了 ⇒ ⇒ 那是「停泊区挪位」那一刀的事。
 　❺ **CI 未接** —— 本刀**未新增闸**（纪律闸 D4：新闸不接 CI 就红）⇒ ⇒ 护栏由 15 条 Dart 用例承担 ⇒ ⇒ 若要 CI 也守这一格 ⇒ ⇒ 须另立一道带 `--self-test` 的闸 ＋ 接进独立 workflow（属另刀）。
 
+⑧ **⚠️ 补节（本条落笔后追加）—— 据实改占（父仓 U+3E38）＋ 删除声明独占一行** —— 本节**只追加**；上面 ① 那一节里**旧号的字形**按家法**抹成裸号**（家法见 ❹：退役的号在正文里**只以裸号出现**）。
+　❶ **为什么必须改号（**合线引发的**取号违例，不是本条当年写错）** —— 本条先前占的那一枚 ＝ 父仓 **U+3DB3**（2026-12-23 落笔时官方 `--next` ＋ `--verify` 双查 **CLEAN** ⇒ ⇒ 那一次取号**读数为真**）⇒ ⇒ 本条当年落笔后那两遍闸也都**没有点名**它（见 ⑥❸／⑥❹ —— **那两遍读数仍为真**，只是**在本刀合线之前**）⇒ ⇒ 但本刀把三支分支合进 master 时，**另一支**（`feat/mobile-error-inventory-20251223`，提交 `488d0aa9`，2026-12-23 11:37）那一枚 **U+3DB7** 落在**它之前**（提交时间更早）⇒ ⇒ 取号闸按**提交时间**排 ⇒ ⇒ U+3DB3 落到父仓账本的最高已声明之下 ⇒ ⇒ 实跑判它「**A-backfill-hole（回填历史空洞）**」⇒ ⇒ **合线即红** ⇒ ⇒ 据实改占。
+　❷ **改占的取号依据（官方口径 `scripts/check-ledger-codepoint-take.mjs`，落笔前实跑，2026-12-26，HEAD `34979114`）** —— `--next` ⇒ ⇒ 父仓水位 **U+3E30**（本刀上一笔改占刚落的那一枚）⇒ ⇒ 候选窗 ＝ 它之上的 **8 枚**（末枚 U+3E38；中间的号**不写裸号** ⇒ ⇒ 免得写成占号）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则、字面 split 计数；家族根 `C:\Projects\iBLOC` Depth 7 ＝ **239** 本 AGENTS.md ＋ 本仓三面）⇒ ⇒ **8 枚全双零**（字形 **0** ／ 串 **0**）⇒ ⇒ 取**窗内最高**的那一枚双零 ＝ **U+3E38（㸸）**｜负控 ＝ 水位那一枚 **U+3E30** ⇒ ⇒ 字形命中 **20** ／ 码位串命中 **24** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 字形由码位算出（工具输出原文直拷），不凭手打。
+　❸ **新号在父仓当前水位之上 ⇒ ⇒ 无回填空洞** —— 父仓 **U+3E38（㸸）** ＞ 水位 **U+3E30** ⇒ ⇒ 取号闸实跑**不判**它「A-backfill-hole」。
+　❹ **先前那一枚已退役** —— 父仓 **U+3DB3** ⇒ ⇒ **不再被声明**（正文只以**裸号**出现在「据实更正」与历史读数里，**不带字形**）⇒ ⇒ 取号闸按「**退役**」档放行它 ⇒ ⇒ **本刀零新增红**｜删除声明写在**改号这一笔**的提交信息里、**独占一行**（仓规）。
+　❺ **本笔只动父仓 `AGENTS.md` 一个文件** —— 本条那一刀的产品面（移动端 `error_exit.dart`／`error_toast_host.dart`／`error_reporter.dart` 等）**一字未动**；本笔只是**据实改号**（那一刀的实现、读数、欠账全部照旧）。
 
 **Updated**: 2026-12-23 (㶽 **「移动端『语音输入失败』误报 —— 而这一刀真正的收获:**「**那条修正函数本来就存在 —— 但生产代码零调用 ⇒ ⇒ 那不是『没及时修正』，是『压根没人调』**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
