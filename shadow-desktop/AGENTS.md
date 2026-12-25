@@ -29,7 +29,7 @@
 　❶ **30 fps / 60 fps 那一格** —— 硬地板见 ②❸ ⇒ ⇒ 要跨过去得动**架构**（帧**不过 IPC**，或载荷变小——护栏不许降分辨率）⇒ ⇒ **要用户拍板**。
 　❷ **真机级 / CI 级** —— 见 ②❻❼｜**Rust 判据级** —— 本刀**零 Rust 单测**（插桩面是诊断面，没有配套判据文件）⇒ ⇒ 那一格未测。
 　❸ **台账只追加不改写** —— 本条与父仓那条**都是新增**；旧条目一字未改。
-**Updated**: 2026-12-25 (㵻 **「桌面端 astryx 的主题色终于进得去 —— 而这一刀真正的收获:**「**主题层会重新声明一遍 ⇒ ⇒ 它自己声明的值盖住了运行时那一层 ⇒ ⇒ 「运行时生效」这件事得用读数验，不能靠读代码**」**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E08（㸈）** 条.)
+**Updated**: 2026-12-25 (㶅 **「桌面端 astryx 的主题色终于进得去 —— 而这一刀真正的收获:**「**主题层会重新声明一遍 ⇒ ⇒ 它自己声明的值盖住了运行时那一层 ⇒ ⇒ 「运行时生效」这件事得用读数验，不能靠读代码**」**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E08（㸈）** 条.)
 
 > 信封：epoch=2026-12-25 | authority=measured | scope=desktop | source=同父仓 U+3E08（用户 2026-12-23 11:4x「移动端与桌面端风格同步是核心需求」） | 改动=**shadow-desktop 6 文件**〔**新** `astryx-parity/index.html`｜**新** `astryx-parity/main.tsx`｜**新** `astryx-parity/vite.config.ts`｜改 `src/styles/astryxTheme.ts`｜改 `src/stores/themeStore.ts`｜改 `src/styles/__tests__/astryxTheme.test.ts`〕＋**父仓 1 文件**（`scripts/lib/tokens.mjs` ＋ `tokens.css` 投影两槽）—— **零 Rust 改动**｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
 
@@ -53,12 +53,20 @@
 　❺ **真机级／装机级 —— 未测到** —— 本刀的桌面读数取自 **Chromium 里的独立构建页** ⇒ ⇒ **打包进 Tauri 后的 WebView2 渲染没验** ⇒ ⇒ 缺什么＝**出包 ＋ 装机**。
 　❻ **CI 级 —— 未测到** —— 未推远端。
 
-④ **⚠ 圈码** —— 本条占 **U+3D7B（㵻）**（桌面端）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（落笔前那一遍，HEAD `d4246290`）⇒ ⇒ 桌面端水位 **U+3D74** ⇒ ⇒ 候选窗 U+3D75…U+3D7D ⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 Depth 7 ＝ 286 本 AGENTS.md）⇒ ⇒ U+3D75／U+3D78 被占（码位串命中 2）｜U+3D76／U+3D77 被占（字形 17／72）｜U+3D7C／U+3D7D 被占（字形 3／1）⇒ ⇒ **U+3D79／U+3D7A／U+3D7B 三枚双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3D7B（本条占的这枚）**｜同刀父仓那条占 U+3E08／移动端那条占 U+3C02 ⇒ ⇒ **三枚互不相同**。
+④ **⚠ 圈码** —— 本条占 **U+3D85（㶅）**（桌面端）—— ⚠️ **据实更正（改号那一笔见 ⑥）**：先前那一枚 ＝ **U+3D7B**（**已退役** ⇒ ⇒ 正文此后**只以裸号**出现、**不带字形**）⇒ ⇒ 它在本刀把帧率插桩那一支（`feat/pet-frame-perf-20251225`，提交 `9516656c`，2026-12-25 15:13）合进 master 后落到桌面端水位之下 ⇒ ⇒ 取号闸实跑判它「**A-backfill-hole（回填历史空洞）**」⇒ ⇒ 据实改占 ＝ **U+3D85（㶅）**（取号依据与负控见 ⑥）｜**先前那一遍的官方口径** `scripts/check-ledger-codepoint-take.mjs --next`（落笔前那一遍，HEAD `d4246290`）⇒ ⇒ 桌面端水位 **U+3D74** ⇒ ⇒ 候选窗 U+3D75…U+3D7D ⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 Depth 7 ＝ 286 本 AGENTS.md）⇒ ⇒ U+3D75／U+3D78 被占（码位串命中 2）｜U+3D76／U+3D77 被占（字形 17／72）｜U+3D7C／U+3D7D 被占（字形 3／1）⇒ ⇒ **U+3D79／U+3D7A／U+3D7B 三枚双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3D7B（本条占的这枚）**｜同刀父仓那条占 U+3E08／移动端那条占 U+3C02 ⇒ ⇒ **三枚互不相同**。
 
 ⑤ **⚠ 仍然欠着的** ——
 　❶ **装机级** —— 见 ③❺；**CI 级** —— 见 ③❻。
 　❷ **桌面端 astryx 控件颜色的**产品可见变化**未在真机上看过** —— 本刀把桌面端 astryx 的基线角色集从上游中性色换成本仓设计数值 ⇒ ⇒ 真机上的观感**没验**（这一格是「风格同步」的本体，但它的观感确认要在装机面）。
 　❸ **组件私有槽一族未对齐** —— 桌面端 0.7.17 的组件私有槽（圆角/描边/字形）与移动端 0.3.0 血统**逐槽未比** ⇒ ⇒ 属**另起一刀**。
+
+⑥ **⚠️ 补节（本条落笔后追加）—— 据实改占（桌面端 U+3D85）＋ 删除声明独占一行** —— 本节**只追加**；上面 ④ 那一节里**旧号的字形**按家法**抹成裸号**（家法见 ❹：退役的号在正文里**只以裸号出现**）。
+　❶ **为什么必须改号（合线引发的取号违例，不是本条当年写错）** —— 本条先前占的那一枚 ＝ 桌面端 **U+3D7B**（2026-12-25 落笔时官方 `--next` ＋ `--verify` 双查 **CLEAN** ⇒ ⇒ 那一次取号**读数为真**）⇒ ⇒ 但本刀把帧率插桩那一支（`feat/pet-frame-perf-20251225`，提交 `9516656c`，2026-12-25 15:13）合进 master 时，**那一支**的桌面端条目那一枚 **U+3D7C** 落在**它之前**（提交时间更早）⇒ ⇒ 桌面端的水位被抬高 ⇒ ⇒ 取号闸按**提交时间**排 ⇒ ⇒ U+3D7B 落到桌面端账本的最高已声明之下 ⇒ ⇒ 实跑判它「**A-backfill-hole（回填历史空洞）**」⇒ ⇒ **合线即红** ⇒ ⇒ 据实改占。
+　❷ **改占的取号依据（官方口径 `scripts/check-ledger-codepoint-take.mjs`，落笔前实跑，2026-12-26，HEAD `b6578d68`）** —— `--next` ⇒ ⇒ 桌面端水位 **U+3D7C** ⇒ ⇒ 候选窗 ＝ 它之上的 **8 枚**（末枚 U+3D85；中间的号**不写裸号** ⇒ ⇒ 免得写成占号）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则、字面 split 计数；家族根 `C:\Projects\iBLOC` Depth 7 ＝ **239** 本 AGENTS.md ＋ 本仓三面）⇒ ⇒ 窗内 **2 枚已被占**（U+3D7D／U+3D80 —— 命中源 ＝ 本仓父仓账本与兄弟工作树里的历史读数）⇒ ⇒ 其余 **6 枚全双零**（字形 **0** ／ 串 **0**）⇒ ⇒ 取**窗内最高**的那一枚双零 ＝ **U+3D85（㶅）**｜负控 ＝ 官方那条命令自带的负控（**父仓**水位那一枚 **U+3E38**）⇒ ⇒ 字形命中 **20** ／ 码位串命中 **24** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 字形由码位算出（工具输出原文直拷），不凭手打。
+　❸ **新号在桌面端当前水位之上 ⇒ ⇒ 无回填空洞** —— 桌面端 **U+3D85（㶅）** ＞ 水位 **U+3D7C** ⇒ ⇒ 取号闸实跑**不判**它「A-backfill-hole」。
+　❹ **先前那一枚已退役** —— 桌面端 **U+3D7B** ⇒ ⇒ **不再被声明**（正文只以**裸号**出现在「据实更正」与历史读数里，**不带字形**）⇒ ⇒ 取号闸按「**退役**」档放行它 ⇒ ⇒ **本刀零新增红**｜删除声明写在**改号这一笔**的提交信息里、**独占一行**（仓规）。
+　❺ **本笔只动桌面端 `AGENTS.md` 一个文件** —— 本条那一刀的产品面（`astryxTheme.ts`／`themeStore.ts`／`astryx-parity/` 等）**一字未动**；本笔只是**据实改号**（那一刀的实现、读数、欠账全部照旧）。
+
 **Updated**: 2026-12-25 (㵴 **「桌面端 TTS 出声 ⇒ 桌宠嘴动（第一刀）—— 而这一刀真正的收获:**「**『出声了』不等于『嘴在动』—— 中间那根线只能用真 PCM 量**」**」** —— 本条记桌面端这一侧的落点与读数；本条是**合入时补的台账**，那一笔原本没动台账（提交钩子放行了「这一笔没动台账」）.)
 
 > 信封：epoch=2026-12-25 | authority=measured | scope=desktop | source=诊断报告 `C:\Projects\iBLOC\.local\reports\lipsync-desktop-wiring-20261225\report.md`（7,720 B，主对话已核对通过） | 改动=**shadow-desktop 17 文件**〔`src-tauri/src/lib.rs`｜`src-tauri/src/mirage_avatar.rs`｜`src-tauri/src/mirage_avatar_core.rs`｜`src-tauri/tests/mirage_lipsync_criterion.rs`（新）｜`src/lib/mirageLipsync.ts`（新）｜`src/lib/mirageAvatar.ts`｜`src/lib/tts.ts`｜`src/lib/__tests__/mirageLipsync.criterion.test.ts`（新）｜`src/lib/__tests__/mirageLipsync.driverParity.test.ts`（新）｜`src/lib/__tests__/mirageLipsync.wiring.test.ts`（新）｜`src/lib/__tests__/helpers/resonanceDriverMirror.ts`（新）｜`src/lib/__tests__/fixtures/voxcpm-rust-0.5b-device.wav`（真 TTS PCM 夹具）｜`src-tauri/src/mic.rs`｜`src-tauri/src/wake/mod.rs`｜`src-tauri/src/wake/asr.rs`｜`src/components/ui/voice-button.tsx`｜`src/components/ui/__tests__/voice-button.test.tsx`〕—— **零组件库改动**｜零版本号改动｜零新依赖｜**零 Rust 编译级读数** | 读数=见 ② | status=active | supersedes=none
