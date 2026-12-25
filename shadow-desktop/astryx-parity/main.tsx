@@ -27,7 +27,7 @@
  *   ① 探针元素必须放在**主题容器里面** —— `light-dark()` 是按元素自己的
  *      computed `color-scheme` 解析的，容器外的探针永远拿到亮色那一档。
  *   ② `reset.css` 必须引 —— 主题容器把 `data-theme` 同步到 <html>，
- *      而 **runtime 层写���根节点上的 `light-dark(...)` 要靠 <html> 的
+ *      而 **runtime 层写在根节点上的 `light-dark(...)` 要靠 <html> 的
  *      color-scheme 才切得动** ⇒ ⇒ 没有 reset.css，主题色三槽两档同值。
  */
 

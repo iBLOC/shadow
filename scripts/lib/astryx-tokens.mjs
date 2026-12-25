@@ -82,7 +82,7 @@ export function deltaRgbOverBackdrop(a, b, backdrop) {
   return deltaRgb(compositeOver(a, backdrop), compositeOver(b, backdrop));
 }
 
-/** 从 design-tokens.json ���取值（支持 'a.b.c' 路径） */
+/** 从 design-tokens.json 里取值（支持 'a.b.c' 路径） */
 export function pick(obj, path) {
   return path.split('.').reduce((acc, key) => (acc == null ? acc : acc[key]), obj);
 }
@@ -185,7 +185,7 @@ export function normalizeShadowLayer(layer) {
 
 /**
  * light-dark(a, b) 取档 —— 两端写法的最后一个差别：
- * 浏览器读到的永远是**已解析**的一侧；移植引擎给出的可能还是 light-dark(…���。
+ * 浏览器读到的永远是**已解析**的一侧；移植引擎给出的可能还是 light-dark(...) 原文。
  */
 export function selectLightDark(value, mode) {
   const s = String(value);
