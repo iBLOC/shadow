@@ -112,7 +112,10 @@ pub async fn vr_glasses_stop(
         return Err("VR_NOT_RUNNING: sidecar is not running".to_string());
     }
     // Windows：taskkill /IM mirage-vr.exe /F
-    let _ = std::process::Command::new("taskkill")
+    // ⚠️ **必须走 quiet_process** —— `taskkill.exe` 是**控制台子系统**程序
+    // ⇒ ⇒ 不带 CREATE_NO_WINDOW 就会在用户面前弹一扇黑框
+    //    （2026-12-25 真机级：桌面端启动期那三扇黑窗就是同族的「控制台程序被裸起」）。
+    let _ = quiet_process::std_command("taskkill")
         .args(["/IM", "mirage-vr.exe", "/F"])
         .output();
     *running = false;

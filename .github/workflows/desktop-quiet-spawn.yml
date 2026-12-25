@@ -1,0 +1,80 @@
+name: Desktop Quiet Spawn
+
+# ⚠️ **它守的是什么** —— 桌面端**启动不再弹黑窗**这一格。
+#
+#   · `scripts/check-desktop-quiet-spawn.mjs`（**源码级 11 条**）——
+#     钉的是「**桌面端 crate 里每一个子进程 spawn 点都走 quiet_process**」：
+#     · `shadow-desktop/src-tauri/src/**` 下（除 `quiet_process.rs` 本身）
+#       **零** `Command::new(` ／ `tokio::process::Command::new(`
+#       ⇒ ⇒ 每一个 spawn 点都带 CREATE_NO_WINDOW ⇒ ⇒ **Windows 下不弹窗**；
+#     · CREATE_NO_WINDOW 的值钉死 `0x0800_0000`；
+#     · `std_command` ＋ `tokio_command` 两个入口都在；
+#     · `lib.rs` 挂了 `mod quiet_process;`；
+#     · 调用封装的文件必须 `use crate::quiet_process;`（不许靠全路径蒙混）；
+#     · `vr_glasses.rs` 的 `taskkill` 必须经封装（**它就是那处漏网的**）。
+#
+# ⚠️ **为什么单独成文件**（与 `desktop-pet-window.yml` 同理）——
+#   `ci.yml` 是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ **接线面零共享**。
+#   纪律闸 D4「闸必须接进 CI」认的是**任何一个** workflow ⇒ ⇒ 这一格照样成立；
+#   D3（接进 CI 的闸，自检必须印**可数读数** N/N）⇒ ⇒ 本闸印 `判据 11/11`
+#   ＋ 自检印 `自检 9/9` ⇒ ⇒ 读数可比。
+#
+# ⚠️ **这一层是兜底，不是首选处置**（2026-12-25 用户逐字定的口径）——
+#   能用**原生 API** 拿到结果的 ⇒ ⇒ 直接换掉外部命令；
+#   实在要跑命令 ⇒ ⇒ 优先找**跨平台依赖库**；
+#   以上都不成立 ⇒ ⇒ 才收口到 `quiet_process`。
+#   ⇒ ⇒ 本闸**不许**逼着 Linux／macOS 走 Windows 专有分支
+#   ⇒ ⇒ `quiet_process` 在非 Windows 面上是**零旗标**的原样命令。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-quiet-spawn:
+    name: Desktop Quiet Spawn
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖**所有**真跑的闸 ⇒ ⇒ 每道闸的结论都落到同一份记录里。
+      # ⚠️ 落在仓根会污染被测面 ⇒ ⇒ 用 RUNNER_TEMP。
+      # ⚠️ 落盘路径**不能**用表达式上下文（job 级 env 里不可用 ⇒ ⇒ 整个 workflow 文件会被拒绝加载）。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ 判据**单仓可判**（只读本仓桌面端源码）⇒ ⇒ **能进 CI**。
+      # ⚠️ `--strict`：退出码**原样透传** ⇒ ⇒ 「源没读全」（退出码 2）也阻断
+      #   ⇒ ⇒ 因为源码级这一格**本来就该判得了** ⇒ ⇒ 判不了＝接线或树出了问题。
+      - name: Desktop quiet spawn check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-desktop-quiet-spawn.mjs
+
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
+      # ⚠️ `--self-test` **不算闸步**（gate-coverage 的 NON_GATE_FLAGS）⇒ ⇒ **不动分母**。
+      - name: Desktop quiet spawn check (self-test)
+        run: node scripts/check-desktop-quiet-spawn.mjs --self-test
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 带分母的读数
+      # （真判 N ｜ 判不了 K ｜ 红 M）⇒ ⇒ 「判不了」不当红（它不是「有问题」）
+      # ⇒ ⇒ 但也不当绿（它不是「没问题」）⇒ ⇒ 缺口留在视野里。
+      # ⚠️ `if: always()` ⇒ ⇒ 闸红的时候分母照样在 ⇒ ⇒ 不然「红」的那一格
+      # ⇒ ⇒ 恰好是唯一没有分母的那一格。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report
