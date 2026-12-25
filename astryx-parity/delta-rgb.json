@@ -1,0 +1,821 @@
+{
+  "_note": "astryx 跨端基准片 ΔRGB 实测 —— 由 scripts/astryx-parity/compare.mjs 产出。采样口径＝每格中心 50x50（内缩 25px）取均值；容差 2/255。",
+  "generatedBy": "scripts/astryx-parity/compare.mjs",
+  "tolerance": 2,
+  "sheet": {
+    "width": 400,
+    "height": 400,
+    "cell": 100,
+    "backdrop": "#808080"
+  },
+  "modes": {
+    "light": {
+      "cells": [
+        {
+          "role": "surface.base",
+          "desktop": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "mobile": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "surface.component",
+          "desktop": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "mobile": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "surface.raised",
+          "desktop": {
+            "r": 250,
+            "g": 250,
+            "b": 250,
+            "a": 255
+          },
+          "mobile": {
+            "r": 250,
+            "g": 250,
+            "b": 250,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "surface.overlay",
+          "desktop": {
+            "r": 244,
+            "g": 244,
+            "b": 245,
+            "a": 255
+          },
+          "mobile": {
+            "r": 244,
+            "g": 244,
+            "b": 245,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "surface.popover",
+          "desktop": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "mobile": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "accent",
+          "desktop": {
+            "r": 13,
+            "g": 13,
+            "b": 15,
+            "a": 255
+          },
+          "mobile": {
+            "r": 13,
+            "g": 13,
+            "b": 15,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "on-accent",
+          "desktop": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "mobile": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "accent.muted",
+          "desktop": {
+            "r": 126,
+            "g": 126,
+            "b": 127,
+            "a": 255
+          },
+          "mobile": {
+            "r": 126,
+            "g": 126,
+            "b": 127,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "text.primary",
+          "desktop": {
+            "r": 9,
+            "g": 9,
+            "b": 11,
+            "a": 255
+          },
+          "mobile": {
+            "r": 9,
+            "g": 9,
+            "b": 11,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "text.secondary",
+          "desktop": {
+            "r": 82,
+            "g": 82,
+            "b": 91,
+            "a": 255
+          },
+          "mobile": {
+            "r": 82,
+            "g": 82,
+            "b": 91,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "text.disabled",
+          "desktop": {
+            "r": 161,
+            "g": 161,
+            "b": 170,
+            "a": 255
+          },
+          "mobile": {
+            "r": 161,
+            "g": 161,
+            "b": 170,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "border.default",
+          "desktop": {
+            "r": 228,
+            "g": 228,
+            "b": 231,
+            "a": 255
+          },
+          "mobile": {
+            "r": 228,
+            "g": 228,
+            "b": 231,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "border.emphasized",
+          "desktop": {
+            "r": 212,
+            "g": 212,
+            "b": 216,
+            "a": 255
+          },
+          "mobile": {
+            "r": 212,
+            "g": 212,
+            "b": 216,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "status.success",
+          "desktop": {
+            "r": 52,
+            "g": 211,
+            "b": 153,
+            "a": 255
+          },
+          "mobile": {
+            "r": 52,
+            "g": 211,
+            "b": 153,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "status.warning",
+          "desktop": {
+            "r": 251,
+            "g": 191,
+            "b": 36,
+            "a": 255
+          },
+          "mobile": {
+            "r": 251,
+            "g": 191,
+            "b": 36,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "status.error",
+          "desktop": {
+            "r": 248,
+            "g": 113,
+            "b": 113,
+            "a": 255
+          },
+          "mobile": {
+            "r": 248,
+            "g": 113,
+            "b": 113,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        }
+      ]
+    },
+    "dark": {
+      "cells": [
+        {
+          "role": "surface.base",
+          "desktop": {
+            "r": 10,
+            "g": 10,
+            "b": 11,
+            "a": 255
+          },
+          "mobile": {
+            "r": 10,
+            "g": 10,
+            "b": 11,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "surface.component",
+          "desktop": {
+            "r": 10,
+            "g": 10,
+            "b": 11,
+            "a": 255
+          },
+          "mobile": {
+            "r": 10,
+            "g": 10,
+            "b": 11,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "surface.raised",
+          "desktop": {
+            "r": 17,
+            "g": 17,
+            "b": 19,
+            "a": 255
+          },
+          "mobile": {
+            "r": 17,
+            "g": 17,
+            "b": 19,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "surface.overlay",
+          "desktop": {
+            "r": 24,
+            "g": 24,
+            "b": 27,
+            "a": 255
+          },
+          "mobile": {
+            "r": 24,
+            "g": 24,
+            "b": 27,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "surface.popover",
+          "desktop": {
+            "r": 17,
+            "g": 17,
+            "b": 19,
+            "a": 255
+          },
+          "mobile": {
+            "r": 17,
+            "g": 17,
+            "b": 19,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "accent",
+          "desktop": {
+            "r": 247,
+            "g": 247,
+            "b": 248,
+            "a": 255
+          },
+          "mobile": {
+            "r": 247,
+            "g": 247,
+            "b": 248,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "on-accent",
+          "desktop": {
+            "r": 9,
+            "g": 9,
+            "b": 11,
+            "a": 255
+          },
+          "mobile": {
+            "r": 9,
+            "g": 9,
+            "b": 11,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "accent.muted",
+          "desktop": {
+            "r": 126,
+            "g": 126,
+            "b": 127,
+            "a": 255
+          },
+          "mobile": {
+            "r": 126,
+            "g": 126,
+            "b": 127,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "text.primary",
+          "desktop": {
+            "r": 250,
+            "g": 250,
+            "b": 250,
+            "a": 255
+          },
+          "mobile": {
+            "r": 250,
+            "g": 250,
+            "b": 250,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "text.secondary",
+          "desktop": {
+            "r": 161,
+            "g": 161,
+            "b": 170,
+            "a": 255
+          },
+          "mobile": {
+            "r": 161,
+            "g": 161,
+            "b": 170,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "text.disabled",
+          "desktop": {
+            "r": 113,
+            "g": 113,
+            "b": 122,
+            "a": 255
+          },
+          "mobile": {
+            "r": 113,
+            "g": 113,
+            "b": 122,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "border.default",
+          "desktop": {
+            "r": 143,
+            "g": 143,
+            "b": 143,
+            "a": 255
+          },
+          "mobile": {
+            "r": 143,
+            "g": 143,
+            "b": 143,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "border.emphasized",
+          "desktop": {
+            "r": 151,
+            "g": 151,
+            "b": 151,
+            "a": 255
+          },
+          "mobile": {
+            "r": 151,
+            "g": 151,
+            "b": 151,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "status.success",
+          "desktop": {
+            "r": 52,
+            "g": 211,
+            "b": 153,
+            "a": 255
+          },
+          "mobile": {
+            "r": 52,
+            "g": 211,
+            "b": 153,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "status.warning",
+          "desktop": {
+            "r": 251,
+            "g": 191,
+            "b": 36,
+            "a": 255
+          },
+          "mobile": {
+            "r": 251,
+            "g": 191,
+            "b": 36,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        },
+        {
+          "role": "status.error",
+          "desktop": {
+            "r": 248,
+            "g": 113,
+            "b": 113,
+            "a": 255
+          },
+          "mobile": {
+            "r": 248,
+            "g": 113,
+            "b": 113,
+            "a": 255
+          },
+          "delta": {
+            "dr": 0,
+            "dg": 0,
+            "db": 0,
+            "max": 0
+          },
+          "maxPixelDelta": 0,
+          "overCount": 0,
+          "pixels": 2500,
+          "withinTolerance": true
+        }
+      ]
+    }
+  }
+}

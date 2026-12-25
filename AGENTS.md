@@ -1,3 +1,43 @@
+**Updated**: 2026-12-25 (㸈 **「跨端视觉一致第一次有了读数 —— 而这一刀真正的收获:**「**两端底座根本不是同一个 ⇒ ⇒ 『同一个角色在两端是不是同一个值』只能靠读数判 —— 比源码永远判不出来**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-25 | authority=measured | scope=project | source=用户 2026-12-23 11:4x 逐字「移动端与桌面端风格同步是核心需求」＋ 12:2x 架构裁决（角色表口径 ＋ 0.3.0 语义基线冻结）＋ 事项「shadow 移动端组件库」片 0；承接上一轮 seq 185 那把刀的 `task.failed`（**它零产物**：仓内与 `.local` 里没有基准片／闸／清单 ⇒ ⇒ 本片从零建） | 改动=**父仓 13 文件**〔**新** `astryx-tokens.json`｜**新** `astryx-slots.resolved.json`（生成物）｜**新** `scripts/gen_astryx_tokens.mjs`｜**新** `scripts/lib/astryx-tokens.mjs`｜**新** `scripts/lib/png.mjs`｜**新** `scripts/lib/astryx-parity-sheet.mjs`｜**新** `scripts/astryx-parity/inventory.mjs`｜**新** `scripts/astryx-parity/render-desktop.mjs`｜**新** `scripts/astryx-parity/compare.mjs`｜**新** `scripts/check-astryx-token-parity.mjs`｜**新** `docs/architecture/2026-12-25-astryx-cross-end-parity.md`｜**新** `.github/workflows/astryx-token-parity.yml`｜改 `scripts/lib/tokens.mjs`〕＋**shadow-desktop 6 文件**〔**新** `astryx-parity/index.html`｜**新** `astryx-parity/main.tsx`｜**新** `astryx-parity/vite.config.ts`｜改 `src/styles/astryxTheme.ts`｜改 `src/stores/themeStore.ts`｜改 `src/styles/__tests__/astryxTheme.test.ts`〕＋**shadow-mobile 3 文件**〔**新** `test/astryx_parity_sheet_test.dart`｜改 `lib/theme/astryx_scheme.dart`｜改 `lib/theme/app_tokens.g.dart`（生成物）〕＋**读数产物**（`astryx-parity/` 下 4 张 PNG ＋ 2 份实测值 ＋ `delta-rgb.json` ＋ `delta-rgb.md` ＋ `token-inventory.json`）＋**台账 3 文件**〔父仓本条｜桌面端 U+3D7B｜移动端 U+3C02〕—— **零 Rust 改动**｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **判据换法落地** —— 从「组件来源」（两端都用 astryx）换成「**两端渲染出来的结果一致**」⇒ ⇒ 落成**一张基准设计稿**：两端各渲一张 400×400 的 4×4 色卡（16 格＝16 个颜色角色，明暗各一张）⇒ ⇒ 逐格取色比 ΔRGB。
+　❷ **令牌真源落点定死（四层）** —— ①`design-tokens.json`（仓根，既有契约：设计数值的唯一真相源）→ ②**`astryx-tokens.json`（跨端语义层的角色表，本刀新增）** → ③`astryx-slots.resolved.json`（角色 → 明暗两值的名义投影 ＋ 基准片布局，生成物）→ ④**两端各自的实测值**（桌面端＝浏览器 CSS 引擎解析出来的；移动端＝移植引擎解析出来的）⇒ ⇒ 改一个令牌 ⇒ ⇒ 四层依次动 ⇒ ⇒ 闸立刻红。
+　❸ **两端各自怎么投影（落成文件）** —— 桌面端＝上游 `theme.css` ＋ 仓内覆盖层 `astryxTheme.ts` ＋ 运行时层 `themeStore.ts` 三层叠加；移动端＝移植端 0.3.0 基线默认值 ＋ 仓内覆盖层 `astryx_scheme.dart` 两层叠加 ⇒ ⇒ 两端**基线角色集逐槽显式注入**（桌面端补 11 槽；移动端补/改正 6 槽 ＋ 阴影三槽）。
+　❹ **跨端角色表落地** —— 19 个角色（16 个颜色 ＋ 3 个阴影）＋ **8 条 no-equivalent**（每条带**保留理由** ＋ 覆盖槽清单）⇒ ⇒ 冻结在 **0.3.0 血统**（移植端 `NOTICE` 逐字「Version tracked: 0.3.0」）。
+　❺ **防漂移闸落地** —— `scripts/check-astryx-token-parity.mjs`：**8 条判据、逐条退出码**（11…18）＋ **`--self-test` 8/8 条判据都能被打红** ＋ 独立 CI workflow（不碰共享的 `ci.yml`）。
+　❻ **顺带治好三个真差距（都是实测坐实的）** —— ①**桌面端 astryx 组件一直没拿到用户的主题色**（主题层自己声明的槽盖住了运行时值 ⇒ ⇒ 那一格一直是上游中性色 `#1b1b1b`）②**桌面端 astryx 的基线角色集大半没注入**（吃上游 neutral 的值 ⇒ ⇒ 与本仓 shad 层是两套颜色：16 个颜色角色里 **14 个不等**）③**移动端**的组件表面／浮层底色／阴影三槽与桌面端不是同一值。
+　❼ **零 Rust 改动 ⇒ ⇒ 不抢编译窗** —— 全刀**零** cargo/rustc ⇒ ⇒ 桌面端 Windows 整包的编译窗（17:30 起那把）**未被本刀占用**｜移动端只跑了 `flutter test`（Dart 侧，单文件），**未编 APK、未装机**。
+
+② **⚠ 真撞** ——
+　❶ **「主题层会重新声明一遍」——这一条把运行时整层盖住了** —— astryx 的 `Theme` 组件把 token 写进 `@scope` 规则，而那个规则**在它自己的 wrapper 上也生效** ⇒ ⇒ wrapper 自己声明的 `--color-accent`（上游中性色）**盖住**了写在 `<html>` 上的内联值 ⇒ ⇒ **用户选的主题色从来没进到 astryx 组件里**（2026-11-28 那一刀想接的正是这件事，被主题层悄悄吃掉了）⇒ ⇒ 修法＝**主题层不自己给值，只指**运行时那一格（`var(--shadow-accent-tone)`）⇒ ⇒ 变量名**必须带 `shadow-` 前缀**，否则主题层会重声明它。
+　❷ **「两端用同一个库」不等于「两端同一个值」** —— 桌面端底座 0.7.17 ／ 移动端底座 0.3.0 血统 ⇒ ⇒ 连槽位集合都不一样（桌面端独有 **42** 个槽，含整族 info 与 syntax；移动端独有 **27** 个，含整族 spacing）⇒ ⇒ 只对齐颜色六族**两端仍然不一样** ⇒ ⇒ 本刀把基线角色集逐槽**显式注入**，让「同一角色取同一值」成为构造性成立。
+　❸ **多层阴影塞不进 CSS 的 `light-dark()`** —— `light-dark()` 只收**两个**参数 ⇒ ⇒ 移动端把两层 elevation 阴影塞进去 ⇒ ⇒ 被按逗号切碎 ⇒ ⇒ 实测那一格**只解析出第一层** ⇒ ⇒ 改用移植引擎自己的两档形式（`AstryxTokenValue.lightDark(light, dark)`）。
+　❹ **Flutter 3.27+ 的 `Color.r/g/b` 是 0..1 的 double** —— 第一版移动端读数整片是 `rgb(0,0,0)`／`rgb(1,1,1)` ⇒ ⇒ 原因是 `.toInt()` 把 0..1 当成了 0..255 ⇒ ⇒ **读数错得毫无破绽**（不抛异常、不报红）⇒ ⇒ 改成 `(c.r * 255).round()`。
+　❺ **静态清单不是全部** —— 桌面端那份令牌清单读的是 `theme.css` 的**字面声明**；上游的 spacing/scale 族由引擎**运行期展开**（`generateThemeRules`）⇒ ⇒ **非颜色族不能靠静态清单判 no-equivalent** ⇒ ⇒ 本刀的 no-equivalent 判定**只覆盖颜色族**（颜色族上 `theme.css` 是完整字面源）⇒ ⇒ 字体/度量一族**显式登记为未对齐**，不许凭闸绿宣布一致。
+　❻ **「基准片一致」≠「两端页面一致」** —— 基准片测的是**令牌层**（颜色 ＋ 阴影三档 ＋ 合成）⇒ ⇒ 组件私有槽（圆角／描边／字形／间距）与真机 GPU 路径**没测**（见 ⑤）。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **闸级（判据级）✔** —— `node scripts/check-astryx-token-parity.mjs` ⇒ ⇒ **8/8 条判据全绿，EXIT=0**（R1 角色表结构完整／R2 真源同步／R3 注入集合完备／R4 基线钉子／R5 两端名义值彼此等值／R6 两端渲染像素等值／R7 no-equivalent 显式且完备／R8 两端实测==角色表解析值）。
+　❷ **闸的自检 ✔** —— `node scripts/check-astryx-token-parity.mjs --self-test` ⇒ ⇒ **8/8 条判据都能被打红，EXIT=0**（含「改真源不重跑生成器」「移植版本漂了」「基准片换成暗档那张」三类真变异）。
+　❸ **渲染级（截图级）✔** —— `node scripts/astryx-parity/compare.mjs` ⇒ ⇒ **最大 ΔRGB = 0/255；超容差格数 = 0**（32 格＝16 角色 × 明暗两档；区域内最大像素差亦为 0；采样口径＝每格中心 50×50 取均值，容差 2/255）⇒ ⇒ 产物 `astryx-parity/delta-rgb.json` ＋ `delta-rgb.md`。
+　❹ **桌面端判据级 ✔** —— `pnpm exec vitest run src/styles/__tests__/astryxTheme.test.ts src/components/__tests__/AstryxThemeProvider.test.tsx` ⇒ ⇒ **2 文件／9 条全绿，EXIT=0**（含**改判过**的那一条：主题色那一格从「逐字等于上游字面量」改成「**只指**运行时那一格」）。
+　❺ **移动端判据级 ✔** —— `flutter test test/theme/astryx_bridge_test.dart test/widget/astryx_controls_test.dart` ⇒ ⇒ **22 条全过，EXIT=0**（桥那条逐槽断言「每个色槽都真能被引擎解析」⇒ ⇒ 本刀补的 6 个槽没有解析不了的）。
+　❻ **生成物新鲜度 ✔** —— `node scripts/gen_tokens.mjs --check` ＋ `node scripts/gen_astryx_tokens.mjs --check` ⇒ ⇒ **EXIT=0**（两端生成物与真源逐字一致）。
+　❼ **真机级／装机级 —— 未测到（如实记，不是「跑不过」）** —— 本刀**未编 APK、未装机** ⇒ ⇒ 真机上移动端 astryx 控件是不是真的与桌面端一个颜色，**没验**；桌面端读数取自 **Chromium 里的独立构建页**，**打包进 Tauri 后的 WebView2 渲染也没验** ⇒ ⇒ 缺什么＝**用新尖端出包 ＋ 装机**。
+　❽ **CI 级 —— 未测到** —— 本刀**未推远端**（零 push／零 force）⇒ ⇒ 远端 Actions 读数等它跑完。
+　❾ **全量桌面 vitest —— 未测到** —— 本刀只跑了**受影响面**（2 文件）⇒ ⇒ 全量那一格没跑 ⇒ ⇒ 不拿它冒充「全绿」。
+
+④ **⚠ 圈码** —— 本条占 **U+3E08（㸈）**（父仓）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-25 18:5x，HEAD `d4246290`）⇒ ⇒ 父仓水位 **U+3DF8** ⇒ ⇒ 候选窗 U+3DF9…U+3E00 ⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 `C:\Projects\iBLOC` Depth 7 ＝ **286** 本 AGENTS.md）⇒ ⇒ **窗内八枚全被占**（码位串命中 1～19，末两枚字形也命中）⇒ ⇒ **继续往上逐枚双查** U+3E01…U+3E08 ⇒ ⇒ 八枚**全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3E08（本条占的这枚）**｜同刀桌面端那一条占 **U+3D7B（㵻）**（桌面端水位 U+3D74 ⇒ ⇒ 窗内 U+3D75…U+3D7D 逐枚双查 ⇒ ⇒ U+3D79／U+3D7A／U+3D7B 三枚双零 ⇒ ⇒ 取最高）｜同刀移动端那一条占 **U+3C02（㰂）**（移动端水位 U+3BFA ⇒ ⇒ 窗内 U+3BFB…U+3C04 逐枚双查 ⇒ ⇒ U+3BFC／U+3BFD／U+3BFE／U+3C02 四枚双零 ⇒ ⇒ 取最高）｜⚠ 取号纪律：占用即占号，预留也算；候选窗内**逐枚双查**，取**最高**的那一枚双零。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **字体／度量族** —— 两端的 `--font-family-*`／`--spacing-*`／`--radius-*`／`--duration-*` 取值**不等**（移植引擎认这些槽，但两端给的值不同；例：`--radius-none` 桌面 `0px` ／ 移植 `0.25rem`）⇒ ⇒ 显式登记为**未对齐**（不是 no-equivalent）⇒ ⇒ 属**另起一刀**。
+　❷ **组件私有槽** —— 上游 `astyx.css` 消费 587 个唯一 token，绝大多数是组件私有槽（`--card-radius`／`--dialog-radius`／`--focus-outline-*`…）⇒ ⇒ 「同一个控件看起来一样」这一格**本刀没测** ⇒ ⇒ 属**另起一刀**。
+　❸ **真机级／装机级** —— 见 ③❼；**CI 级** —— 见 ③❽。
+　❹ **基准片是「人工可触发的证据产物」，不是 CI 阻断项** —— CI 上跑的只是那道**闸**（读已提交的读数）⇒ ⇒ CI 上不需要 Flutter／Chromium ⇒ ⇒ 重新渲染是人工触发的（见文档 `9）。
+　❺ **本刀零 Rust 改动 ⇒ ⇒ 不抢编译窗** —— 全刀**零** cargo/rustc；移动端只跑 `flutter test`（Dart 侧，单文件，headless）⇒ ⇒ 出包刀那台 CPU 档整包的编译窗**全程未被本刀占用**｜隔离工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261225-97608dbb`（分支 `feat/auto-20261225-97608dbb`，基点 `d4246290`＝当前 origin/master 尖端）⇒ ⇒ 主检出的在飞面（**16 项**，含 MERGE_HEAD=b31e228e）**一件未碰**。
 **Updated**: 2026-12-25 (㷸 **「桌面端大脑状态栏切页闪动 —— 而这一刀真正的收获:**「**『探活』这件事不许写进『大脑在不在』那个字段**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-25 | authority=measured | scope=project | source=诊断报告 `C:\Projects\iBLOC\.local\reports\desktop-brain-status-flicker-20261225\report.md`（已核对通过）＋ 事项「shadow 桌面端大脑状态栏」 | 改动=**shadow-desktop 2 文件**〔`src/stores/encephalonStore.ts`（**改** `refreshStatus()` 写入时机，1 行逻辑＋5 行注释）｜**新** `src/stores/__tests__/encephalonStoreStatusStability.test.ts`（3 条用例）〕＝ **2 文件／＋约 95／−1** —— **零组件改动**｜零 Rust 改动｜零新依赖｜零协议改动｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none

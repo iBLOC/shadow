@@ -83,6 +83,15 @@ class AppTokens {
   static const double glassSaturation = 140;
   static const double glassBorderWidth = 1;
 
+  // ── 阴影（elevation）── 两端 astryx 层的阴影同源（2026-12-25 跨端角色表）──
+  // ⚠️ 这是 **CSS 阴影串**（不是 Color）⇒ ⇒ 移动端 astryx 的 --shadow-* 槽直接用它。
+  static const String shadowElevationSmLight = '0 1px 2px 0 rgba(0,0,0,0.05)';
+  static const String shadowElevationSmDark = '0 1px 2px 0 rgba(0,0,0,0.28)';
+  static const String shadowElevationMdLight = '0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)';
+  static const String shadowElevationMdDark = '0 1px 3px 0 rgba(0,0,0,0.22), 0 8px 20px -6px rgba(0,0,0,0.20)';
+  static const String shadowElevationLgLight = '0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)';
+  static const String shadowElevationLgDark = '0 2px 6px 0 rgba(0,0,0,0.18), 0 24px 48px -12px rgba(0,0,0,0.24)';
+
   // ── 间距 / 圆角 / 字号 / 时长 ──
   // 单独导出常量：Map 取值不能当默认参数值（const 上下文要求编译期常量），
   // 而 radius/space 这些正是要当默认值用的。

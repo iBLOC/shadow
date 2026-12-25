@@ -222,11 +222,17 @@ export function buildCss(tokens) {
   L.push(...cssSurface(tokens, 'light'));
   L.push(`  --muted: ${hslTriplet(c.surface.light.overlay)};`);
   L.push(`  --muted-foreground: ${hslTriplet(c.text.light.secondary)};`);
+  // ⚠️ 2026-12-25 跨端 astryx 角色表新增：astryx 的 `--color-text-disabled`
+  //    需要本仓 text.muted 这一格 ⇒ ⇒ 必须有 shad 侧的具名槽可指。
+  L.push(`  --text-disabled: ${hslTriplet(c.text.light.muted)};`);
   L.push(`  --popover: ${hslTriplet(c.surface.light.base)};`);
   L.push(`  --popover-foreground: ${hslTriplet(c.text.light.primary)};`);
   L.push(`  --card: ${hslTriplet(c.surface.light.raised)};`);
   L.push(`  --card-foreground: ${hslTriplet(c.text.light.primary)};`);
   L.push(`  --border: ${hslTriplet(c.border.light.default)};`);
+  // ⚠️ 2026-12-25 跨端 astryx 角色表新增：astryx 的 `--color-border-emphasized`
+  //    需要本仓 border.strong 这一格 ⇒ ⇒ 同上，必须有具名槽可指。
+  L.push(`  --border-strong: ${hslTriplet(c.border.light.strong)};`);
   L.push(`  --input: ${hslTriplet(c.border.light.default)};`);
   L.push(`  --primary: ${hslTriplet(accent.lightTone)};`);
   L.push(`  --primary-foreground: ${hslTriplet(accent.lightToneFg)};`);
@@ -284,11 +290,13 @@ export function buildCss(tokens) {
   L.push(...cssSurface(tokens, 'dark'));
   L.push(`  --muted: ${hslTriplet(c.surface.dark.overlay)};`);
   L.push(`  --muted-foreground: ${hslTriplet(c.text.dark.secondary)};`);
+  L.push(`  --text-disabled: ${hslTriplet(c.text.dark.muted)};`);
   L.push(`  --popover: ${hslTriplet(c.surface.dark.raised)};`);
   L.push(`  --popover-foreground: ${hslTriplet(c.text.dark.primary)};`);
   L.push(`  --card: ${hslTriplet(c.surface.dark.raised)};`);
   L.push(`  --card-foreground: ${hslTriplet(c.text.dark.primary)};`);
   L.push(`  --border: ${hslTriplet(c.border.dark.default)};`);
+  L.push(`  --border-strong: ${hslTriplet(c.border.dark.strong)};`);
   L.push(`  --input: ${hslTriplet(c.border.dark.default)};`);
   L.push(`  --primary: ${hslTriplet(accent.darkTone)};`);
   L.push(`  --primary-foreground: ${hslTriplet(accent.darkToneFg)};`);
@@ -420,6 +428,13 @@ export function buildDart(tokens) {
   L.push(`  static const double glassBlur = ${parseFloat(tokens.glass.blur)};`);
   L.push(`  static const double glassSaturation = ${parseFloat(tokens.glass.saturation)};`);
   L.push(`  static const double glassBorderWidth = ${parseFloat(tokens.glass.borderWidth)};`);
+  L.push('');
+  L.push('  // ── 阴影（elevation）── 两端 astryx 层的阴影同源（2026-12-25 跨端角色表）──');
+  L.push('  // ⚠️ 这是 **CSS 阴影串**（不是 Color）⇒ ⇒ 移动端 astryx 的 --shadow-* 槽直接用它。');
+  for (const level of ['sm', 'md', 'lg']) {
+    L.push(`  static const String shadowElevation${cap(level)}Light = '${tokens.shadow.light[level]}';`);
+    L.push(`  static const String shadowElevation${cap(level)}Dark = '${tokens.shadow.dark[level]}';`);
+  }
   L.push('');
 
   L.push('  // ── 间距 / 圆角 / 字号 / 时长 ──');

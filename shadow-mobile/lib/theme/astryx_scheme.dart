@@ -65,16 +65,20 @@ AstryxDefinedTheme shadowAstryxTheme({required Color accentSeed}) {
         _cssColor(AppTokens.surfaceLightBase),
         _cssColor(AppTokens.surfaceDarkBase),
       ),
+      // ⚠️ 2026-12-25（跨端 astryx 角色表那一刀）：「组件表面」映 **base**，
+      //    不是 raised —— 桌面端同一槽是 hsl(var(--background))（= base）⇒ ⇒
+      //    两端取同一值（原先这里映 raised ⇒ ⇒ 两端差一档）。
       '--color-background-surface': AstryxTokenValue.lightDark(
-        _cssColor(AppTokens.surfaceLightRaised),
-        _cssColor(AppTokens.surfaceDarkRaised),
+        _cssColor(AppTokens.surfaceLightBase),
+        _cssColor(AppTokens.surfaceDarkBase),
       ),
       '--color-background-card': AstryxTokenValue.lightDark(
         _cssColor(AppTokens.surfaceLightRaised),
         _cssColor(AppTokens.surfaceDarkRaised),
       ),
+      // 浮层底色：亮＝base／暗＝raised（shad 层的既有约定，桌面端 --popover 同口径）
       '--color-background-popover': AstryxTokenValue.lightDark(
-        _cssColor(AppTokens.surfaceLightRaised),
+        _cssColor(AppTokens.surfaceLightBase),
         _cssColor(AppTokens.surfaceDarkRaised),
       ),
       '--color-background-muted': AstryxTokenValue.lightDark(
@@ -103,10 +107,21 @@ AstryxDefinedTheme shadowAstryxTheme({required Color accentSeed}) {
         _cssColor(AppTokens.textLightSecondary),
         _cssColor(AppTokens.textDarkSecondary),
       ),
+      // ⚠️ 2026-12-25：禁用文本（0.3.0 血统有 --color-text-disabled 这一槽，
+      //    桌面端同一槽现在指 hsl(var(--text-disabled))）⇒ ⇒ 两端同源。
+      '--color-text-disabled': AstryxTokenValue.lightDark(
+        _cssColor(AppTokens.textLightMuted),
+        _cssColor(AppTokens.textDarkMuted),
+      ),
       // ── 边框 ──
       '--color-border': AstryxTokenValue.lightDark(
         _cssColor(AppTokens.borderLightDefault),
         _cssColor(AppTokens.borderDarkDefault),
+      ),
+      // ⚠️ 2026-12-25：强调边框（0.3.0 血统有 --color-border-emphasized 这一槽）
+      '--color-border-emphasized': AstryxTokenValue.lightDark(
+        _cssColor(AppTokens.borderLightStrong),
+        _cssColor(AppTokens.borderDarkStrong),
       ),
       // ── 状态色（与 shad destructive/muted 同源）──
       '--color-error': AstryxTokenValue.lightDark(
@@ -120,6 +135,27 @@ AstryxDefinedTheme shadowAstryxTheme({required Color accentSeed}) {
       '--color-success': AstryxTokenValue.lightDark(
         _cssColor(AppTokens.statusSuccess),
         _cssColor(AppTokens.statusSuccess),
+      ),
+      // ⚠️ 2026-12-25（跨端 astryx 角色表那一刀）：阴影三槽改指本仓 elevation 令牌。
+      //    桌面端同一槽是 var(--shadow-elevation-*)（2026-12-16 那一刀接的）⇒ ⇒
+      //    移动端原先吃上游 0.3.0 的 oklch 阴影 ⇒ ⇒ 暗色下移动端浮层没有内描边
+      //    （design-tokens.json 的 shadow._note 明写「暗色必须靠这道内描边」）⇒ ⇒
+      //    两端同源。
+      //    ⚠️ ⚠️ **为什么用 lightDark(a, b) 而不是 CSS 的 light-dark(a, b) 串**：
+      //    elevation 阴影是**多层**的（md = 两层、lg = 两层）⇒ ⇒ CSS 的 light-dark()
+      //    只收**两个**参数 ⇒ ⇒ 多层阴影塞进去会被按逗号切碎（实测：移动端那一格
+      //    只解析出第一层）⇒ ⇒ 用移植引擎自己的两档形式（两半各自一整串）✔。
+      '--shadow-low': AstryxTokenValue.lightDark(
+        AppTokens.shadowElevationSmLight,
+        AppTokens.shadowElevationSmDark,
+      ),
+      '--shadow-med': AstryxTokenValue.lightDark(
+        AppTokens.shadowElevationMdLight,
+        AppTokens.shadowElevationMdDark,
+      ),
+      '--shadow-high': AstryxTokenValue.lightDark(
+        AppTokens.shadowElevationLgLight,
+        AppTokens.shadowElevationLgDark,
       ),
     },
   ));

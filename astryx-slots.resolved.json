@@ -1,0 +1,512 @@
+{
+  "_note": "跨端 astryx 角色表的解析结果 —— 由 scripts/gen_astryx_tokens.mjs 生成（请勿手改）。roles.*.light/dark 是**名义值**（未经合成）；两端各自的实测值在 desktop-resolved.json / mobile-resolved.json。",
+  "generatedBy": "scripts/gen_astryx_tokens.mjs",
+  "baselineLineage": "0.3.0",
+  "desktopPackages": {
+    "@astryxdesign/core": "0.7.17",
+    "@astryxdesign/theme-neutral": "0.7.17"
+  },
+  "mobilePackage": {
+    "package": "astryx_ui",
+    "version": "0.0.8-dev",
+    "lineage": "0.3.0"
+  },
+  "sheet": {
+    "columns": 4,
+    "rows": 4,
+    "cell": 100,
+    "gap": 0,
+    "backdrop": "#808080",
+    "sampleInset": 25,
+    "tolerance": 2,
+    "width": 400,
+    "height": 400,
+    "cells": [
+      {
+        "index": 0,
+        "role": "surface.base",
+        "slot": "--color-background-body",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "index": 1,
+        "role": "surface.component",
+        "slot": "--color-background-surface",
+        "x": 100,
+        "y": 0
+      },
+      {
+        "index": 2,
+        "role": "surface.raised",
+        "slot": "--color-background-card",
+        "x": 200,
+        "y": 0
+      },
+      {
+        "index": 3,
+        "role": "surface.overlay",
+        "slot": "--color-background-muted",
+        "x": 300,
+        "y": 0
+      },
+      {
+        "index": 4,
+        "role": "surface.popover",
+        "slot": "--color-background-popover",
+        "x": 0,
+        "y": 100
+      },
+      {
+        "index": 5,
+        "role": "accent",
+        "slot": "--color-accent",
+        "x": 100,
+        "y": 100
+      },
+      {
+        "index": 6,
+        "role": "on-accent",
+        "slot": "--color-on-accent",
+        "x": 200,
+        "y": 100
+      },
+      {
+        "index": 7,
+        "role": "accent.muted",
+        "slot": "--color-accent-muted",
+        "x": 300,
+        "y": 100
+      },
+      {
+        "index": 8,
+        "role": "text.primary",
+        "slot": "--color-text-primary",
+        "x": 0,
+        "y": 200
+      },
+      {
+        "index": 9,
+        "role": "text.secondary",
+        "slot": "--color-text-secondary",
+        "x": 100,
+        "y": 200
+      },
+      {
+        "index": 10,
+        "role": "text.disabled",
+        "slot": "--color-text-disabled",
+        "x": 200,
+        "y": 200
+      },
+      {
+        "index": 11,
+        "role": "border.default",
+        "slot": "--color-border",
+        "x": 300,
+        "y": 200
+      },
+      {
+        "index": 12,
+        "role": "border.emphasized",
+        "slot": "--color-border-emphasized",
+        "x": 0,
+        "y": 300
+      },
+      {
+        "index": 13,
+        "role": "status.success",
+        "slot": "--color-success",
+        "x": 100,
+        "y": 300
+      },
+      {
+        "index": 14,
+        "role": "status.warning",
+        "slot": "--color-warning",
+        "x": 200,
+        "y": 300
+      },
+      {
+        "index": 15,
+        "role": "status.error",
+        "slot": "--color-error",
+        "x": 300,
+        "y": 300
+      }
+    ]
+  },
+  "roles": {
+    "surface.base": {
+      "family": "surface",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-background-body",
+      "mobileSlot": "--color-background-body",
+      "desktopProjection": "alias:hsl(var(--background))",
+      "mobileProjection": "token:AppTokens.surfaceLightBase / surfaceDarkBase",
+      "light": "#FFFFFF",
+      "dark": "#0A0A0B",
+      "lightSource": "color.surface.light.base",
+      "darkSource": "color.surface.dark.base",
+      "note": "两端 astryx 的「页面底」槽。桌面端原先**没有覆盖**（吃上游 neutral 的 #f1f1f1）⇒ ⇒ 这一格是本刀补上的覆盖之一。"
+    },
+    "surface.component": {
+      "family": "surface",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-background-surface",
+      "mobileSlot": "--color-background-surface",
+      "desktopProjection": "alias:hsl(var(--background))",
+      "mobileProjection": "token:AppTokens.surfaceLightBase / surfaceDarkBase",
+      "light": "#FFFFFF",
+      "dark": "#0A0A0B",
+      "lightSource": "color.surface.light.base",
+      "darkSource": "color.surface.dark.base",
+      "note": "astyx 的「组件表面」槽（Card / Dialog / 输入面读它，astryx.css 读 7 处）。桌面端已覆盖（2026-12-20 那一刀）；移动端原先映到 raised ⇒ ⇒ 本刀改正为 base。"
+    },
+    "surface.raised": {
+      "family": "surface",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-background-card",
+      "mobileSlot": "--color-background-card",
+      "desktopProjection": "alias:hsl(var(--card))",
+      "mobileProjection": "token:AppTokens.surfaceLightRaised / surfaceDarkRaised",
+      "light": "#FAFAFA",
+      "dark": "#111113",
+      "lightSource": "color.surface.light.raised",
+      "darkSource": "color.surface.dark.raised",
+      "note": null
+    },
+    "surface.overlay": {
+      "family": "surface",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-background-muted",
+      "mobileSlot": "--color-background-muted",
+      "desktopProjection": "alias:hsl(var(--muted))",
+      "mobileProjection": "token:AppTokens.surfaceLightOverlay / surfaceDarkOverlay",
+      "light": "#F4F4F5",
+      "dark": "#18181B",
+      "lightSource": "color.surface.light.overlay",
+      "darkSource": "color.surface.dark.overlay",
+      "note": null
+    },
+    "surface.popover": {
+      "family": "surface",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-background-popover",
+      "mobileSlot": "--color-background-popover",
+      "desktopProjection": "alias:hsl(var(--popover))",
+      "mobileProjection": "token:AppTokens.surfaceLightBase / surfaceDarkRaised",
+      "light": "#FFFFFF",
+      "dark": "#111113",
+      "lightSource": "color.surface.light.base",
+      "darkSource": "color.surface.dark.raised",
+      "note": "浮层底色。shad 层的既有约定：亮色＝base、暗色＝raised（tokens.css 的 --popover 就是这么投的）⇒ ⇒ 两端照抄这一约定。"
+    },
+    "accent": {
+      "family": "accent",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-accent",
+      "mobileSlot": "--color-accent",
+      "desktopProjection": "runtime:themeStore.applyAppearance() → --shadow-accent-tone（主题层用 var() 指过去）",
+      "mobileProjection": "runtime:deriveAccentTones(accentSeed)（lightDark(lightTone, darkTone)）",
+      "light": "#0D0D0F",
+      "dark": "#F7F7F8",
+      "lightSource": "derived:lightTone",
+      "darkSource": "derived:darkTone",
+      "note": "运行时角色（随用户主题色 seed 变）⇒ ⇒ 两端都必须是**同一个 seed** 下的同值 ⇒ 基准片固定用 design-tokens 的默认 seed #71717A。⚠️ 取的是**派生结果**（deriveAccentTones），不是 design-tokens.json 里那对「名义色调」—— 那对名义值与派生算法本来就有几档的差。 ⚠️ **2026-12-25 实测到的真 bug**：桌面端 astryx 主题层会**在自己的 wrapper 上再声明一遍** --color-accent ⇒ ⇒ 运行时写在 <html> 上的用户主题色被盖住 ⇒ ⇒ 桌面端 astryx 组件一直显示上游中性色。修法＝主题层改成 var(--shadow-accent-tone) 指过去。"
+    },
+    "on-accent": {
+      "family": "accent",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-on-accent",
+      "mobileSlot": "--color-on-accent",
+      "desktopProjection": "runtime:themeStore.applyAppearance() → --shadow-accent-tone-fg（主题层用 var() 指过去）",
+      "mobileProjection": "runtime:deriveAccentTones(accentSeed)",
+      "light": "#FFFFFF",
+      "dark": "#09090B",
+      "lightSource": "derived:lightToneFg",
+      "darkSource": "derived:darkToneFg",
+      "note": null
+    },
+    "accent.muted": {
+      "family": "accent",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-accent-muted",
+      "mobileSlot": "--color-accent-muted",
+      "desktopProjection": "runtime:themeStore.applyAppearance() → --shadow-accent-soft（seed @ 12%）",
+      "mobileProjection": "token:accentSeed @ alpha 0.12",
+      "light": "#71717A1F",
+      "dark": "#71717A1F",
+      "lightSource": "color.accent.soft",
+      "darkSource": "color.accent.soft",
+      "note": "hover/pressed 那一档。⚠️ 桌面端原先是 color-mix(tone 80%, white/black)（一端混色、一端叠色）⇒ ⇒ 本刀把两端都收成「seed @ 12%」（= design-tokens 的 accent.soft）。"
+    },
+    "text.primary": {
+      "family": "text",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-text-primary",
+      "mobileSlot": "--color-text-primary",
+      "desktopProjection": "alias:hsl(var(--foreground))",
+      "mobileProjection": "token:AppTokens.textLightPrimary / textDarkPrimary",
+      "light": "#09090B",
+      "dark": "#FAFAFA",
+      "lightSource": "color.text.light.primary",
+      "darkSource": "color.text.dark.primary",
+      "note": null
+    },
+    "text.secondary": {
+      "family": "text",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-text-secondary",
+      "mobileSlot": "--color-text-secondary",
+      "desktopProjection": "alias:hsl(var(--muted-foreground))",
+      "mobileProjection": "token:AppTokens.textLightSecondary / textDarkSecondary",
+      "light": "#52525B",
+      "dark": "#A1A1AA",
+      "lightSource": "color.text.light.secondary",
+      "darkSource": "color.text.dark.secondary",
+      "note": null
+    },
+    "text.disabled": {
+      "family": "text",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-text-disabled",
+      "mobileSlot": "--color-text-disabled",
+      "desktopProjection": "alias:hsl(var(--text-disabled))",
+      "mobileProjection": "token:AppTokens.textLightMuted / textDarkMuted",
+      "light": "#A1A1AA",
+      "dark": "#71717A",
+      "lightSource": "color.text.light.muted",
+      "darkSource": "color.text.dark.muted",
+      "note": "⚠️ 本仓 design-tokens 的 text.muted 此前**没有** shad 侧的具名槽 ⇒ ⇒ 本刀在 tokens.css 投影里补了 --text-disabled（gen_tokens.mjs 生成物）⇒ ⇒ 两端才都能指同一个值。"
+    },
+    "border.default": {
+      "family": "border",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-border",
+      "mobileSlot": "--color-border",
+      "desktopProjection": "alias:hsl(var(--border))",
+      "mobileProjection": "token:AppTokens.borderLightDefault / borderDarkDefault",
+      "light": "#E4E4E7",
+      "dark": "#FFFFFF1F",
+      "lightSource": "color.border.light.default",
+      "darkSource": "color.border.dark.default",
+      "note": null
+    },
+    "border.emphasized": {
+      "family": "border",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-border-emphasized",
+      "mobileSlot": "--color-border-emphasized",
+      "desktopProjection": "alias:hsl(var(--border-strong))",
+      "mobileProjection": "token:AppTokens.borderLightStrong / borderDarkStrong",
+      "light": "#D4D4D8",
+      "dark": "#FFFFFF2E",
+      "lightSource": "color.border.light.strong",
+      "darkSource": "color.border.dark.strong",
+      "note": "⚠️ 同 text.disabled：border.strong 此前没有 shad 侧具名槽 ⇒ ⇒ 本刀补了 --border-strong。"
+    },
+    "status.success": {
+      "family": "status",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-success",
+      "mobileSlot": "--color-success",
+      "desktopProjection": "alias:hsl(var(--success))",
+      "mobileProjection": "token:AppTokens.statusSuccess",
+      "light": "#34D399",
+      "dark": "#34D399",
+      "lightSource": "color.status.success",
+      "darkSource": "color.status.success",
+      "note": null
+    },
+    "status.warning": {
+      "family": "status",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-warning",
+      "mobileSlot": "--color-warning",
+      "desktopProjection": "alias:hsl(var(--warning))",
+      "mobileProjection": "token:AppTokens.statusWarning",
+      "light": "#FBBF24",
+      "dark": "#FBBF24",
+      "lightSource": "color.status.warning",
+      "darkSource": "color.status.warning",
+      "note": null
+    },
+    "status.error": {
+      "family": "status",
+      "measure": "pixel",
+      "sheet": true,
+      "desktopSlot": "--color-error",
+      "mobileSlot": "--color-error",
+      "desktopProjection": "alias:hsl(var(--destructive))",
+      "mobileProjection": "token:AppTokens.statusError",
+      "light": "#F87171",
+      "dark": "#F87171",
+      "lightSource": "color.status.error",
+      "darkSource": "color.status.error",
+      "note": null
+    },
+    "shadow.low": {
+      "family": "shadow",
+      "measure": "value",
+      "sheet": false,
+      "desktopSlot": "--shadow-low",
+      "mobileSlot": "--shadow-low",
+      "desktopProjection": "alias:var(--shadow-elevation-sm)",
+      "mobileProjection": "literal:shadow.light.sm / shadow.dark.sm",
+      "light": "0 1px 2px 0 rgba(0,0,0,0.05)",
+      "dark": "0 1px 2px 0 rgba(0,0,0,0.28)",
+      "lightSource": "shadow.light.sm",
+      "darkSource": "shadow.dark.sm",
+      "note": "阴影不是颜色 ⇒ ⇒ 不进色卡（色卡只测颜色），比的是**解析后的阴影串**。"
+    },
+    "shadow.med": {
+      "family": "shadow",
+      "measure": "value",
+      "sheet": false,
+      "desktopSlot": "--shadow-med",
+      "mobileSlot": "--shadow-med",
+      "desktopProjection": "alias:var(--shadow-elevation-md)",
+      "mobileProjection": "literal:shadow.light.md / shadow.dark.md",
+      "light": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
+      "dark": "0 1px 3px 0 rgba(0,0,0,0.22), 0 8px 20px -6px rgba(0,0,0,0.20)",
+      "lightSource": "shadow.light.md",
+      "darkSource": "shadow.dark.md",
+      "note": null
+    },
+    "shadow.high": {
+      "family": "shadow",
+      "measure": "value",
+      "sheet": false,
+      "desktopSlot": "--shadow-high",
+      "mobileSlot": "--shadow-high",
+      "desktopProjection": "alias:var(--shadow-elevation-lg)",
+      "mobileProjection": "literal:shadow.light.lg / shadow.dark.lg",
+      "light": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)",
+      "dark": "0 2px 6px 0 rgba(0,0,0,0.18), 0 24px 48px -12px rgba(0,0,0,0.24)",
+      "lightSource": "shadow.light.lg",
+      "darkSource": "shadow.dark.lg",
+      "note": null
+    }
+  },
+  "noEquivalent": [
+    {
+      "id": "status.info",
+      "slot": "--color-info",
+      "presentOn": "desktop",
+      "absentOn": "mobile",
+      "covers": [
+        "--color-info",
+        "--color-info-muted",
+        "--color-on-info",
+        "--color-text-info",
+        "--color-border-info",
+        "--color-icon-info"
+      ],
+      "reason": "移动端 vendored 移植的 0.3.0 血统**整族没有 info 语义**（它的状态色只有 red/orange/yellow/green/teal/cyan/blue/purple/pink/gray 十个色相族，没有 info 这一族）⇒ ⇒ 移植侧根本没有 --color-info 这个槽。",
+      "retention": "**保留在桌面端**：0.7.17 官方包继续提供 info 族，桌面组件层照常用。**不进跨端角色表**：跨端基准集只收两端都有等价物的角色 ⇒ ⇒ 这一格不进色卡，不许用「缺失＝一致」蒙混过关。"
+    },
+    {
+      "id": "status.on-*-muted",
+      "slot": "--color-on-success-muted / --color-on-error-muted / --color-on-warning-muted / --color-on-info-muted",
+      "presentOn": "desktop",
+      "absentOn": "mobile",
+      "covers": [
+        "--color-on-success-muted",
+        "--color-on-error-muted",
+        "--color-on-warning-muted",
+        "--color-on-info-muted"
+      ],
+      "reason": "同族：0.7.17 新增的「状态色前景」变体，0.3.0 血统没有。",
+      "retention": "留在桌面端 0.7.17 官方包；不进跨端角色表（移动端移植无对应槽）。"
+    },
+    {
+      "id": "status.text-*",
+      "slot": "--color-text-success / --color-text-warning / --color-text-error",
+      "presentOn": "desktop",
+      "absentOn": "mobile",
+      "covers": [
+        "--color-text-success",
+        "--color-text-warning",
+        "--color-text-error"
+      ],
+      "reason": "0.7.17 新增的「状态色文本」槽；0.3.0 血统用 --color-text-accent + 各色相族的 --color-text-* 代替。",
+      "retention": "留在桌面端；不进跨端角色表。"
+    },
+    {
+      "id": "border.status-*",
+      "slot": "--color-border-success / --color-border-error / --color-border-warning",
+      "presentOn": "desktop",
+      "absentOn": "mobile",
+      "covers": [
+        "--color-border-success",
+        "--color-border-error",
+        "--color-border-warning"
+      ],
+      "reason": "0.7.17 新增的「状态色边框」槽；0.3.0 血统只有 --color-border 与 --color-border-emphasized 两个通用边框槽。",
+      "retention": "留在桌面端；不进跨端角色表。"
+    },
+    {
+      "id": "icon.status-*",
+      "slot": "--color-icon-success / --color-icon-error / --color-icon-warning",
+      "presentOn": "desktop",
+      "absentOn": "mobile",
+      "covers": [
+        "--color-icon-success",
+        "--color-icon-error",
+        "--color-icon-warning"
+      ],
+      "reason": "0.7.17 新增的「状态色图标」槽。",
+      "retention": "留在桌面端；不进跨端角色表。"
+    },
+    {
+      "id": "syntax.*",
+      "slot": "--color-syntax-*（18 个）",
+      "presentOn": "desktop",
+      "absentOn": "mobile",
+      "covers": [
+        "^--color-syntax-"
+      ],
+      "reason": "代码高亮族：0.7.17 有整套 syntax token，0.3.0 血统没有（移植端没有代码高亮组件）。",
+      "retention": "留在桌面端；不进跨端角色表（也不是本仓 design-tokens 的语义角色）。"
+    },
+    {
+      "id": "surface.inverted",
+      "slot": "--color-background-inverted / --color-background-error-inverted",
+      "presentOn": "mobile",
+      "absentOn": "desktop",
+      "covers": [
+        "--color-background-inverted",
+        "--color-background-error-inverted"
+      ],
+      "reason": "**反向的一格**：0.3.0 血统有「反色背景」两槽，0.7.17 把它删了 ⇒ ⇒ 桌面端没有等价物。",
+      "retention": "留在移动端移植（0.3.0 血统的一部分）；不进跨端角色表。"
+    },
+    {
+      "id": "surface.track",
+      "slot": "--color-track",
+      "presentOn": "mobile",
+      "absentOn": "desktop",
+      "covers": [
+        "--color-track"
+      ],
+      "reason": "0.3.0 血统的滑轨色槽，0.7.17 删了。",
+      "retention": "留在移动端移植；不进跨端角色表。"
+    }
+  ]
+}
