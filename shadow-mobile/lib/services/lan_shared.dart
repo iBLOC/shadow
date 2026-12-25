@@ -481,7 +481,10 @@ class LanSharedService {
     try {
       return await _native(op, args);
     } on PlatformException catch (e) {
-      throw LanSharedException(e.code, e.message ?? '这一格失败了');
+      // ⚠️ **不许把裸异常倒给界面** —— 裸的那句长这样：
+      //   「Unsupported value: '{"enabled":true,…}' of type 'class org.json.JSONObject'」
+      //   ⇒ ⇒ 用户看不懂，也看不出是哪一格坏了 ⇒ ⇒ 映射成中文（代号那一格留着）。
+      throw LanSharedException(e.code, lanNativeFailureText(e.code));
     } on MissingPluginException {
       throw const LanSharedException(
         'NATIVE_UNAVAILABLE',
@@ -498,6 +501,20 @@ class LanSharedService {
 
   /// 共享面状态（原生那一份：开关 / 端口 / 本机地址 / 白名单对端）。
   Future<Map<String, dynamic>> sharedStatus() => _op('status');
+
+  /// 共享开关此刻的真假 —— **原生那一格是持有者** ⇒ ⇒ 读它。
+  ///
+  /// ⚠️ 读不到（原生还没接上／那一格失败）⇒ ⇒ 返回 **null**
+  /// ⇒ ⇒ 调用方自己决定退不退回本地镜像（**不许在这里编一个 false 出来**）。
+  Future<bool?> nativeEnabled() async {
+    try {
+      final res = await _op('status');
+      final value = res['enabled'];
+      return value is bool ? value : null;
+    } on LanSharedException {
+      return null;
+    }
+  }
 
   /// 发起配对（生成一次性码，**本地**，不发网络）。
   Future<Map<String, dynamic>> pairBegin({int? ttlSeconds, String? deviceId}) {
@@ -639,6 +656,45 @@ class LanSharedService {
       enabled: enabled,
       entries: entries.map((e) => e.toJson()).toList(),
     );
+  }
+}
+
+/// 共享开关那一格显示什么 —— **原生那一格是持有者** ⇒ ⇒ 原生读得到就听原生的。
+///
+/// ⚠️ **为什么不是本地镜像说了算** —— 本地那一份只是**镜像**（配置导出那一格要看得见）
+/// ⇒ ⇒ 原生已经开着、本地镜像还是关（原生那一格做完了、界面那一跳却失败）
+/// ⇒ ⇒ 界面就会说「关」⇒ ⇒ **说谎**（而这台机器此刻正被局域网用着）。
+///
+/// ⚠️ 两边都读不到 ⇒ ⇒ 默认关（**fail-closed**：宁可说关，不许假装开着）。
+bool resolveSharedEnabled({bool? nativeEnabled, bool? localEnabled}) {
+  if (nativeEnabled != null) return nativeEnabled;
+  if (localEnabled != null) return localEnabled;
+  return false;
+}
+
+/// 原生那一格失败 ⇒ ⇒ **人读的那一句**（代号那一格留着，机器还能读）。
+///
+/// ⚠️ 已知代号映射成中文；未知代号只报代号 —— **不许把裸 Java 异常倒给界面**。
+String lanNativeFailureText(String code) {
+  switch (code) {
+    case 'SHARED_FACE_START_FAILED':
+      return '共享面起不来（监听没能绑上）';
+    case 'OP_UNKNOWN':
+      return '原生那一格不认这个操作';
+    case 'OP_FAILED':
+      return '原生那一格执行失败';
+    case 'ENTRY_NOT_FOUND':
+      return '白名单里没有这一条';
+    case 'BAD_REQUEST':
+      return '参数不对';
+    case 'DECISION_INVALID':
+      return '决定只能是批准或拒绝';
+    case 'GRANTS_REQUIRED':
+      return '批准时必须给出能力授权';
+    case 'NATIVE_UNAVAILABLE':
+      return '这一格还没接上原生（大脑那一版还没有）';
+    default:
+      return '原生那一格没接上（$code）';
   }
 }
 

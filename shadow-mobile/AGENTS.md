@@ -1,3 +1,34 @@
+**Updated**: 2026-12-25 (㰄 **「移动端共享开关说谎 —— 而这一刀真正的收获:**「**「开／关」那一格是隐私面 —— 真相源必须落在持有者那一侧**」**」** —— 本条记移动端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E20** 条.)
+
+> 信封：epoch=2026-12-25 | authority=measured | scope=mobile | source=用户 2026-12-25 13:13 真机截图逐字「这个地方有bug」（能力页 → 系统 → 局域网大脑共享那一格） | 改动=**shadow-mobile 4 文件**〔改 `android/app/src/main/kotlin/com/ibloc/shadow/lan/LanSharedBridge.kt`（＋`jsonToChannel()`；**14 处直接回包点 ＋ 1 处 `reply()` 间接回包点**逐个改走它）｜改 `lib/services/lan_shared.dart`（＋`nativeEnabled()`／`resolveSharedEnabled()`／`lanNativeFailureText()`；`PlatformException` 不再把裸异常倒给界面）｜改 `lib/widgets/settings/lan_shared_settings_group.dart`（开关那一格改听原生）｜改 `test/unit/lan_shared_test.dart`（＋7 条）〕—— 零 Rust 改动｜零 neuron／零端脑｜零 Cargo｜零版本号改动｜零新增闸｜零删闸｜零弱闸｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 移动端那一侧落了什么** ——
+　❶ **原生那一跳的「回包形状」翻译了** —— `LanSharedBridge.kt` 新增 `jsonToChannel()`（JSONObject → Map、JSONArray → List、`JSONObject.NULL` → null、Float → Double、Map／List 递归）⇒ ⇒ **14 处直接回包点 ＋ 1 处 `reply()` 间接回包点**逐个改走它 ⇒ ⇒ 零处裸送 ⇒ ⇒ 用户截图里那一句「Unsupported value: … of type 'class org.json.JSONObject'」这一格**不会再出现**。
+　❷ **开关那一格改听原生** —— 设置页那枚「允许局域网共享」原先读**本地镜像** ⇒ ⇒ 原生开着、本地还关着的时候界面会说「关」（用户那台机器此刻就是这个状态：原生已起、端口 38297、界面显示关）⇒ ⇒ 改成**原生读得到就听原生的**，读不到才退回本地镜像，两边都读不到 ⇒ ⇒ 默认关（fail-closed）｜⚠️ 配对那一页**本来就是读原生的** ⇒ ⇒ 这一刀是**对齐**，不是新立一套。
+　❸ **失败不再把裸 Java 异常倒给界面** —— `PlatformException` 原样抛出 `e.message` ⇒ ⇒ 界面显示那段 JVM 内部结构 ⇒ ⇒ 改成**代号 → 人读的一句**（已知代号给中文，未知代号保留代号）⇒ ⇒ 用户看得到「这一格坏了」，看不到「一坨 Java 类名」。
+　❹ **判据跟着改口径** —— `test/unit/lan_shared_test.dart` ＋7 条：开关真相 4 条（原生开／本地关 ⇒ 显示开；原生关／本地开 ⇒ 显示关；原生读不到 ⇒ 退回本地；两边都读不到 ⇒ 默认关）＋ 失败文案 3 条（已知代号给中文／未知代号保留代号／任何一格都不许出现「Unsupported value」）。
+
+② **⚠ 真撞（移动端那一侧）** ——
+　❶ **「原生做完了」与「界面看见了」是两件事** —— 这一刀最刺眼的地方就是：**共享面已经起得来、端口已经在那儿**，界面却在报失败 ⇒ ⇒ 修形状（Kotlin）＋ 修听谁（Dart）**两处都要动** ⇒ ⇒ 只修一处会留下「原生开着、界面说关」那一格。
+　❷ **本地镜像不是真相源** —— `AppConfigService` 那一槽只是**镜像**（配置导出那一格要看得见）⇒ ⇒ 凡是说「开／关」的格子，真相源在**持有者**那一侧（这里是原生）⇒ ⇒ 镜像只能当兜底。
+　❸ **编译级绿 ≠ 改对了** —— `result.success(jsonObject)` 在 Kotlin 侧编译完全正常 ⇒ ⇒ 编译级读数**抓不到**这一类形状 ⇒ ⇒ 这一族要么靠闸静态钉，要么靠真机读数兜底。
+
+③ **⚠ 读数（分档）** ——
+　❶ **判据级** —— `flutter test --no-pub test/unit/lan_shared_test.dart` ⇒ ⇒ **1 文件／24 条全绿，EXIT=0**（改前 17 条 ⇒ ⇒ 本刀 **+7 条**）。
+　❷ **静态级（零新增）** —— `flutter analyze --no-pub`（改动那三个文件）⇒ ⇒ **6 条 info**（`use_null_aware_elements` ×4 ／ `prefer_interpolation_to_compose_strings` ×2）⇒ ⇒ **A/B**：基线同口径 **4 + 2** ＝ 本刀 **4 + 2**（逐字同数）⇒ ⇒ **零新增**。
+　❸ **编译级（Kotlin 真编译）** —— `gradlew :app:compileDebugKotlin --offline` ⇒ ⇒ **BUILD SUCCESSFUL in 1m 38s**，`GRADLE_EXIT=0`，零错误输出。
+　❹ **闸级** —— `scripts/check-lan-shared-auth.mjs` ⇒ ⇒ **79 条判据全判得了、0 条红**，判据自检 **104/104**，EXIT=0（MG5 就是为这一族新加的那条）｜`scripts/check-mobile-test-assertions.mjs` ⇒ ⇒ **EXIT=0**（零恒真／零零断言）｜`scripts/check-jni-surface.mjs` ⇒ ⇒ **EXIT=0**（0 条提示）。
+　❺ **对抗式变异钻** —— 真仓 `LanSharedBridge.kt` 的一处回包改回裸送 ⇒ ⇒ **MG5 判红、EXIT=1**；复原后 **sha256 逐字节相同** ⇒ ⇒ 再跑 **MG5 绿、EXIT=0**。
+　❻ **未测到（逐条写清缺什么数据）** —— 本刀**未编 APK、未装机** ⇒ ⇒ 真机那一格（点开关不再出裸错／开关显示与原生一致）仍欠｜**未推远端** ⇒ ⇒ 远端 Actions 读数待取。
+
+④ **⚠️ 圈码** —— 本条占 U+3C04（㰄） —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（落笔前那一遍，2026-12-25 13:2x，HEAD `0b84e958`）⇒ ⇒ 移动端水位 **U+3BFA** ⇒ ⇒ 候选窗＝它之上的 8 枚（U+3BFB…U+3C04）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则）⇒ ⇒ 只有 **U+3C01** 被占（码位串命中 31）⇒ ⇒ 其余七枚**全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **本条占的这枚**｜负控＝官方那条命令自带的负控（父仓水位那一枚）⇒ ⇒ 字形命中 **45** ／ 码位串命中 **118** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀父仓那条占 **U+3E20**（那枚的字形写在父仓那本台账里）｜⚠ 取号纪律：占用即占号，预留也算；候选窗内**逐枚双查**，取**最高**的那一枚双零。｜⚠️ **据实更正（落笔时那一遍，2026-12-26，master 面 `576d9908`）** —— 官方 `--verify` 在**家族根 `C:\Projects\iBLOC`**（Depth 7 ＝ **235** 本 AGENTS.md ＋ 本仓三面）下实读本条那一枚 ⇒ ⇒ 字形命中 **2** ／ 码位串命中 **31** ⇒ ⇒ 逐条点名查清：**那 2 处字形命中＝本刀自己主检出那份未提交的移动端台账**（标题方块字 ＋ 正文「本条占」各一处）⇒ ⇒ **自占读数，不是撞号**（一枚码位**一个主人**）⇒ ⇒ 移动端水位此刻是 **U+3C02**（master 面）⇒ ⇒ 本条这一枚**高于水位** ⇒ ⇒ 取号闸不判它「A-backfill-hole」⇒ ⇒ **本号保留，不改号**（父仓那一枚才要改，见父仓同日 **U+3E20** 条）。
+
+⑤ **⚠️ 仍然欠着的** ——
+　❶ **真机级 —— 未测到** —— 出含本刀的 APK ＋ 装机（`install -r`，不卸载）⇒ ⇒ 验三格：「点开关不再出裸错」＋「开关显示与原生一致」＋「共享面真起得来」。
+　❷ **⚠ 装机后那一枚开关的历史状态要人工核一次** —— 用户那台机器上**原生此刻已经开着**（端口 38297）而**本地镜像还关着** ⇒ ⇒ 装上新版后界面应当显示「开」⇒ ⇒ 若仍显示「关」，那是**原生那一格没落地**，不是本刀的形状问题。
+　❸ **CI 级** —— 未推远端 ⇒ ⇒ 远端 Actions 读数待取。
+　❹ **桌面端那一族没有同一族的坑** —— 桌面端走 Tauri（Rust ⇒ serde 值）⇒ ⇒ 本刀**零**桌面端改动。
+
 **Updated**: 2026-12-25 (㰂 **「移动端 astryx 的投影补齐了六格 —— 而这一刀真正的收获:**「**「同一角色取同一值」得靠**两端各自解析出来的值**来验 —— 源码写得再像，也可能解析出两个颜色**」**」** —— 本条记移动端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E08（㸈）** 条.)
 
 > 信封：epoch=2026-12-25 | authority=measured | scope=mobile | source=同父仓 U+3E08（用户 2026-12-23 11:4x「移动端与桌面端风格同步是核心需求」） | 改动=**shadow-mobile 3 文件**〔**新** `test/astryx_parity_sheet_test.dart`｜改 `lib/theme/astryx_scheme.dart`｜改 `lib/theme/app_tokens.g.dart`（生成物）〕—— **零 Rust 改动**｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none

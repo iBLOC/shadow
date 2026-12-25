@@ -158,7 +158,7 @@ class LanSharedBridge(
         out.put("enabled", enabled)
         out.put("port", if (surface.isRunning()) surface.port else JSONObject.NULL)
         out.put("host", surface.localIpv4() ?: JSONObject.NULL)
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     /** status —— 共享面此刻的样子。 */
@@ -179,14 +179,14 @@ class LanSharedBridge(
             peers.put(peer)
         }
         out.put("peers", peers)
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     /** list —— 白名单条目（第 0 刀那张表，字段名逐字同形）。 */
     private fun list(result: MethodChannel.Result) {
         val out = JSONObject()
         out.put("entries", store.loadTable().optJSONArray("entries") ?: JSONArray())
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     /** addCurrentPeer —— 一键把当前对端加进白名单（用户零输入）。 */
@@ -223,7 +223,7 @@ class LanSharedBridge(
         store.saveTable(table)
         val out = JSONObject()
         out.put("entries", kept)
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     /** remove —— 删一条白名单条目（用户显式撤销这一格）。 */
@@ -249,7 +249,7 @@ class LanSharedBridge(
         store.saveTable(table)
         val out = JSONObject()
         out.put("entries", kept)
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     /** browse —— 扫局域网里的对端（复用既有那条 mDNS 栈）。 */
@@ -311,7 +311,7 @@ class LanSharedBridge(
         out.put("code", code)
         out.put("expires_at", pending.optString("expires_at", ""))
         out.put("ttl_seconds", ttl)
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     /** pairClaims —— 本机待确认的认领。 */
@@ -319,7 +319,7 @@ class LanSharedBridge(
         val pairs = store.loadPairs()
         val out = JSONObject()
         out.put("claims", pairs.optJSONArray("claims") ?: JSONArray())
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     /** pairDecide —— 人工确认 + 能力勾选（这是"谁能用我的大脑"的唯一人工闸）。 */
@@ -367,7 +367,7 @@ class LanSharedBridge(
             )
             val out = JSONObject()
             out.put("ok", true)
-            result.success(out)
+            result.success(jsonToChannel(out))
             return
         }
         // 批准 => 签发这一对的那把密钥（每配对一把）。
@@ -404,7 +404,7 @@ class LanSharedBridge(
         )
         val out = JSONObject()
         out.put("ok", true)
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     /** pairList —— 已建立的配对（授权表，不含凭据）。 */
@@ -412,7 +412,7 @@ class LanSharedBridge(
         val pairs = store.loadPairs()
         val out = JSONObject()
         out.put("grants", pairs.optJSONArray("pairs") ?: JSONArray())
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     /** pairRevoke —— 吊销一把（立即生效，不等 TTL）。 */
@@ -446,7 +446,7 @@ class LanSharedBridge(
         )
         val out = JSONObject()
         out.put("ok", true)
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     // -----------------------------------------------------------------------
@@ -588,7 +588,7 @@ class LanSharedBridge(
     private fun pairTicketList(result: MethodChannel.Result) {
         val out = JSONObject()
         out.put("tickets", tickets())
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     /** pairTicketDelete —— 忘掉本机这一边的票据（连密钥一起删）。 */
@@ -614,7 +614,7 @@ class LanSharedBridge(
         val out = JSONObject()
         out.put("ok", true)
         out.put("tickets", kept)
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     /** pairAudit —— 本机落的审计（只读、只读本机自己落的）。 */
@@ -622,7 +622,7 @@ class LanSharedBridge(
         val limit = call.argument<Int>("limit") ?: 100
         val out = JSONObject()
         out.put("records", store.recentAudit(limit.coerceIn(1, 1000)))
-        result.success(out)
+        result.success(jsonToChannel(out))
     }
 
     /**
@@ -1241,11 +1241,57 @@ class LanSharedBridge(
     /** 一次 HTTP 的结果（状态码 + JSON 体）。 */
     private data class HttpResult(val status: Int, val body: JSONObject)
 
+    /**
+     * 把一个值转成 **Flutter 标准通道认识的形状**（Map / List / 标量）。
+     *
+     * ⚠️ **为什么必须有这一格** —— Flutter 的 `StandardMessageCodec` 只认
+     *   null／布尔／整数／长整数／双精度／字符串／字节数组／列表／映射
+     * ⇒ ⇒ **它不认 `org.json.JSONObject`**
+     * ⇒ ⇒ 直接 `result.success(jsonObject)` 会在**编解码那一跳**抛
+     *   「Unsupported value: … of type class org.json.JSONObject」
+     * ⇒ ⇒ Dart 侧收到的是**错误信封**（不是那一格的数据）
+     * ⇒ ⇒ 界面显示裸错，**而原生那一格其实已经做完了**
+     *   （共享面已经起起来、开关已经落盘）⇒ ⇒ **失败长得像成功**。
+     *
+     * ⚠️ **JSON null 那一格** —— `JSONObject.NULL` 必须落成 `null`
+     *   （原样送出去 ⇒ ⇒ 通道照样不认 ⇒ ⇒ 同一个坑）。
+     *
+     * ⚠️ **Float 不认** —— 标准通道只认双精度 ⇒ ⇒ Float 一律升成 Double。
+     */
+    private fun jsonToChannel(value: Any?): Any? = when (value) {
+        null -> null
+        JSONObject.NULL -> null
+        is JSONObject -> {
+            val out = LinkedHashMap<String, Any?>()
+            for (key in value.keys()) {
+                out[key] = jsonToChannel(value.opt(key))
+            }
+            out
+        }
+        is JSONArray -> {
+            val out = ArrayList<Any?>()
+            for (index in 0 until value.length()) {
+                out.add(jsonToChannel(value.opt(index)))
+            }
+            out
+        }
+        is Float -> value.toDouble()
+        is Map<*, *> -> {
+            val out = LinkedHashMap<String, Any?>()
+            for ((key, item) in value) {
+                out[key?.toString() ?: ""] = jsonToChannel(item)
+            }
+            out
+        }
+        is List<*> -> value.map { jsonToChannel(it) }
+        else -> value
+    }
+
     /** 回到主线程回话（MethodChannel 的结果必须在主线程回）。 */
     private fun reply(result: MethodChannel.Result, block: () -> JSONObject) {
         main.post {
             try {
-                result.success(block())
+                result.success(jsonToChannel(block()))
             } catch (e: Exception) {
                 result.error("OP_FAILED", e.message ?: "这一格失败了", null)
             }

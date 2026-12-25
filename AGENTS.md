@@ -1,3 +1,39 @@
+**Updated**: 2026-12-25 (㸠 **「能力页那一格裸错 —— 而这一刀真正的收获:**「**原生已经做完了，界面却报失败 —— 那不是失败，是回包形状没被翻译**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-25 | authority=measured | scope=project | source=用户 2026-12-25 13:13 真机截图逐字「这个地方有bug」（能力页 → 系统 → 局域网大脑共享那一格） | 改动=**shadow-mobile 4 文件**〔`android/app/src/main/kotlin/com/ibloc/shadow/lan/LanSharedBridge.kt`｜`lib/services/lan_shared.dart`｜`lib/widgets/settings/lan_shared_settings_group.dart`｜`test/unit/lan_shared_test.dart`〕＋**父仓 1 文件**〔`scripts/check-lan-shared-auth.mjs`〕＝ **5 文件／＋258／−25** —— 零 Rust 改动｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **根因不在界面，在原生那一跳的「回包形状」** —— 用户截图那一格显示的是一段裸 Java 异常：「Unsupported value: '{"enabled":true,"port":38297,"host":"10.22.90.77"}' of type 'class org.json.JSONObject'」⇒ ⇒ 那不是「共享面起不来」⇒ ⇒ 那是**编解码那一跳抛的** ⇒ ⇒ Flutter 的 `StandardMessageCodec` 只认 null／布尔／整数／长整数／双精度／字符串／字节数组／列表／映射，**它不认 `org.json.JSONObject`** ⇒ ⇒ Kotlin 侧每一次 `result.success(jsonObject)` 都在回包那一跳炸掉 ⇒ ⇒ Dart 侧收到的是**错误信封**（不是那一格的数据）⇒ ⇒ 界面把它当成「原生失败了」显示出来。
+　❷ **更要紧的是那一格「失败长得像成功」** —— 截图里那枚载荷只有三枚键（`enabled`／`port`／`host`）⇒ ⇒ 逐字对上 Kotlin 侧 `setEnabled` 那一格的成功回包 ⇒ ⇒ **原生其实已经把共享面起起来了**（端口 38297、地址 10.22.90.77、开关已落盘）⇒ ⇒ 炸掉的只是「把结果送回 Dart」那一跳 ⇒ ⇒ 而 Dart 侧那一跳失败 ⇒ ⇒ 本地镜像没写成 ⇒ ⇒ **界面那枚开关显示「关」，可这台机器此刻正被局域网用着**。
+　❸ **按仓内既有范式修（修在原生那一侧）** —— 不在界面层包异常 ⇒ ⇒ 在**原生那一跳**把回包形状翻译成通道认识的形状：Kotlin 新增 `jsonToChannel()`（JSONObject → Map、JSONArray → List、`JSONObject.NULL` → null、Float → Double、Map／List 递归）⇒ ⇒ `LanSharedBridge.kt` 里 **14 处直接回包点 ＋ 1 处 `reply()` 间接回包点**逐个改走它 ⇒ ⇒ 零处裸送。
+　❹ **开关那一格改听原生（不许本地镜像说谎）** —— 设置页那枚开关原先读的是**本地镜像**（`AppConfigService` 那一槽）⇒ ⇒ 原生开着、本地还关着的时候界面会说「关」⇒ ⇒ **说谎**（而它正被局域网用着）⇒ ⇒ 改成：原生读得到就**听原生的**（`LanSharedService.nativeEnabled()`），读不到才退回本地镜像，两边都读不到 ⇒ ⇒ 默认关（fail-closed）｜⚠️ 配对那一页**本来就是读原生的**（`_status['enabled']`）⇒ ⇒ 这一刀只是把设置页那一格**对齐**到既有范式，不新立第二套。
+　❺ **失败不许把裸异常倒给界面** —— `PlatformException` 原来把 `e.message` 原样抛出 ⇒ ⇒ 界面就显示那段 Java 异常 ⇒ ⇒ 改成**代号 → 人读的一句**映射（`lanNativeFailureText()`：已知代号给中文，未知代号保留代号）⇒ ⇒ 用户看得到「这一格坏了」，而不是「一坨 JVM 内部结构」。
+　❻ **闸钉住** —— `scripts/check-lan-shared-auth.mjs` ＋1 条判据 **MG5**（Kotlin 侧回包不许把 JSONObject 直送通道：转换那一格必须在位 ＋ **每一个回包点**的实参都得经过转换 ＋ 一个回包点都读不到 ⇒ ⇒ 判不了）＋1 条变异探针（把转换摘掉 ⇒ ⇒ 红）＋ 判据条数 78 → 79（覆盖面与分工那一段同步改口径）。
+
+② **⚠ 真撞（三处，写给下一刀）** ——
+　❶ **「界面报错」的第一因常常不在界面** —— 截图上那一格只说「Unsupported value…」，读起来像原生挂了 ⇒ ⇒ 真因在**回包形状**（原生做完了，翻译那一跳炸了）⇒ ⇒ **界面层的报错往往只是「最后一跳失败」的投影** ⇒ ⇒ 先问一句「原生到底做完没有」。
+　❷ **通道的类型系统是隐形的契约** —— Kotlin 侧 `JSONObject` 编译期完全正常、`result.success(out)` 也编译通过 ⇒ ⇒ **编译级读数抓不到它**（编译绿 ≠ 改对了）⇒ ⇒ 只有真跑一次通道才炸 ⇒ ⇒ 这类形状要么靠闸静态钉，要么靠真机读数兜底。
+　❸ **「开／关」那一枚格子同时是隐私面** —— 「允许局域网共享」说错方向的后果不是难看，是**用户以为关着、其实开着** ⇒ ⇒ 凡是说「开／关」的格子，**真相源必须落在持有者那一侧**，本地镜像只能当兜底。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级（移动端，flutter test）✔** —— `flutter test --no-pub test/unit/lan_shared_test.dart` ⇒ ⇒ **1 文件／24 条全绿，EXIT=0**（改前 17 条 ⇒ ⇒ 本刀 **+7 条**：开关真相 4 条 ＋ 失败文案 3 条）。
+　❷ **静态级（移动端）✔（零新增）** —— `flutter analyze --no-pub`（改动那三个文件）⇒ ⇒ **6 条 info**（`use_null_aware_elements` ×4 ／ `prefer_interpolation_to_compose_strings` ×2）⇒ ⇒ **A/B**：基线同一文件同口径 **4 + 2** ＝ 本刀 **4 + 2**（逐字同数）⇒ ⇒ **零新增**（本刀新写的那句一度触发 `prefer_interpolation`，已改插值）。
+　❸ **编译级（Kotlin 真编译）✔** —— `gradlew :app:compileDebugKotlin --offline` ⇒ ⇒ **BUILD SUCCESSFUL in 1m 38s**（387 actionable tasks：7 executed ／ 380 up-to-date），`GRADLE_EXIT=0` ⇒ ⇒ **零错误输出**（转换那一格的 `when` 覆盖 null／`JSONObject.NULL`／JSONObject／JSONArray／Float／Map／List／其余透传）。
+　❹ **闸级 ✔** —— `scripts/check-lan-shared-auth.mjs` ⇒ ⇒ **79 条判据、0 条不成立**，判据自检 **104/104**，EXIT=0｜`scripts/check-mobile-test-assertions.mjs` ⇒ ⇒ **EXIT=0**（零恒真／零零断言）｜`scripts/check-jni-surface.mjs` ⇒ ⇒ **EXIT=0**（0 条提示）。
+　❺ **对抗式变异钻（改的是真仓文件，跑完逐字节复原，sha256 校验）✔** —— 把真仓 `LanSharedBridge.kt` 的一处回包改回裸送 ⇒ ⇒ **MG5 判红、EXIT=1**（只红它一条）⇒ ⇒ 复原 ⇒ ⇒ **sha256 逐字节相同** ⇒ ⇒ 再跑 ⇒ ⇒ **MG5 绿、EXIT=0** ⇒ ⇒ **尺子有牙且不恒红**。
+　❻ **⚠ 存量红一条 —— 与本刀无关** —— `scripts/check-lan-discovery.mjs` ⇒ ⇒ **EXIT=1**（1 条红 `[N12] shadow-desktop/src-tauri/src/lan_shared/`：共享面的宽绑没有 `bind-exposure:` 标记）⇒ ⇒ 判据对象在**桌面端 Rust**那一侧 ⇒ ⇒ 本刀 5 个文件里**零个**在 `shadow-desktop/` ⇒ ⇒ **存量红，本刀零新增**。
+　❼ **真机级 —— 未测到（如实记，不是「测不过」）** —— 本刀**未编 APK、未装机** ⇒ ⇒ 手机上那一格「点开关 ⇒ ⇒ 不再出裸错、开关显示与原生一致」这一格**还没验**｜缺什么＝**出含本刀的 APK ＋ 装机（`install -r`，不卸载）**。
+　❽ **CI 级 —— 未测到** —— 本刀**未推远端**（纪律：零 push／零 force）⇒ ⇒ 远端 Actions 读数等它跑完。
+
+④ **⚠️ 圈码** —— 本条占 **U+3E20（㸠）** —— ⚠️ **据实更正（改号那一笔见 ⑥）**：先前那一遍（2026-12-25 13:2x，HEAD `0b84e958`）占的是 **U+3DF6**（那把刀落笔时父仓水位 **U+3DF0** ⇒ ⇒ 候选窗＝它之上的 8 枚 ⇒ ⇒ 逐枚双查取**最高**的一枚双零 ＝ 那一枚 ⇒ ⇒ **双零 CLEAN**，那一次取号**读数为真**）⇒ ⇒ 但本刀**落笔时远端 master 已前进**（master 面水位已到 **U+3E18**）⇒ ⇒ 那一枚**落到新水位之下**（＝「**A-backfill-hole（回填历史空洞）**」那一族 ⇒ ⇒ 取号闸实跑判它红 ⇒ ⇒ **合线即红**）⇒ ⇒ 据实改占 ＝ **U+3E20（㸠）**（读数与判据见 ⑥）｜官方口径 `scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`（**落笔前**那一遍才作数，2026-12-26，HEAD `576d9908` ＝ **master 面**）⇒ ⇒ 父仓水位 **U+3E18** ⇒ ⇒ 候选窗 ＝ 它之上的 **8 枚** ⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；**家族根 `C:\Projects\iBLOC`**，Depth 7 ＝ **235** 本 AGENTS.md ＋ 本仓三面 × 3 面）⇒ ⇒ 窗内 **1 枚已被占**（码位串命中 **24**）⇒ ⇒ 其余 **7 枚全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3E20（㸠）**（落笔前：字形 **0** ／ 码位串 **0** ⇒ ⇒ **CLEAN（真空闲）**）｜负控 ＝ 水位那一枚 U+3E18 ⇒ ⇒ 字形命中 **30** ／ 码位串命中 **24** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀移动端那一条占 **U+3C04**（那枚的字形写在移动端那本台账里）｜⚠ 取号纪律：占用即占号，预留也算；候选窗内**逐枚双查**，取**最高**的那一枚双零｜⚠️ **未占用的中间几枚一律不写裸号**（写了就是占号）｜⚠️ 字形由码位算出（工具输出原文直拷），不凭手打
+
+⑤ **⚠️ 仍然欠着的** ——
+　❶ **真机级 —— 未测到** —— 见 ③❼：出含本刀的 APK ＋ 装机（不卸载）⇒ ⇒ 验三格：「点开关不再出裸错」＋「开关显示与原生一致」＋「共享面真起得来（端口 ＋ 地址）」。
+　❷ **⚠ 装机后那一枚开关的历史状态要人工核一次** —— 用户那台机器上**原生此刻已经开着**（端口 38297）而**本地镜像还关着** ⇒ ⇒ 装上新版后界面应当显示「开」（原生说了算）⇒ ⇒ 若仍显示「关」，那就是**原生那一格没落地**（不是本刀的形状问题）。
+　❸ **CI 级** —— 见 ③❽。
+　❹ **存量债照旧** —— `check-lan-discovery.mjs` 那 1 条 N12（桌面端 Rust 宽绑标记）不归本刀 ⇒ ⇒ 留给归它的那把刀。
+　❺ **桌面端没有同一族的坑** —— 桌面端那一族走 Tauri（Rust ⇒ serde 值）⇒ ⇒ **同一个形状的坑在桌面端不存在** ⇒ ⇒ 本刀**没有**给桌面端加同类判据（不是漏，是那一族不走这条通道）。
+
 **Updated**: 2026-12-25 (㸐 **「内置小程序运行时（dimina）第一轮取证与方案 —— 而这一刀真正的收获:**「**许可是最便宜的门槛，沙箱才是最贵的那道**」**」** —— 本条记**取证到了什么**、**结论是什么**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-25 | authority=measured | scope=project | source=事项「shadow 内置小程序运行时」＋ 用户逐字「计划引入开源项目 https://github.com/didi/dimina 做内置小程序同时兼容客户端和桌面端支持导入小程序包管理回头会做小程序市场便于分享 小程序拥有执行海马体内本体网络增删改查的能力 拥有调用agent层的能力联网能力所有能力都需要用户授权 场景是用户通过建立自己的本体往往需要界面来直观的看到业务流转情况…带有编译器 后续在桌面端补齐小程序打包编译能力使用边车模式应该可以外挂node 后续还会引入一个编码agent完成闭环」 | 改动=**父仓**（新文档 `docs/superpowers/architecture/2026-12-22-miniapp-runtime-dimina-feasibility.md` ＋ 取证件三件 ＋ 本台账条）—— **产品代码一个字未改**｜取证读数取自 **2026-12-22**（上游快照 `8c50055e`／2026-12-21）｜未合 master／未推远端（落隔离工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-miniapp-runtime-20261222` 分支 `feat/miniapp-runtime-20261222`，基点已重基到 `0b84e958`） | 读数=见 ⑥ | status=active | supersedes=none

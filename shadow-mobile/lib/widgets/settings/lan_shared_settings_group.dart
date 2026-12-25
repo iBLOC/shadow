@@ -43,6 +43,12 @@ class _LanSharedSettingsGroupState extends ConsumerState<LanSharedSettingsGroup>
   /// 白名单条目（**原生那一份**）。
   List<LanSharedEntry> _entries = <LanSharedEntry>[];
 
+  /// 共享开关此刻的真假 —— **原生那一格是持有者**（null = 读不到 ⇒ ⇒ 退回本地镜像）。
+  ///
+  /// ⚠️ 本地那一份只是镜像 ⇒ ⇒ 原生开着、本地还关着的时候
+  /// ⇒ ⇒ **界面不许说「关」**（那台机器其实正被局域网用着）。
+  bool? _nativeEnabled;
+
   /// 附近的大脑设备（复用既有那条 mDNS 栈 —— 不新起一个 DNS-SD 实现）。
   List<DiscoveredService> _peers = const [];
 
@@ -71,11 +77,14 @@ class _LanSharedSettingsGroupState extends ConsumerState<LanSharedSettingsGroup>
       // ⚠️ 读不到就是读不到 => 界面显示「什么都没配」（不假装有）。
       entries = <LanSharedEntry>[];
     }
+    // ⚠️ 开关那一格**听原生**（原生是持有者）⇒ ⇒ 本地镜像只当兜底。
+    final nativeEnabled = await LanSharedService.instance.nativeEnabled();
     if (!mounted) return;
     setState(() {
       _identity = identity;
       _peers = peers;
       _entries = entries;
+      _nativeEnabled = nativeEnabled;
     });
   }
 
@@ -185,7 +194,11 @@ class _LanSharedSettingsGroupState extends ConsumerState<LanSharedSettingsGroup>
     final service = LanSharedService.instance;
     final identity = _identity;
     final entries = _entries;
-    final enabled = service.enabled;
+    // ⚠️ **原生读得到就听原生的**（原生是持有者）⇒ ⇒ 本地镜像只当兜底。
+    final enabled = resolveSharedEnabled(
+      nativeEnabled: _nativeEnabled,
+      localEnabled: service.enabled,
+    );
 
     final children = <Widget>[
       // 开关 —— 默认关。
