@@ -37,12 +37,13 @@ tracing = "0.1"
 # 帧落成 PNG —— 人眼能看一眼「画面真的变了」。
 image = { version = "0.25", default-features = false, features = ["png"] }
 
-# ⚠️ **profile 必须与 mirage 工作树逐字同档**（lto ＋ codegen-units）
+# ⚠️ **profile 必须与**桌面端（shadow-desktop/src-tauri）**那一档逐字同档**
 #    —— cargo 1.100 的新布局把产物按 **metadata hash** 放在
 #    target/release/build/<pkg>/<hash>/out/ ⇒ ⇒ profile 一差 ⇒ hash 就变
 #    ⇒ ⇒ Bevy 那 10 GB 产物**一个都用不上** ⇒ ⇒ 整树重编（本机磁盘不够）。
-#    ⇒ ⇒ 这里抄 mirage 仓根 Cargo.toml 的那一段。
-[profile.release]
-lto = "thin"
-codegen-units = 1
+#
+# ⚠️ **2026-12-25 改这一段的理由** —— 探针要与**桌面端整包**共用同一个
+#    target 目录（C:\ct\desktop）⇒ ⇒ 得跟**桌面端**的默认档一致
+#    （桌面端 src-tauri/Cargo.toml **没有** [profile.release] ⇒ ⇒ 默认档）。
+#    （原先抄的是 mirage 仓根那一段 —— 那只适用于「探针在 mirage 的 target 里编」。）
 

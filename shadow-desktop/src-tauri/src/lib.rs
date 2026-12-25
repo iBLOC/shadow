@@ -639,6 +639,7 @@ pub fn run() {
             // ⚠️ **主路是 rlib**（规格 §3.1）⇒ ⇒ 这里**不过 C ABI**。
             mirage_avatar::mirage_avatar_status,
             mirage_avatar::mirage_avatar_frame,
+            mirage_avatar::mirage_avatar_frame_profile,
             // ⚠️ **口型那一对** —— 喂 PCM ＋ 清口型音频（「TTS 出声 ⇒ 嘴动」）。
             mirage_avatar::mirage_avatar_push_pcm,
             mirage_avatar::mirage_avatar_lipsync_reset,
