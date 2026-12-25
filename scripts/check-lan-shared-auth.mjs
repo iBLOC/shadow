@@ -12,9 +12,9 @@
  *
  * ## 覆盖面与分工（判据对象在哪一仓 ⇒ ⇒ 读哪一仓的源 ⇒ ⇒ 哪一面判）
  *
- * ⚠️ 本仓这一把（两支合成后）＝ 78 条 ⇒ ⇒ 算式是：
+ * ⚠️ 本仓这一把（两支合成后）＝ 79 条 ⇒ ⇒ 算式是：
  *
- *     30（共有 A–D）＋ 25（契约 §8：E1–E12／F1–F9／G1–G4）＋ 23（客户端面镜像 M 族）＝ 78
+ *     30（共有 A–D）＋ 25（契约 §8：E1–E12／F1–F9／G1–G4）＋ 24（客户端面镜像 M 族）＝ 79
  *
  * ⇒ ⇒ 不是 53 ＋ 55 —— 那是把共有的那 30 条算了两遍 ⇒ ⇒ 条数要重数。
  *
@@ -27,12 +27,12 @@
  * | E 配对与凭据 | 12 | E1–E12 | 大脑仓（src/lan_shared/pairing.rs／grants.rs／credential.rs） | 跨仓读大脑仓那一侧 |
  * | F 能力与审计 | 9 | F1–F9 | 大脑仓（src/lobes/manifest.rs／src/api/shadow_auth.rs） | 跨仓读大脑仓那一侧 |
  * | G 两端调用面 | 4 | G1–G4 | 本仓：桌面 Tauri ↔ TS ＋ 移动端 Dart ↔ Kotlin ＋ 配对入口 UI | 本仓判 |
- * | G 镜像 | 4 | MG1–MG4 | 本仓客户端面（同一批落点的镜像判据） | 本仓判 |
+ * | G 镜像 | 5 | MG1–MG5 | 本仓客户端面（同一批落点的镜像判据） | 本仓判 |
  * | M 镜像 | 18 | ME 9／MF 5／MS 4 | 本仓客户端面（移动端 Kotlin／Dart、桌面 TS、l10n 词条） | 本仓判 |
  * | X 自指 | 1 | MC1 | 闸自己（覆盖面声明在不在位） | 本仓判 |
- * | 合计 | 78 | — | — | — |
+ * | 合计 | 79 | — | — | — |
  *
- * ⇒ ⇒ 本仓这一把覆盖契约 §8 的 25 条（E1–E12／F1–F9／G1–G4）＋ 客户端面镜像 M 族（23 条）
+ * ⇒ ⇒ 本仓这一把覆盖契约 §8 的 25 条（E1–E12／F1–F9／G1–G4）＋ 客户端面镜像 M 族（24 条）
  *    ⇒ ⇒ 另加 A–D 那 30 条共有判据 ⇒ ⇒ 合计 78 条。
  *
  * ### MG1 与 G1 的覆盖重叠（id 不撞，覆盖对象有重叠 ⇒ ⇒ 各判什么写在这里）
@@ -286,7 +286,7 @@ const REPO = resolve(HERE, '..');
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 78;
+export const RULE_COUNT = 79;
 
 /** 三维的三个词元 —— 两端必须逐字同形。 */
 export const DIMENSIONS = ['device', 'cidr', 'ssid'];
@@ -2580,6 +2580,55 @@ export const RULES = [
     },
   },
   {
+    id: 'MG5',
+    group: 'G',
+    what: 'Kotlin 侧回包不许把 JSONObject 直送通道（必须先转成通道认识的 Map／List）',
+    file: 'shadow-mobile android/.../lan/LanSharedBridge.kt',
+    needs: ['kotlinLan'],
+    check(s) {
+      /*RULE-ALIVE:MG5*/
+      const bad = [];
+      const src = String(s.kotlinLanCode);
+      // ❶ 转换那一格必须在位（JSONObject → Map、JSONArray → List、NULL → null 三样都要认）。
+      if (hits(src, 'jsonToChannel') === 0) {
+        bad.push('移动端桥里没有 jsonToChannel 这一格 ⇒ ⇒ 回包形状没被转换');
+      }
+      for (const mark of ['JSONObject', 'JSONArray']) {
+        if (hits(src, mark) === 0) {
+          bad.push('移动端桥里没有 ' + mark + ' ⇒ ⇒ 转换那一格不认这种形状');
+        }
+      }
+      // ❷ 每一个回包点都必须经过转换。
+      //    ⚠️ **裸 JSONObject 进通道 ⇒ ⇒ 编解码器抛**
+      //      「Unsupported value: … of type class org.json.JSONObject」
+      //      ⇒ ⇒ Dart 侧收到的是**错误信封**（不是那一格的数据）
+      //      ⇒ ⇒ 界面显示裸错，**而原生那一格其实已经做完了**
+      //      （共享面已经起起来、开关已经落盘）⇒ ⇒ **失败长得像成功**。
+      const re = /result\.success\s*\(/g;
+      let m;
+      let sites = 0;
+      while ((m = re.exec(src)) !== null) {
+        const open = m.index + m[0].length - 1;
+        const close = matchParen(src, open);
+        if (close < 0) {
+          bad.push('有一个回包点读不出实参');
+          continue;
+        }
+        const arg = src.slice(open + 1, close).trim();
+        sites++;
+        if (arg.indexOf('jsonToChannel(') < 0 &&
+          !/^(mapOf|listOf|emptyMap|emptyList)\s*\(/.test(arg)) {
+          bad.push('有一个回包点把没转换的值直接交给通道：result.success(' +
+            arg.split(NL)[0] + ')');
+        }
+      }
+      if (sites === 0) {
+        bad.push('移动端桥里一个回包点都没读到 ⇒ ⇒ 这一格判不了');
+      }
+      return bad;
+    },
+  },
+  {
     id: 'MS1',
     group: 'M',
     what: '移动端只请求「真的通了」的能力词（契约 §4.2 第 1 行只有 llm 落地）',
@@ -3504,6 +3553,8 @@ function goodSources() {
     '      record.put("request_id", requestId)',
     '      record.put("model", model)',
     '    }',
+    '  private fun jsonToChannel(value: Any?): Any? { return when (value) { is JSONObject -> mapOf<String, Any?>(); is JSONArray -> listOf<Any?>(); JSONObject.NULL -> null; else -> value } }',
+    '  private fun replyJson(result: MethodChannel.Result, out: JSONObject) { result.success(jsonToChannel(out)) }',
     '  fun handle(call: MethodCall, result: Result) {',
     '    when (op) {',
     '      "setEnabled" -> {}',
@@ -3579,7 +3630,7 @@ function goodSources() {
   s.mobileSettingsGroup = "builder: (_) => const LanSharedPairingScreen(),";
   s.arbZh = '{"lanPairClaimState": "状态：{state}", "lanPairIdentityUnavailable": "当前网络身份不可用"}';
   s.arbEn = '{"lanPairClaimState": "Status: {state}", "lanPairIdentityUnavailable": "Current network identity unavailable"}';
-  s.gateSelf = '覆盖面与分工 大脑仓闸 scripts/check-lan-shared-inference.mjs RULE_COUNT = 78';
+  s.gateSelf = '覆盖面与分工 大脑仓闸 scripts/check-lan-shared-inference.mjs RULE_COUNT = 79';
   // ⚠ 代码视图（判据吃的是视图 ⇒ ⇒ 这里必须一起算出来）。
   s.kotlinLanCode = stripMobile(s.kotlinLan);
   s.dartPairingCode = stripMobile(s.dartPairing);
@@ -3912,6 +3963,7 @@ function mutations() {
   mut('MG3', (s) => { s.dartLan = s.dartLan.split('peer_device_id').join('peerDeviceId'); s.dartPairing = s.dartPairing.split('peer_device_id').join('peerDeviceId'); return s; }, 'Dart 侧字段改名');
   mut('MG4', (s) => { s.dartPairing = s.dartPairing.split('LanSharedPairingScreen').join('NothingScreen'); return s; }, '配对入口那一页没了');
   mut('MG1', (s) => { s.tsClient = s.tsClient.split('lan_shared_status').join('lan_shared_statuss'); return s; }, '前端 invoke 的串改错一个字符');
+  mut('MG5', (s) => { s.kotlinLan = s.kotlinLan.split('result.success(jsonToChannel(out))').join('result.success(out)'); return s; }, '回包把 JSONObject 直送通道（编解码器不认 ⇒ 界面显示裸错，而原生那一格其实已经做完了）');
   mut('MS1', (s) => { s.dartPairing = s.dartPairing.split("lanRoutableCapabilities = <String>['llm']").join("lanRoutableCapabilities = <String>['llm', 'embedding']"); return s; }, '请求了没落地的那枚能力词（过授）');
   mut('MS4', (s) => { s.kotlinLan = s.kotlinLan.split('query = query').join('query = ""'); return s; }, 'peerInfer 把 query 写死成空串');
   mut('MS8', (s) => { s.dartPairing = s.dartPairing.split('claim.state').join('claim.peerName'); return s; }, '认领状态解析了却不见于界面');
@@ -4195,7 +4247,7 @@ function main() {
   for (const rule of RULES) groupCounts[rule.group] = (groupCounts[rule.group] || 0) + 1;
   console.log('判据条数：' + RULES.length + '（' + Object.keys(groupCounts).sort().map((g) => g + ' 组 ' + groupCounts[g]).join(' ／ ') + '）');
   console.log('归属：E（12 条）＋ F（9 条）的判据对象在大脑仓（本闸跨仓读源判）；');
-  console.log('     G（4 条）＋ MG 镜像（4 条）＋ M 镜像（18 条）＋ X（1 条）归本仓（shadow）。');
+  console.log('     G（4 条）＋ MG 镜像（5 条）＋ M 镜像（18 条）＋ X（1 条）归本仓（shadow）。');
   console.log('');
   console.log('退出码判定顺序（契约 §8.1）：');
   console.log('  ① 关键源没读全 或 有「判不了」那一侧 ⇒ EXIT=2（判不了，绝不降成 0，也绝不降成 1）');
