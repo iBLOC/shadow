@@ -390,6 +390,11 @@ async function globalSetup(_config: FullConfig) {
       //    `$HOME/.shadow/providers.json`（实测：那台机器上有一份真实供应商配置
       //    ＋ **明文 api_key**）⇒ ⇒ E2E 不许碰它 ⇒ ⇒ 指到测试目录。
       ENCEPHALON_PROVIDERS_FILE: join(TEST_DATA_DIR, 'providers.json'),
+      // ⚠️⚠️ **任务表落点也要带**（2026-12-25「大脑启动时任务表落盘」那一刀）——
+      //   脑仓的启动守卫（`require_durable_tasks_file`）要求**落点可写**⇒ ⇒
+      //   宿主没指 ⇒ ⇒ 脑仓会退到**自己的数据根默认**⇒ ⇒ 那不是 E2E 的隔离目录
+      //   ⇒ ⇒ E2E 会读写**开发者本机**的任务文件 ⇒ ⇒ 这里显式指到测试目录。
+      ENCEPHALON_TASKS_FILE: join(TEST_DATA_DIR, 'tasks.json'),
     },
     stdio: ['ignore', logFd, logFd],
     detached: true,
