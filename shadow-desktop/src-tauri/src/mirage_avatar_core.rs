@@ -285,6 +285,89 @@ pub struct AvatarUserEventOutcome {
     pub motion_id: Option<String>,
 }
 
+/// 一帧的**分段耗时**（微秒）—— 宿主侧那一层。
+///
+/// ⚠️ **口径** —— 全部是**实测**（`Instant` 差值）⇒ ⇒ 不是推断。
+/// ⚠️ **为什么住在核心层** —— 这一层**不依赖 Tauri** ⇒ ⇒ 探针 crate 能直接用。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AvatarFrameProfile {
+    /// 这一帧真实的那一份宽高。
+    pub width: u32,
+    pub height: u32,
+    /// 线程池**调度**（进命令 → 阻塞线程开跑）。
+    pub spawn_wait_us: u64,
+    /// 等 `Avatar` 那把 `Mutex`（别人正在取帧时排在后面）。
+    pub lock_wait_us: u64,
+    /// `mirage.render()` 全程（渲染 ＋ 回读 ＋ 拷回）。
+    pub render_us: u64,
+    /// 动作层读数那一趟（**额外一次** mpsc 往返）。
+    pub natural_us: u64,
+    /// 帧编码（2 MB 拷贝 ＋ 13 字节头）。
+    pub encode_us: u64,
+    /// 核心层 `frame()` 全程。
+    pub core_total_us: u64,
+    /// mirage 那一层的细分。
+    pub mirage: AvatarMirageTiming,
+}
+
+/// mirage 那一层的**分段耗时** —— 渲染 ＋ 回读 ＋ 拷贝。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AvatarMirageTiming {
+    /// mirage 侧**给了**这一格吗（没给 ＝ 那一层没量，不是「0 毫秒」）。
+    pub available: bool,
+    /// 宿主发出「画这一帧」到像素回到宿主手里。
+    pub total_us: u64,
+    /// 渲染线程里 `capture()` 的总时长。
+    pub capture_us: u64,
+    /// `capture()` 里 Bevy 主 App `update()` 的累计时长。
+    pub update_us: u64,
+    /// `capture()` 里「等 GPU 把队列做完」的累计时长。
+    pub poll_us: u64,
+    /// `capture()` 里 sleep 的累计时长。
+    pub sleep_us: u64,
+    /// `capture()` 循环跑了几轮（每轮＝一次 update ＋ 一次 GPU 同步）。
+    pub iterations: u32,
+    /// 宿主等渲染线程回帧（mpsc 往返）。
+    pub mpsc_us: u64,
+    /// 像素拷进宿主缓冲。
+    pub copy_us: u64,
+}
+
+impl AvatarMirageTiming {
+    /// 从 mirage 侧那一格换过来。
+    ///
+    /// ⚠️ **没给就是没给** —— `available=false` ⇒ ⇒ 数值全是 0
+    ///    ⇒ ⇒ 不许把「没量」读成「0 毫秒」。
+    fn from(t: Option<mirage_core::frame::FrameTiming>) -> Self {
+        match t {
+            Some(t) => Self {
+                available: true,
+                total_us: t.total_us,
+                capture_us: t.capture_us,
+                update_us: t.update_us,
+                poll_us: t.poll_us,
+                sleep_us: t.sleep_us,
+                iterations: t.iterations,
+                mpsc_us: t.mpsc_us,
+                copy_us: t.copy_us,
+            },
+            None => Self {
+                available: false,
+                total_us: 0,
+                capture_us: 0,
+                update_us: 0,
+                poll_us: 0,
+                sleep_us: 0,
+                iterations: 0,
+                mpsc_us: 0,
+                copy_us: 0,
+            },
+        }
+    }
+}
+
 impl Avatar {
     /// **进程里那一份** —— **第一次访问时才建**（建它要 GPU 冷启动 ＋ 着色器编译）。
     ///
@@ -333,6 +416,17 @@ impl Avatar {
 
     /// 画一帧 —— 拿到的是**真像素**。
     pub fn frame(&mut self) -> Result<AvatarFrame, AvatarError> {
+        self.frame_timed().map(|(f, _)| f)
+    }
+
+    /// 画一帧 —— **顺带把这一帧的分段耗时量出来**（实测）。
+    ///
+    /// ⚠️ **为什么要有这一格** —— 「这一帧慢在哪一段」这句话要有**读数**
+    /// ⇒ ⇒ 不许靠推断（「肯定是 GPU」）⇒ ⇒ 每一段都量。
+    pub fn frame_timed(&mut self) -> Result<(AvatarFrame, AvatarFrameProfile), AvatarError> {
+        let t_core = Instant::now();
+        let mut render_us = 0u64;
+        let mut mirage_timing: Option<mirage_core::frame::FrameTiming> = None;
         let (desc, rgba) = {
             let Some(mirage) = self.mirage.as_mut() else {
                 return Err(AvatarError::Unavailable(
@@ -349,20 +443,41 @@ impl Avatar {
             // ⇒ ⇒ 桌宠此刻嘴 100% 闭着（而所有错误码都是 0 —— 失败长得像成功）。
             // ⇒ ⇒ 现在改成 `render_now`：**库侧自己算「已缓冲音频的当前秒数」**
             // ⇒ ⇒ 宿主不必（也不许）自己维护时间轴 ⇒ ⇒ 不会与驱动那份漂。
+            let t_render = Instant::now();
             mirage
                 .render_now(&mut rgba)
                 .map_err(|e| AvatarError::Render(e.to_string()))?;
+            render_us = t_render.elapsed().as_micros() as u64;
+            // ⚠️ **mirage 侧那一格的分段耗时** —— 实测，宿主读得到。
+            mirage_timing = mirage.last_frame_timing();
             (desc, rgba)
         };
         // ⚠️ **动作切换日志** —— 「它在换动作」这句话要有证据
         // ⇒ ⇒ 在借用作用域**之外**问（否则可变借用冲突）。
+        // ⚠️ **这一趟是额外的一次 mpsc 往返** —— 它也占时间 ⇒ ⇒ 也要量。
+        let t_natural = Instant::now();
         let natural = self.mirage.as_mut().and_then(|m| m.natural_state().ok());
         self.note_switch(natural.as_ref());
-        Ok(AvatarFrame {
+        let natural_us = t_natural.elapsed().as_micros() as u64;
+        let profile = AvatarFrameProfile {
             width: desc.width,
             height: desc.height,
-            rgba,
-        })
+            spawn_wait_us: 0,
+            lock_wait_us: 0,
+            render_us,
+            natural_us,
+            encode_us: 0,
+            core_total_us: t_core.elapsed().as_micros() as u64,
+            mirage: AvatarMirageTiming::from(mirage_timing),
+        };
+        Ok((
+            AvatarFrame {
+                width: desc.width,
+                height: desc.height,
+                rgba,
+            },
+            profile,
+        ))
     }
 
     /// **喂一段 PCM 进去** —— 「TTS 出声 ⇒ 桌宠嘴动」的这一半接线。

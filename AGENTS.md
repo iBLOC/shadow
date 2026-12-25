@@ -164,6 +164,43 @@
 　❸ **真机级／装机级** —— 见 ③❼；**CI 级** —— 见 ③❽。
 　❹ **基准片是「人工可触发的证据产物」，不是 CI 阻断项** —— CI 上跑的只是那道**闸**（读已提交的读数）⇒ ⇒ CI 上不需要 Flutter／Chromium ⇒ ⇒ 重新渲染是人工触发的（见文档 `9）。
 　❺ **本刀零 Rust 改动 ⇒ ⇒ 不抢编译窗** —— 全刀**零** cargo/rustc；移动端只跑 `flutter test`（Dart 侧，单文件，headless）⇒ ⇒ 出包刀那台 CPU 档整包的编译窗**全程未被本刀占用**｜隔离工作树 `C:\Projects\iBLOC\shadow\.worktrees\feat-auto-20261225-97608dbb`（分支 `feat/auto-20261225-97608dbb`，基点 `d4246290`＝当前 origin/master 尖端）⇒ ⇒ 主检出的在飞面（**16 项**，含 MERGE_HEAD=b31e228e）**一件未碰**。
+**Updated**: 2026-12-25 (㷿 **「桌宠帧率那一刀 —— 而这一刀真正的收获:**「**『60 fps 不可达』不是猜的 —— 是那 2 MB 的帧载荷与泵的 16.67 ms 栅格**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-25 | authority=measured | scope=project | source=派刀四项（46.6 ms 逐段分解／实测 fps／真实生效路径／判据可复跑）＋事项「shadow 桌面端桌宠设置」 | 改动=**mirage 4 笔**〔`bcb04fc` 离屏回读插桩｜`96d7918` 收帧循环只渲一遍｜`f66a9e1` 导入修复｜**`b657f1a` 回退 `96d7918`**（装机级 A/B 实测回归）〕⇒ ⇒ **mirage master 落在 `b657f1a`**（**只剩插桩** ⇒ 语义零变化）＋**shadow-desktop 2 笔**〔`c246e290` 分段插桩面（`mirage_avatar_frame_profile` ＋ `AvatarFrameProfile` ＋ `AvatarMirageTiming`）｜`4d4eea37` 测试档单实例钩子〕 —— **零前端改动**｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **先修「测量通道」—— 这一刀真正的第一道门** —— release 构建**没开** Tauri 的 `custom-protocol` ⇒ ⇒ `tauri::is_dev()` 为真 ⇒ ⇒ 运行时刻意**回落 devUrl**（`http://localhost:1420`）⇒ ⇒ 发行版没有那台 dev server ⇒ ⇒ **两个窗的前端都是 `chrome-error://chromewebdata/`**（`ERR_CONNECTION_REFUSED`，标题恰是 `localhost`）⇒ ⇒ `window.__TAURI__.core.invoke` 必被 Tauri 拒（`Origin` 头不是合法 URL）⇒ ⇒ 上一把刀的 `avatar_status: "WAIT"`／`frame_latency_summary: null` **就是掉进这个坑**。⇒ ⇒ **手工 `cargo build --release` 必须带 `--features tauri/custom-protocol`**（仓内官方口径 `pnpm tauri build` 自己会带）⇒ ⇒ 带上之后实测两窗分别是 `http://tauri.localhost/chat` 与 `http://tauri.localhost/` ✔
+　❷ **换通道：不建 wdio 会话，改走 `/wdio/eval`** —— wdio 会话创建会把 webview **导航到 devUrl** ⇒ ⇒ 那个错误页是它自己干的 ⇒ ⇒ 本刀改用 wdio 插件自带的 `POST /wdio/eval`（direct eval：在 app 自己的 webview 里跑脚本，**不过 Tauri IPC**）⇒ ⇒ invoke 恢复可用（**零插件改动**）。
+　❸ **分段插桩落在真实生效路径上** —— mirage 侧 `mirage_core::frame::FrameTiming`（capture／update／GPU 同步／sleep／mpsc 往返／拷回 逐段计时）＋ 桌面端 `mirage_avatar_frame_profile` 命令（spawn 等锁／render／natural／encode／mirage 细分）⇒ ⇒ 「这一帧慢在哪一段」**从推断变成实测**。
+　❹ **「每帧只渲一遍」那一刀 —— 实测是反的 ⇒ ⇒ 已回退**（见 ②❶；mirage master `b657f1a`）。
+　❺ **桌面端那一笔（测试档单实例钩子）** —— `TAURI_TEST_NO_SINGLE_INSTANCE` 存在时**整块不注册**单实例插件（旧写法只跳回调，插件仍在 `setup` 里按 app 标识建互斥体 ⇒ ⇒ 第二个实例直接静默 `exit(0)` ⇒ ⇒ 回调根本轮不到）⇒ ⇒ 这不是新语义，是把断掉的那截接回去。
+　❻ **契约三点一个字节没动** —— `mirageAvatar.ts:148`（`FRAME_INTERVAL_MS=17`）／`:156`（`DEFAULT_FPS=60`）／`:203`（`setAvatarFrameRate`）与 Rust `NATURAL_STEP_MS=17` **逐字未动**；帧线格式（`FRAME_HEADER_BYTES=13`）与 `mirage_avatar_frame` 通道**零改动** ⇒ ⇒ 「只改 JS 侧间隔数」这条路**没走**。
+
+② **⚠ 真撞** ——
+　❶ **「每帧白渲一遍整场景」这个直觉，在墙钟上是反的** —— 基线每轮 `sub_apps.update()` ⇒ 渲染 app **每轮都跑** ⇒ ⇒ 它顺手把**上一帧的栅栏等**与**设备 poll** 做掉了 ⇒ ⇒ 那两遍多渲与 GPU 的异步执行**重叠** ⇒ ⇒ 几乎不占墙钟（poll 中位仅 **0.79 ms**）；而那一刀把渲染 app 从第 2 轮起摘掉 ⇒ ⇒ **没人 poll 设备了** ⇒ ⇒ `map_async` 的回调只能靠 `wait_gpu()` 那个**阻塞** poll 落地 ⇒ ⇒ poll 中位 **0.79 → 7.75／8.06 ms**（GPU 等待被暴露）⇒ ⇒ capture 反而 **+3～6.5 ms**。⇒ ⇒ 教训：**「少渲一遍」≠「少等一轮」** —— 那两遍多渲是**流水线**，不是浪费 ⇒ ⇒ **已回退**。
+　❷ **测量的协议本身会改读数** —— 同一份基线二进制：profile 命令**分块**跑 ⇒ 中位 24.1 ms；**成对交错**跑 ⇒ 中位 **14.1 ms**（差 10 ms！）⇒ ⇒ 分块跑会把两段之间的**机器漂移**算进差里 ⇒ ⇒ 本刀所有 A/B 一律**成对交错**（profile 紧挨 frame，漂移在对内抵消）。
+　❸ **「冷／热」也会改读数** —— 同一份基线二进制：刚起进程那遍 capture 中位 **10.22 ms**；跑热以后 **13.85 ms** ⇒ ⇒ 「A 比 B 快」这类话**必须同冷热比**。
+　❹ **帧率被泵的 16.67 ms 栅格吸住** —— 泵（`mirageAvatar.ts` 的 `schedulePump`）按**间隔的整数倍**推进 ⇒ ⇒ 帧往返落在哪一格就决定了 fps ⇒ ⇒ **fps 阶梯只有 {60, 30, 20, 15, …}** ⇒ ⇒ 实测四跑逐字命中：fetch 37.6–45.4 ms ⇒ 3 tick ⇒ 周期 50 ms ⇒ **gap 中位 49.85／50.0／50.1／50.3 ms** ⇒ ⇒ **fps 20 档**。
+　❺ **「界面正常」可以是假的** —— 那个 exe **能启动、有窗口、webdriver `/status` ready** ⇒ ⇒ 看着完全正常 ⇒ ⇒ 但两个窗的前端是**错误页** ⇒ ⇒ 「失败长得像成功」又撞了一次（与 `build_gate.rs` 那道门同一族：缺 dist 那次也是）。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **装机级（本刀最高一档）—— 实测 fps ＋ 逐段分解** —— 口径：同一台机器、同一份探针 `C:\Projects\iBLOC\.local\logs\pet-perf\probe-pet-perf3.py`、**成对交错**、**n=30**、采样窗口 **10.0 s**、统计量＝**中位**（另附 min/max/mean/p90）、退出码 `PROBE_EXIT=0`；两臂各跑两遍（冷／热）⇒ ⇒ **基线 fps 20.09／19.59；那一刀 fps 19.89／19.89** ⇒ ⇒ **fps 不变**（都落在 20 档）⇒ ⇒ 而**那一刀的 capture 慢了 3～6.5 ms** ⇒ ⇒ **已回退**。
+　❷ **逐段耗时分解（实测；基线臂 n=30；括号＝那一刀臂 n=30）** —— 取帧往返 **37.60 ms（44.35）**｜离屏 capture **10.22（16.70）**｜├ Bevy 主 app update **4.68（6.92）**｜├ 等 GPU **0.79（7.75）**｜├ 收帧 sleep **4.62（2.07）**｜├ 像素拷回 **0.47（0.59）**｜动作层那一问 **0.02（0.02）**｜帧编码（2 MB＋13 B 头）**0.47（0.65）**｜**核心层合计 10.90（17.55）**｜命令调度＋IPC 小响应 **3.20（3.60）**｜**帧载荷多出来那一段 23.20（23.15）**｜收帧循环轮数 **3（5）**。
+　❸ **46.6 ms 那一格（上一把刀）拆开是什么样** —— 本机同款构建实测：**取帧往返 37.60 ms（冷）／43.90 ms（热）**，拆成：离屏渲染回读 **10.22／13.85 ms** ＋ 命令调度与 IPC **≈3.2 ms** ＋ **帧载荷（2,073,613 B）过 WebView2 IPC 23.20／23.75 ms** ⇒ ⇒ 上一把刀那台机器上的 46.6 ms 是**同一结构**（它那台更慢：渲染侧与传输侧各贵一点）⇒ ⇒ 结构逐项对得上，不是另一回事。
+　❹ **硬地板（为什么 60 fps 不可达）** —— 两条实测地板：① **帧载荷 2,073,613 B 过 WebView2 IPC = 23.2 ms**（四跑稳定、**两臂逐字一致** ⇒ ⇒ 与实现无关，是**平台地板**）⇒ ⇒ **单这一项就超过 60 fps 的 16.67 ms 预算**；② 离屏渲染回读 **10.2～17.6 ms** ⇒ ⇒ **即便渲染侧归零，往返也要 ≥26.4 ms** ⇒ ⇒ **60 fps 在这套架构下不可达**（护栏不许降分辨率／降载荷来凑 ⇒ ⇒ 那条路本刀不走）。
+　❺ **可达上限** —— fps 阶梯 {60, 30, 20, 15} ⇒ ⇒ **要 30 fps**：fetch ≤ 33.3 ms ⇒ ⇒ 载荷 23.2 ＋ 命令开销 3.2 ＝ 26.4 ⇒ ⇒ 渲染侧必须 ≤ **6.9 ms**（实测 10.2～16.7）⇒ ⇒ **本刀这一格达不到** ⇒ ⇒ **20 fps 是当前架构的上限**。
+　❻ **编译级 ✔** —— 三次 `cargo build --release --features …,tauri/custom-protocol` ⇒ ⇒ **CARGO_EXIT=0**（基线臂 7m09s／那一刀臂 6m58s／回退后重编 6m27s）⇒ ⇒ **起编前全机 cargo/rustc 为零**（编译窗纪律：零并发编译）。
+　❼ **闸级 ✔／A/B 零新增红** —— `node scripts/check-mirage-desktop.mjs` ⇒ ⇒ **EXIT=1**、**157 条判据 1 条不成立**（＝❻′ 数字人模型在资产清单里，**存量红**，与基线工作树逐字同红）｜`--self-test` ⇒ ⇒ **70/70，EXIT=0**｜`node scripts/check-desktop-pet-settings.mjs` ⇒ ⇒ **EXIT=0、14/14**｜`node scripts/check-desktop-test-assertions.mjs` ⇒ ⇒ **EXIT=1**（**R5=1 存量红**：`shadow-desktop/src/components/business/__tests__/CapabilityDefaultsCard.test.tsx:478`；读数 353 文件／2730 用例／6001 断言）⇒ ⇒ **本刀零新增红**。
+　❽ **CI 级 —— 未测到** —— 本刀**未推远端**（零 push／零 force）⇒ ⇒ 远端 Actions 读数等它跑完。
+　❾ **真机（用户日常环境）级 —— 未测到** —— 本刀测的是**本机便携实例**（`<exe 同目录>/data` ＋ `shadow-portable.marker` ⇒ ⇒ **不碰 `%APPDATA%\shadow`**）⇒ ⇒ 用户那个正在跑的实例（pid 42276）**一件未碰**（未杀、未改它的 config）⇒ ⇒ 用户日常环境那一格未测。
+
+④ **⚠ 圈码** —— 本条占 **U+3DFF（㷿）**（父仓）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-25 07:08Z，HEAD `4d4eea37`）⇒ ⇒ 父仓水位 **U+3DF8** ⇒ ⇒ 候选窗＝它之上的 **8 枚**（U+3DF9…U+3E00）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 `C:\Projects\iBLOC` Depth 7 ＝ 280 本 AGENTS.md）⇒ ⇒ 窗内 **U+3DF9／U+3DFA／U+3DFB／U+3DFC／U+3E00 双查命中 ⇒ 已被占**（占用即占号，预留也算）⇒ ⇒ **U+3DFD／U+3DFE／U+3DFF 全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3DFF**｜负控＝官方那条命令自带的负控（父仓水位那一枚 U+3DF8 ⇒ 字形 30／码位串 53）⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀桌面端那一条占 **U+3D7C（㵼）**（桌面端水位 U+3D74 ⇒ ⇒ 窗内 U+3D76／U+3D7D 已被占 ⇒ ⇒ U+3D75／U+3D78…U+3D7C 双零 ⇒ ⇒ 取**窗内最高**的那一枚）。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **30 fps / 60 fps 那一格** —— 硬地板见 ③❹❺ ⇒ ⇒ 要跨过去得动**架构**：帧**不过 IPC**（在 webview 里渲）或**载荷变小**（护栏不许降分辨率／降载荷）⇒ ⇒ **要用户拍板**，本刀不越界。
+　❷ **「少渲一遍」那一刀回退后要不要再来** —— 若哪天 GPU 成了瓶颈（每帧三渲要三倍 GPU 时间），那一刀才划算 ⇒ ⇒ 它的判据是「**每帧的 GPU 提交数**」而不是「墙钟」⇒ ⇒ 留给下一刀按那把尺子量（这正是本刀撞出来的那一格）。
+　❸ **真机级 / CI 级** —— 见 ③❽❾｜**移动端** —— 桌宠是桌面端独有 ⇒ ⇒ 不适用。
+　❹ **零 Rust 产品面改动留在了 mirage master 之外** —— mirage master 现在**只有插桩**（`bcb04fc`＋`f66a9e1`＋回退 `b657f1a`）⇒ ⇒ 语义零变化（像素、行序、帧契约、动作/弹簧骨全不变）｜构建克隆 `C:\ct\br\mirage` 已切到 **`b657f1a`**（`status --porcelain` 空）⇒ ⇒ 下一版桌面包带的 mirage 与 master 逐字一致。
 **Updated**: 2026-12-25 (㷸 **「桌面端大脑状态栏切页闪动 —— 而这一刀真正的收获:**「**『探活』这件事不许写进『大脑在不在』那个字段**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-25 | authority=measured | scope=project | source=诊断报告 `C:\Projects\iBLOC\.local\reports\desktop-brain-status-flicker-20261225\report.md`（已核对通过）＋ 事项「shadow 桌面端大脑状态栏」 | 改动=**shadow-desktop 2 文件**〔`src/stores/encephalonStore.ts`（**改** `refreshStatus()` 写入时机，1 行逻辑＋5 行注释）｜**新** `src/stores/__tests__/encephalonStoreStatusStability.test.ts`（3 条用例）〕＝ **2 文件／＋约 95／−1** —— **零组件改动**｜零 Rust 改动｜零新依赖｜零协议改动｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none

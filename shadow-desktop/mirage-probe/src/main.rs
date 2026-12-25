@@ -119,6 +119,87 @@ fn main() {
         return;
     }
 
+    // ── **取帧耗时分段（实测）** ──────────────────────────────────
+    // ⚠️ **口径** —— 桌面端**真正用的那份**核心层（`#[path]` include）⇒ ⇒
+    //    这里量到的就是产物里那一行代码的耗时 ⇒ ⇒ 不是「抄一份的实现」。
+    // ⚠️ **每一段都是实测**（`Instant` 差值）⇒ ⇒ 不是推断。
+    let n_frames = std::env::var("PROBE_FRAMES")
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(20);
+    let mut rows: Vec<serde_json::Value> = Vec::new();
+    for i in 0..n_frames {
+        let t = std::time::Instant::now();
+        let (_frame, profile) = match guard.frame_timed() {
+            Ok(v) => v,
+            Err(e) => {
+                println!("PROBE_TIMED_ERROR {e}");
+                break;
+            }
+        };
+        let wall_us = t.elapsed().as_micros() as u64;
+        rows.push(serde_json::json!({
+            "i": i,
+            "wall_us": wall_us,
+            "profile": profile,
+        }));
+    }
+    println!("PROBE_TIMED_JSON {}", serde_json::to_string(&rows).unwrap_or_default());
+    if !rows.is_empty() {
+        let pick = |f: &dyn Fn(&serde_json::Value) -> f64| -> (f64, f64, f64) {
+            let mut xs: Vec<f64> = rows
+                .iter()
+                .map(|r| f(r))
+                .filter(|v| v.is_finite())
+                .collect();
+            xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            if xs.is_empty() {
+                return (0.0, 0.0, 0.0);
+            }
+            (
+                xs[0],
+                xs[xs.len() / 2],
+                xs[xs.len() - 1],
+            )
+        };
+        let g = |r: &serde_json::Value, path: &[&str]| -> f64 {
+            let mut cur = r;
+            for p in path {
+                match cur.get(*p) {
+                    Some(v) => cur = v,
+                    None => return f64::NAN,
+                }
+            }
+            cur.as_f64().unwrap_or(f64::NAN)
+        };
+        let (mn, md, mx) = pick(&|r| g(r, &["wall_us"]));
+        println!(
+            "PROBE_TIMED_SUMMARY n={} wall_us min={:.0} median={:.0} max={:.0} implied_fps={:.2}",
+            rows.len(),
+            mn,
+            md,
+            mx,
+            if md > 0.0 { 1_000_000.0 / md } else { 0.0 }
+        );
+        for (name, path) in [
+            ("render_us", vec!["profile", "renderUs"]),
+            ("natural_us", vec!["profile", "naturalUs"]),
+            ("core_total_us", vec!["profile", "coreTotalUs"]),
+            ("m_total_us", vec!["profile", "mirage", "totalUs"]),
+            ("m_capture_us", vec!["profile", "mirage", "captureUs"]),
+            ("m_update_us", vec!["profile", "mirage", "updateUs"]),
+            ("m_poll_us", vec!["profile", "mirage", "pollUs"]),
+            ("m_sleep_us", vec!["profile", "mirage", "sleepUs"]),
+            ("m_mpsc_us", vec!["profile", "mirage", "mpscUs"]),
+            ("m_copy_us", vec!["profile", "mirage", "copyUs"]),
+        ] {
+            let (mn, md, mx) = pick(&|r| g(r, &path));
+            println!("PROBE_SEG {name} min={:.0} median={:.0} max={:.0}", mn, md, mx);
+        }
+        let it = pick(&|r| g(r, &["profile", "mirage", "iterations"]));
+        println!("PROBE_SEG iterations min={:.0} median={:.0} max={:.0}", it.0, it.1, it.2);
+    }
+
     // 帧 1 —— 中性。
     let t1 = std::time::Instant::now();
     let f1 = match guard.frame() {

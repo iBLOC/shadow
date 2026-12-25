@@ -18,9 +18,10 @@
 //!    ⇒ ⇒ 错误带**真实原因**（模型找不到／GPU 起不来／这个 build 没带 vrm）。
 
 use super::mirage_avatar_core::{
-    encode_error, encode_frame, Avatar, AvatarError, AvatarPose,
+    encode_error, encode_frame, Avatar, AvatarError, AvatarFrameProfile, AvatarPose,
 };
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 pub use super::mirage_avatar_core::{
     AvatarFrame, AvatarNaturalState, AvatarStatus, AvatarUserEventOutcome,
@@ -74,6 +75,35 @@ pub async fn mirage_avatar_frame() -> tauri::ipc::Response {
             tracing::error!(error = %e, "渲染任务没跑完");
             tauri::ipc::Response::new(encode_error(&format!("渲染任务没跑完：{e}")))
         }
+    }
+}
+
+/// **取一帧的分段耗时** —— 「这一帧慢在哪一段」要能**实测**出来。
+///
+/// ⚠️ **口径** —— 全部是**实测**（`Instant` 差值）⇒ ⇒ 不是推断。
+/// ⚠️ **这一格是诊断面** —— 正常取帧仍走 `mirage_avatar_frame`
+///    ⇒ ⇒ **线格式一个字节没动** ⇒ ⇒ 前端那条路不受影响。
+#[tauri::command]
+pub async fn mirage_avatar_frame_profile() -> Result<AvatarFrameProfile, AvatarError> {
+    let t_enter = Instant::now();
+    let out = tauri::async_runtime::spawn_blocking(move || {
+        let t_task = Instant::now();
+        let mut guard = avatar().lock().unwrap_or_else(|e| e.into_inner());
+        // ⚠️ **等锁那一段** —— 别人正在取帧时，这一帧排在后面。
+        let lock_wait_us = t_task.elapsed().as_micros() as u64;
+        let (frame, mut profile) = guard.frame_timed()?;
+        // ⚠️ **编码那一段** —— 那是 2 MB 的拷贝（13 字节头 ＋ 像素）。
+        let t_encode = Instant::now();
+        let _bytes = encode_frame(&frame);
+        profile.encode_us = t_encode.elapsed().as_micros() as u64;
+        profile.spawn_wait_us = t_task.duration_since(t_enter).as_micros() as u64;
+        profile.lock_wait_us = lock_wait_us;
+        Ok::<AvatarFrameProfile, AvatarError>(profile)
+    })
+    .await;
+    match out {
+        Ok(r) => r,
+        Err(e) => Err(AvatarError::Render(format!("分段耗时读不出来：{e}"))),
     }
 }
 

@@ -509,20 +509,30 @@ pub fn run() {
     let global_keys_state: &'static global_keys::GlobalKeysState =
         Box::leak(Box::new(global_keys::GlobalKeysState::new()));
 
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            // In test mode (wdio Tauri E2E), bypass the focus-existing-window
-            // behavior so a second `pnpm tauri dev` launched by a developer
-            // during a test run starts a fresh instance instead of stealing
-            // focus from the wdio-controlled Tauri process.
-            if std::env::var("TAURI_TEST_NO_SINGLE_INSTANCE").is_ok() {
-                return;
-            }
+    // ⚠️ **单实例插件：测试档** —— `TAURI_TEST_NO_SINGLE_INSTANCE` 存在 ⇒ ⇒
+    //    **整个插件都不注册**（不是只跳回调）。
+    //
+    // ⚠️ **为什么必须整块跳**（2026-12-25 实测出来的）—— 插件在 `setup` 里建的是
+    //    一把**按 app 标识命名**的互斥体（`{identifier}-sim`）⇒ ⇒ 第二个实例
+    //    一看到它已存在 ⇒ ⇒ **直接 `std::process::exit(0)`**（**静默，无日志**）
+    //    ⇒ ⇒ 回调里那个 `return` **根本轮不到** ⇒ ⇒ 旧写法「只跳回调」
+    //    ＝ **测试档根本起不来第二个实例**。
+    //    `[实测]` 2026-12-25：机器上装着的那一版在跑时，测例这一侧在脑启动完之后
+    //    **静默退出**（日志里连一句 warn 都没有）⇒ ⇒ 真因就是这一格。
+    //
+    // ⚠️ **意图一个字没改** —— 旧注释写的就是「测试档要起一个**干净的第二实例**」
+    //    ⇒ ⇒ 现在这句注释才**真的成立**（不是新语义，是把断掉的那截接回去）。
+    let allow_multi_instance = std::env::var("TAURI_TEST_NO_SINGLE_INSTANCE").is_ok();
+    let mut builder = tauri::Builder::default();
+    if !allow_multi_instance {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
                 let _ = window.set_focus();
             }
-        }))
+        }));
+    }
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_wdio_webdriver::init())
         .plugin(tauri_plugin_store::Builder::default().build())
@@ -639,6 +649,7 @@ pub fn run() {
             // ⚠️ **主路是 rlib**（规格 §3.1）⇒ ⇒ 这里**不过 C ABI**。
             mirage_avatar::mirage_avatar_status,
             mirage_avatar::mirage_avatar_frame,
+            mirage_avatar::mirage_avatar_frame_profile,
             // ⚠️ **口型那一对** —— 喂 PCM ＋ 清口型音频（「TTS 出声 ⇒ 嘴动」）。
             mirage_avatar::mirage_avatar_push_pcm,
             mirage_avatar::mirage_avatar_lipsync_reset,

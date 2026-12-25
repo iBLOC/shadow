@@ -1,3 +1,34 @@
+**Updated**: 2026-12-25 (㵼 **「桌宠帧率那一刀 —— 桌面端这一侧的落点:**「**『那一帧多贵』要能在真机上量出来 —— 靠的是插桩，不是猜**」**」** —— 本条记桌面端这一侧的落点与读数；完整叙述见父仓同日 **U+3DFF（㷿）** 条.)
+
+> 信封：epoch=2026-12-25 | authority=measured | scope=desktop | source=派刀四项＋父仓同日 U+3DFF 条 | 改动=**shadow-desktop 5 文件**〔`src-tauri/src/mirage_avatar.rs`｜`src-tauri/src/mirage_avatar_core.rs`（分段插桩面）｜`src-tauri/src/lib.rs`（注册命令 ＋ 测试档单实例钩子）｜`mirage-probe/src/main.rs`＋`mirage-probe/Cargo.toml`（探针增「取帧耗时分段（实测）」模式）〕＝ **2 笔**〔`c246e290` 插桩面｜`4d4eea37` 单实例钩子〕**5 文件／＋257／−19** —— **零前端改动**｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ② | status=active | supersedes=none
+
+① **✅ 桌面端这一侧落了什么** ——
+　❶ **分段插桩面（诊断用，零产品面改动）** —— `mirage_avatar_frame_profile` 命令（`src-tauri/src/mirage_avatar.rs`）：spawn 等锁／render／natural／encode 逐段计时｜`AvatarFrameProfile` ＋ `AvatarMirageTiming`（`src-tauri/src/mirage_avatar_core.rs`）：**零 Tauri 依赖**（探针 crate 直接 include 同一份实现）⇒ ⇒ 带 `available` 标志 —— **没量就是没量，不许读成「0 毫秒」**｜`mirage-probe` 增「取帧耗时分段（实测）」模式（`shadow-desktop/mirage-probe/`）⇒ ⇒ **不起 app 也能量那一帧**。⇒ ⇒ **帧线格式（`FRAME_HEADER_BYTES=13`）与 `mirage_avatar_frame` 通道一个字节未动** ⇒ ⇒ 诊断面**单独一条命令** ⇒ ⇒ 前端那条路不受影响。
+　❷ **测试档单实例钩子** —— `TAURI_TEST_NO_SINGLE_INSTANCE` 存在时**整块不注册**单实例插件（旧写法只跳回调，插件仍在 `setup` 里按 app 标识建互斥体 ⇒ ⇒ 第二个实例直接静默 `exit(0)` ⇒ ⇒ 回调根本轮不到）⇒ ⇒ 这是把断掉的那截接回去，**不是新语义**。
+　❸ **构建档那一格（这一刀真正的第一道门）** —— release 构建**没开** `tauri/custom-protocol` ⇒ ⇒ `tauri::is_dev()` 为真 ⇒ ⇒ 运行时刻意**回落 devUrl**（`http://localhost:1420`）⇒ ⇒ 发行版没那台 dev server ⇒ ⇒ **两个窗的前端都是 `chrome-error://chromewebdata/`** ⇒ ⇒ `window.__TAURI__.core.invoke` 必被 Tauri 拒（`Origin` 头不是合法 URL）⇒ ⇒ **那一格读数全废**（上一把刀的 `avatar_status: "WAIT"` 就是掉进这个坑）⇒ ⇒ **手工 `cargo build --release` 必须带 `--features tauri/custom-protocol`**（仓内官方口径 `pnpm tauri build` 自己会带）⇒ ⇒ 带上之后实测两窗分别是 `http://tauri.localhost/chat` 与 `http://tauri.localhost/` ✔。
+　❹ **契约三点一个字节没动** —— `src/lib/mirageAvatar.ts:148`（`FRAME_INTERVAL_MS=17`）／`:156`（`DEFAULT_FPS=60`）／`:203`（`setAvatarFrameRate`）与 Rust `NATURAL_STEP_MS=17` **逐字未动** ⇒ ⇒ 「只改 JS 侧间隔数」这条路**没走**。
+
+② **⚠ 读数（桌面端这一侧那一段；分档）** ——
+　❶ **装机级（真机 ＋ 真窗口）✔** —— 口径：同一台机器、同一份探针（`C:\Projects\iBLOC\.local\logs\pet-perf\probe-pet-perf3.py`）、**成对交错**、**n=30**、采样窗口 **10.0 s**、统计量＝**中位**、退出码 `PROBE_EXIT=0`；两臂各两遍（冷／热）⇒ ⇒ **基线 fps 20.09／19.59**；**「少渲一遍」那一刀 fps 19.89／19.89** ⇒ ⇒ **fps 不变**（都落在 20 档）⇒ ⇒ 而那一刀的**离屏 capture 慢了 3～6.5 ms**（10.22／13.85 → 16.70／16.64）⇒ ⇒ **那一刀已回退**（mirage master `b657f1a`）。
+　❷ **逐段分解（基线臂 n=30；括号＝那一刀臂）** —— 取帧往返 **37.60 ms（44.35）**｜核心层 **10.90（17.55）**｜├ 离屏 capture **10.22（16.70）**｜├ Bevy 主 app update **4.68（6.92）**｜├ 等 GPU **0.79（7.75）**｜├ 收帧 sleep **4.62（2.07）**｜├ 像素拷回 **0.47（0.59）**｜动作层 **0.02（0.02）**｜帧编码 **0.47（0.65）**｜命令调度＋IPC 小响应 **3.20（3.60）**｜**帧载荷（2,073,613 B）多出来那一段 23.20（23.15）**｜收帧循环轮数 **3（5）**｜锁等待 **0（安静态）**。
+　❸ **硬地板（为什么 60 fps 不可达）** —— **帧载荷 2,073,613 B 过 WebView2 IPC = 23.2 ms**（四跑稳定、**两臂逐字一致** ⇒ ⇒ 与实现无关，是**平台地板**）⇒ ⇒ **单这一项就超过 60 fps 的 16.67 ms 预算**；再加离屏渲染回读 10.2～17.6 ms ⇒ ⇒ **即便渲染侧归零，往返也要 ≥26.4 ms** ⇒ ⇒ **60 fps 在这套架构下不可达**｜**可达上限 20 fps**（泵的 16.67 ms 栅格 ⇒ fps 阶梯只有 {60, 30, 20, 15}；实测 gap 中位 49.85／50.0／50.1／50.3 ms ⇒ ⇒ 逐字落在 3 tick ⇒ 50 ms ⇒ 20 档）｜要 30 fps 需 fetch ≤ 33.3 ms ⇒ ⇒ 渲染侧必须 ≤ **6.9 ms**（实测 10.2～16.7）⇒ ⇒ **本刀达不到**。
+　❹ **编译级 ✔** —— 三次 `cargo build --release --features …,tauri/custom-protocol` ⇒ ⇒ **CARGO_EXIT=0**（7m09s／6m58s／6m27s）⇒ ⇒ **起编前全机 cargo/rustc 为零**。
+　❺ **闸级 ✔／A/B 零新增红** —— `check-mirage-desktop.mjs` ⇒ ⇒ **EXIT=1**、**157 条判据 1 条不成立**（＝❻′ 资产清单，**存量红**，与基线工作树逐字同红）｜`--self-test` ⇒ ⇒ **70/70 EXIT=0**｜`check-desktop-pet-settings.mjs` ⇒ ⇒ **EXIT=0、14/14**｜`check-desktop-test-assertions.mjs` ⇒ ⇒ **EXIT=1**（**R5=1 存量红**：`src/components/business/__tests__/CapabilityDefaultsCard.test.tsx:478`；读数 353 文件／2730 用例／6001 断言）⇒ ⇒ **本刀零新增红**。
+　❻ **CI 级 —— 未测到** —— 零 push／零 force。
+　❼ **用户日常环境那一格 —— 未测到** —— 本刀测的是**便携实例**（`<exe 同目录>/data` ＋ `shadow-portable.marker` ⇒ ⇒ **不碰 `%APPDATA%\shadow`**）⇒ ⇒ 用户那个正在跑的实例**一件未碰**（未杀、未改它的 config）⇒ ⇒ 日常环境那一格未测。
+
+③ **⚠ 真撞（写给下一刀）** ——
+　❶ **测量的协议会改读数** —— 同一份基线二进制：profile 命令**分块**跑 ⇒ 中位 24.1 ms；**成对交错**跑 ⇒ 中位 **14.1 ms**（差 10 ms）⇒ ⇒ 分块跑会把两段之间的**机器漂移**算进差里 ⇒ ⇒ A/B 一律**成对交错**。
+　❷ **「冷／热」会改读数** —— 同一份基线二进制：刚起进程 capture 中位 **10.22 ms**；跑热以后 **13.85 ms** ⇒ ⇒ 「A 比 B 快」必须**同冷热比**。
+　❸ **帧率被泵的 16.67 ms 栅格吸住** —— fps 阶梯只有 {60, 30, 20, 15} ⇒ ⇒ 帧往返落在哪一格就决定了 fps ⇒ ⇒ **「把往返从 44 ms 压到 34 ms」不会让 fps 从 20 变 25 —— 它会跳到 30 档** ⇒ ⇒ 判帧率时**必须报实测 fps**，不许拿「快了 X ms」冒充。
+　❹ **wdio 会话会把 webview 导航到 devUrl** —— ⇒ ⇒ 用它测发行版 ⇒ ⇒ 两个窗的前端变成**错误页** ⇒ ⇒ invoke 全废 ⇒ ⇒ **测发行版要么不建会话，要么走 `/wdio/eval`**（direct eval：在 app 自己的 webview 里跑脚本，不过 Tauri IPC）⇒ ⇒ 本刀零插件改动。
+
+④ **⚠ 圈码** —— 本条占 **U+3D7C（㵼）**（桌面端）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-25 07:08Z，HEAD `4d4eea37`）⇒ ⇒ 桌面端水位 **U+3D74** ⇒ ⇒ 候选窗＝它之上的 **8 枚**（U+3D75／U+3D76／U+3D78…U+3D7D）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则）⇒ ⇒ **U+3D76（㵶，prefrontal 已占）／U+3D7D（㵽，已占）不可取** ⇒ ⇒ 其余**全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3D7C**｜负控＝官方那条命令自带的负控（父仓水位 U+3DF8 ⇒ 字形 30／码位串 53）⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠ 取号纪律：占用即占号，预留也算。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **30 fps / 60 fps 那一格** —— 硬地板见 ②❸ ⇒ ⇒ 要跨过去得动**架构**（帧**不过 IPC**，或载荷变小——护栏不许降分辨率）⇒ ⇒ **要用户拍板**。
+　❷ **真机级 / CI 级** —— 见 ②❻❼｜**Rust 判据级** —— 本刀**零 Rust 单测**（插桩面是诊断面，没有配套判据文件）⇒ ⇒ 那一格未测。
+　❸ **台账只追加不改写** —— 本条与父仓那条**都是新增**；旧条目一字未改。
 **Updated**: 2026-12-25 (㵻 **「桌面端 astryx 的主题色终于进得去 —— 而这一刀真正的收获:**「**主题层会重新声明一遍 ⇒ ⇒ 它自己声明的值盖住了运行时那一层 ⇒ ⇒ 「运行时生效」这件事得用读数验，不能靠读代码**」**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E08（㸈）** 条.)
 
 > 信封：epoch=2026-12-25 | authority=measured | scope=desktop | source=同父仓 U+3E08（用户 2026-12-23 11:4x「移动端与桌面端风格同步是核心需求」） | 改动=**shadow-desktop 6 文件**〔**新** `astryx-parity/index.html`｜**新** `astryx-parity/main.tsx`｜**新** `astryx-parity/vite.config.ts`｜改 `src/styles/astryxTheme.ts`｜改 `src/stores/themeStore.ts`｜改 `src/styles/__tests__/astryxTheme.test.ts`〕＋**父仓 1 文件**（`scripts/lib/tokens.mjs` ＋ `tokens.css` 投影两槽）—— **零 Rust 改动**｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
