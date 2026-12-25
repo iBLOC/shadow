@@ -12,6 +12,20 @@ import 'brain_transport.dart';
 import '../../utils/conversation_title.dart';
 import '../../utils/failure_kind.dart';
 
+/// 建任务时**默认**的提醒提前量（线上形状：`reminder.remind_before`）。
+///
+/// ⚠️ **契约来源（逐字实读，2026-12-23）** —— 大脑（`encephalon`）任务库：
+/// `src/lobes/task_store.rs` 的 `CreateTaskRequest`（L61-69）收
+/// `reminder: Option<ReminderRequest>`；`ReminderRequest`（L71-75）收
+/// `remind_before: Option<String>` ＋ `repeat: Option<String>`；
+/// `parse_remind_before`（L1394-1423）只认 **`<N>min`** ＋ **`<N>h`**，
+/// 空／缺省 ⇒ **15 分钟**。
+///
+/// ⚠️ **与桌面端同名字段、同一时间格式、同一缺省** ——
+/// `shadow-desktop/src/lib/encephalonClient.ts` 的
+/// `TASK_REMIND_BEFORE_DEFAULT`（同一个值 `15min`）。
+const String kTaskRemindBeforeDefault = '15min';
+
 class SessionExport {
   final String sessionId;
   final List<Map<String, dynamic>> messages;
@@ -2340,6 +2354,12 @@ class EncephalonClient {
     String? dueTime,
     String? priority,
     List<String>? tags,
+    /// 提醒提前量（**相对截止时间**）—— 线上是 `reminder.remind_before`，
+    /// 记法 `<N>min`（例 `15min`）／`<N>h`（例 `2h`）。
+    ///
+    /// ⚠️ **缺省 15 分钟**（`kTaskRemindBeforeDefault`）⇒ ⇒ 与大脑的缺省、
+    /// 前额叶提醒池的缺省**同款**。
+    String? remindBefore,
   }) async {
     final body = <String, dynamic>{'title': title};
     if (description != null && description.isNotEmpty) {
@@ -2348,6 +2368,13 @@ class EncephalonClient {
     if (dueTime != null && dueTime.isNotEmpty) body['due_time'] = dueTime;
     if (priority != null && priority.isNotEmpty) body['priority'] = priority;
     if (tags != null && tags.isNotEmpty) body['tags'] = tags;
+    // ⚠️ **提醒（线上形状是蛇形）** ⇒ ⇒ 键名写错 ⇒ ⇒ serde **静默丢掉**
+    // ⇒ ⇒ 建出来的任务**没有提醒配置** ⇒ ⇒ 永远进不了提醒窗口
+    // ⇒ ⇒ **失败长得像成功**（服务端 200、任务建成了、提醒那一格是空的）。
+    body['reminder'] = {
+      'remind_before': remindBefore ?? kTaskRemindBeforeDefault,
+      'repeat': 'once',
+    };
     final json = await _adminPost('/api/encephalon/tasks', body);
     return EncephalonTask.fromJson(json);
   }
