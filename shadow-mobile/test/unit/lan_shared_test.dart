@@ -169,6 +169,72 @@ void main() {
     });
   });
 
+  group('共享开关 —— 原生那一格是持有者（不许本地镜像说谎）', () {
+    test('原生说开、本地镜像说关 ⇒ 显示开（这就是那一刀修的那个谎）', () {
+      expect(
+        resolveSharedEnabled(nativeEnabled: true, localEnabled: false),
+        isTrue,
+      );
+    });
+
+    test('原生说关、本地镜像说开 ⇒ 显示关（原生说了算）', () {
+      expect(
+        resolveSharedEnabled(nativeEnabled: false, localEnabled: true),
+        isFalse,
+      );
+    });
+
+    test('原生读不到 ⇒ 退回本地镜像', () {
+      expect(
+        resolveSharedEnabled(nativeEnabled: null, localEnabled: true),
+        isTrue,
+      );
+      expect(
+        resolveSharedEnabled(nativeEnabled: null, localEnabled: false),
+        isFalse,
+      );
+    });
+
+    test('两边都读不到 ⇒ 默认关（fail-closed：宁可说关，不许假装开着）', () {
+      expect(
+        resolveSharedEnabled(nativeEnabled: null, localEnabled: null),
+        isFalse,
+      );
+    });
+  });
+
+  group('原生失败那一格 —— 不许把裸 Java 异常倒给界面', () {
+    test('已知代号 ⇒ 人读的一句', () {
+      expect(
+        lanNativeFailureText('SHARED_FACE_START_FAILED'),
+        '共享面起不来（监听没能绑上）',
+      );
+      expect(lanNativeFailureText('OP_UNKNOWN'), '原生那一格不认这个操作');
+    });
+
+    test('未知代号 ⇒ 说清是原生没接上，并把代号留着', () {
+      final text = lanNativeFailureText('SOMETHING_NEW');
+      expect(text.contains('原生'), isTrue);
+      expect(text.contains('SOMETHING_NEW'), isTrue);
+    });
+
+    test('任何一格都不许出现「Unsupported value」那种裸异常', () {
+      for (final code in const [
+        'SHARED_FACE_START_FAILED',
+        'OP_UNKNOWN',
+        'OP_FAILED',
+        'ENTRY_NOT_FOUND',
+        'BAD_REQUEST',
+        'DECISION_INVALID',
+        'GRANTS_REQUIRED',
+        'NATIVE_UNAVAILABLE',
+        'SOMETHING_NEW',
+      ]) {
+        expect(lanNativeFailureText(code).contains('Unsupported value'), isFalse);
+      }
+    });
+  });
+
   group('cidrContains —— 掩码比较', () {
     test('同一网段 ⇒ true', () {
       expect(cidrContains('192.168.1.0/24', '192.168.1.37/24'), isTrue);
