@@ -144,6 +144,36 @@
 
 ---
 
+## ④-2 机制级真机读数：CREATE_NO_WINDOW 到底管不管用
+
+**为什么要单独验这一格** —— 归因表里那三扇窗是「**控制台程序被裸起**」
+⇒ ⇒ 收口到 `quiet_process` 的前提就是「**CREATE_NO_WINDOW 真的不弹窗**」
+⇒ ⇒ 这是一条**不该只靠文档相信**的断言 ⇒ ⇒ 拿真机验。
+
+**探针**（`C:\Projects\iBLOC\.local\logs\popup-knife\quiet_probe.rs`）
+—— 一个 **GUI 子系统**（`#![windows_subsystem = "windows"]`）的小程序，
+**复现桌面端那个条件**（GUI 父进程 → 控制台子进程），起一个 `cmd.exe /C echo`：
+· `plain` 档：`std::process::Command::new("cmd.exe")`（**裸起**）；
+· `quiet` 档：同一段代码 ＋ `creation_flags(0x0800_0000)`（**CREATE_NO_WINDOW**）。
+
+**读数**（窗口枚举 6 ms 一轮，扫全部顶层窗口类名 ＋ 可见性 ＋ 标题）：
+
+| 档 | 枚举到的窗口 | 判定 |
+|---|---|---|
+| `plain` | T+0.697s 出现 `class=Windows Terminal 173f180b40b2c48c` ＋ `class=CASCADIA_HOSTING_WINDOW_CLASS`，title=`Windows Terminal`（pid 19316 ＝ 终端宿主） | **弹了一扇** |
+| `quiet` | **零**（窗口总数 325 vs plain 的 332；差出来的 7 条全在 plain 侧） | **一扇也没有** |
+
+⇒ ⇒ **同一个子进程、同一台机器、只差一个旗标 ⇒ ⇒ 一个弹窗、一个不弹**
+⇒ ⇒ **CREATE_NO_WINDOW 这一档是有效的** ⇒ ⇒ 本仓那处 `taskkill` 的收口成立。
+
+⚠ **顺带钉住一件事**：这台机器的默认终端是 **Windows Terminal** ⇒ ⇒
+控制台宿主是 `OpenConsole.exe -Embedding` ＋ `WindowsTerminal.exe -Embedding`
+⇒ ⇒ **用户看到的「命令行黑窗」其实是一扇 Terminal 窗口**
+⇒ ⇒ 归因时**只盯 `ConsoleWindowClass` 会漏**（本刀第一遍就漏过一次，
+改成扫全部窗口类名才抓到）。
+
+---
+
 ## ⑤ 仍然欠着的（如实记）
 
 1. **那三扇启动黑窗本身 —— 未消** ⇒ ⇒ 三个 spawn 点在 **neuron** 仓 ⇒ ⇒
