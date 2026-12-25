@@ -49,9 +49,16 @@
 
 **每扇黑窗的「为什么是一扇窗」**（另一次抓取的实证）：
 `11:44:05.472 nvidia-smi(ppid=22828) → 11:44:05.490 conhost.exe(ppid=28096)`
-⇒ ⇒ **一个控制台程序 ⇒ 一个 conhost ⇒ 一扇窗口**；本机默认终端是 Windows Terminal ⇒
+⇒ ⇒ **一个控制台程序 ⇒ 一个 conhost**；本机默认终端是 Windows Terminal ⇒
 ⇒ 宿主是 `OpenConsole.exe -Embedding` ＋ `WindowsTerminal.exe -Embedding`（11:44:05.492／.495）
 ⇒ ⇒ **用户看到的是 Terminal/命令行窗口**，不是老式 conhost 黑框。
+
+⚠ **订正（本刀第二遍补上；第一遍说漏了一环）** ——
+**那扇「可见」的窗不是 `nvidia-smi`／`conhost` 自己的窗口**：
+`OpenConsole.exe`／`WindowsTerminal.exe` 的 **父进程是 `svchost.exe`（pid 1360 ＝ 控制台窗口代理）**
+⇒ ⇒ 是**代理**替这条控制台程序去开的窗
+⇒ ⇒ **只盯「子进程树」会漏看那一扇窗**（本刀第一遍正是这样漏的：抓到了 conhost，没抓到窗）
+⇒ ⇒ **归因指标必须包含「代理拉起了谁」**（口径见 ④-4 探针 A）。
 
 ### 调用链（三扇同源）
 
@@ -193,6 +200,56 @@
 | `check-gate-tally-coverage.mjs` | `desktop-quiet-spawn.yml` ✔ 闸步 1 ｜ 经由通道 1 ｜ 有闸的 job 1 ｜ 有分母 1 | —— | ✔ |
 | `check-gate-discipline.mjs` | EXIT=1 ｜共 **68** 条违规 ｜**本刀那道闸不在名单里**（D1–D5 全过：`--self-test` 在／自检绿／印 N/N／已接进 CI／能退 2 判不了） | 另起一遍跑在 master 上做对账（**在飞**） | 本刀**零新增**（那 68 条全是**别的闸**的既有缺口） |
 | 新 workflow YAML | `python -c "yaml.safe_load(...)"` ⇒ **YAML_OK**（job 1 个 ／ step 6 步） | —— | ✔ |
+---
+
+## ④-4 替代路线机制级真机读数（甲案／乙案各自的机制证据）
+
+**为什么要单独验这一格** —— ②节里那两套处置此前只是**推理**：
+「同一条命令加一个旗标到底还弹不弹窗」「命令那一层能不能被库整层替掉」
+都还没有**真机读数** ⇒ ⇒ 这一节各拿一个**独立探针**验一遍。
+**两个探针都不碰 neuron 任何文件**（只在 `C:\Projects\iBLOC\.local\logs\popup-knife\` 下）。
+
+### 探针 A（甲案）：GUI 父进程 ＋ **桌面端真实那条 nvidia-smi 命令**
+
+`cudarc_probe\src\bin\probe_gui.rs` —— `#![windows_subsystem = "windows"]`（**GUI 子系统**，
+复现桌面端那个条件：GUI 父进程 → 控制台子进程），
+跑**与桌面端扇 1 逐字同一条**命令：
+`"nvidia-smi" --query-gpu=index,memory.total --format=csv,noheader,nounits`。
+两档只差一个旗标：`plain` 裸起／`quiet` ＋ `creation_flags(0x0800_0000)`（CREATE_NO_WINDOW）。
+
+**指标口径**：看的是「**控制台窗口代理（svchost，pid 1360）拉起了谁**」 ＋
+「有没有**可见**的控制台窗」—— 因为**那扇可见窗不属于 nvidia-smi**（见 ① 节末尾的订正）。
+
+| 档 | 代理拉起的控制台宿主 | 抓到的可见控制台窗 | nvidia-smi 的 stdout |
+|---|---|---|---|
+| `plain` | **3/3 轮都有**：`OpenConsole.exe -Embedding` ＋ `WindowsTerminal.exe -Embedding`（ppid=1360） | 第 2 轮抓到一扇：`class=CASCADIA_HOSTING_WINDOW_CLASS`／`title=Terminal`／**visible=True** | `"0, 24576"` |
+| `quiet` | **0**（3/3 轮一个都没起） | **0** | `"0, 24576"`（**逐字相同**） |
+
+⇒ ⇒ **同一个命令、同一台机器、只差一个旗标 ⇒ ⇒ 一边被代理拉起可见控制台窗、一边连宿主都不起**
+⇒ ⇒ **甲案（第 ③ 档：无窗口收口）在机制上成立**。
+⚠ **数据面零影响**：两档 stdout 逐字相同 ⇒ ⇒ 收口**不改变任何读数语义**。
+
+### 探针 B（乙案）：cudarc 库路线（**进程内 FFI，零子进程**）
+
+`cudarc_probe\src\main.rs` —— `cudarc 0.19.10`，
+`default-features = false` ＋ `features = ["std","driver","dynamic-loading","cuda-13040"]`
+（`dynamic-loading` ⇒ 运行时加载 `nvcuda.dll` ⇒ **编译期不需要 CUDA toolkit／nvcc**；
+`cuda-13040` 只是 `cudarc` 的 build.rs 强制要求的「版本档」，纯编译期 cfg）。
+
+| 项 | 库路（cudarc） | 命令路（nvidia-smi ＋ 旗标） |
+|---|---|---|
+| 子进程数 | **0**（child_count=0，grandchild_count=0） | 1（`nvidia-smi.exe`） |
+| 设备数 | `device_count = 1` | `index` → `0` |
+| 显存 | `total_mem_bytes = 25,769,279,488`（＝24575 MiB 整） | `memory.total` → `24576` |
+| 算力档 | `compute_cap = 8.6` | `compute_cap` → `8.6` |
+
+⇒ ⇒ **三个数据点逐个对上**（设备数／算力档**逐字相同**）。
+⇒ ⇒ **子进程 0 个** ⇒ ⇒ **结构上不可能弹窗**（没有外部进程 ⇒ 没有控制台 ⇒ 没有宿主窗）。
+⚠ **唯一口径差**：显存 **24575 MiB（driver API 真值） vs 24576 MiB（nvidia-smi 取整）**，
+差 **0.5 MiB**（25,769,803,776 − 25,769,279,488 = 524,288 B）⇒ ⇒ 是**取整**，不是能力差。
+⚠ **平台口径**：`cudarc` **无 macOS 支持** ⇒ ⇒ 乙案**只解 Windows 一侧**；
+macOS 那条腿（`accel.rs:1781`／`:3031` 的 `system_profiler`）**乙案管不着**。
+
 ---
 
 ## ⑤ 仍然欠着的（如实记）
