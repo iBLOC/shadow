@@ -10,6 +10,11 @@ import {
   tierHasGlobalDefaultReader,
 } from '@/lib/capabilityDefaults';
 import { neuronBareId } from '@/lib/neuronModelId';
+// ⚠️⚠️ **路由面 durable 副本 ＋ 重放**（2026-12-25 真机读数驱动）—— 脑面
+// 那份「全局默认模型」是**内存态** ⇒ ⇒ 脑面一重启就归零 ⇒ ⇒ 对话就又发
+// `llm/Qwen/Qwen3-0.6B` ⇒ ⇒ 404 no_engine_for_model。
+import { writeBrainModelRoutingSnapshot } from '@/lib/brainModelRouting';
+import { findRoutingOwner } from '@/lib/brainModelRoutingReplay';
 // ⚠️ **叶区显示名**（2026-11-22）—— 大脑给的是英文原名 ⇒ ⇒ 这里显示本地化名字。
 import { lobeDisplayName, lobeRawName } from '@/lib/lobeLabels';
 import {
@@ -345,6 +350,84 @@ export function LobeModelMatrixCard({
   );
 
   /**
+   * 写**全局默认**的对话模型（路由面 `default_model`）——
+   *
+   * ⚠️⚠️ **这一格以前在界面上不存在**（2026-12-25 真机读数驱动）——
+   * 这一卡只画**逐叶区**的 llm 下拉（`applyLobeLlm`）⇒ ⇒ 「全局那一张」
+   * （`CapabilityDefaultsCard` 的 llm 行）写的是**分档表**那一格 ⇒ ⇒ 而
+   * 脑仓那份清单 `global_default_consumed` **不含 llm** ⇒ ⇒ **没人读**
+   * ⇒ ⇒ 真正消费它的**路由面 `default_model`** 在这张卡上**不可改**
+   * ⇒ ⇒ 用户配了 mimo、会话照样发 `llm/Qwen/Qwen3-0.6B` ⇒ ⇒ 404。
+   *
+   * ⚠️ **路由键是「上游模型 id」（`model_id`）** —— 注册成目录 id ⇒ ⇒ 上游
+   // 回 `Model not exist`。
+   *
+   * ⚠️ **找不到 owner ⇒ ⇒ 说真话**（不许静默跳过 ⇒ 失败长得像成功）。
+   */
+  const applyGlobalLlm = useCallback(
+    async (value: string) => {
+      setSaving('global:llm');
+      setError(null);
+      setNotice(null);
+      try {
+        if (!value) {
+          // ⚠️ **清空 ⇒ ⇒ 回落本地**（`default_model: null`）。
+          await encephalonClient.setLobeModels({
+            providers: [],
+            default_model: null,
+          });
+          // ⚠️ **清空也要落副本** —— 否则副本里还留着上一枚 ⇒ ⇒ 重启后
+          // 又被重放回来 ⇒ ⇒ 「清空了却复活」。
+          writeBrainModelRoutingSnapshot({ defaultModel: '' });
+          setRouting((prev) =>
+            prev ? { ...prev, default_model: null } : prev,
+          );
+          setNotice(t('lobeModelMatrix.applied'));
+          return;
+        }
+        const owner = findRoutingOwner(providers, value);
+        if (!owner) {
+          // ⚠️⚠️ **说真话** —— 这一格以前根本不存在 ⇒ ⇒ 用户以为配了
+          // ⇒ ⇒ 而路由面一个字节都没写 ⇒ ⇒ 失败长得像成功。
+          setError(
+            t('capabilityDefaults.routingOwnerMissing', { model: value }),
+          );
+          return;
+        }
+        const upstream =
+          owner.models?.find((m) => m.id === value)?.model_id?.trim() || value;
+        const view = await encephalonClient.setLobeModels({
+          providers: [
+            { id: owner.id, base_url: owner.api_base!, model: upstream },
+          ],
+          default_model: upstream,
+        });
+        setRouting((prev) =>
+          prev ? { ...prev, default_model: view.default_model } : prev,
+        );
+        // ⚠️ **durable 副本** —— 脑面重启后靠它恢复（见 brainModelRouting.ts）。
+        const routingWrite = writeBrainModelRoutingSnapshot({
+          defaultModel: upstream,
+        });
+        setNotice(
+          routingWrite.ok
+            ? t('lobeModelMatrix.applied')
+            : t('capabilityDefaults.routingNotCached') +
+                (routingWrite.error
+                  ? ` (${routingWrite.error})`
+                  : ''),
+        );
+      } catch (e) {
+        // ⚠️ 说真话：大脑的原话（键不认识 / 装不下 / 门不开）。
+        setError(`${t('lobeModelMatrix.failed')}: ${String(e)}`);
+      } finally {
+        setSaving(null);
+      }
+    },
+    [providers, t],
+  );
+
+  /**
    * 写**某个叶区**的对话模型覆盖（`''` = 跟随全局、`'__local__'` = 强制本地）。
    *
    * ⚠️ 同样是「读当前覆盖表 → 合并 → 整份下发」。
@@ -422,6 +505,30 @@ export function LobeModelMatrixCard({
           </p>
         ) : (
           <div className="flex flex-col gap-4">
+            {/* ⚠️⚠️ **全局默认对话模型**（2026-12-25 真机读数驱动）—— 这一格
+                以前**不存在** ⇒ ⇒ 界面上无处可配 ⇒ ⇒ 而真正消费它的
+                **路由面 `default_model`** 在脑仓是**内存态**（脑面一重启就
+                归零）⇒ ⇒ 对话就又发 `llm/Qwen/Qwen3-0.6B` ⇒ ⇒ 404。
+                ⇒ ⇒ **这一格是「全局那一张」的真落点**（能力档卡那一行写
+                的分档表 `defaults.llm` 脑仓**没有人读**）。 */}
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="font-medium">
+                {t('lobeModelMatrix.globalLlm', '全局默认对话模型')}
+              </span>
+              <NativeSelect
+                className="rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground"
+                value={globalLlm}
+                disabled={saving === 'global:llm'}
+                onChange={(e) => void applyGlobalLlm(e.target.value)}
+              >
+                <option value="">{t('lobeModelMatrix.followGlobalLocal')}</option>
+                {llmOptions.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
             {lobes.map((lobe) => {
               // ⚠️ **行 = 这一叶区自己声明的槽位**（大脑槽位表）—— 不再
               // 拿全局名单硬套每个叶区；llm 走路由面、其余档走分档面。

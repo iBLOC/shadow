@@ -19,6 +19,10 @@ import {
   type EngineResolvedInfo,
 } from '@/lib/capabilityDefaults';
 import { neuronBareId } from '@/lib/neuronModelId';
+// ⚠️ **路由面 durable 副本**（2026-12-25 真机读数驱动）—— 路由面那份
+// `default_model` 在脑仓是**内存态** ⇒ ⇒ 脑面一重启就归零 ⇒ ⇒ 必须有
+// 副本 ＋ 开机重放（移动端同款：`brain_model_routing`）。
+import { writeBrainModelRoutingSnapshot } from '@/lib/brainModelRouting';
 import {
   localOnDiskIdsByCapability,
   encephalonClient,
@@ -317,12 +321,21 @@ export function CapabilityDefaultsCard({
       try {
         // ⚠️ **先大脑** —— 大脑收下了才落本地。
         await encephalonClient.setCapabilityDefaults(next);
-        // ⚠️ **llm 档的路由真消费面是 `lobes/models`**（capability-defaults
+        // ⚠️⚠️ **llm 档的路由真消费面是 `lobes/models`**（capability-defaults
         // 的 llm 分档不进会话路由 —— 真机读数：钉了也路由不变）⇒ ⇒ 选了
         // 云模型就把它**注册成远端引擎＋设全局默认**（key 不出大脑，大脑按
         // 供应商 id 自己解析）；清空 ⇒ `default_model: null`（回落本地）；
         // 内置权重模型（builtin-neuron，无独立供应商端点）⇒ 不动路由 ——
         // 它的引擎要等权重下载后才注册，这里不替它做主。
+        //
+        // ⚠️⚠️ **这一格失败必须说真话**（2026-12-25 真机读数驱动）——
+        // 以前「找不到 owner ⇒ 这一步**静默跳过**」⇒ ⇒ 界面照样显示「已
+        // 应用」⇒ ⇒ 而**路由面一个字节都没写**⇒ ⇒ 会话取值回落第三档
+        // `get_available_model()` ⇒ ⇒ 它把**目录面 id 原样**带出去
+        // （`llm/Qwen/Qwen3-0.6B`）⇒ ⇒ neuron 注册面是裸名 `qwen3-0.6b`
+        // ⇒ ⇒ `404 no_engine_for_model` ⇒ ⇒ 「配了 mimo 却发 Qwen」。
+        // ⇒ ⇒ **静默跳过 = 失败长得像成功** ⇒ ⇒ 这一格要么真写上，要么
+        // **把话说明白**（不许装成功）。
         if (capability === 'llm') {
           const owner = model
             ? providers.find(
@@ -345,11 +358,44 @@ export function CapabilityDefaultsCard({
               ],
               default_model: upstream,
             });
+            // ⚠️⚠️ **durable 副本（2026-12-25 真机读数驱动）** ——
+            // 路由面那份 `default_model` 在脑仓是**内存态**
+            // （`set_global_default_model` 只写内存）⇒ ⇒ **脑面一重启就
+            // 归零** ⇒ ⇒ 会话又回落 `get_available_model()` ⇒ ⇒ 又发出
+            // `llm/Qwen/Qwen3-0.6B`。
+            // ⇒ ⇒ **副本 ＋ 开机重放**（移动端 `brain_model_routing` ＋
+            // `_applyModelRouting` 那三件套）才是「重启后还在」的那一半。
+            const routingWrite = writeBrainModelRoutingSnapshot({
+              defaultModel: upstream,
+            });
+            if (!routingWrite.ok) {
+              // ⚠️ **说真话** —— 脑面已经写成功了 ⇒ ⇒ 抛错会把「已生效」
+              // 说成「全失败」⇒ ⇒ 这里只**提醒**（界面会显示这一句）。
+              setError(
+                t('capabilityDefaults.routingNotCached') +
+                  (routingWrite.error ? ` (${routingWrite.error})` : ''),
+              );
+            }
           } else if (!model) {
             await encephalonClient.setLobeModels({
               providers: [],
               default_model: null,
             });
+            // ⚠️ **清空也要落副本** —— 否则副本里还留着上一枚 ⇒ ⇒ 重启后
+            // 又被重放回来 ⇒ ⇒ 「清空了却复活」（失败长得像成功）。
+            writeBrainModelRoutingSnapshot({ defaultModel: '' });
+          } else {
+            // ⚠️⚠️ **选了模型却找不到它的供应商 ⇒ ⇒ 必须说真话**
+            // （2026-12-25 真机读数驱动）—— 这一格以前是**静默跳过**
+            // ⇒ ⇒ 界面显示「已应用」⇒ ⇒ 而路由面**一个字节都没写**
+            // ⇒ ⇒ 会话照样发 `llm/Qwen/Qwen3-0.6B`。
+            // ⇒ ⇒ **本地权重模型**（builtin-neuron 那半）走这一格是正常的
+            // ⇒ ⇒ 但那也要说清楚「这一枚走本地引擎，路由面不动」。
+            setError(
+              t('capabilityDefaults.routingOwnerMissing', {
+                model,
+              }),
+            );
           }
         }
         // ⚠️ **本地副本存没存住，要说真话** —— 大脑那份已经是权威了 ⇒ ⇒

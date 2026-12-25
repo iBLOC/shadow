@@ -27,6 +27,13 @@ import {
   setBuildTimeLiveness,
 } from '../lib/buildTimeLiveness';
 import { isBuildTimeUrl } from '../lib/brainEndpoint';
+// ⚠️⚠️ **路由面重放**（2026-12-25 真机读数驱动）—— 脑面那份「全局默认
+// 模型」是**内存态** ⇒ ⇒ 脑面一重启就归零 ⇒ ⇒ 会话取值回落
+// `get_available_model()` ⇒ ⇒ 它把**目录面 id 原样**带出去
+// （`llm/Qwen/Qwen3-0.6B`）⇒ ⇒ neuron 注册面是裸名 `qwen3-0.6b` ⇒ ⇒
+// `404 no_engine_for_model` ⇒ ⇒ 「配了 mimo 却发 Qwen」。
+// ⇒ ⇒ 桌面端补齐移动端那三件套的**后两件**（副本 ＋ 重放）。
+import { replayGlobalModelRouting } from '../lib/brainModelRoutingReplay';
 import { buildTimeEncephalonUrl } from '../lib/endpointDefaults';
 // ⚠️⚠️ **「有没有配好模型」这个判定现在只有一份实现。**
 // ⇒ ⇒ 这一页以前**自己抄了一份**（hasConfiguredModelsTauri / ...Web）⇒ ⇒
@@ -228,6 +235,34 @@ export function AppInitializer({ children }: AppInitializerProps) {
   const [brainAttempt, setBrainAttempt] = useState(0);
 
   const brainReady = brainPhase === 'ready' || brainBypass;
+
+  // ⚠️⚠️ **脑面就绪 ⇒ ⇒ 把「全局默认模型」重放一次**（2026-12-25 真机读数
+  // 驱动）—— 脑面那份路由面状态是**内存态** ⇒ ⇒ 脑面一重启就归零 ⇒ ⇒
+  // 对话就又发 `llm/Qwen/Qwen3-0.6B` ⇒ ⇒ 404 no_engine_for_model。
+  //
+  // ⚠️ **只跑一次**（每轮 brainReady 变 true 一次）—— 而模块内部**只在
+  // 路由面真的空着时**才发 ⇒ ⇒ 不会把用户后来改的值盖回去。
+  //
+  // ⚠️ **失败只说真话、不挡界面** —— 脑面照常用本地引擎跑（那是它本来就
+  // 会的路）⇒ ⇒ 不许因为重放失败就把整个应用卡在启动画面。
+  useEffect(() => {
+    if (!brainReady) return;
+    let cancelled = false;
+    void replayGlobalModelRouting().then((r) => {
+      if (cancelled) return;
+      if (r.replayed) {
+        console.info(
+          '[shadow] 全局默认模型已重放回脑面路由面（脑面重启后归零 ⇒ 靠本地副本恢复）。',
+        );
+      } else if (r.error) {
+        // ⚠️ **说真话** —— 不装成功（那是「失败长得像成功」那一族）。
+        console.warn('[shadow] 全局默认模型重放失败：' + r.error);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [brainReady]);
 
   // ⚠️ **等大脑就绪**（2026-11-23）—— 这一道门**盖住每一个页面**
   // ⇒ ⇒ 大脑没起来之前，页面那些接口请求**压根没发出去**
