@@ -1,3 +1,34 @@
+**Updated**: 2026-12-25 (㰂 **「移动端 astryx 的投影补齐了六格 —— 而这一刀真正的收获:**「**「同一角色取同一值」得靠**两端各自解析出来的值**来验 —— 源码写得再像，也可能解析出两个颜色**」**」** —— 本条记移动端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E08（㸈）** 条.)
+
+> 信封：epoch=2026-12-25 | authority=measured | scope=mobile | source=同父仓 U+3E08（用户 2026-12-23 11:4x「移动端与桌面端风格同步是核心需求」） | 改动=**shadow-mobile 3 文件**〔**新** `test/astryx_parity_sheet_test.dart`｜改 `lib/theme/astryx_scheme.dart`｜改 `lib/theme/app_tokens.g.dart`（生成物）〕—— **零 Rust 改动**｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 移动端那一侧落了什么** ——
+　❶ **投影补齐/改正 6 格** —— `lib/theme/astryx_scheme.dart`：`--color-background-surface` 由 raised 改 **base**（桌面端同一槽是 `hsl(var(--background))`）｜`--color-background-popover` 改 **亮 base／暗 raised**（shad 层既有约定）｜**补** `--color-text-disabled`（桌面端同槽）｜**补** `--color-border-emphasized`（0.3.0 血统有这一槽）｜**补** 阴影三槽（桌面端同族是指 `--shadow-elevation-*`）。
+　❷ **阴影三槽的写法踩了坑** —— 桌面端那三槽是**两层**的 elevation 阴影（md／lg 各两层）⇒ ⇒ CSS 的 `light-dark()` **只收两个参数** ⇒ ⇒ 塞进去会被按逗号切碎 ⇒ ⇒ 实测移动端那一格**只解析出第一层** ⇒ ⇒ 改用移植引擎自己的两档形式（`AstryxTokenValue.lightDark(light, dark)`）。
+　❸ **阴影串进 Dart（真源仍是仓根）** —— `app_tokens.g.dart` 新增 6 个 `shadowElevation*Light/Dark` 常量（由 `gen_tokens.mjs` 从 `design-tokens.json` 生成）⇒ ⇒ 移动端**不抄值**、不写第二份真相源。
+　❹ **基准片渲染面走真桥** —— `test/astryx_parity_sheet_test.dart`：用**真**主题对象（`shadowAstryxTheme(accentSeed:)`）＋**真**桥（`ShadowAstryxScope`）＋ **vendored 社区移植**（0.0.8-dev，对齐 0.3.0 血统）⇒ ⇒ 测出来的就是移动端真会渲染出来的东西。
+
+② **⚠ 真撞（移动端那一侧）** ——
+　❶ **Flutter 3.27+ 的 `Color.r/g/b` 是 0..1 的 double** —— 第一版读数整片 `rgb(0,0,0)`／`rgb(1,1,1)` ⇒ ⇒ `.toInt()` 把 0..1 当成 0..255 了 ⇒ ⇒ **不抛异常、不报红**，读数错得毫无破绽 ⇒ ⇒ 改成 `(c.r * 255).round()`。
+　❷ **「色卡只测色卡上的格」是不够的** —— 第一版只量了 16 个颜色格 ⇒ ⇒ 阴影三槽（在角色表里但不在色卡上）**根本没被量到** ⇒ ⇒ 改成**测全部角色**，画只画色卡 ⇒ ⇒ 差值闸才覆盖得到阴影那一族。
+　❸ **移植侧没有 info 族** —— 0.3.0 血统的状态色只有 red/orange/yellow/green/teal/cyan/blue/purple/pink/gray 十个色相族 ⇒ ⇒ **没有 `--color-info` 这个槽** ⇒ ⇒ 显式记 `no-equivalent`（不许静默缺失、不许拿「缺失」当一致）。
+　❹ **默认字体不能用来判跨端** —— flutter_test 的默认测试字体与桌面端字形不同 ⇒ ⇒ 基准片**整张不写字** ⇒ ⇒ 字体那一族另走别的刀（已显式登记为未对齐）。
+
+③ **⚠ 读数（分档）** ——
+　❶ **判据级 ✔** —— `flutter test test/theme/astryx_bridge_test.dart test/widget/astryx_controls_test.dart` ⇒ ⇒ **22 条全过，EXIT=0**（桥那条逐槽断言「每个色槽都真能被引擎解析」⇒ ⇒ 本刀补的 6 个槽没有解析不了的）。
+　❷ **渲染级 ✔** —— 移动端基准片（`astryx-parity/mobile-light.png`／`mobile-dark.png`，400×400）＋ 实测值（`mobile-resolved.json`）⇒ ⇒ 与桌面端逐格比 **最大 ΔRGB = 0/255**（32 格）。
+　❸ **闸级 ✔** —— `node scripts/check-astryx-token-parity.mjs` ⇒ ⇒ **8/8 全绿，EXIT=0**；`--self-test` ⇒ ⇒ **8/8，EXIT=0**。
+　❹ **零 Rust 改动 ⇒ ⇒ 不抢编译窗** —— 全刀**零** cargo/rustc；只跑 `flutter test`（Dart 侧，单文件，headless）⇒ ⇒ 移动端出包那台编译窗未被本刀占用。
+　❺ **真机级／装机级 —— 未测到（如实记）** —— 本刀**未编 APK、未装机** ⇒ ⇒ 真机（Impeller/GPU 路径）上的渲染**没验** ⇒ ⇒ 缺什么＝**出包 ＋ 装机**。
+　❻ **CI 级 —— 未测到** —— 未推远端。
+
+④ **⚠ 圈码** —— 本条占 **U+3C02（㰂）**（移动端）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（落笔前那一遍，HEAD `d4246290`）⇒ ⇒ 移动端水位 **U+3BFA** ⇒ ⇒ 候选窗 U+3BFB…U+3C04 ⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；家族根 Depth 7 ＝ 286 本 AGENTS.md）⇒ ⇒ U+3BFB 被占（码位串 5）｜U+3BFF／U+3C00 被占（字形 87／30）｜U+3C01 被占（码位串 32）｜U+3C03／U+3C04 被占 ⇒ ⇒ **U+3BFC／U+3BFD／U+3BFE／U+3C02 四枚双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3C02（本条占的这枚）**｜同刀父仓那条占 U+3E08／桌面端那条占 U+3D7B ⇒ ⇒ **三枚互不相同**。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **装机级** —— 见 ③❺；**CI 级** —— 见 ③❻。
+　❷ **字体／度量族两端不等** —— 移植引擎**认** `--font-family-*`／`--spacing-*`／`--radius-*`／`--duration-*`，但两端给的值不同（例：`--radius-none` 桌面 `0px` ／ 移植 `0.25rem`）⇒ ⇒ 显式登记为**未对齐**（不是 no-equivalent）⇒ ⇒ 属**另起一刀**。
+　❸ **组件私有槽一族未对齐** —— 桌面端 0.7.17 与移动端 0.3.0 血统的组件私有槽**逐槽未比** ⇒ ⇒ 属**另起一刀**。
+　❹ **info 族在移动端没有** —— 本仓 `design-tokens.json` 有 `color.status.info`、shad 层两端都有 `--info`，但 **astryx 层移动端没有这个槽** ⇒ ⇒ 移动端 astryx 组件的 info 语义**没有等价物** ⇒ ⇒ 已显式登记 `no-equivalent` ⇒ ⇒ 那一格要靠 shad/Material 层承载。
 **Updated**: 2026-12-24 (㯺 **「移动端默认渲染档翻成 `openui` —— 而这一刀真正的收获:**「**默认值是最容易被漏抄的那份配置 —— 两端各写一份，就等于两个决定**」**」** —— 本条记移动端那一侧的落点与读数；跨端叙述见父仓同日 **U+3DE9（㷩）** 条.)
 
 > 信封：epoch=2026-12-24 | authority=measured | scope=mobile | source=同父仓 U+3DE9（用户 2026-12-24 19:3x 逐字「可以默认openui」） | 改动=**shadow-mobile 3 文件**〔改 `lib/providers/render_tier.dart`（`defaultRenderTier` 由 `RenderTier.auto` → `RenderTier.openui`；注释改口：已拍板 ＋ 日期与出处 ＋ 「老用户落盘那一档照旧」）｜改 `test/unit/render_tier_test.dart`｜改 `test/widget/render_tier_settings_test.dart`〕—— **零 Rust 改动**｜零 neuron／零端脑｜零 Cargo｜零版本号改动｜零新增闸｜零删闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
