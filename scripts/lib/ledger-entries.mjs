@@ -21,6 +21,8 @@
  * ⇒ ⇒ 「这条正文 == 历史上那一版」的比较**永远不成立** ⇒ ⇒ 那一档**恒不触发**
  * ⇒ ⇒ 而且**自检抓不到它**（夹具在同一台机器上生成 ⇒ ⇒ 两面同形）⇒ ⇒ 真形状必须在另一个面上造。
  */
+import { OWN_CLAIM } from './ledger-codepoints.mjs';
+
 export function normalizeEol(text) {
   return String(text == null ? '' : text).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 }
@@ -147,3 +149,114 @@ export const LEDGER_ENTRY_EXEMPTIONS = [
 export function isEntryExempt(ledger, symbol) {
   return LEDGER_ENTRY_EXEMPTIONS.some(e => e && e.ledger === ledger && e.symbol === symbol);
 }
+
+/* ============================================================================
+ * ⚠️ **兼容头形**（2026-12-26 那一刀加）—— **只加新导出；既有导出一个字未改**
+ * ============================================================================
+ *
+ * ## 它治的是什么
+ *
+ * 家族闸的条目头形状是 `**Updated**`（带加粗标记）⇒ ⇒ 而 **neuron 仓**的台账条目头是
+ * `Updated 2026-12-24 (**…`（**没有加粗标记**）⇒ ⇒ 官方口径在那一本账上**只数得出 1 条**
+ * （2026-12-26 实测：官方 **1** ／ 兼容 **19**〔本地工作副本〕· **24**〔远端 master〕）
+ * ⇒ ⇒ 判定**偏宽松**（那一本账上的条目级判据几乎全不触发）。
+ *
+ * ## 为什么**不**去放宽 `ENTRY_HEADER_RE`
+ *
+ * ⚠️ `ENTRY_HEADER_RE` 是**既有闸**（暂存面／提交面那两把回退闸 ＋ 收窄闸）共用的判据
+ * ⇒ ⇒ 改它 ⇒ ⇒ 既有闸的判定**就地变了** ⇒ ⇒ 那不是「兼容扩展」，那是「改闸」
+ * ⇒ ⇒ 而且会**静悄悄**改掉别的刀留下的读数。
+ * ⇒ ⇒ 所以这里**另开**一个导出（`…_COMPAT`）⇒ ⇒ **既有闸一个字未动**。
+ *
+ * ## 兼容口径要额外做的那一步
+ *
+ * · `**Updated**: 2026-11-08 (㐃 **…`   ← 父仓（冒号在加粗**外**）
+ * · `**Updated:** 2026-11-08 (㐃 **…`   ← 移动端／桌面端（冒号在加粗**内**）
+ * · `Updated 2026-12-24 (**「…」…`     ← **neuron**（**无加粗标记**；且**头里没有方块字**）
+ *
+ * ⇒ ⇒ 第三种形状里**方块字不在标题上** ⇒ ⇒ 它的码位**只能从正文里那句**
+ *   「本条占 U+XXXX（glyph）」取 ⇒ ⇒ 这就是兼容口径要额外做的一步。
+ *
+ * ⚠️ **本块只被「跨机占号预检」那把读数工具用** ⇒ ⇒ **既有闸不碰它** ⇒ ⇒ 零影响。
+ */
+
+/** 兼容头形：**三种**都认（加粗 ／ 冒号在加粗内 ／ 无加粗标记）。 */
+export const ENTRY_HEADER_RE_COMPAT =
+  /^\*{0,2}Updated(?::)?\*{0,2}:?\s+[12]\d{3}-\d{2}-\d{2}\s+\(/;
+export const ENTRY_HEADER_RE_COMPAT_G = new RegExp(ENTRY_HEADER_RE_COMPAT.source, 'gm');
+
+/** 兼容头形里**带方块字**的那一种（`(㐃 **`）—— ⇒ ⇒ 官方口径那种形状。 */
+export const ENTRY_HEADER_RE_COMPAT_CIRCLED =
+  /^\*{0,2}Updated(?::)?\*{0,2}:?\s+[12]\d{3}-\d{2}-\d{2}\s+\(([^\s(*]) \*\*/;
+
+/**
+ * 台账**条目正文**（**兼容口径**）—— 返回 `Map<键, 正文逐字>`。
+ *
+ * ⚠️ **键的形状**：标题里**有**方块字 ⇒ ⇒ 键＝那个**字形**（与官方口径同）；
+ *   标题里**没有**（neuron 那种）⇒ ⇒ 键＝正文里那句「本条占 U+XXXX」的**十六进制**；
+ *   两者都没有 ⇒ ⇒ 键＝`#<序号>`（**无圈码条目**，官方口径按 R5 归那一类）。
+ *
+ * @param {string} text
+ */
+export function ledgerEntriesCompat(text) {
+  const lines = normalizeEol(text).split('\n');
+  const starts = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!ENTRY_HEADER_RE_COMPAT.test(lines[i])) continue;
+    const circled = lines[i].match(ENTRY_HEADER_RE_COMPAT_CIRCLED);
+    starts.push({ sym: circled ? circled[1] : null, line: i });
+  }
+  const out = new Map();
+  for (let k = 0; k < starts.length; k++) {
+    const from = starts[k].line;
+    const to = k + 1 < starts.length ? starts[k + 1].line : lines.length;
+    let end = to;
+    while (end > from && lines[end - 1].trim() === '') end--;
+    const body = lines.slice(from, end).join('\n');
+    let sym = starts[k].sym;
+    if (!sym) {
+      OWN_CLAIM.lastIndex = 0;
+      const m = OWN_CLAIM.exec(body);
+      if (m) sym = m[1].toUpperCase();
+    }
+    const key = sym || ('#' + (k + 1));
+    if (out.has(key)) continue;
+    out.set(key, body);
+  }
+  return out;
+}
+
+/**
+ * 台账**条目起点**（**兼容口径**）—— 返回 `[{line, sym}]`（**逐头行数，不按符号去重**）。
+ *
+ * ⚠️ **为什么要另给这一份**：`ledgerEntriesCompat` 返回的是 `Map` ⇒ ⇒ **同符号的两条会并成一条**
+ *   ⇒ ⇒ 「条目条数」那个读数会**偏小** ⇒ ⇒ 而官方口径那份（`extractEntries`）是**逐头行**数的
+ *   ⇒ ⇒ 两边**不同粒度**就没法比 ⇒ ⇒ 这里给一份**同粒度**的（数头行）。
+ */
+export function ledgerEntryStartsCompat(text) {
+  const lines = normalizeEol(text).split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!ENTRY_HEADER_RE_COMPAT.test(lines[i])) continue;
+    const circled = lines[i].match(ENTRY_HEADER_RE_COMPAT_CIRCLED);
+    out.push({ line: i + 1, sym: circled ? circled[1] : null });
+  }
+  return out;
+}
+
+/**
+ * 台账**声明的码位**（**兼容口径**）—— 返回十六进制**码位串**集合。
+ *
+ * ⚠️ 与官方 `declaredCodepoints` 的差别：官方那份靠**标题里的方块字**取码位
+ *   ⇒ ⇒ 在 neuron 那种「头里没有方块字」的账本上**取不到** ⇒ ⇒ 兼容口径**从正文那句
+ *   「本条占 U+XXXX」取** ⇒ ⇒ 两份口径在那一本账上给出**不同的读数**（这一格是本刀的实测点）。
+ */
+export function ledgerCodepointsCompat(text) {
+  const out = new Set();
+  for (const [key] of ledgerEntriesCompat(text)) {
+    if (!key || key.startsWith('#')) continue;
+    if (/^[0-9A-F]{4,6}$/.test(key)) out.add(key.toUpperCase());
+  }
+  return out;
+}
+
