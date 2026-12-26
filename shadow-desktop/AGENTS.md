@@ -1,3 +1,33 @@
+**Updated**: 2026-12-26 (㶎 **「桌面端相机那一族在非 Windows 上压根没声明 —— 而这一刀真正的收获:**「**平台门写反了 ⇒ ⇒ 那一族不是「多平台」，是「只有 Windows 编译得到」**」**」** —— 本条记桌面端这一侧的落点与读数；跨端叙述见父仓同日 **U+3E40（㹀）** 那一条.)
+
+> 信封：epoch=2026-12-26 | authority=measured | scope=desktop | source=父仓同日 **U+3E40（㹀）** 那一条（用户 2026-12-26 逐字「合并推送清理打包」＋事项「Ubuntu .deb 按新基线重出」） | 改动=**shadow-desktop/src-tauri 2 文件**〔`src/camera/mod.rs`（`unsupported` 模块那道 cfg 门）｜`src/Cargo.lock`（补 neuron `b0556cf9` 带来的 GPU 进程内读那两枚依赖）〕＝ **两笔**〔`ab0cb5f0`｜`bb1e691f`〕 —— **零前端改动**｜零版本号改动｜零删闸｜零弱闸｜**neuron 仓一个字未改** | 读数=见 ② | status=active | supersedes=none
+
+① **✅ 桌面端这一侧落了什么** ——
+　❶ **`camera/unsupported` 那道 cfg 门（E0433 的根）** —— `src/camera/mod.rs:110` 在基点上是 `#[cfg(target_os = "windows")]` ⇒ ⇒ 而 `unsupported` 那一族的定位写在自己的文档里：「**非 Windows 平台 —— 诚实失败**」（返回 `CAMERA_UNSUPPORTED_PLATFORM`，**明确区别于「没有相机」**）⇒ ⇒ 门挂在 `windows` 后面 ⇒ ⇒ **Linux／macOS 编译时这个模块压根没声明** ⇒ ⇒ 而同文件 `backend()` 的非 Windows 分支（`:124-127`）正是 `Box::new(unsupported::UnsupportedBackend)` ⇒ ⇒ **E0433（unresolved import `unsupported`）编不过** ⇒ ⇒ 修法＝改成 `#[cfg(not(target_os = "windows"))]`（写法对齐 `devices/mod.rs` 的同一族分派 —— 那边是正确样板）｜**类型与命令层一字未动**（`CameraBackend`／`CameraDeviceInfo`／`CameraError`／`CameraFrame`／`fnv1a64` 全部不动）｜**`msmf` 那道门没动**（`:107-108` 仍是 `#[cfg(target_os = "windows")]`）｜缺陷源头＝`87def0d3`（2026-12-20 新建 `camera/mod.rs` 时带进来的）。
+　❷ **锁文件补齐 neuron `b0556cf9` 的两枚依赖** —— neuron 侧 `b0556cf9` 给 `Cargo.toml` 加了 `cudarc` 0.19.10（`fallback-dynamic-loading` ＋ `cuda-13040`）与 `nvml-wrapper` 0.13 ⇒ ⇒ 影子桌面端那份锁**不含**它们 ⇒ ⇒ **锁与 manifest 不自洽** ⇒ ⇒ 首轮 `cargo metadata --offline --locked` 直接报 `no matching package named 'nvml-wrapper' found` ⇒ ⇒ 这一笔把 `nvml-wrapper`（锁第 14627 行）／`nvml-wrapper-sys`（14641）／`wrapcenum-derive`（25842）三个包条目补进锁，并在 `neuron` 那条的依赖表里补 `cudarc`（第 14263 行）与 `nvml-wrapper`（第 14276 行）（**＋37／−1**）⇒ ⇒ **必须与 neuron 侧 `b0556cf9` 的 manifest 变更同批合**。
+　❸ **复用判定（为什么是 `ab0cb5f0`）** —— 2026-12-25 那把出包刀**修过同一处**（`9c8409a5`）⇒ ⇒ **实测两笔是同一处修正**：`camera/mod.rs` 补丁**逐字相同**（前像 `200a11d2` → 后像 `f4712edd`）、`Cargo.lock` 补丁也**逐字相同**、合到远端 master 尖端后**树哈希逐字同值**（`2298c50c`）⇒ ⇒ 选 **`ab0cb5f0`** 的依据：❶ **`bb1e691f` 的双亲就是 `ab0cb5f0`** ⇒ ⇒ 合 `bb1e691f` 必然把它一起带进 master ⇒ ⇒ 「用 `9c8409a5` 顶掉它」在拓扑上**不成立**（只会多一笔内容重复的提交）；❷ `9c8409a5` 的双亲 `48c70366` 比远端 master 尖端**落后 37 笔**（会拖进一份陈旧的锁中间态）；❸ 两笔**都只在本地分支上**（`git branch -r --contains` 均返回空 ⇒ ⇒ 远端零引用）⇒ ⇒ 按「取**能进默认分支**的那一笔」定 ｜`9c8409a5` **原样留在**它自己的本地分支上。
+
+② **⚠ 读数（桌面端这一侧那一段；分档）** ——
+　❶ **锁文件自洽级 ✔（本刀这一格的决定性读数）** —— 基点 `334f3e03` 那份锁（**不含** `nvml-wrapper`）在本刀工作树里 ⇒ ⇒ `cargo metadata --offline --locked` ⇒ ⇒ **EXIT=101**（`cannot update the lock file … because --locked was passed`）⇒ ⇒ 合入 `bb1e691f` 后同一条命令 ⇒ ⇒ **EXIT=0**｜出包树（家族根口径的固定克隆：`neuron` ＝ `b0556cf9`）同一条命令 ⇒ ⇒ **EXIT=0**｜离线 registry 缓存里 `cudarc 0.19.10`／`nvml-wrapper 0.13.0`／`nvml-wrapper-sys 0.10.0`／`wrapcenum-derive 0.4.1` **四枚全在位** ⇒ ⇒ `--offline` 这一格成立。
+　❷ **编译级 ✔（Linux 目标，那道 cfg 门已生效）** —— 见 ⑥。
+　❸ **合线级 ✔** —— 合前 `git merge-tree --write-tree` 干跑：`334f3e03` ＋ `bb1e691f` ⇒ ⇒ **EXIT=0、零冲突**（树 `ba7077e2`）｜两笔的 sha **逐字不变**地进 master（`--no-ff` 保留原提交对象 ⇒ ⇒ 不 rebase／不改提交日期）。
+　❹ **落笔后读数（台账四闸 ＋ 纪律闸 ＋ 合线与推送）** —— 见 ⑥。
+
+③ **⚠ 真撞（写给下一刀）** ——
+　❶ **「平台无关」这个词会骗人** —— `unsupported` 那一族的**定位就是给非 Windows 用的**（诚实失败那一族）⇒ ⇒ 给它挂 `target_os = "windows"` 门＝**在 Linux／macOS 上把「诚实失败」变成「编不过」** ⇒ ⇒ **失败长得像成功**的家族老坑，这一次长成了「编不过」。
+　❷ **锁与 manifest 必须同批合** —— neuron 侧 `b0556cf9` 改了 manifest，影子桌面端的锁就**当场不自洽** ⇒ ⇒ `cargo metadata --offline --locked` 直接红（`no matching package named 'nvml-wrapper' found`）⇒ ⇒ **兄弟仓改 manifest 的那一笔，与宿主改锁的那一笔，必须同一批**。
+　❸ **本机 `origin/master` 追踪引用是陈的** —— 停在 `48c70366`，而远端真实 master 已是 `334f3e03`（**差 37 笔**）⇒ ⇒ 拿本机追踪引用当基点，会合到一个**已经不是远端尖端**的基点上。
+
+④ **⚠ 圈码（一次取号 · 零改号）** —— 本条占 **U+3D8E（㶎）**（桌面端）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-26 07:39Z，HEAD `334f3e03`）⇒ ⇒ 桌面端水位 **U+3D85** ⇒ ⇒ 候选窗＝它之上的 **8 枚**（U+3D86／U+3D88／U+3D89／U+3D8A／U+3D8B／U+3D8C／U+3D8D／U+3D8E）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，禁正则；**扫描面＝家族根** `/home/ibloc/Projects` Depth 7 ＝ 103 本 AGENTS.md ＋ 本仓三面 × 3 面）⇒ ⇒ **U+3D88**（串 7）／**U+3D8A**（串 7）／**U+3D8B**（串 14）**不可取** ⇒ ⇒ 其余**全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3D8E**｜负控＝官方那条命令自带的负控（**U+3E38**（㸸）⇒ 字形命中 **15** ／ 码位串命中 **21**）⇒ ⇒ **扫描器不是恒零的假读数** ✔｜⚠ 取号纪律：占用即占号，预留也算。
+　⚠️ **删除声明** —— 本条**首次取号、零改号** ⇒ ⇒ **没有作废的旧号** ⇒ ⇒ **本条不产生删除声明**；桌面端账本此前的条目**一字未改**、占号**一枚未退**。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **未出整包** —— 本刀只验「**能编过**」这一格，**不产 `.deb`**（出包是另刀的事）。
+　❷ **`9c8409a5` 那条本地分支**（`feat/linux-deb-camera-unsupported-20261225`）**原样留着** —— 它与本刀进 master 的那笔内容重复，但**删分支要用户点头**。
+　❸ **纪律闸那道存量红不在本刀面** —— `check-gate-discipline` 在**未动的远端 master 尖端**上就已经红 ⇒ ⇒ 根因是**别刀新加的闸没接 CI／自检自己坏了** ⇒ ⇒ 本刀的义务是「**零新增红**」。
+
+⑥ **⚠️ 落笔后读数（台账四闸 ＋ 纪律闸 ＋ 合线与推送）** —— 见 ⑨。
+
 **Updated**: 2026-12-25 (㵼 **「桌宠帧率那一刀 —— 桌面端这一侧的落点:**「**『那一帧多贵』要能在真机上量出来 —— 靠的是插桩，不是猜**」**」** —— 本条记桌面端这一侧的落点与读数；完整叙述见父仓同日 **U+3DFF（㷿）** 条.)
 
 > 信封：epoch=2026-12-25 | authority=measured | scope=desktop | source=派刀四项＋父仓同日 U+3DFF 条 | 改动=**shadow-desktop 5 文件**〔`src-tauri/src/mirage_avatar.rs`｜`src-tauri/src/mirage_avatar_core.rs`（分段插桩面）｜`src-tauri/src/lib.rs`（注册命令 ＋ 测试档单实例钩子）｜`mirage-probe/src/main.rs`＋`mirage-probe/Cargo.toml`（探针增「取帧耗时分段（实测）」模式）〕＝ **2 笔**〔`c246e290` 插桩面｜`4d4eea37` 单实例钩子〕**5 文件／＋257／−19** —— **零前端改动**｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ② | status=active | supersedes=none
