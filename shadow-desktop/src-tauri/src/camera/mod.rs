@@ -106,7 +106,13 @@ pub trait CameraBackend: Send + Sync {
 
 #[cfg(target_os = "windows")]
 pub mod msmf;
-#[cfg(target_os = "windows")]
+// ⚠️ **这一行的 cfg 门原来反了**（2026-12-25 Ubuntu 出包刀实测撞出）：
+//    `unsupported` 那一族**就是给非 Windows 用的**（它自己的文档写着
+//    「非 Windows 平台 —— 诚实失败」）⇒ ⇒ 门在 `windows` 后面 ⇒ ⇒
+//    Linux／macOS 编译时这个模块压根没声明 ⇒ ⇒ 而同文件的
+//    `backend()` 的非 Windows 分支又拿它 ⇒ ⇒ **E0433 编不过**。
+//    ⇒ ⇒ 写法对齐 `devices/mod.rs` 的同一族分派（那边是正确样板）。
+#[cfg(not(target_os = "windows"))]
 pub mod unsupported;
 
 /// 平台分派 —— 多平台兼容的那一格。

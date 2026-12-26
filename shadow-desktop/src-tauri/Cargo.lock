@@ -14270,6 +14270,7 @@ dependencies = [
  "libc",
  "litert-lm",
  "llama-cpp-2",
+ "llama-cpp-sys-2",
  "mistralrs",
  "ndarray 0.16.1",
  "ort",
@@ -21026,6 +21027,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "sha2 0.10.9",
+ "synapse-leaf-scheduler",
  "synapse-modalities",
  "synapse-privacy",
  "thiserror 1.0.69",
@@ -21048,6 +21050,14 @@ dependencies = [
 [[package]]
 name = "synapse-languages"
 version = "0.0.1"
+
+[[package]]
+name = "synapse-leaf-scheduler"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "synapse-modalities"
