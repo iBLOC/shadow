@@ -26,7 +26,12 @@
 　❷ **`9c8409a5` 那条本地分支**（`feat/linux-deb-camera-unsupported-20261225`）**原样留着** —— 它与本刀进 master 的那笔内容重复，但**删分支要用户点头**。
 　❸ **纪律闸那道存量红不在本刀面** —— `check-gate-discipline` 在**未动的远端 master 尖端**上就已经红 ⇒ ⇒ 根因是**别刀新加的闸没接 CI／自检自己坏了** ⇒ ⇒ 本刀的义务是「**零新增红**」。
 
-⑥ **⚠️ 落笔后读数（台账四闸 ＋ 纪律闸 ＋ 合线与推送）** —— 见 ⑨。
+⑥ **⚠️ 补节（本条落笔后追加）—— 桌面端这一侧已合线并推远端** ——
+　❶ **两笔的来源 sha ＝ 最终 sha（逐字不变）** —— 第 1 笔 **来源 `ab0cb5f0c33b8c4196ec0cb452f5187773fd9689` ＝ 最终 `ab0cb5f0c33b8c4196ec0cb452f5187773fd9689`**｜第 2 笔 **来源 `bb1e691f04de3188c532bd49944969a6ab448cd3` ＝ 最终 `bb1e691f04de3188c532bd49944969a6ab448cd3`**｜**合线提交** ＝ `56bb4a39c4e3282929397a0f2f8f0a3352acec21`（双亲 ＝ `cfbde756` ＋ `bb1e691f`）｜**台账落笔提交** ＝ `cfbde756`｜**分叉血脉并回提交** ＝ `fd2b9b93a01c95b8cbcd2f09e8102fe404b1d763`（**零文件改动**）｜**默认分支尖端** ＝ `fd2b9b93`。
+　❷ **「那道 cfg 门在 Linux 目标下已生效」的机器读数（正反两面）** —— 探针 crate 只含**真文件** `src/camera/mod.rs`（依赖 `serde` ＋ `thiserror`，与真仓同版本）⇒ ⇒ **master 那一版 ⇒ EXIT=0（编译通过）**｜**`334f3e03` 那一版 ⇒ EXIT=101，逐字 `error[E0433]: cannot find module or crate 'unsupported' in this scope`（`src/camera/mod.rs:120:18`）** ⇒ ⇒ 同一个探针、同一台机器、**只换一个文件** ⇒ ⇒ 那道门就是开关｜`msmf` 那道门**没动**（`:107-108` 仍是 `#[cfg(target_os = "windows")]`）｜类型与命令层**一字未动**。
+　❸ **锁与 manifest 同批那一格** —— 基点 `334f3e03` 那份锁（**不含** `nvml-wrapper`）⇒ ⇒ `cargo metadata --offline --locked` ⇒ ⇒ **EXIT=101**（`cannot update the lock file … because --locked was passed`）｜合入 `bb1e691f` 后 ⇒ ⇒ **EXIT=0**｜出包树（家族根口径的固定克隆：`neuron` ＝ `b0556cf9`）⇒ ⇒ **EXIT=0**｜**锁文件 sha256 四处逐字同值** ＝ `8d4f34e7d569f977a5663cb7a79eb0ded583857d9b6e463cc61bfa4e8a11725b`（master 树 ＝ `bb1e691f` ＝ 出包树 ＝ 本刀工作树）｜本机 `neuron` 的检出在一条**不含 `b0556cf9`** 的分叉本地血脉上（`0c11ac3`）⇒ ⇒ 它的 manifest 里没有 `cudarc`／`nvml-wrapper` ⇒ ⇒ 在它面前必红 ⇒ ⇒ 那是**检出状态**的事；`neuron` 的**远端 main**（`481bbfac`）含 `b0556cf9` 且 manifest 与它**零差异** ⇒ ⇒ 那一格在远端 main 上**已经成立** ⇒ ⇒ **neuron 仓一个字未改**。
+　❹ **落笔后闸批读数（A/B：零新增红）** —— `check-ledger-codepoints` **EXIT=0**（三面各 **1298** 条条目）｜`check-ledger-readability` **EXIT=0**（三面各 **6/6**）｜`check-bookkeeping` **EXIT=1**（**1** 条 ＝ `[K13] occipital` —— 兄弟仓那一侧的事实，基线同红）｜`check-gate-discipline` **EXIT=1**（基线 **76** 条 ＝ 落笔后 **76** 条，**违规集合逐条逐字相同** ⇒ ⇒ **零新增红**）｜`check-gate-tally-coverage` **EXIT=0**｜取号闸判定档 EXIT=1 ＝ 存量红；本刀那两枚 `--verify` ⇒ ⇒ **双查命中自占**（别处一枚未占）｜负控 `U+3E38`（㸸）字形 **15**／串 **21** ⇒ ⇒ **扫描器不是恒零的假读数** ✔。
+　❺ **推送读数** —— 零 force、只推默认分支那一条 ref、走默认路径、两个 gitconfig 逐字未改；三处 sha 与祖先双向判定见同批回执（落盘在仓外 `.local/`，不落仓根）。
 
 **Updated**: 2026-12-25 (㵼 **「桌宠帧率那一刀 —— 桌面端这一侧的落点:**「**『那一帧多贵』要能在真机上量出来 —— 靠的是插桩，不是猜**」**」** —— 本条记桌面端这一侧的落点与读数；完整叙述见父仓同日 **U+3DFF（㷿）** 条.)
 
