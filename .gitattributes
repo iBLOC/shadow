@@ -41,5 +41,7 @@ benchmark/suites/neuron-android-matrix.json text eol=lf
 benchmark/docs/neuron-android-matrix.md text eol=lf
 benchmark/suites/neuron-android-schema.json text eol=lf
 benchmark/tests/fixtures/neuron-android-matrix-reference.mjs text eol=lf
+landing/readings.html text eol=lf
+landing/readings-data.json text eol=lf
 shadow-mobile/lib/services/openui/openui_catalog.g.dart text eol=lf
 fixtures/openui/library.schema.json text eol=lf

@@ -47,7 +47,7 @@
 
 import { existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve, basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { sibling } from '../../scripts/lib/sibling-repo.mjs';
 
@@ -1198,24 +1198,24 @@ function parseArgs(argv) {
   return out;
 }
 
-function main() {
-  const args = parseArgs(process.argv);
-  const suitePath = resolve(REPO_ROOT, args.suite || 'benchmark/suites/speaker-dimension.json');
-  if (!existsSync(suitePath)) {
-    console.error('套件不在：' + suitePath + ' ⇒ 判不了（退出码 2）');
-    process.exit(2);
-  }
-  const suite = readJson(suitePath);
-
+/**
+ * 读齐这一维的输入 —— **嵌入 fixture ＋ 归属那两件**。
+ *
+ * ⚠️ **为什么抽出来**：公开读数面（scripts/gen-public-readings.mjs）要复用**同一份**加载与判定
+ * ⇒ ⇒ 「公开面算出来的数」与「bench 面算出来的数」必须**同源** ⇒ ⇒ 不许各写一份加载。
+ * ⇒ ⇒ 缺件 ⇒ ⇒ 抛带 code=2 的错（**判不了**，不是「通过」）。
+ */
+export function loadContext(suite, opts = {}) {
   const embPath = resolve(
     REPO_ROOT,
-    args.embeddings || suite.embeddings_fixture || 'benchmark/fixtures/speaker/embeddings-20261221.json',
+    opts.embeddings || suite.embeddings_fixture || 'benchmark/fixtures/speaker/embeddings-20261221.json',
   );
   if (!existsSync(embPath)) {
-    console.error(
+    const err = new Error(
       '嵌入 fixture 不在：' + embPath + '\n⇒ ⇒ 判不了（退出码 2）—— 先跑 benchmark/tools/speaker_audio.py embed。',
     );
-    process.exit(2);
+    err.code = 2;
+    throw err;
   }
   const embRaw = readJson(embPath);
   const embeddings = {};
@@ -1240,12 +1240,33 @@ function main() {
     };
   }
 
+  const policy = suite.thresholds || { identify: IDENTIFY_THRESHOLD, candidate: CANDIDATE_THRESHOLD };
+  return { embeddings, attributionCtx, policy, embRaw, embPath };
+}
+
+function main() {
+  const args = parseArgs(process.argv);
+  const suitePath = resolve(REPO_ROOT, args.suite || 'benchmark/suites/speaker-dimension.json');
+  if (!existsSync(suitePath)) {
+    console.error('套件不在：' + suitePath + ' ⇒ 判不了（退出码 2）');
+    process.exit(2);
+  }
+  const suite = readJson(suitePath);
+
+  const ctx = loadContext(suite, { embeddings: args.embeddings });
+  const embRaw = ctx.embRaw;
+  const embeddings = ctx.embeddings;
+
+  // ❸ **归属（分人）那一格的输入** —— 配方（语音区真值 ＋ 登记）＋ 每片窗的真嵌入。
+  //    ⚠️ 缺了 ⇒ ⇒ 归属那几格**判不了**（不是「通过」）⇒ ⇒ 消费方不用猜。
+  const attributionCtx = ctx.attributionCtx;
+
   if (args.selfTest) {
     selfTest(suite, embeddings, attributionCtx);
     return;
   }
 
-  const policy = suite.thresholds || { identify: IDENTIFY_THRESHOLD, candidate: CANDIDATE_THRESHOLD };
+  const policy = ctx.policy;
   const cells = evaluate(suite, embeddings, { policy, attributionCtx });
 
   const outDir = resolve(REPO_ROOT, args.out || join('benchmark', 'reports-speaker', utcStamp()));
@@ -1270,7 +1291,7 @@ function main() {
       model_bytes: (embRaw.model && embRaw.model.bytes) || 0,
       audio_note:
         '真录音来自 neuron 本地模型目录 .local/ming3-ckpt（未入库；配方＋sha256 见 benchmark/fixtures/speaker/audio-spec.json 与本目录 manifest）',
-      embeddings_fixture: embPath,
+      embeddings_fixture: ctx.embPath,
     },
     counts: {
       total: cells.length,
@@ -1307,4 +1328,6 @@ function main() {
   if (manifest.counts.fail > 0) process.exit(1);
 }
 
-main();
+// ⚠️ **可安全 import** —— 公开读数面（scripts/gen-public-readings.mjs）要 import 本文件的**纯函数**
+//    ⇒ ⇒ 只有「直接跑本文件」时才执行 main() ⇒ ⇒ import 本文件不会跑一遍评测。
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) main();

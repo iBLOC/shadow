@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shadow 能力读数 —— 公开可读 / Public capability readings</title>
+<meta name="description" content="Shadow 的能力读数公开面：每格都带实测口径与数据来源；未测到的格子写清缺什么。">
+<link rel="icon" href="assets/shadow-avatar-square.png" type="image/png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- 本页是生成的 —— 别手改：改真源（benchmark/docs/agent-capability-readings.json
+     ＋ benchmark/suites/*）后跑 node scripts/gen-public-readings.mjs。
+     逐字由脚本生成 ⇒ ⇒ 页面上的数不会与真源漂。 -->
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="index.html">
+      <img src="assets/shadow-avatar-square.png" width="40" height="40" alt="Shadow 的虚拟形象：银发紫瞳，光只占一条边">
+      <span class="brand-name">Shadow<span class="brand-sub">影</span></span>
+    </a>
+    <nav class="nav" aria-label="读数导航 / Readings">
+      <a href="index.html">落地页 / Home</a>
+      <a href="#agent-capability">Agent 能力</a>
+      <a href="#speaker-eval">说话人评测</a>
+      <a href="#model-engine-platform">模型×引擎×平台</a>
+      <a href="#weights-distribution">权重分发</a>
+      <a href="#caliber">口径与边界</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow">Public · Anonymous · Verifiable</p>
+      <h1>能力读数：公开可读，<strong>每一格都带出处</strong></h1>
+      <p class="lede">
+        这一页给<strong>任何终端用户</strong>看 —— 不需要 GitHub 账号，不需要登录，链接可直接分享。
+        每一格都写着<strong>实测口径</strong>与<strong>数据来源</strong>；
+        没测到的那几格<strong>显式写清缺什么</strong>，不拿文档里的宣称值当读数。
+      </p>
+      <p class="lede-en">
+        Capability readings anyone can open — no account, no sign-in. Every cell states its measurement caliber and its data source; cells we could not measure say what is missing.
+      </p>
+      <ul class="theme-pills">
+        <li><a href="#agent-capability"><strong>Agent 能力</strong><span>7 个维度</span></a></li>
+        <li><a href="#speaker-eval"><strong>说话人评测</strong><span>16 格</span></a></li>
+        <li><a href="#model-engine-platform"><strong>模型×引擎×平台</strong><span>17 格实测</span></a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- agent 能力七维 -->
+<section class="section" id="agent-capability">
+  <div class="wrap">
+    <h2>Agent 能力读数 <span class="h2-en">Agent capability readings</span></h2>
+    <p class="section-intro">
+      七个维度。每一行的<strong>读数</strong>是跑出来的，<strong>口径</strong>说明这一数是怎么来的，
+      <strong>数据来源</strong>指向产生它的那份产物；未测到的行写清<strong>缺什么数据</strong>。
+    </p>
+    <div class="table-scroll">
+    <table class="reading-table">
+      <caption class="sr-only">Agent 能力各维度的实测读数、口径、数据来源与未测到项缺什么</caption>
+      <thead><tr>
+        <th scope="col">维度</th><th scope="col">状态 · 口径</th><th scope="col">读数</th>
+        <th scope="col">这一格现在到哪</th><th scope="col">数据来源</th><th scope="col">缺什么数据</th>
+      </tr></thead>
+      <tbody>
+        <tr data-prow="rule-engine">
+          <td data-prow-cap="rule-engine">规则判定（大脑热路径规则引擎）</td>
+          <td data-prow-status="rule-engine"><span class="tag ok">已测到</span> · 判据级</td>
+          <td data-prow-values="rule-engine">8/8 · 100% · 3 · 0.00 s</td>
+          <td data-prow-note="rule-engine">零网络零 LLM 的确定性对照 ⇒ ⇒ 它量的是规则引擎，不是模型能力。</td>
+          <td data-prow-source="rule-engine">benchmark/docs/reports/2026-12-21-agent-capability/rule-engine-smoke-report.json（逐格记录）</td>
+          <td data-prow-gap="rule-engine">—</td>
+        </tr>
+        <tr data-prow="speaker">
+          <td data-prow-cap="speaker">说话人／多说话人（谁在说话、该不该回应）</td>
+          <td data-prow-status="speaker"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="speaker">28 格 · 26 格 · 0 格 · 2 格 · 0.917443 · 0.937963 · 0.014082 · 0.778939 · 0.814430</td>
+          <td data-prow-note="speaker">能认单个说话人（跨片段命中、陌生人当场拒识）；<strong>分人</strong>那一维也已落成（归属序列 ＋ 换人点 ＋ 未登记者稳定标签 ＋ 重叠标不可信 ＋ 目标说话人只转写某人） ⇒ ⇒ 但混合两人只给一个标签、连说两人被整段吞掉 ⇒ ⇒ 还不等于分得开谁是谁。数字是余弦相似度，不是评测得分。 ⚠️ <strong>28 格里 12 格是源码事实格</strong>（判定口径真源的出处核对，不是能力读数）⇒ ⇒ 能力实测格 <strong>14</strong> ＋ 缺口格 <strong>2</strong>。</td>
+          <td data-prow-source="speaker">benchmark/suites/speaker-dimension.json ＋ benchmark/fixtures/speaker/*（真 CAM++ 权重 sha256 a6ac6a63…、真录音 sha256 入库）</td>
+          <td data-prow-gap="speaker">—</td>
+        </tr>
+        <tr data-prow="desktop-conversation">
+          <td data-prow-cap="desktop-conversation">桌面端全栈对话（真实 Tauri 应用）</td>
+          <td data-prow-status="desktop-conversation"><span class="tag untested">未测到</span> · 未测到</td>
+          <td data-prow-values="desktop-conversation">—</td>
+          <td data-prow-note="desktop-conversation">这一格跑的是<strong>已安装的桌面版</strong>，不是本仓工作树 ⇒ ⇒ 0/10 是基础设施失败，不是能力读数。</td>
+          <td data-prow-source="desktop-conversation">benchmark/docs/reports/2026-12-21-agent-capability/core-smoke-report.json（失败的逐格记录）</td>
+          <td data-prow-gap="desktop-conversation">缺一条能用的被测链路（本机跑的是已安装的桌面版，不是本仓工作树）⇒ ⇒ 这一格没有能力读数。</td>
+        </tr>
+        <tr data-prow="brain-standalone">
+          <td data-prow-cap="brain-standalone">大脑独立栈（encephalon A2A）</td>
+          <td data-prow-status="brain-standalone"><span class="tag untested">未测到</span> · 未测到</td>
+          <td data-prow-values="brain-standalone">—</td>
+          <td data-prow-note="brain-standalone">脑面在本机在位，但聊天面鉴权与本地模型内存预算两格都没过 ⇒ ⇒ 没跑起来。</td>
+          <td data-prow-source="brain-standalone">本机实读（2026-12-21）：脑面 :8123 的模型清单（没跑起来 ⇒ 没有产出物）</td>
+          <td data-prow-gap="brain-standalone">缺本机内存预算（本地模型装不下）⇒ ⇒ 这一格没有能力读数。</td>
+        </tr>
+        <tr data-prow="model-cross">
+          <td data-prow-cap="model-cross">跨模型对照（同一 harness 跑不同模型）</td>
+          <td data-prow-status="model-cross"><span class="tag untested">未测到</span> · 未测到</td>
+          <td data-prow-values="model-cross">—</td>
+          <td data-prow-note="model-cross">同一套 harness 换模型这一族，配置面已就位 ⇒ ⇒ 缺的是密钥。</td>
+          <td data-prow-source="model-cross">benchmark/agents-tb.toml（配置面已就位；密钥面缺 ⇒ 没有产出物）</td>
+          <td data-prow-gap="model-cross">缺模型 API 密钥 ⇒ ⇒ 这一格没有能力读数。</td>
+        </tr>
+        <tr data-prow="android-device">
+          <td data-prow-cap="android-device">Android 真机（模型×引擎×平台矩阵）</td>
+          <td data-prow-status="android-device"><span class="tag untested">未测到</span> · 未测到</td>
+          <td data-prow-values="android-device">—</td>
+          <td data-prow-note="android-device">模型×引擎×平台这一格在真机上还没取到读数 ⇒ ⇒ 缺的是可运行的运行时。 ⚠️ <strong>矩阵族另有真机实测格</strong>（见公开读数页「模型 × 引擎 × 平台矩阵」一节）⇒ ⇒ <strong>那是另一类口径</strong>（模型×引擎×平台的推理读数，不是 agent 能力维度） ⇒ ⇒ 本格量的是「这一格在真机上的产品腿读数」，仍然未测到。</td>
+          <td data-prow-source="android-device">本机实读（2026-12-21）：adb getprop ro.product.cpu.abi ⇒ armeabi-v7a</td>
+          <td data-prow-gap="android-device">这台真机是 32 位 ARM，装上的包里没有可用的运行时 ⇒ ⇒ 这一格没有真机读数。</td>
+        </tr>
+        <tr data-prow="public-multispeaker">
+          <td data-prow-cap="public-multispeaker">公开多说话人集可比指标（AliMeeting／AMI／LibriMix）</td>
+          <td data-prow-status="public-multispeaker"><span class="tag untested">未测到</span> · 未测到</td>
+          <td data-prow-values="public-multispeaker">—</td>
+          <td data-prow-note="public-multispeaker">本表里的相似度读数来自三段录音 ⇒ ⇒ 不是公开集上的可比指标。</td>
+          <td data-prow-source="public-multispeaker">benchmark/docs/speaker-dimension.md §4</td>
+          <td data-prow-gap="public-multispeaker">缺会议多轨数据集 ⇒ ⇒ 这一格没有可比指标。</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="section-note">
+      完整命令与逐格明细在仓内读数表（benchmark/docs/agent-capability-readings.md）；
+      本页的数<strong>逐字由脚本从单一真源生成</strong> ⇒ ⇒ 页面与真源不会各说各话。
+    </p>
+  </div>
+</section>
+
+<!-- 说话人／多说话人评测 -->
+<section class="section section-alt" id="speaker-eval">
+  <div class="wrap">
+    <h2>说话人／多说话人评测 <span class="h2-en">Speaker &amp; multi-speaker evaluation</span></h2>
+    <p class="section-intro">
+      这是 agent 能力 benchmark 底下的<strong>一个能力维度</strong>（agent 要在多人会议／嘈杂环境里判断「谁在说话、该不该回应」），
+      不是另一套评测。判定口径只有一份（海马体 identify_in：top-1 余弦 ＋ 0.82／0.7 两档阈值）。
+    </p>
+    <p class="section-intro"><strong>跑测设备：</strong>本机（Windows 10.0.26300 x64）· 执行器 onnxruntime（CPU）· 无真机</p>
+    <div class="table-scroll">
+    <table class="reading-table">
+      <caption class="sr-only">说话人／多说话人评测逐格读数、口径、数据来源与未测到项缺什么</caption>
+      <thead><tr>
+        <th scope="col">格</th><th scope="col">状态 · 口径</th><th scope="col">读数</th>
+        <th scope="col">这一格现在到哪</th><th scope="col">数据来源</th><th scope="col">缺什么数据</th>
+      </tr></thead>
+      <tbody>
+        <tr data-prow="single-hit-same-speaker-long">
+          <td data-prow-cap="single-hit-same-speaker-long">单说话人身份识别（确认命中）</td>
+          <td data-prow-status="single-hit-same-speaker-long"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="single-hit-same-speaker-long">余弦 0.917443（命中档（确认））</td>
+          <td data-prow-note="single-hit-same-speaker-long">实测 确认命中（0.917443）与期望一致</td>
+          <td data-prow-source="single-hit-same-speaker-long">benchmark/suites/speaker-dimension.json（配方）＋ benchmark/fixtures/speaker/embeddings-20261221.json（真 CAM++ 嵌入，权重 sha256 a6ac6a63…，录音 sha256 见 clips-manifest-20261221.json）</td>
+          <td data-prow-gap="single-hit-same-speaker-long">—</td>
+        </tr>
+        <tr data-prow="single-hit-second-speaker">
+          <td data-prow-cap="single-hit-second-speaker">单说话人身份识别（第二个说话人也认得出）</td>
+          <td data-prow-status="single-hit-second-speaker"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="single-hit-second-speaker">余弦 0.937963（命中档（确认）） · 次优 0.060399</td>
+          <td data-prow-note="single-hit-second-speaker">实测 确认命中（0.937963）与期望一致</td>
+          <td data-prow-source="single-hit-second-speaker">benchmark/suites/speaker-dimension.json（配方）＋ benchmark/fixtures/speaker/embeddings-20261221.json（真 CAM++ 嵌入，权重 sha256 a6ac6a63…，录音 sha256 见 clips-manifest-20261221.json）</td>
+          <td data-prow-gap="single-hit-second-speaker">—</td>
+        </tr>
+        <tr data-prow="single-reject-other-speaker">
+          <td data-prow-cap="single-reject-other-speaker">单说话人身份识别（拒识陌生人）</td>
+          <td data-prow-status="single-reject-other-speaker"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="single-reject-other-speaker">余弦 0.014082（拒识）</td>
+          <td data-prow-note="single-reject-other-speaker">实测 拒识（无匹配）（0.014082）与期望一致</td>
+          <td data-prow-source="single-reject-other-speaker">benchmark/suites/speaker-dimension.json（配方）＋ benchmark/fixtures/speaker/embeddings-20261221.json（真 CAM++ 嵌入，权重 sha256 a6ac6a63…，录音 sha256 见 clips-manifest-20261221.json）</td>
+          <td data-prow-gap="single-reject-other-speaker">—</td>
+        </tr>
+        <tr data-prow="single-candidate-gray-zone">
+          <td data-prow-cap="single-candidate-gray-zone">单说话人身份识别（灰区候选）</td>
+          <td data-prow-status="single-candidate-gray-zone"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="single-candidate-gray-zone">余弦 0.819074（灰区候选）</td>
+          <td data-prow-note="single-candidate-gray-zone">实测 候选（灰区·不确认）（0.819074）与期望一致</td>
+          <td data-prow-source="single-candidate-gray-zone">benchmark/suites/speaker-dimension.json（配方）＋ benchmark/fixtures/speaker/embeddings-20261221.json（真 CAM++ 嵌入，权重 sha256 a6ac6a63…，录音 sha256 见 clips-manifest-20261221.json）</td>
+          <td data-prow-gap="single-candidate-gray-zone">—</td>
+        </tr>
+        <tr data-prow="single-reject-same-speaker-short-fragment">
+          <td data-prow-cap="single-reject-same-speaker-short-fragment">单说话人身份识别（短片段会把同一个人拒识掉）</td>
+          <td data-prow-status="single-reject-same-speaker-short-fragment"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="single-reject-same-speaker-short-fragment">余弦 0.662134（拒识）</td>
+          <td data-prow-note="single-reject-same-speaker-short-fragment">实测 拒识（无匹配）（0.662134）与期望一致</td>
+          <td data-prow-source="single-reject-same-speaker-short-fragment">benchmark/suites/speaker-dimension.json（配方）＋ benchmark/fixtures/speaker/embeddings-20261221.json（真 CAM++ 嵌入，权重 sha256 a6ac6a63…，录音 sha256 见 clips-manifest-20261221.json）</td>
+          <td data-prow-gap="single-reject-same-speaker-short-fragment">—</td>
+        </tr>
+        <tr data-prow="multi-sample-max-cosine">
+          <td data-prow-cap="multi-sample-max-cosine">单说话人身份识别（一条样本不够时，多条样本补上）</td>
+          <td data-prow-status="multi-sample-max-cosine"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="multi-sample-max-cosine">余弦 0.885181（命中档（确认））</td>
+          <td data-prow-note="multi-sample-max-cosine">实测 确认命中（0.885181）与期望一致</td>
+          <td data-prow-source="multi-sample-max-cosine">benchmark/suites/speaker-dimension.json（配方）＋ benchmark/fixtures/speaker/embeddings-20261221.json（真 CAM++ 嵌入，权重 sha256 a6ac6a63…，录音 sha256 见 clips-manifest-20261221.json）</td>
+          <td data-prow-gap="multi-sample-max-cosine">—</td>
+        </tr>
+        <tr data-prow="mixed-overlap-two-speakers">
+          <td data-prow-cap="mixed-overlap-two-speakers">多说话人混合（两人重叠）</td>
+          <td data-prow-status="mixed-overlap-two-speakers"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="mixed-overlap-two-speakers">余弦 0.778939（灰区候选） · 次优 0.251188</td>
+          <td data-prow-note="mixed-overlap-two-speakers">实测 候选（灰区·不确认）（0.778939）与期望一致</td>
+          <td data-prow-source="mixed-overlap-two-speakers">benchmark/suites/speaker-dimension.json（配方）＋ benchmark/fixtures/speaker/embeddings-20261221.json（真 CAM++ 嵌入，权重 sha256 a6ac6a63…，录音 sha256 见 clips-manifest-20261221.json）</td>
+          <td data-prow-gap="mixed-overlap-two-speakers">—</td>
+        </tr>
+        <tr data-prow="mixed-overlap-cross-language">
+          <td data-prow-cap="mixed-overlap-cross-language">多说话人混合（跨语言重叠）</td>
+          <td data-prow-status="mixed-overlap-cross-language"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="mixed-overlap-cross-language">余弦 0.631250（拒识） · 次优 0.123687</td>
+          <td data-prow-note="mixed-overlap-cross-language">实测 拒识（无匹配）（0.631250）与期望一致</td>
+          <td data-prow-source="mixed-overlap-cross-language">benchmark/suites/speaker-dimension.json（配方）＋ benchmark/fixtures/speaker/embeddings-20261221.json（真 CAM++ 嵌入，权重 sha256 a6ac6a63…，录音 sha256 见 clips-manifest-20261221.json）</td>
+          <td data-prow-gap="mixed-overlap-cross-language">—</td>
+        </tr>
+        <tr data-prow="sequence-two-speakers-one-label">
+          <td data-prow-cap="sequence-two-speakers-one-label">多说话人混合（两人不重叠、连着说）</td>
+          <td data-prow-status="sequence-two-speakers-one-label"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="sequence-two-speakers-one-label">余弦 0.814430（灰区候选） · 次优 0.396025</td>
+          <td data-prow-note="sequence-two-speakers-one-label">实测 候选（灰区·不确认）（0.814430）与期望一致</td>
+          <td data-prow-source="sequence-two-speakers-one-label">benchmark/suites/speaker-dimension.json（配方）＋ benchmark/fixtures/speaker/embeddings-20261221.json（真 CAM++ 嵌入，权重 sha256 a6ac6a63…，录音 sha256 见 clips-manifest-20261221.json）</td>
+          <td data-prow-gap="sequence-two-speakers-one-label">—</td>
+        </tr>
+        <tr data-prow="attr-sequence-two-speakers">
+          <td data-prow-cap="attr-sequence-two-speakers">说话人归属序列（两个人依次说 ⇒ ⇒ 两个 turn ＋ 换人点）</td>
+          <td data-prow-status="attr-sequence-two-speakers"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="attr-sequence-two-speakers">turn 数 2 · 换人点 1 · 归属序列 principal:spkA → principal:spkB · 全部归属可信 true</td>
+          <td data-prow-note="attr-sequence-two-speakers">实测与期望一致（turn 数、归属序列、换人点、归属可信度、确认）</td>
+          <td data-prow-source="attr-sequence-two-speakers">benchmark/fixtures/speaker/attribution-cases-20261221.json（配方）＋ attribution-embeddings-20261221.json（每片窗真嵌入）</td>
+          <td data-prow-gap="attr-sequence-two-speakers">—</td>
+        </tr>
+        <tr data-prow="attr-overlap-marks-untrusted">
+          <td data-prow-cap="attr-overlap-marks-untrusted">重叠语音（**不分离**，但归属**必须标不可信**）</td>
+          <td data-prow-status="attr-overlap-marks-untrusted"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="attr-overlap-marks-untrusted">turn 数 2 · 换人点 1 · 归属序列 unknown:s-ea445e8e80c55056 → principal:spkA · 全部归属可信 false</td>
+          <td data-prow-note="attr-overlap-marks-untrusted">实测与期望一致（归属可信度、不可信的理由）</td>
+          <td data-prow-source="attr-overlap-marks-untrusted">benchmark/fixtures/speaker/attribution-cases-20261221.json（配方）＋ attribution-embeddings-20261221.json（每片窗真嵌入）</td>
+          <td data-prow-gap="attr-overlap-marks-untrusted">—</td>
+        </tr>
+        <tr data-prow="attr-unknown-speaker-stable-label">
+          <td data-prow-cap="attr-unknown-speaker-stable-label">未登记者（稳定标签 ＋ 分组 ＋ **不落成 top-1 已注册人**）</td>
+          <td data-prow-status="attr-unknown-speaker-stable-label"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="attr-unknown-speaker-stable-label">turn 数 1 · 归属序列 unknown:s-4cf3c90ae2c0ba06 · 全部归属可信 false · 稳定标签 unknown:s-4cf3c90ae2c0ba06</td>
+          <td data-prow-note="attr-unknown-speaker-stable-label">实测与期望一致（turn 数、person_id、稳定标签）</td>
+          <td data-prow-source="attr-unknown-speaker-stable-label">benchmark/fixtures/speaker/attribution-cases-20261221.json（配方）＋ attribution-embeddings-20261221.json（每片窗真嵌入）</td>
+          <td data-prow-gap="attr-unknown-speaker-stable-label">—</td>
+        </tr>
+        <tr data-prow="attr-target-speaker-only">
+          <td data-prow-cap="attr-target-speaker-only">目标说话人 ASR（**只转写某一个人** ⇒ ⇒ 只把那个人的片段送 ASR）</td>
+          <td data-prow-status="attr-target-speaker-only"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="attr-target-speaker-only">turn 数 2 · 换人点 1 · 归属序列 principal:spkA → principal:spkB · 全部归属可信 true · 送进 ASR 的片段 1 段（principal:spkB）</td>
+          <td data-prow-note="attr-target-speaker-only">实测与期望一致（目标说话人挑出的片段、挑出的都是那个人）</td>
+          <td data-prow-source="attr-target-speaker-only">benchmark/fixtures/speaker/attribution-cases-20261221.json（配方）＋ attribution-embeddings-20261221.json（每片窗真嵌入）</td>
+          <td data-prow-gap="attr-target-speaker-only">—</td>
+        </tr>
+        <tr data-prow="attr-short-fragment-policy">
+          <td data-prow-cap="attr-short-fragment-policy">最小时长与阈值策略（**登记长度 × 查询长度**矩阵）</td>
+          <td data-prow-status="attr-short-fragment-policy"><span class="tag ok">已测到</span> · 组件级</td>
+          <td data-prow-values="attr-short-fragment-policy">登记 3000 ms 最低余弦 0.882629 · 登记 2000 ms 最差余弦 0.819074</td>
+          <td data-prow-note="attr-short-fragment-policy">登记 3000 ms ⇒ ⇒ 各种查询长度的余弦都 ≥ 0.882629（命中档）</td>
+          <td data-prow-source="attr-short-fragment-policy">benchmark/fixtures/speaker/attribution-cases-20261221.json（配方）＋ attribution-embeddings-20261221.json（每片窗真嵌入）</td>
+          <td data-prow-gap="attr-short-fragment-policy">—</td>
+        </tr>
+        <tr data-prow="gap-overlap-separation">
+          <td data-prow-cap="gap-overlap-separation">重叠语音分离（两人同时说话 ⇒ 分出两条轨）</td>
+          <td data-prow-status="gap-overlap-separation"><span class="tag untested">未测到</span> · 未测到</td>
+          <td data-prow-values="gap-overlap-separation">—</td>
+          <td data-prow-note="gap-overlap-separation">全链路没有分离模块：实测两段真人语音重叠相加后，整段只出一条 CAM++ 向量（mix_AB：相似度 A=0.78／B=0.25；mix_AC：双双 &lt;0.70 ⇒ 拒识）⇒ ⇒ 分离能力不存在</td>
+          <td data-prow-source="gap-overlap-separation">benchmark/suites/speaker-dimension.json §gaps</td>
+          <td data-prow-gap="gap-overlap-separation">未测到：能力不存在（实测已把它的后果钉成读数）</td>
+        </tr>
+        <tr data-prow="gap-multispeaker-corpus">
+          <td data-prow-cap="gap-multispeaker-corpus">公开多说话人集上的 WER／归属准确率（AliMeeting／AMI／LibriMix）</td>
+          <td data-prow-status="gap-multispeaker-corpus"><span class="tag untested">未测到</span> · 未测到</td>
+          <td data-prow-values="gap-multispeaker-corpus">—</td>
+          <td data-prow-note="gap-multispeaker-corpus">缺数据集：本地只有三段真人录音（两个英文说话人各一段 ＋ 一段中文参考音），没有会议多轨录音 ⇒ ⇒ 本轮只能给相似度读数，给不了 WER／归属准确率这类可比指标</td>
+          <td data-prow-source="gap-multispeaker-corpus">benchmark/suites/speaker-dimension.json §gaps</td>
+          <td data-prow-gap="gap-multispeaker-corpus">未测到：缺会议多轨数据集（AliMeeting／AMI／LibriMix 未入库）</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="section-note">
+      样本量极小（3 个说话人、每人一段录音）⇒ ⇒ 这些数是<strong>存在性读数</strong>（这条链在这些样本上成立／不成立），
+      <strong>不是</strong>统计意义上的准确率，也<strong>不可与公开榜单直接比</strong>（会议多轨数据集未入库 ⇒ 见那一行）。
+    </p>
+  </div>
+</section>
+
+<!-- 模型 × 引擎 × 平台矩阵 -->
+<section class="section" id="model-engine-platform">
+  <div class="wrap">
+    <h2>模型 × 引擎 × 平台矩阵 <span class="h2-en">Model × engine × platform</span></h2>
+    <p class="section-intro">
+      这一族与上面的说话人维度<strong>性质不同</strong>（它是「同一模型换引擎／换平台会怎样」，不是 agent 能力维度），
+      两边的口径<strong>不许互相引用</strong>。矩阵的<strong>全量格</strong>是编译期推导的清单，
+      <strong>实测格</strong>是真机跑出来的 —— 两张表都带着<strong>设备名</strong>。
+    </p>
+    <h3>矩阵总览（编译期推导 · 全量 554 格）</h3>
+    <div class="table-scroll">
+    <table class="reading-table">
+      <caption class="sr-only">模型×引擎×平台矩阵按平台、渠道与状态的总览</caption>
+      <thead><tr>
+        <th scope="col">平台（含设备）</th><th scope="col">渠道</th><th scope="col">状态</th><th scope="col">格数</th><th scope="col">为什么是这一状态</th>
+      </tr></thead>
+      <tbody>
+        <tr data-mrow="android｜mobile-android｜needs-device-weights">
+          <td data-mrow-platform="android｜mobile-android｜needs-device-weights">android　Android 基准机（三星 Z Fold 5 / SM8550 / Android 15）</td>
+          <td data-mrow-channel="android｜mobile-android｜needs-device-weights">mobile-android</td>
+          <td data-mrow-status="android｜mobile-android｜needs-device-weights">needs-device-weights · 编译期推导级（清单推导 ⇒ 那一格还没有实测读数）</td>
+          <td data-mrow-values="android｜mobile-android｜needs-device-weights">174</td>
+          <td data-mrow-note="android｜mobile-android｜needs-device-weights">设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）</td>
+        </tr>
+        <tr data-mrow="android｜mobile-android｜not-on-android">
+          <td data-mrow-platform="android｜mobile-android｜not-on-android">android　Android 基准机（三星 Z Fold 5 / SM8550 / Android 15）</td>
+          <td data-mrow-channel="android｜mobile-android｜not-on-android">mobile-android</td>
+          <td data-mrow-status="android｜mobile-android｜not-on-android">not-on-android · 编译期推导级（清单推导 ⇒ 那一格还没有实测读数）</td>
+          <td data-mrow-values="android｜mobile-android｜not-on-android">15</td>
+          <td data-mrow-note="android｜mobile-android｜not-on-android">LiteRT-LM 的运行时产物今天只有 Windows 版，Android 侧没有可跑产物</td>
+        </tr>
+        <tr data-mrow="windows｜desktop-cpu｜needs-assets">
+          <td data-mrow-platform="windows｜desktop-cpu｜needs-assets">windows　Windows 开发机（RTX 3090 24 GiB / CUDA 13.4）</td>
+          <td data-mrow-channel="windows｜desktop-cpu｜needs-assets">desktop-cpu</td>
+          <td data-mrow-status="windows｜desktop-cpu｜needs-assets">needs-assets · 编译期推导级（清单推导 ⇒ 那一格还没有实测读数）</td>
+          <td data-mrow-values="windows｜desktop-cpu｜needs-assets">83</td>
+          <td data-mrow-note="windows｜desktop-cpu｜needs-assets">本机模型库里没有这枚权重（~/.neuron/models/llm/chatglm-3-6b）</td>
+        </tr>
+        <tr data-mrow="windows｜desktop-cpu｜not-on-android">
+          <td data-mrow-platform="windows｜desktop-cpu｜not-on-android">windows　Windows 开发机（RTX 3090 24 GiB / CUDA 13.4）</td>
+          <td data-mrow-channel="windows｜desktop-cpu｜not-on-android">desktop-cpu</td>
+          <td data-mrow-status="windows｜desktop-cpu｜not-on-android">not-on-android · 编译期推导级（清单推导 ⇒ 那一格还没有实测读数）</td>
+          <td data-mrow-values="windows｜desktop-cpu｜not-on-android">3</td>
+          <td data-mrow-note="windows｜desktop-cpu｜not-on-android">LiteRT-LM 的运行时产物今天只有 Windows 版，Android 侧没有可跑产物</td>
+        </tr>
+        <tr data-mrow="windows｜desktop-cpu｜ready">
+          <td data-mrow-platform="windows｜desktop-cpu｜ready">windows　Windows 开发机（RTX 3090 24 GiB / CUDA 13.4）</td>
+          <td data-mrow-channel="windows｜desktop-cpu｜ready">desktop-cpu</td>
+          <td data-mrow-status="windows｜desktop-cpu｜ready">ready · 编译期推导级（清单推导 ⇒ 那一格还没有实测读数）</td>
+          <td data-mrow-values="windows｜desktop-cpu｜ready">69</td>
+          <td data-mrow-note="windows｜desktop-cpu｜ready">本机模型库里就有这枚权重</td>
+        </tr>
+        <tr data-mrow="windows｜desktop-gpu｜needs-assets">
+          <td data-mrow-platform="windows｜desktop-gpu｜needs-assets">windows　Windows 开发机（RTX 3090 24 GiB / CUDA 13.4）</td>
+          <td data-mrow-channel="windows｜desktop-gpu｜needs-assets">desktop-gpu</td>
+          <td data-mrow-status="windows｜desktop-gpu｜needs-assets">needs-assets · 编译期推导级（清单推导 ⇒ 那一格还没有实测读数）</td>
+          <td data-mrow-values="windows｜desktop-gpu｜needs-assets">113</td>
+          <td data-mrow-note="windows｜desktop-gpu｜needs-assets">本机模型库里没有这枚权重（~/.neuron/models/llm/chatglm-3-6b）</td>
+        </tr>
+        <tr data-mrow="windows｜desktop-gpu｜not-on-android">
+          <td data-mrow-platform="windows｜desktop-gpu｜not-on-android">windows　Windows 开发机（RTX 3090 24 GiB / CUDA 13.4）</td>
+          <td data-mrow-channel="windows｜desktop-gpu｜not-on-android">desktop-gpu</td>
+          <td data-mrow-status="windows｜desktop-gpu｜not-on-android">not-on-android · 编译期推导级（清单推导 ⇒ 那一格还没有实测读数）</td>
+          <td data-mrow-values="windows｜desktop-gpu｜not-on-android">3</td>
+          <td data-mrow-note="windows｜desktop-gpu｜not-on-android">LiteRT-LM 的运行时产物今天只有 Windows 版，Android 侧没有可跑产物</td>
+        </tr>
+        <tr data-mrow="windows｜desktop-gpu｜ready">
+          <td data-mrow-platform="windows｜desktop-gpu｜ready">windows　Windows 开发机（RTX 3090 24 GiB / CUDA 13.4）</td>
+          <td data-mrow-channel="windows｜desktop-gpu｜ready">desktop-gpu</td>
+          <td data-mrow-status="windows｜desktop-gpu｜ready">ready · 编译期推导级（清单推导 ⇒ 那一格还没有实测读数）</td>
+          <td data-mrow-values="windows｜desktop-gpu｜ready">94</td>
+          <td data-mrow-note="windows｜desktop-gpu｜ready">本机模型库里就有这枚权重</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+    <h3>真机实测格（17 格 · 平台行标设备名）</h3>
+    <div class="table-scroll">
+    <table class="reading-table">
+      <caption class="sr-only">真机实测格：平台（含设备名）、模型、后端、加速档、读数与数据来源</caption>
+      <thead><tr>
+        <th scope="col">平台（含设备）</th><th scope="col">模型 · 能力</th><th scope="col">后端 · 加速</th>
+        <th scope="col">状态</th><th scope="col">读数</th><th scope="col">这一格现在到哪</th><th scope="col">数据来源</th>
+      </tr></thead>
+      <tbody>
+        <tr data-mrow="android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-4ebf6ebd5837-491400032">
+          <td data-mrow-platform="android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-4ebf6ebd5837-491400032">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-4ebf6ebd5837-491400032">qwen2.5-0.5b-q4_k_m · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-4ebf6ebd5837-491400032">llamacpp · device=cpu</td>
+          <td data-mrow-status="android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-4ebf6ebd5837-491400032">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-4ebf6ebd5837-491400032">TTFT 1236 ms · 28.18 tok/s · 峰值 RSS 569.5 MiB</td>
+          <td data-mrow-note="android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-4ebf6ebd5837-491400032">这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（<strong>实测的 0</strong>，不是估算）　判定 pass</td>
+          <td data-mrow-source="android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-4ebf6ebd5837-491400032">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=cpu#q4_0-b734ef13186d-428730208">
+          <td data-mrow-platform="android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=cpu#q4_0-b734ef13186d-428730208">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=cpu#q4_0-b734ef13186d-428730208">qwen2.5-0.5b-q4_0 · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=cpu#q4_0-b734ef13186d-428730208">llamacpp · device=cpu</td>
+          <td data-mrow-status="android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=cpu#q4_0-b734ef13186d-428730208">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=cpu#q4_0-b734ef13186d-428730208">TTFT 1354 ms · 26.08 tok/s · 峰值 RSS 510.3 MiB</td>
+          <td data-mrow-note="android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=cpu#q4_0-b734ef13186d-428730208">可运行但结果不符（输出里没有 42）　判定 mismatch</td>
+          <td data-mrow-source="android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=cpu#q4_0-b734ef13186d-428730208">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=cpu#q8_0-be620e551b16-675710816">
+          <td data-mrow-platform="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=cpu#q8_0-be620e551b16-675710816">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=cpu#q8_0-be620e551b16-675710816">qwen2.5-0.5b-q8_0 · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=cpu#q8_0-be620e551b16-675710816">llamacpp · device=cpu</td>
+          <td data-mrow-status="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=cpu#q8_0-be620e551b16-675710816">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=cpu#q8_0-be620e551b16-675710816">TTFT 1325 ms · 26.71 tok/s · 峰值 RSS 744.8 MiB</td>
+          <td data-mrow-note="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=cpu#q8_0-be620e551b16-675710816">这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（<strong>实测的 0</strong>，不是估算）　判定 pass</td>
+          <td data-mrow-source="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=cpu#q8_0-be620e551b16-675710816">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-5258e406d711-1117320736">
+          <td data-mrow-platform="android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-5258e406d711-1117320736">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-5258e406d711-1117320736">qwen2.5-1.5b-q4_k_m · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-5258e406d711-1117320736">llamacpp · device=cpu</td>
+          <td data-mrow-status="android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-5258e406d711-1117320736">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-5258e406d711-1117320736">TTFT 3747 ms · 12.61 tok/s · 峰值 RSS 1.17 GiB</td>
+          <td data-mrow-note="android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-5258e406d711-1117320736">这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（<strong>实测的 0</strong>，不是估算）　判定 pass</td>
+          <td data-mrow-source="android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu#q4_k_m-5258e406d711-1117320736">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=cpu#q8_0-83b9128978cc-639446688">
+          <td data-mrow-platform="android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=cpu#q8_0-83b9128978cc-639446688">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=cpu#q8_0-83b9128978cc-639446688">qwen3-0.6b-q8_0 · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=cpu#q8_0-83b9128978cc-639446688">llamacpp · device=cpu</td>
+          <td data-mrow-status="android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=cpu#q8_0-83b9128978cc-639446688">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=cpu#q8_0-83b9128978cc-639446688">TTFT 1739 ms · 26.00 tok/s · 峰值 RSS 910.8 MiB</td>
+          <td data-mrow-note="android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=cpu#q8_0-83b9128978cc-639446688">可运行但结果不符（输出里没有 42）　判定 mismatch</td>
+          <td data-mrow-source="android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=cpu#q8_0-83b9128978cc-639446688">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=cpu#bf16-111487ba54a1-1198182848">
+          <td data-mrow-platform="android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=cpu#bf16-111487ba54a1-1198182848">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=cpu#bf16-111487ba54a1-1198182848">qwen3-0.6b-bf16 · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=cpu#bf16-111487ba54a1-1198182848">llamacpp · device=cpu</td>
+          <td data-mrow-status="android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=cpu#bf16-111487ba54a1-1198182848">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=cpu#bf16-111487ba54a1-1198182848">TTFT 11840 ms · 4.50 tok/s · 峰值 RSS 1.41 GiB</td>
+          <td data-mrow-note="android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=cpu#bf16-111487ba54a1-1198182848">可运行但结果不符（输出里没有 42）　判定 mismatch</td>
+          <td data-mrow-source="android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=cpu#bf16-111487ba54a1-1198182848">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=cpu#q8_0-a182a41c57a2-4482403488">
+          <td data-mrow-platform="android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=cpu#q8_0-a182a41c57a2-4482403488">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=cpu#q8_0-a182a41c57a2-4482403488">qwen3.5-4b-q8_0 · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=cpu#q8_0-a182a41c57a2-4482403488">llamacpp · device=cpu</td>
+          <td data-mrow-status="android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=cpu#q8_0-a182a41c57a2-4482403488">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=cpu#q8_0-a182a41c57a2-4482403488">TTFT 9341 ms · 5.37 tok/s · 峰值 RSS 4.40 GiB</td>
+          <td data-mrow-note="android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=cpu#q8_0-a182a41c57a2-4482403488">可运行但结果不符（输出里没有 42）　判定 mismatch</td>
+          <td data-mrow-source="android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=cpu#q8_0-a182a41c57a2-4482403488">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:minicpm5-2b@llamacpp/device=cpu#f16-64fcc3cc87b6-5039008704">
+          <td data-mrow-platform="android:mobile-android:minicpm5-2b@llamacpp/device=cpu#f16-64fcc3cc87b6-5039008704">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:minicpm5-2b@llamacpp/device=cpu#f16-64fcc3cc87b6-5039008704">minicpm5-2b · llm</td>
+          <td data-mrow-backend="android:mobile-android:minicpm5-2b@llamacpp/device=cpu#f16-64fcc3cc87b6-5039008704">llamacpp · device=cpu</td>
+          <td data-mrow-status="android:mobile-android:minicpm5-2b@llamacpp/device=cpu#f16-64fcc3cc87b6-5039008704">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:minicpm5-2b@llamacpp/device=cpu#f16-64fcc3cc87b6-5039008704">TTFT 11543 ms · 4.49 tok/s · 峰值 RSS 4.84 GiB</td>
+          <td data-mrow-note="android:mobile-android:minicpm5-2b@llamacpp/device=cpu#f16-64fcc3cc87b6-5039008704">这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（<strong>实测的 0</strong>，不是估算）　判定 pass</td>
+          <td data-mrow-source="android:mobile-android:minicpm5-2b@llamacpp/device=cpu#f16-64fcc3cc87b6-5039008704">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu#q8_0-8158619571e8-2679712704">
+          <td data-mrow-platform="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu#q8_0-8158619571e8-2679712704">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu#q8_0-8158619571e8-2679712704">minicpm5-2b-q8_0 · llm</td>
+          <td data-mrow-backend="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu#q8_0-8158619571e8-2679712704">llamacpp · device=cpu</td>
+          <td data-mrow-status="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu#q8_0-8158619571e8-2679712704">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu#q8_0-8158619571e8-2679712704">TTFT 5622 ms · 8.94 tok/s · 峰值 RSS 2.65 GiB</td>
+          <td data-mrow-note="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu#q8_0-8158619571e8-2679712704">这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（<strong>实测的 0</strong>，不是估算）　判定 pass</td>
+          <td data-mrow-source="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu#q8_0-8158619571e8-2679712704">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu/budget=13000MB#q8_0-8158619571e8-2679712704">
+          <td data-mrow-platform="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu/budget=13000MB#q8_0-8158619571e8-2679712704">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu/budget=13000MB#q8_0-8158619571e8-2679712704">minicpm5-2b-q8_0 · llm</td>
+          <td data-mrow-backend="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu/budget=13000MB#q8_0-8158619571e8-2679712704">llamacpp · device=cpu</td>
+          <td data-mrow-status="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu/budget=13000MB#q8_0-8158619571e8-2679712704">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu/budget=13000MB#q8_0-8158619571e8-2679712704">TTFT 5591 ms · 8.92 tok/s · 峰值 RSS 2.64 GiB</td>
+          <td data-mrow-note="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu/budget=13000MB#q8_0-8158619571e8-2679712704">这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（<strong>实测的 0</strong>，不是估算）　判定 pass</td>
+          <td data-mrow-source="android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu/budget=13000MB#q8_0-8158619571e8-2679712704">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=vulkan#q8_0-be620e551b16-675710816">
+          <td data-mrow-platform="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=vulkan#q8_0-be620e551b16-675710816">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=vulkan#q8_0-be620e551b16-675710816">qwen2.5-0.5b-q8_0 · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=vulkan#q8_0-be620e551b16-675710816">llamacpp · device=vulkan</td>
+          <td data-mrow-status="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=vulkan#q8_0-be620e551b16-675710816">已测到（回落） · 真机实测级（这一档回落 ⇒ 下面的数不是这一档的）</td>
+          <td data-mrow-values="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=vulkan#q8_0-be620e551b16-675710816">TTFT 1662 ms · 23.80 tok/s · 峰值 RSS 745.7 MiB</td>
+          <td data-mrow-note="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=vulkan#q8_0-be620e551b16-675710816">这一档回落（不是这一档的读数）：加速档不成立（回落 CPU）⇒ 下面的数字是 CPU 的读数，不能当这一档的读数：neuron/Cargo.toml —— <strong>没有</strong> llamacpp 的 vulkan feature（只有 `llamacpp` 与 `llamacpp-cuda`）⇒ ⇒ llama.cpp 的产物里<strong>没有 Vulkan 后端</strong>（实测：strings 查不到 `vkCreateInstance` / `ggml_vk`）⇒ ⇒ 这一档<strong>全层回落 CPU</strong>（llama.cpp 自己读回 `supports_gpu_offload=false`）　判定 pass</td>
+          <td data-mrow-source="android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=vulkan#q8_0-be620e551b16-675710816">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen3-0.6b@candle/device=cpu#bfloat16-23f408a85554-1519182365">
+          <td data-mrow-platform="android:mobile-android:qwen3-0.6b@candle/device=cpu#bfloat16-23f408a85554-1519182365">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen3-0.6b@candle/device=cpu#bfloat16-23f408a85554-1519182365">qwen3-0.6b · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen3-0.6b@candle/device=cpu#bfloat16-23f408a85554-1519182365">candle · device=cpu</td>
+          <td data-mrow-status="android:mobile-android:qwen3-0.6b@candle/device=cpu#bfloat16-23f408a85554-1519182365">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:qwen3-0.6b@candle/device=cpu#bfloat16-23f408a85554-1519182365">TTFT 1430 ms · 4.21 tok/s · 峰值 RSS 3.37 GiB</td>
+          <td data-mrow-note="android:mobile-android:qwen3-0.6b@candle/device=cpu#bfloat16-23f408a85554-1519182365">可运行但结果不符（输出里没有 42）　判定 mismatch</td>
+          <td data-mrow-source="android:mobile-android:qwen3-0.6b@candle/device=cpu#bfloat16-23f408a85554-1519182365">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen2.5-0.5b@candle/device=cpu#bfloat16-05b61d72bec3-999586347">
+          <td data-mrow-platform="android:mobile-android:qwen2.5-0.5b@candle/device=cpu#bfloat16-05b61d72bec3-999586347">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen2.5-0.5b@candle/device=cpu#bfloat16-05b61d72bec3-999586347">qwen2.5-0.5b · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen2.5-0.5b@candle/device=cpu#bfloat16-05b61d72bec3-999586347">candle · device=cpu</td>
+          <td data-mrow-status="android:mobile-android:qwen2.5-0.5b@candle/device=cpu#bfloat16-05b61d72bec3-999586347">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:qwen2.5-0.5b@candle/device=cpu#bfloat16-05b61d72bec3-999586347">TTFT 1038 ms · 5.84 tok/s · 峰值 RSS 2.79 GiB</td>
+          <td data-mrow-note="android:mobile-android:qwen2.5-0.5b@candle/device=cpu#bfloat16-05b61d72bec3-999586347">这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（<strong>实测的 0</strong>，不是估算）　判定 pass</td>
+          <td data-mrow-source="android:mobile-android:qwen2.5-0.5b@candle/device=cpu#bfloat16-05b61d72bec3-999586347">benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl（run 20261207-rust-rerun-v6，2026-12-07T17:41:15Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=cpu#int4-c77f49b8adfa-829365300">
+          <td data-mrow-platform="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=cpu#int4-c77f49b8adfa-829365300">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=cpu#int4-c77f49b8adfa-829365300">qwen2.5-1.5b · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=cpu#int4-c77f49b8adfa-829365300">mnn · mnn-device=cpu</td>
+          <td data-mrow-status="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=cpu#int4-c77f49b8adfa-829365300">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=cpu#int4-c77f49b8adfa-829365300">TTFT 336 ms · 35.07 tok/s · 峰值 RSS 1.06 GiB</td>
+          <td data-mrow-note="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=cpu#int4-c77f49b8adfa-829365300">这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（<strong>实测的 0</strong>，不是估算）　判定 pass</td>
+          <td data-mrow-source="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=cpu#int4-c77f49b8adfa-829365300">benchmark/reports-neuron-android/20261208-mnn-rerun-v12/cells.jsonl（run 20261208-mnn-rerun-v12，2026-12-07T23:42:55Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=npu#int4-c77f49b8adfa-829365300">
+          <td data-mrow-platform="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=npu#int4-c77f49b8adfa-829365300">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=npu#int4-c77f49b8adfa-829365300">qwen2.5-1.5b · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=npu#int4-c77f49b8adfa-829365300">mnn · mnn-device=npu</td>
+          <td data-mrow-status="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=npu#int4-c77f49b8adfa-829365300">已测到（回落） · 真机实测级（这一档回落 ⇒ 下面的数不是这一档的）</td>
+          <td data-mrow-values="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=npu#int4-c77f49b8adfa-829365300">TTFT 430 ms · 27.89 tok/s · 峰值 RSS 1.06 GiB</td>
+          <td data-mrow-note="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=npu#int4-c77f49b8adfa-829365300">这一档回落（不是这一档的读数）：加速档不成立（回落 CPU）⇒ 下面的数字是 CPU 的读数，不能当这一档的读数：这一档请求的是 `MNN_FORWARD_NN`（=5，NNAPI；neuron/src/llm/mnn_runtime.rs 的 `MNN_BACKEND_ROWS` 把它记成 npu）⇒ ⇒ 但<strong>产物里没有 NNAPI/NPU 后端</strong>（构建缓存实测 `MNN_NNAPI:BOOL=OFF` ＋ `MNN_QNN:BOOL=OFF` ⇒ ⇒ 产物里 `QnnInterface` / `NPUBackend` / `libnnapi.so` 计数全为 <strong>0</strong>）⇒ ⇒ 这一档<strong>不可能</strong>跑在 NPU 上。⚠️ <strong>设备侧另有一道门</strong>：这台机的 DSP 节点 `/dev/adsprpc-smd` 权限是 `crw-rw-r--`（只有属主可写）⇒ ⇒ shell / app 域都开不了 DSP 节点 ⇒ ⇒ 就算把 NNAPI 编进来，QNN transport 也会在 `deviceCreate` 那一层失败（矩阵记的 transport 4000 → deviceCreate 14001）。　判定 pass</td>
+          <td data-mrow-source="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=npu#int4-c77f49b8adfa-829365300">benchmark/reports-neuron-android/20261208-mnn-rerun-v12/cells.jsonl（run 20261208-mnn-rerun-v12，2026-12-07T23:42:55Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=opencl#int4-c77f49b8adfa-829365300">
+          <td data-mrow-platform="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=opencl#int4-c77f49b8adfa-829365300">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=opencl#int4-c77f49b8adfa-829365300">qwen2.5-1.5b · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=opencl#int4-c77f49b8adfa-829365300">mnn · mnn-device=opencl</td>
+          <td data-mrow-status="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=opencl#int4-c77f49b8adfa-829365300">已测到（回落） · 真机实测级（这一档回落 ⇒ 下面的数不是这一档的）</td>
+          <td data-mrow-values="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=opencl#int4-c77f49b8adfa-829365300">TTFT 2758 ms · 5.48 tok/s · 峰值 RSS 1.06 GiB</td>
+          <td data-mrow-note="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=opencl#int4-c77f49b8adfa-829365300">这一档回落（不是这一档的读数）：加速档不成立（回落 CPU）⇒ 下面的数字是 CPU 的读数，不能当这一档的读数：OpenCL 后端<strong>压根没编进来</strong> ⇒ ⇒ 回落 CPU：构建缓存实测 `MNN_OPENCL:BOOL=OFF`（neuron 的 `mnn-rs` feature 里也没有 `opencl`）⇒ ⇒ 连 MNN 归档 `libmnn.a` 里 `registerOpenCLRuntimeCreator` / `OpenCLBackend` / `clCreateContext` 的计数都是 <strong>0</strong>（⇒ ⇒ 不是「链接丢了」，是「没编」）。⚠️ <strong>额外一层</strong>：MNN 的 LLM 引擎对 `type==3` 会把线程数改写成 `numThread |= 64 | 512`（mnn-src/transformers/llm/engine/src/llm.cpp:242-246）⇒ ⇒ 回落 CPU 之后跑的是<strong>≈576 线程</strong>的 CPU 后端 ⇒ ⇒ 这一档比 CPU 档<strong>慢一个量级</strong>（读数不是「GPU 慢」，是「CPU 档被改了线程数」）。　判定 pass</td>
+          <td data-mrow-source="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=opencl#int4-c77f49b8adfa-829365300">benchmark/reports-neuron-android/20261208-mnn-rerun-v12/cells.jsonl（run 20261208-mnn-rerun-v12，2026-12-07T23:42:55Z）</td>
+        </tr>
+        <tr data-mrow="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=vulkan#int4-c77f49b8adfa-829365300">
+          <td data-mrow-platform="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=vulkan#int4-c77f49b8adfa-829365300">android　SM-F946U／q5q／Qualcomm SM8550 (kalama)／Android 15／arm64-v8a</td>
+          <td data-mrow-model="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=vulkan#int4-c77f49b8adfa-829365300">qwen2.5-1.5b · llm</td>
+          <td data-mrow-backend="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=vulkan#int4-c77f49b8adfa-829365300">mnn · mnn-device=vulkan</td>
+          <td data-mrow-status="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=vulkan#int4-c77f49b8adfa-829365300">已测到 · 真机实测级</td>
+          <td data-mrow-values="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=vulkan#int4-c77f49b8adfa-829365300">TTFT 863 ms · 3.74 tok/s · 峰值 RSS 1.47 GiB</td>
+          <td data-mrow-note="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=vulkan#int4-c77f49b8adfa-829365300">dumpsys gpu 的 per-proc 行（这一格真的占着 GPU 内存）　判定 pass</td>
+          <td data-mrow-source="android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=vulkan#int4-c77f49b8adfa-829365300">benchmark/reports-neuron-android/20261208-mnn-rerun-v12/cells.jsonl（run 20261208-mnn-rerun-v12，2026-12-07T23:42:55Z）</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="section-note">
+      设备维度：<strong>platform 行自带设备名</strong>（不另造设备筛选列 —— 筛选列会把「读数」与「筛选条件」混成一件事）；
+      实测格的设备身份来自那一轮 run.json 的 device 块，矩阵总览的设备身份来自矩阵清单的 device 块。
+    </p>
+  </div>
+</section>
+
+<!-- 权重分发口径 -->
+<section class="section section-alt" id="weights-distribution">
+  <div class="wrap">
+    <h2>权重怎么分发 <span class="h2-en">How weights are distributed</span></h2>
+    <p class="section-intro">
+      口径写死在这一页与仓内口径文档里：<strong>用户自助下载 ＋ 官方镜像直链</strong>，
+      <strong>不自建后端服务</strong>。
+    </p>
+    <ul class="plain-list">
+      <li><strong>分发口径</strong> —— 用户自助下载 ＋ 官方镜像直链；镜像优先序：魔搭（ModelScope） → hf-mirror → Hugging Face；下载完成后按 sha256 校验，对不上就删掉并失败。</li>
+      <li><strong>不自建后端</strong> —— 不自建后端服务：下载不经过我们的服务器。</li>
+      <li><strong>为什么</strong> —— 自建后端会让「每一次模型下载」都经过我们的服务器 ⇒ ⇒ 带宽、滥用面、可用性全落在我们身上；且与「本地优先」的产品承诺相冲突（下载走我们的服务器＝把「不离开你这台机器」的口子开在下载面）。官方镜像直链 ＋ sha256 校验已经把「拿到的是不是那个模型」这件事管住了 ⇒ ⇒ 可验证性不依赖我们 ⇒ ⇒ 代理服务换来的那点能力（计数、可定制分发）不值得用它换来的成本与承诺欠账。</li>
+      <li><strong>代价（如实记）</strong> —— ① 失去「多少人下载了」的唯一口径（服务端代理本来能计数）⇒ ⇒ 改用别的信号（发行页版本统计、应用内自报；遥测要用户同意）；② 第三方镜像的可用性与带宽不由我们保证（镜像挂了 ⇒ ⇒ 用户侧失败）⇒ ⇒ 必须保留多镜像依次退的优先序 ＋ 明确报错；③ 国内网络环境下直连 Hugging Face 不稳 ⇒ ⇒ 保留魔搭／hf-mirror 优先序；④ 服务端「按硬件推荐权重」那条路没了 ⇒ ⇒ 改在客户端本地做（仓内 scripts/recommend-model.mjs ＋ 本地模型清单）。</li>
+    </ul>
+    <p class="section-note">完整口径见仓内 benchmark/docs/public-readings-policy.md。</p>
+  </div>
+</section>
+
+<!-- 口径与边界 -->
+<section class="section" id="caliber">
+  <div class="wrap">
+    <h2>口径与边界 <span class="h2-en">Caliber &amp; limits</span></h2>
+    <ul class="plain-list">
+      <li><strong>判据级</strong> —— 源码级机器判出来的（最强的一档）。</li>
+      <li><strong>组件级</strong> —— 组件跑通了、真权重真录音，但<strong>产品腿没跑</strong>。</li>
+      <li><strong>存在性读数</strong> —— 「这条链在这些样本上成立／不成立」，<strong>不是</strong>统计意义上的准确率。</li>
+      <li><strong>未测到</strong> —— <strong>不是读数</strong>，是「这一格还欠着」的显式登记（旁边写清缺什么）。</li>
+      <li><strong>两类不许互相引用</strong> —— 说话人／多说话人是 agent 能力底下的一个维度；模型×引擎×平台矩阵是另一类东西。</li>
+      <li><strong>页面上的数都是生成出来的</strong> —— 由 scripts/gen-public-readings.mjs 从仓内真源逐字生成 ⇒ ⇒ 不会漂。</li>
+    </ul>
+    <p class="section-note">
+      本页数据文件：<a href="readings-data.json">readings-data.json</a>（同一份数据的机器可读面）；
+      生成脚本：scripts/gen-public-readings.mjs；数据自检：scripts/check-benchmark-public-readings.mjs。
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-grid">
+    <div>
+      <h2 class="foot-title">Shadow（影）</h2>
+      <p class="foot-line">每个人的影子 / A personal agent for everyone</p>
+    </div>
+    <div>
+      <h3 class="foot-h">落地页 / Home</h3>
+      <p class="foot-line"><a href="index.html">ibloc.github.io/shadow/</a></p>
+    </div>
+    <div>
+      <h3 class="foot-h">源码 / Source</h3>
+      <p class="foot-line"><a href="https://github.com/iBLOC/shadow">github.com/iBLOC/shadow</a></p>
+    </div>
+    <div>
+      <h3 class="foot-h">口径文档 / Docs</h3>
+      <p class="foot-line"><a href="https://github.com/iBLOC/shadow/blob/master/benchmark/docs/public-readings-policy.md">public-readings-policy.md</a></p>
+    </div>
+  </div>
+  <div class="wrap">
+    <p class="foot-note">
+      本页只放跑出来的数与没跑出来那几格缺什么；标着「未测到」的部分不是读数。
+      本页零外部脚本、零外部字体、无埋点、无登录。
+    </p>
+  </div>
+</footer>
+</body>
+</html>

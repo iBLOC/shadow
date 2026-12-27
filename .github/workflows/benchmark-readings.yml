@@ -64,6 +64,20 @@ jobs:
       - name: 读数与宣称不许对不上（副本演练）
         run: node scripts/check-benchmark-landing-readings.mjs --drill
 
+      # ⚠️ **公开读数面**（2026-12-28 起）—— 面向所有人的那一面：每格带口径与数据来源、
+      #    未测到写清缺什么、两类入口都在、权重分发口径写死、页面与真源逐字一致。
+      # ⚠️ `--strict`：退出码原样透传 ⇒ ⇒ 「源没读全」（退出码 2）也阻断。
+      - name: 公开读数面不许漂（真判）
+        run: node scripts/run-gate-once.mjs --strict scripts/check-benchmark-public-readings.mjs
+
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
+      - name: 公开读数面闸自检
+        run: node scripts/check-benchmark-public-readings.mjs --self-test
+
+      # ⚠️ 公开读数页与数据文件是**生成物** ⇒ ⇒ 与真源对不上（漂了）就当场红。
+      - name: 公开读数面产物不许过期
+        run: node scripts/gen-public-readings.mjs --check
+
       # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 带分母的读数
       # （真判 N ｜ 判不了 K ｜ 红 M）⇒ ⇒ 「判不了」不当红（它不是「有问题」），
       # ⇒ ⇒ 但也不当绿（它不是「没问题」）⇒ ⇒ 缺口留在视野里。
