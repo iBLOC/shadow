@@ -17,10 +17,31 @@
  * · 「这个插件是不是 dev 依赖」⇒ ⇒ 从 `pubspec.yaml` 的 `dev_dependencies:` 块读。
  * ⇒ ⇒ **不靠人维护名单** ⇒ ⇒ 以后再加 dev 插件，这一格自动跟上。
  *
+ * ## 第二档（2026-12-27 加）：**判「包里的注册表在不在」**
+ *
+ * `--apk <包>` ⇒ ⇒ 判的是**包**，不是源码树里那份文件 ⇒ ⇒ **尺子有牙**。
+ *
+ * ⚠️ **为什么必须量包**（2026-12-27 MIX 4 真机实读）：出包走 `--no-pub` ⇒ ⇒
+ *    `flutter_command.dart:2056` 直接 return ⇒ ⇒ `injectPlugins` 整段不跑 ⇒ ⇒
+ *    **注册表从未生成** ⇒ ⇒ **26 个 Android 插件一个都没注册** ⇒ ⇒
+ *    `com.github.dart_lang.jni.JniPlugin` 不注册 ⇒ ⇒ JVM 从不 attach ⇒ ⇒
+ *    `package:jni` 抛 `NoJvmInstanceError` ⇒ ⇒ 界面底部红字
+ *    「没存上: No JNI instance is available」＋ 日志不落盘。
+ *
+ * ⇒ ⇒ 而 Flutter 注册表里**每个插件一块** try/catch、每块带一句**唯一**文案
+ *    `Error registering plugin <插件名>, <类名>` ⇒ ⇒ **那句话在 dex 里的存在**
+ *    就是「这个插件被注册了」的物证（注册表类不在 ⇒ 一句都不会有）。
+ *
+ * ⚠️ **2026-12-18 那份「尺子」量的是 `classes.dex` 字节数** —— 而那个数**随依赖变**
+ *    ⇒ ⇒ 缺陷包 classes.dex ＝ 10,726,856 B／27 个 dex（旧口径记的是
+ *    5,226,752 B／2,657,304 B）⇒ ⇒ 旧口径既判不了红、也不该继续当尺子用。
+ *
  * ## 用法
  *
- *   node scripts/check-android-release-registrant.mjs            # 判
+ *   node scripts/check-android-release-registrant.mjs            # 判（源码树那一档）
  *   node scripts/check-android-release-registrant.mjs --fix      # 摘掉 dev 插件并落盘
+ *   node scripts/check-android-release-registrant.mjs --apk <包.apk>            # 判**包**
+ *   node scripts/check-android-release-registrant.mjs --apk <包.apk> --expect-from <shadow-mobile 目录>
  *   node scripts/check-android-release-registrant.mjs --self-test # 判据自检（纯函数）
  *
  * 退出码：0 = 通过；1 = 红（注册表里**有** dev 插件）；2 = **判不了**
@@ -31,7 +52,7 @@
  *   - **无外部依赖**（判据逻辑在 `scripts/lib/android-release-registrant.mjs`）。
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   devDependencyNames,
@@ -40,6 +61,8 @@ import {
   registrantShapeIssues,
   stripDevPluginRegistrations,
 } from './lib/android-release-registrant.mjs';
+import { readApkPluginRegistration } from './lib/apk-dex.mjs';
+import { resolveAndroidMethodChannelPlugins } from './lib/android-plugin-registrant.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -108,6 +131,43 @@ const DIRTY_REGISTRANT = [
   '}',
   '',
 ].join('\n');
+// ── 自检用的最小 ZIP 写入器（全部 store，不压缩；零外部依赖）────────────────
+function makeZip(files) {
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  for (const f of files) {
+    const nameBuf = Buffer.from(f.name, 'utf8');
+    const lfh = Buffer.alloc(30);
+    lfh.writeUInt32LE(0x04034b50, 0);
+    lfh.writeUInt16LE(20, 4);
+    lfh.writeUInt16LE(0, 8);
+    lfh.writeUInt32LE(0, 14);
+    lfh.writeUInt32LE(f.data.length, 18);
+    lfh.writeUInt32LE(f.data.length, 22);
+    lfh.writeUInt16LE(nameBuf.length, 26);
+    chunks.push(lfh, nameBuf, f.data);
+    const cen = Buffer.alloc(46);
+    cen.writeUInt32LE(0x02014b50, 0);
+    cen.writeUInt16LE(20, 4);
+    cen.writeUInt16LE(20, 6);
+    cen.writeUInt32LE(f.data.length, 20);
+    cen.writeUInt32LE(f.data.length, 24);
+    cen.writeUInt16LE(nameBuf.length, 28);
+    cen.writeUInt32LE(offset, 42);
+    central.push(cen, nameBuf);
+    offset += 30 + nameBuf.length + f.data.length;
+  }
+  const cdBuf = Buffer.concat(central);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(files.length, 8);
+  eocd.writeUInt16LE(files.length, 10);
+  eocd.writeUInt32LE(cdBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...chunks, cdBuf, eocd]);
+}
+
 // ── 自检 ───────────────────────────────────────────────────────────────────
 function selfTest() {
   let pass = 0;
@@ -186,13 +246,113 @@ function selfTest() {
   check('变异 6 ⇒ 判定红', orphanVerdict.ok === false);
   check('变异 6 ⇒ 点名形状不配平', orphanVerdict.shapeIssues.length > 0);
 
+  // ⚠️ **变异 7（2026-12-27）**：「量包」那一档的夹具 ⇒ ⇒ 尺子有牙。
+  const dexWithRegistrant = Buffer.from(
+    'xxLio/flutter/plugins/GeneratedPluginRegistrant;yy'
+    + 'Error registering plugin camera_android_camerax, io.flutter.plugins.camerax.CameraAndroidCameraxPlugin'
+    + 'Error registering plugin jni, com.github.dart_lang.jni.JniPlugin'
+    + 'zz',
+    'latin1',
+  );
+  const dexWithoutRegistrant = Buffer.from(
+    'xxLio/flutter/embedding/android/FlutterActivity;yy'
+    + 'Lcom/github/dart_lang/jni/JniPlugin;',
+    'latin1',
+  );
+  const goodApk = readApkPluginRegistration(makeZip([
+    { name: 'classes.dex', data: dexWithRegistrant },
+  ]));
+  check('变异 7（有注册表的包）⇒ 认出注册表', goodApk.registrantPresent === true);
+  check('变异 7 ⇒ 读出 2 个已注册插件', goodApk.registered.length === 2);
+  check('变异 7 ⇒ 插件名对', goodApk.registered.includes('jni'));
+  const badApk = readApkPluginRegistration(makeZip([
+    { name: 'classes.dex', data: dexWithoutRegistrant },
+  ]));
+  check('变异 7（没注册表的包）⇒ 认出没有', badApk.registrantPresent === false);
+  check('变异 7 ⇒ 已注册插件 0 个', badApk.registered.length === 0);
+  const multiApk = readApkPluginRegistration(makeZip([
+    { name: 'classes.dex', data: Buffer.from('noise') },
+    { name: 'classes7.dex', data: dexWithRegistrant },
+  ]));
+  check('变异 7（多 dex 包）⇒ 照样读得到', multiApk.registrantPresent === true && multiApk.registered.length === 2);
+
   console.log('');
   console.log('自检 ' + pass + '/' + total + (pass === total ? ' ⇒ ⇒ ✅ 全过' : ' ⇒ ⇒ ❌ 有红的'));
   return pass === total ? 0 : 1;
 }
 if (process.argv.includes('--self-test')) {
-  console.log('判据自检 —— 「release 构建别被 dev 插件绊倒」');
+  console.log('判据自检 —— 「release 构建别被 dev 插件绊倒」＋「包里的注册表在不在」');
   process.exit(selfTest());
+}
+
+// ── 第二档：判**包**（2026-12-27 加）────────────────────────────────────────
+const APK = argValue('--apk');
+if (APK) {
+  const apkPath = isAbsolute(APK) ? APK : resolve(process.cwd(), APK);
+  if (!existsSync(apkPath)) {
+    console.error('⚠️ 判不了：读不到包 ' + apkPath);
+    process.exit(2);
+  }
+  const apkBuf = readFileSync(apkPath);
+  let reading;
+  try {
+    reading = readApkPluginRegistration(apkBuf);
+  } catch (e) {
+    console.error('⚠️ 判不了：这个包读不出来（' + e.message + '）');
+    process.exit(2);
+  }
+  console.log('包：' + apkPath);
+  console.log('  字节数    ：' + apkBuf.length);
+  console.log('  dex 个数  ：' + reading.dexCount);
+  console.log('  注册表类  ：' + (reading.registrantPresent ? '✅ 在包里' : '❌ 不在包里'));
+  console.log('  注册插件  ：' + reading.registered.length + ' 个');
+  if (!reading.registrantPresent) {
+    console.error('');
+    console.error('  ❌ **包里有插件的类，但没有注册表** ⇒ ⇒ 一个插件都没注册');
+    console.error('     ⇒ ⇒ 后果：com.github.dart_lang.jni.JniPlugin 不注册 ⇒ JVM 不 attach');
+    console.error('     ⇒ ⇒ ⇒ package:jni 抛 "No JNI instance is available"');
+    console.error('     ⇒ ⇒ ⇒ 日志落盘／配置写盘全废（界面底部红字「没存上」）');
+    console.error('     ⇒ ⇒ 修法：出包前跑 node scripts/gen-android-plugin-registrant.mjs');
+    process.exit(1);
+  }
+  if (reading.registered.length === 0) {
+    console.error('');
+    console.error('  ❌ 注册表类在包里，但**一个插件都没注册** ⇒ ⇒ 那一格等于没接');
+    process.exit(1);
+  }
+  const expectFrom = argValue('--expect-from');
+  if (expectFrom) {
+    const mobileDir = isAbsolute(expectFrom) ? expectFrom : resolve(ROOT, expectFrom);
+    const depsPath = join(mobileDir, '.flutter-plugins-dependencies');
+    if (!existsSync(depsPath)) {
+      console.error('');
+      console.error('⚠️ 判不了：读不到 ' + depsPath + ' ⇒ ⇒ 比对那一格没验成');
+      process.exit(2);
+    }
+    const deps = JSON.parse(readFileSync(depsPath, 'utf8'));
+    const readPubspec = (name, path) => {
+      const abs = isAbsolute(path) ? path : resolve(mobileDir, path);
+      const file = join(abs, 'pubspec.yaml');
+      return existsSync(file) ? readFileSync(file, 'utf8') : null;
+    };
+    const mode = argValue('--mode', 'debug');
+    const { resolved } = resolveAndroidMethodChannelPlugins(deps, readPubspec, {
+      releaseMode: mode === 'release',
+    });
+    const expected = resolved.map((p) => p.name).sort();
+    const got = new Set(reading.registered);
+    const missing = expected.filter((n) => !got.has(n));
+    console.log('  应注册    ：' + expected.length + ' 个（' + mode + ' 档）');
+    if (missing.length) {
+      console.error('');
+      console.error('  ❌ 这些插件**没被注册**：' + missing.join(', '));
+      process.exit(1);
+    }
+    console.log('  ✅ 逐条对上（' + expected.length + '/' + expected.length + '）');
+  }
+  console.log('');
+  console.log('  ✅ 绿（注册表在包里，' + reading.registered.length + ' 个插件都注册了）');
+  process.exit(0);
 }
 
 // ── 真判 ───────────────────────────────────────────────────────────────────

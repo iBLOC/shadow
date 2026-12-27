@@ -1,3 +1,69 @@
+**Updated**: 2026-12-27 (㹎 **「出包配方少了一格 —— 而这一刀真正的收获:**「**注册表不是产物，是配方的一环 —— 配方少一环，那个包就少一整类能力**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-27 | authority=measured | scope=project | source=用户 2026-12-27 真机实读（MIX 4「没存上: No JNI instance is available」）＋协调侧复核（出包配方缺注册表生成） | 改动=**父仓 5 文件**〔**新** `scripts/lib/android-plugin-registrant.mjs`（注册表生成逻辑）｜**新** `scripts/gen-android-plugin-registrant.mjs`（生成 CLI＋自检）｜**新** `scripts/lib/apk-dex.mjs`（零依赖读 dex）｜**改** `scripts/check-android-release-registrant.mjs`（**补严**：加「量包」那一档；**既有判定逐字未改**）｜**新** `scripts/lib/apk-dex.mjs`（零依赖读 dex）｜**新** `scripts/build-mobile-apk.ps1`（出包配方脚本化）〕＋**父仓台账 1 条**（本条）＝ **6 文件** —— 零产品代码改动｜零版本号改动｜零删闸｜零弱闸｜零改既有闸的判定逻辑｜**未推远端** | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3E4E（㹎）。
+　❶ **根因钉死：注册表从未生成 ⇒ ⇒ 26 个 Android 插件一个都没注册** —— 链条**逐环有实读**：
+　　· `flutter_tools/lib/src/runner/flutter_command.dart:243` ⇒ `shouldRunPub => _usesPubOption && boolArg('pub')` ⇒ ⇒ **带 `--no-pub` ⇒ 它恒为 false**；
+　　· 同文件 `:2052-2060` ⇒ `regeneratePlatformSpecificToolingIfApplicable` 里 **`if (!shouldRunPub) { return; }`** ⇒ ⇒ **`injectPlugins` 整段不跑**；
+　　· `project.dart:445` 先 `refreshPluginsList`、`:471` 才 `injectPlugins` ⇒ ⇒ 而 `flutter_plugins.dart:1178-1206` 的 `createPluginSymlinks` **只对 windows／linux 建符号链接**（本仓 `shadow-mobile/` 带着 `windows/` 与 `linux/`）⇒ ⇒ Windows 未开开发者模式 ⇒ `:1239` `throwToolExit('Building with plugins requires symlink support')` ⇒ ⇒ **去掉 `--no-pub` 也会死在写注册表之前**（⇒ ⇒ 官方那条路在本机**走不通**，这是「为什么不能只跑一次 `flutter pub get`」的答案）；
+　　· ⇒ ⇒ 注册表类 `io/flutter/plugins/GeneratedPluginRegistrant` **从未进 dex** ⇒ ⇒ `FlutterActivity` 的反射注册 `ClassNotFoundException` ⇒ ⇒ **零插件注册**；
+　　· ⇒ ⇒ `com.github.dart_lang.jni.JniPlugin` 不注册 ⇒ ⇒ `jni-1.1.1/src/dartjni.c:135-147` 的 `setClassLoader` 从不跑 ⇒ ⇒ `jni_context.jvm` 恒为 NULL ⇒ ⇒ `jni-1.1.1/src/third_party/global_jni_env.c:2751-2757` 的 `GetGlobalEnv()` 返回 NULL ⇒ ⇒ `jni-1.1.1/lib/src/jni.dart:215-221` 抛 `NoJvmInstanceError`（`src/errors.dart:136-139` 的 `toString()` **逐字**＝「No JNI instance is available」）⇒ ⇒ `path_provider_android` 2.3.1 拿不到目录 ⇒ ⇒ **日志不落盘 ＋ 配置写不了**。
+　❷ **一个按 Flutter 自己的模板与解析规则生成注册表的工具** —— `scripts/gen-android-plugin-registrant.mjs` ＋ `scripts/lib/android-plugin-registrant.mjs` ⇒ ⇒ 模板**逐字照抄** `flutter_plugins.dart:471-500`；解析规则**照抄** `platform_plugins.dart:155`（`hasMethodChannel() => pluginClass != null`）＋ 各插件**自己 pubspec** 的 `flutter.plugin.platforms.android`；debug 档**保留** dev 插件、release 档**摘掉** ⇒ ⇒ **金标逐字节相符**（见 ④❶）。
+　❸ **既有那道闸「补严」—— 不另起新闸** —— `scripts/check-android-release-registrant.mjs`（2026-12-18 那道，判**源码树里**那份注册表有没有 dev 插件）**加**了 `--apk` 那一档 ⇒ ⇒ 判**包**里有没有注册表类（`Lio/flutter/plugins/GeneratedPluginRegistrant;`）**＋ 注册了哪些插件**（靠 Flutter 注册表里那句**唯一**文案 `Error registering plugin <名>, <类名>` 在 dex 里的存在）⇒ ⇒ **它量的是包，不是文件**｜零依赖读 dex 靠新文件 `scripts/lib/apk-dex.mjs`（自解 ZIP）｜⚠️ **为什么不另起一道 `check-*.mjs`**：纪律闸按 `check-*.mjs` 枚举闸 ⇒ ⇒ 新起一道必然「新增即错」（`not-wired-into-ci` ＋ `debt-missing`）⇒ ⇒ **补严既有闸 ⇒ ⇒ 结构上零新增纪律红**（既有那道**早已接进 CI**：`.github/workflows/unwired-gates.yml:189-193`）。
+　❹ **出包配方脚本化** —— `scripts/build-mobile-apk.ps1` ⇒ ⇒ staging（搬未入库材料）→ **生成注册表** → `flutter build apk --no-pub` → **拿闸量包** ⇒ ⇒ 少一格就**出不了包**（不再靠人记）。
+
+② **⚠ 真撞（三处，写给下一刀）** ——
+　❶ **`.flutter-plugins-dependencies` 里没有 `pluginClass` 键 —— 那**不是**缺陷** —— Flutter 工具**自己写的**那份**也不含**这两个键（`package`／`pluginClass` 是从**每个插件自己的 pubspec** 里读的）⇒ ⇒ 那一格**不是**注册表缺失的成因 ⇒ ⇒ **别顺着它去改依赖文件**（本仓那份 26 条 android 条目的 `name`／`path`／`dev_dependency`／`dependencies`／`native_build` **逐字是工具形状**）。
+　❷ **`libdartjni.so` **在包里** —— 缺陷包 `lib/arm64-v8a/` 共 13 个 .so，`libdartjni.so` **97,920 B**（设备上 `/data/app/.../lib/arm64/` 同名同在）⇒ ⇒ 「native 库缺失」这条候选**被排除**（`.so` 在 ≠ `JNI_OnLoad` 跑过 ⇒ ⇒ 它的 `JNI_OnLoad` 靠 **`JniPlugin` 被注册**才触发）。
+　❸ **2026-12-18 那份「尺子」量的是 `classes.dex` **字节数** —— 而那个数**随依赖变** —— 缺陷包 `classes.dex` ＝ 10,726,856 B／**27 个 dex**（旧口径记的是 5,226,752 B／2,657,304 B）⇒ ⇒ 旧口径既**判不了红**、也不该继续当尺子用 ⇒ ⇒ 本刀换成**量注册表本身**（见 ❸）。
+
+③ **⚠ 这一刀没做的事（边界）** ——
+　❶ **未改任何 Dart／Kotlin 产品代码**（零文件）—— 根因在**出包配方**⇒ ⇒ 治法在配方与闸，不在业务代码。
+　❷ **既有闸的既有判定逐字未改** —— `scripts/check-android-release-registrant.mjs` 只**加**了 `--apk` 那一档（源码树那一档的判据、夹具、`--fix` 行为**一个字未改**；自检由 16 条变 23 条 ⇒ ⇒ **新增的 7 条全是「量包」那一档的**）⇒ ⇒ 既有闸在 CI 上的读数**逐字不变**。
+　❸ **未写任何仓**（除本隔离工作树）｜未推远端｜未碰主检出（HEAD `0b84e958` ＋ 未解合并 `MERGE_HEAD=b31e228e` ＋ 15 项在飞暂存）｜未碰 `C:\Projects\iBLOC\shadow\.worktrees\mobile-apk-tip7d5a0872-20261226`（另一把在跑刀的出包工作树）｜未改系统设置（**没开开发者模式**、没碰 sudoers）｜零 `git push`／零 force／零删分支。
+　❹ **注册表文件本身**（`shadow-mobile/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java`）是**生成物**、被 `shadow-mobile/android/.gitignore` 挡着 ⇒ ⇒ **不进仓** ⇒ ⇒ 出包时**由脚本现生成**。
+
+④ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级 ✔（自检 35/35 全绿，EXIT=0）** —— 生成器自检 **12/12**（读 pubspec 的三种形状／dev 档位差／渲染形状／LF 行尾）｜既有闸补严后的自检 **23/23**（**原有 16 条逐字未改** ＋ **新增 7 条**＝「量包」那一档：有注册表⇒读出插件名／无注册表⇒零命中／**多 dex 包**也读得到）。
+　❷ **金标级 ✔（这一格证明「生成器＝Flutter 工具的输出」）** —— 生成器在**同一份**依赖文件上：
+　　· **debug 档** ⇒ 24 个插件、sha256 **`10F23A71B3E25E394A9BFE3A52A06FAEE1552033940386AD12F5B02015ECC76B`** ⇒ ⇒ **与仓内那份 Flutter 工具真出过的注册表逐字节相同**（那份 mtime 2026-12-19 10:28／6,832 B／24 个块）；
+　　· **release 档** ⇒ 23 个插件、sha256 **`26B14EE75322AD45DA718FF9949E724D8559D28B893B7F5DC64DB7E7FBCA51E5`** ⇒ ⇒ **与 2026-12-18 那份报告记的那枚逐字相同**；
+　　· ⇒ ⇒ 两枚**互相独立**的金标都命中 ⇒ ⇒ 生成器的**形状与解析规则**与 Flutter 工具**一致**；
+　　· ⇒ ⇒ 顺带坐实了算术：26 条 android 条目 − `path_provider_android`（**纯 Dart 插件**，`dartPluginClass`）− `vad`（**ffi 插件**）− `integration_test`（**dev 依赖**，release 档才摘）＝ **23／24** ⇒ ⇒ 与 2026-12-18 的口径**逐条一致**。
+　❸ **闸的 A/B（**尺子有牙**）** —— `scripts/check-android-release-registrant.mjs --apk`：
+　　· **缺陷包**（2026-12-26 `shadow-mobile-debug-arm64-tip7d5a0872.apk`／294,036,033 B／**27 个 dex**）⇒ ⇒ **EXIT=1 红**：注册表类**不在包里**／注册插件 **0 个**；
+　　· **修好后的包**（2026-12-27 `shadow-mobile-debug-arm64-tip-f19dccfa.apk`／294,037,497 B／27 个 dex／sha256 `2CED286C8B0185F2060F0266CCFF70A9650AFB9409B9DE15929E5BDFDF6B069D`）⇒ ⇒ **EXIT=0 绿**：注册表类**在包里**／注册插件 **24 个**／**逐条对上 24/24**；
+　　· **旁证**（证明这把尺子不是只对这一份包成立）：2026-12-19 那份 release 包（202,913,254 B／1 个 dex）⇒ ⇒ **EXIT=0 绿**／注册插件 **23 个**（＝release 档的数，与 ❷ 的金标互证）。
+　❹ **真机级 ✔（MIX 4 `ee6b4832`，USB）** —— `adb install -r` ⇒ **Success**（同签覆盖，未卸载、未清用户数据）⇒ ⇒ 启动 ⇒ ⇒ **设备 logcat 实读**：
+　　· **修前**（缺陷包，22:12:31）：`E GeneratedPluginsRegister: Tried to automatically register plugins with FlutterEngine (...) but could not find or invoke the GeneratedPluginRegistrant.` ＋ `E ... ClassNotFoundException: io.flutter.plugins.GeneratedPluginRegistrant` ＋ `I flutter : [log panel] persistence setup failed: No JNI instance is available` ⇒ ⇒ **三条实锤**；
+　　· **修后**（新包，22:41:07）：**那四条缺陷串命中数 ＝ 0／0／0／0**（`could not find or invoke the GeneratedPluginRegistrant`／`ClassNotFoundException: io.flutter.plugins.GeneratedPluginRegistrant`／`persistence setup failed`／`No JNI instance is available`）｜`D FlutterJNI: flutter (null) was loaded normally!`｜`Displayed com.ibloc.shadow.devicetest/com.ibloc.shadow.MainActivity: +2s947ms`｜**FATAL EXCEPTION／ANR 命中 ＝ 0**；
+　　· **落盘那一格（真机实证）** —— `run-as com.ibloc.shadow.devicetest` 读 `/data/user/0/com.ibloc.shadow.devicetest/app_flutter/` ⇒ ⇒ `shadow_logstream.current.jsonl` **mtime 由 2026-12-19 12:29（缺陷包期间一个字没动）变成 2026-12-27 22:41**、字节 **5,996 → 7,741**、**31 行**（其中 **7 行是今天的**）⇒ ⇒ **日志真的落盘了**（内容逐字可读：`EncephalonMobileService`／`EncephalonMobileNotifier` 的真日志行）⇒ ⇒ **日志面板那一格修好了**。
+　❺ **编译级 ✔（构建本身）** —— `flutter build apk --debug --target-platform android-arm64 --no-pub` ⇒ ⇒ **BUILD SUCCESSFUL**（首轮失败见 ②❸ 的姊妹坑：`package_graph.json` 也必须搬，缺它 ⇒ `gen_dart_plugin_registrant`／`build_hooks` 两个 target 直接炸）。
+　❻ **CI 级未测到** —— 本刀**未推远端** ⇒ ⇒ 远端 Actions 的读数等它跑完。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **Fold 5 未复验** —— 同一颗字节相同的 APK 也装在 Fold 5 上（它上次只数 FATAL EXCEPTION＝0 所以漏检）⇒ ⇒ **本轮 `adb devices -l` 只有 MIX 4（`ee6b4832`）** ⇒ ⇒ Fold 5 那一格**未测到**（缺什么：**Fold 5 接上 USB 或 `adb connect` 到它**）。
+　❷ **界面底部那条红字**没有**肉眼截图** —— MIUI **禁止 adb 注入触摸**（实测 `SecurityException: Injecting input events requires ... INJECT_EVENTS permission`）⇒ ⇒ 刀**进不去**「设置 → 高级 → 日志」那一页 ⇒ ⇒ 那一格靠 **logcat 四条串命中 0 ＋ 盘上文件真在长**取证（**功能面已证**，**像素面未证**）。
+　❸ **注册表仍是「脚本生成」的，不是 Flutter 工具生成的** —— 本机 Windows **未开开发者模式** ⇒ ⇒ `createPluginSymlinks` 必炸 ⇒ ⇒ 官方那条路**走不通**（见 ①❶第三点）⇒ ⇒ 本刀用**逐字复刻模板**的方式补上 ⇒ ⇒ **等价**，但**不是同一条路** ⇒ ⇒ 若哪天开了开发者模式，**应改回官方那条**（届时本生成器应退成「比对器」）。
+　❹ **闸的「量包」那一档在 CI 上跑不了** —— 仓内 CI **仍不编 APK** ⇒ ⇒ 那一格**只能在本机出包后跑** ⇒ ⇒ **已焊进 `scripts/build-mobile-apk.ps1`**（出包流程最后一步就是它 ⇒ ⇒ 人工漏不掉）｜⚠️ 既有那道闸**早已接进 CI**（`.github/workflows/unwired-gates.yml:189-193`）⇒ ⇒ 本刀**没有新增 CI 接线面**。
+　❺ **移动端那一本账本未落条目** —— 本刀**提交的文件全在父仓**（`scripts/`）＋ 生成物（不进仓）⇒ ⇒ 只占**父仓**一号；**移动端账本一个字未改**。
+
+⑥ **⚠️ 圈码（一次取号 · 零改号）** —— 本条占 **U+3E4E（㹎）**（父仓）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-27 14:34Z，HEAD `b7b48230`）⇒ ⇒ 父仓水位 **U+3E47** ⇒ ⇒ 候选窗＝它之上的 **8 枚**⇒ ⇒ **跨机台账占号预检**（`scripts/ledger-remote-codepoints.mjs --org-scan`，家族根 `C:/Projects/iBLOC`，Depth 7 ＝ **208 本 AGENTS.md** ＋ 本仓三面 × 3 面 ＋ **18 个仓的远端面**）⇒ ⇒ **8 枚里 3 枚已被占用**（U+3E48／U+3E49／U+3E4F）⇒ ⇒ 其余**全双零**⇒ ⇒ 取**窗内最高**的那一枚双零 ＝ **U+3E4E**｜**负控**＝水位那一枚 **U+3E47（㹇）** ⇒ ⇒ 字形命中 **20** ／ 码位串命中 **56** ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜⚠ 取号纪律：占用即占号，预留也算｜⚠️ **本条正文里只出现了本条自己的号与三枚已被占用的号** ⇒ ⇒ **未烧掉窗里其余那几枚**。
+⚠️ **删除声明** —— 本条**首次取号、零改号** ⇒ ⇒ **没有作废的旧号** ⇒ ⇒ **本条不产生删除声明**；父仓／移动端／桌面端三本账本此前的条目**一字未改**、占号**一枚未退**。
+⑦ **⚠️ 补节（本条落笔后追加）—— 五道闸读数 ＋ 落笔后自带校验 ＋ 一处自曝** ——
+　❶ **五道闸**（本条提交，同工作树、同环境）——
+　　　· `check-ledger-codepoints`：**EXIT=0**（三面各 **1300** 条条目；基点 **1299** ⇒ ⇒ 差的那 **1** 条＝**本条自己** ⇒ ⇒ 码位两两不同 ＋ 注解与真实码位一致）；
+　　　· `check-ledger-readability`：**EXIT=0**（三面各 **6/6**）；
+　　　· `check-gate-tally-coverage`：**EXIT=0**（**64 个 workflow** 零违规｜存量债 2 条已登记）；
+　　　· `check-bookkeeping`：**EXIT=2「判不了」**（**不是红**）＝ 兄弟检出不在 `.worktrees/` 这一层（**位置造成的**）⇒ ⇒ **在自己工作树内摆 junction**（`occipital`／`encephalon` → 家族根那两棵真检出）⇒ ⇒ **真判 EXIT=0／18/18** ⇒ ⇒ 撤掉 junction 后回到 EXIT=2 ⇒ ⇒ **零新增**（与基线同形；真检出的条目数**前＝后**，**真检出未被触碰**）；
+　　　· `check-gate-discipline`：**EXIT=1／共 72 条违规（另有存量债 1 条）** ⇒ ⇒ 那 72 条**逐条点名的全是别的闸**（32 道：asr-baseline-parity／baseline-families／client-endpoint-map／desktop-mic／desktop-pet-settings／device-embedding／device-rerank／embedding-baseline-parity／embedding-endpoint-runtime／endbrain-residue-at-ref／gemma2-baseline-parity／language-vocabulary-cross-repo／laya-decision-baseline-parity／laya-prompt-baseline-parity／legacy-mobile-migration／memory-reset-surface／mobile-builtin-models／mobile-logging-choke-point／moss-baseline-parity／neuron-accel-chain／neuron-android-data／neuron-android-report／openui-port-parity／probe-model-parity／python-residue／qwen3asr-baseline-parity／state-surface／client-tools 等）⇒ ⇒ **本刀动过的那道闸 `android-release-registrant` 在读数里一条都没有**（D1✔／D2✔／D3✔／D4✔／D5✔）⇒ ⇒ **零新增红**｜⚠️ **结构上的依据**：本刀**零新增** `scripts/check-*.mjs`（纪律闸按那个前缀枚举闸）⇒ ⇒ **枚举集逐字未变** ⇒ ⇒ 本刀动过的**唯一**那道闸**五项全绿** ⇒ ⇒ 任何一条都不可能由本刀产生｜⚠️ **未另起基线工作树跑逐条 diff**（那要再跑一遍 ~17 分钟）⇒ ⇒ 那一格是**结构论证 ＋ 逐条点名**，**不是**基线工作树逐条 diff。
+　❷ **落笔后自带校验（闸的 A/B，两份包各跑一遍）** ——
+　　　· `node scripts/check-android-release-registrant.mjs --apk <缺陷包>` ⇒ ⇒ **EXIT=1**（注册表类**不在包里**／注册插件 **0** 个）；
+　　　· `node scripts/check-android-release-registrant.mjs --apk <修好的包> --expect-from shadow-mobile --mode debug` ⇒ ⇒ **EXIT=0**（注册表类**在包里**／**24/24 逐条对上**）；
+　　　· 源码树那一档：**debug 档注册表 ⇒ 红**（含 dev 插件 `integration_test` ⇒ ⇒ release 构建会编它 ⇒ ⇒ 该红）｜**release 档注册表 ⇒ 绿**（**23** 个插件／dev 插件 **0** 个）⇒ ⇒ 两档各归其位（**debug 保留、release 才摘**）。
+　❸ **一处自曝：本条正文提到了 U+3E48／U+3E49／U+3E4F 三枚号** ⇒ ⇒ 那三枚**本来已被占用**（跨机预检实测字形／码位串命中都**非零**）⇒ ⇒ **零代价**｜⚠️ **窗内其余那几枚本条一个字都没提** ⇒ ⇒ **未烧掉**（下一刀仍可从水位之上取）。
+　❹ **零写取证** —— 全程**只读**（除本隔离工作树内的改动）｜**未推远端**｜未碰主检出（HEAD `0b84e958` ＋ 未解合并 `MERGE_HEAD=b31e228e` ＋ 15 项在飞暂存）｜未碰 `C:\Projects\iBLOC\shadow\.worktrees\mobile-apk-tip7d5a0872-20261226`（另一把在跑刀的出包工作树）｜**未改系统设置**（没开开发者模式、没碰 gitconfig／remote／sudoers）｜那两个 junction **已撤**（真检出条目数**前＝后**，**一字未动**）｜端脑 `.so` 逐字核：包内 sha256 `AB915D4BB8F04FEB5C70FAAB9E9C931215070CA872F074B16158E5A590170EEC` ＝ **已发布同签包那颗**（**未相对已发布包回退**）｜新包 `lib/` **13 条**、**只有 arm64-v8a 一个 ABI**。
 **Updated**: 2026-12-26 (㹇 **「跨机台账占号预检 —— 而这一刀真正的收获:**「**跨机撞号不是纪律问题，是扫描面问题 —— 那一面看不见，纪律就只是习惯**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-26 | authority=measured | scope=project | source=用户 2026-12-26 实撞（neuron 与 shadow 父仓**两仓各占 U+3E40**）＋事项「跨机台账占号预检」 | 改动=**父仓 3 文件**〔**新** `scripts/ledger-remote-codepoints.mjs`（**只读**跨机占号预检）｜**新** `scripts/ledger-remote-codepoints.README.md`（用法）｜**改** `scripts/lib/ledger-entries.mjs`（**只加**兼容头形的新导出；既有导出**一个字未改**）〕＋**父仓台账 1 条**（本条）＝ **4 文件** —— 零产品代码改动｜零版本号改动｜零删闸｜零弱闸｜零 fetch／零改 remote／零改 gitconfig｜零写任何仓｜**未推远端** | 读数=见 ④ | status=active | supersedes=none
