@@ -57,14 +57,6 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
   EmptyState,
 } from '../components/ui';
 import { ConversationCreateMenu } from '../components/chat/ConversationCreateMenu';
@@ -92,7 +84,6 @@ import {
   allowsProgramSurface,
   HISTORY_RENDER_TIER,
   injectsOpenUiInstruction,
-  normalizeRenderTier,
   type RenderTier,
 } from '../lib/openui/renderTier';
 import { BrainFaceBanner } from '../components/chat/BrainFaceBanner';
@@ -357,9 +348,10 @@ export function ConversationPage() {
   //
   // ⚠️ **临时覆盖 > 默认档**：芯片那一格是对话内的临时覆盖
   // ⇒ ⇒ 设置里的默认档是「常态」，芯片是「这一阵」。
-  const effectiveTier = useChatDisplayStore(selectEffectiveRenderTier);
-  const renderTierOverride = useChatDisplayStore((s) => s.renderTierOverride);
-  const setRenderTierOverride = useChatDisplayStore((s) => s.setRenderTierOverride);
+  // ⚠️ **渲染档**（默认渲染档）—— **主界面上那一枚芯片撤了**（2026-12-27
+  // 用户逐字）⇒ ⇒ 这一页**不再读**「生效档／临时覆盖」⇒ ⇒ 只保留**每条
+  // 消息到达时那一档**（`messageRenderTier`）与**发话时那一档**
+  // （`turnRenderTier`，见下）—— **机制一个字没动**。
   // ⚠️ **每条消息到达时那一档** —— 切档**只影响后续消息** ⇒ ⇒ 已经在屏上的
   // ⇒ ⇒ 那一条**不改画法**（那＝观势突变）⇒ ⇒ 盘上的老消息按今天的行为画。
   const messageRenderTiers = useChatDisplayStore((s) => s.messageRenderTier);
@@ -1984,47 +1976,13 @@ export function ConversationPage() {
                 />
               ) : (
               <div className="flex items-end gap-3">
-                                {/* ⚠️ **渲染档芯片**（2026-12-23 桌面端默认渲染档那一刀）——
-                  * 这一枚显示**当前生效的那一档**（临时覆盖 > 设置里的默认档）
-                  * ⇒ ⇒ 点开可以**临时覆盖**（只影响后续消息）。
-                  * ⚠️ **默认 auto** ⇒ ⇒ 普通对话**一个字都不受影响**。
-                  * ⚠️ openui 档时模型回的是**一段程序** ⇒ ⇒ 那一轮画成面。 */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant={effectiveTier === 'auto' ? 'ghost' : 'primary'}
-                      size="sm"
-                      icon={<Sparkles size={18} />}
-                      disabled={isLoading}
-                      aria-label={t('conversation.renderTierLabel')}
-                      title={t('conversation.renderTierHint')}
-                      data-testid="conversation-render-tier"
-                      data-tier={effectiveTier}
-                      data-overridden={renderTierOverride !== null ? 'true' : 'false'}
-                    />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuLabel>{t('conversation.renderTierMenuLabel')}</DropdownMenuLabel>
-                    <DropdownMenuRadioGroup
-                      value={effectiveTier}
-                      onValueChange={(next) => setRenderTierOverride(normalizeRenderTier(next))}
-                    >
-                      <DropdownMenuRadioItem value="auto">
-                        {t('conversation.renderTierAuto')}
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="openui">
-                        {t('conversation.renderTierOpenui')}
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="text">
-                        {t('conversation.renderTierText')}
-                      </DropdownMenuRadioItem>
-                    </DropdownMenuRadioGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => setRenderTierOverride(null)}>
-                      {t('conversation.renderTierFollowDefault')}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                {/* ⚠️ **渲染档芯片撤了**（2026-12-27 用户逐字：「删掉主界面上的
+                  * 『完整 OpenUI』渲染档芯片／按钮」）⇒ ⇒ 主界面上**不许**再有
+                  * 任何渲染档入口 ⇒ ⇒ 渲染档**只在设置页**里设（设置 → 默认
+                  * 渲染档，auto｜openui｜text，那一行**保留**）。
+                  * ⚠️ **机制没删**（`renderTierOverride` 仍在 store 里、仍决定
+                  * 「下一轮按哪一档渲染」）⇒ ⇒ 这一刀撤的只是**入口**。
+                  * ⚠️ **不许**换成别的小控件继续留在主界面（用户逐字）。 */}
 
                 <Button
                   variant="ghost"

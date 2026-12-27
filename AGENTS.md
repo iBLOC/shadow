@@ -1,3 +1,65 @@
+**Updated**: 2026-12-27 (㹖 **「两处主界面改动 —— 而这一刀真正的收获:**「**入口该撤就撤，位置该改就改容器 —— 芯片不是功能，是入口；偏下不是 padding，是容器对齐**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-27 | authority=measured | scope=project | source=用户 2026-12-27 逐字（「删掉主界面上的『完整 OpenUI』渲染档芯片／按钮」＋「输入框里两个图标按钮垂直居中（现状偏下）」＋「同包交付，一起编一起装」）＋协调侧复核 | 改动=**移动端 4 文件**〔**改** `shadow-mobile/lib/widgets/chat/local_chat_view.dart`（删主界面那枚芯片 ＋ 三个辅助件 ＋ `shadcn_ui` 整份导入）｜**改** `shadow-mobile/lib/widgets/chat/unified_input_bar.dart`（容器那一行 `crossAxisAlignment`：`end`→`center`）｜**改** `shadow-mobile/test/widget/unified_input_bar_test.dart`（新增 ⓭ 垂直居中承重）｜**改** `shadow-mobile/test/widget/render_tier_settings_test.dart`（芯片那一组改写成「主界面上没有它」＋「机制仍在」）〕＋**桌面端 4 文件**〔**改** `shadow-desktop/src/pages/ConversationPage.tsx`（删芯片 ＋ 三个常量 ＋ 八个 `DropdownMenu*` 导入 ＋ `normalizeRenderTier`）｜**改** `shadow-desktop/src/pages/__tests__/conversationRenderTier.test.tsx`（❶❷❸ 改写）｜**改** `shadow-desktop/src/lib/openui/__tests__/openui.mount.test.ts`（那一格翻向）｜**改** `shadow-desktop/scripts/capture-overlay-shadow-matrix.mjs`（①b 那一面撤了）〕＋**文档 1 文件**〔**改** `docs/architecture/2026-12-24-desktop-overlay-shadow-single-source.md`（加一条**带日期**的注，**不改写**那天的记录）〕＋**父仓台账 1 条**（本条）＝ **10 文件** —— 零产品逻辑改动（渲染档**机制**一个字未动）｜零设置页改动｜零 l10n 词表改动｜零删闸｜零弱闸｜零改既有闸的判定逻辑｜零版本号改动｜**未推远端** | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3E56（㹖）。
+　❶ **主界面那枚「完整 OpenUI」渲染档芯片撤了**（移动端 ＋ 桌面端）—— 设置页那一行**保留**（移动端 `shadow-mobile/lib/widgets/settings/appearance_section.dart:110-117` 本来就有「默认渲染档」三选一；桌面端 `SettingsPage.tsx` 也有）⇒ ⇒ 渲染档**只在设置页**里设 ⇒ ⇒ **不许**换成别的小控件继续留在主界面（用户逐字）⇒ ⇒ 这一格保持**空**。
+　　· 移动端：调用点 `shadow-mobile/lib/widgets/chat/local_chat_view.dart:820-844`（删）＋ 控件体 `_RenderTierChip`（同文件 `:1310-1398`）＋ 哨兵 `_followDefault`（`:1400-1401`）＋ 底单行 `_RenderTierOption`（`:1403-1452`）＋ **只被芯片用**的 `shadcn_ui` 整份导入（`:5`）—— **删净**（`flutter analyze` 零 issue 证实没有残留未用导入）。
+　　· 桌面端：`shadow-desktop/src/pages/ConversationPage.tsx:1987-2027`（芯片整块）＋ 三个只被它用的常量（`:360-362`：`effectiveTier`／`renderTierOverride`／`setRenderTierOverride`）＋ **八个** `DropdownMenu*` 导入（`:60-67`）＋ `normalizeRenderTier` 导入（`:95`）—— **删净**（`tsc --noEmit` EXIT=0 证实）。
+　　· **机制一个字没动**：`renderTierOverride`（移动端 `shadow-mobile/lib/providers/chat_provider.dart:1029`、桌面端 `chatDisplayStore`）仍在、仍决定「下一轮按哪一档渲染」⇒ ⇒ 这一刀撤的只是**入口**。
+　❷ **输入框那两个图标按钮垂直居中** —— 根因在**容器**：输入区容器那一行 `shadow-mobile/lib/widgets/chat/unified_input_bar.dart:554` 是 `crossAxisAlignment: CrossAxisAlignment.end` ⇒ ⇒ 44px 的按钮盒**贴着底边**⇒ ⇒ 文字框一高就**更偏下** ⇒ ⇒ **改容器**（改成 `CrossAxisAlignment.center`）⇒ ⇒ **不挪任何 padding**、**不动命中区**（按钮盒仍 44×44）、**不动图标与文字的横向间距**（改前改后都是 ＋→文字 10px／文字→📷 28px）。
+　　· **改之前的实测**（真跑 widget 测试，量「图标中心 − 文字框中心」）：字体缩放 **1.00 ⇒ 低 2.00px**；**1.15 ⇒ 低 4.00px**；**1.30 ⇒ 低 5.50px** ⇒ ⇒ 机器上放得越大越偏。
+　　· **改之后**：三个缩放档 **全是 0.00px**（明暗两档同数）。
+　❸ **两件事同包交付** —— 注册表修复（上一刀 U+3E4E）＋ 这两处 UI，**一起编、一起装**：出包配方 `scripts/build-mobile-apk.ps1` ⇒ ⇒ staging → 生成注册表（debug 档 24 个插件／sha256 `10F23A71…76B`）→ `flutter build apk --debug --target-platform android-arm64 --no-pub` → **拿闸量包** ⇒ ⇒ **24/24 逐条对上**。
+　❹ **顺带修掉一个真缺陷**：那枚芯片引用的 **7 个** 桌面端 i18n 键（`conversation.renderTierLabel`／`Hint`／`MenuLabel`／`Auto`／`Openui`／`Text`／`FollowDefault`）**两份词表里根本没有** ⇒ ⇒ 那枚芯片上屏的其实是**裸 key** ⇒ ⇒ 删掉它之后，`check-i18n-key-completeness.mjs` 的问题数 **34 → 20**（**净减 14** ＝ 7 键 × 两份词表）⇒ ⇒ 界面上那串 `conversation.renderTierLabel` 也就没了。
+
+② **⚠ 真撞（三处，写给下一刀）** ——
+　❶ **`flutter test` 不带 `--no-pub` 会改写仓里的 `pubspec.lock`** —— 实测：国内镜像 `https://pub.flutter-io.cn` **被换成** `https://pub.dev`，另有 **13 个包**（`version` ＋ `sha256`）**版本漂移**；同时重写了 `shadow-mobile/{linux,macos,windows}/flutter/*` 生成文件的**行尾**（LF ⇒ CRLF 归一噪声）⇒ ⇒ **本刀的办法**：① 所有 flutter 命令一律带 `--no-pub`；② 事后把 `pubspec.lock` ＋ 那六个生成文件**逐字恢复**（`git checkout --` 恢复后 `git status` 归零、diff 指纹逐字比对相同）⇒ ⇒ **不做这一步，这一刀会把依赖漂移混进包里**。
+　❷ **「改前」的真机像素对照取不到** —— 上一刀留的两张截图（`mix4-app-screen.png`／`mix4-after.png`）**都是通知栏**（10:41／10:42 那两张），不是 App 画面 ⇒ ⇒ 改前的读数**只有 widget 测试那一档**（2.00／4.00／5.50px）⇒ ⇒ 真机那一档**只有改后**（＋ 与文字差 0.16 物理 px）⇒ ⇒ **本刀没把「改前」钉在真机像素上**，如实记。
+　❸ **新包比上一颗大 52.4 MB —— 差的不是内容** —— 逐条查 ZIP：条目 **732 条、名字与未压缩大小逐条同数**（只 `kernel_blob.bin` 差 45,424 B）、**压缩后总量反而小 15,433 B**；多出来的 **52,358,475 B** 全落在 **800 个「空名 ＋ 零内容 ＋ STORED ＋ 各带 65,445 B extra 字段」的本地头**里（ZIP 对齐填充层）⇒ ⇒ 载荷等价，差异在**打包/对齐层** ⇒ ⇒ 不影响安装与运行（装机 346,317,813 B 的包跑得起来）⇒ ⇒ **成因未追到底**（只定位到层，没定位到工具链哪一格改了策略）。
+
+③ **⚠ 这一刀没做的事（边界）** ——
+　❶ **未改渲染档机制**（`renderTierOverride` 两端都在）｜**未改设置页**（两端那一行本来就都在）｜**未删 l10n 词表里的键**（移动端 `chatRenderTier*` 四个、桌面端 `conversation.renderTier*` 七个 —— 留着，因为 `check-l10n-generated-sync.mjs` 判的是「词表 ⇄ 生成物**双向**对齐」，删词表不删生成物会判红；而两道 i18n 闸都**不报未用键**）⇒ ⇒ **零 l10n 文件改动**。
+　❷ **未动 `scripts/`**（零新闸、零改既有闸的判定）｜**未推远端**｜**未碰主检出**（HEAD `0b84e958` ＋ 未解合并 ＋ 15 项在飞暂存）｜**未碰** `.worktrees/mobile-apk-tip7d5a0872-20261226`（另一把在跑刀的出包工作树）｜**未改系统设置**。
+　❸ **桌面端改动本轮不上机** —— Tauri 整包不在这一刀的范围 ⇒ ⇒ 桌面端那枚芯片要等**下一次整包出包**才上机 ⇒ ⇒ 本轮桌面端的读数只到**单测级 ＋ 类型检查级**。
+　❹ **Fold 5 仍未复验** —— 本轮 `adb devices -l` 多出来一台 `192.168.31.235:5555`，但实读它是 **`XiaoAiTongXue`／800×480／Android 8.1**（学习机），装的是**正式包** `com.ibloc.shadow` ⇒ ⇒ **它不是 Fold 5** ⇒ ⇒ 本刀**没碰它**（不往别人的正式包机器上塞 debug 包）⇒ ⇒ **Fold 5 那一格仍然空着**（缺：**Fold 5 接 USB 或 `adb connect`**）。
+　❺ **MIUI 禁止 adb 注入触摸**（上一刀实测：`SecurityException: Injecting input events requires … INJECT_EVENTS`）⇒ ⇒ **设置页那一行（默认渲染档）没有肉眼截图** ⇒ ⇒ 那一格靠「设置页那条用例 ＋ 闸」取证（见 ④❸），**像素面未证**。
+
+④ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级 ✔** —— 新增/改写的用例**全绿**：移动端 `unified_input_bar_test.dart` **13/13**（含新增 ⓭：图标与文字**同一中线**（容差 1px）＋ 命中区**仍 44×44** ＋ 横向间距**仍 10／28px**）、`render_tier_settings_test.dart` **8/8**（含改写后那两条：主界面**没有**那枚芯片／临时覆盖机制**仍在**）；桌面端 `conversationRenderTier.test.tsx` ＋ `openui.mount.test.ts` **11/11**；`flutter analyze`（四个文件）**零 issue**；`tsc --noEmit` **EXIT=0**。
+　❷ **单测级 ✔（A/B：零新增）** ——
+　　· 移动端全量：**2245 通过 / 10 失败 / 18 跳过**；**基线**（同环境、同命令，把本刀那四个文件回退到 HEAD）跑那三个失败文件 ⇒ ⇒ **同样 10 条失败** ⇒ ⇒ **零新增**（那 10 条全是「默认渲染档＝openui ⇒ 请求面注入了 OpenUI 提示词」与老用例「默认关」的旧账，**与本刀无关**，但**是真债**）。
+　　· 桌面端全量：**2486 通过 / 22 失败**；**基线**（回退本刀那五个文件）跑那 7 个失败文件 ⇒ ⇒ **同样 22 条失败**（其中 `conversation-lifecycle` 那一条**飘** ⇒ ⇒ 连跑三遍：1 遍红 2 遍绿）⇒ ⇒ **零新增**。
+　❸ **闸级 ✔（A/B 逐条点名）** —— `check-l10n-generated-sync` **EXIT=0**｜`check-openui-port-parity` **EXIT=0**｜`check-mobile-a11y-contract` **EXIT=0**｜`check-mobile-icon-parity` **EXIT=0**｜`check-openui-catalog` **EXIT=0**｜`check-i18n-key-completeness` **34 → 20 条（净减 14）**｜`check-mobile-test-assertions` **EXIT=1（与基线同一条：R2 `test/astryx_parity_sheet_test.dart:75`）**｜`check-desktop-test-assertions` **EXIT=1（与基线同一条：R5 `CapabilityDefaultsCard.test.tsx:478`）**｜`check-state-surface` **EXIT=1（与基线同三条悬空指针 ＋ 同一条未登记状态面，来自上一刀那份 README）**⇒ ⇒ **本刀动过的那几道闸**（`l10n-generated-sync`／`i18n-key-completeness`／`mobile-test-assertions`／`desktop-test-assertions`／`state-surface`）**没有一条是本刀造成的** ⇒ ⇒ **零新增红**。
+　❹ **编译级 ✔** —— `flutter build apk --debug --target-platform android-arm64 --no-pub` **BUILD SUCCESSFUL**（Gradle `assembleDebug` 95.6s）；**拿闸量包**：注册表类 **在包里**、注册插件 **24 个**、应注册 **24 个** ⇒ ⇒ **逐条对上 24/24**、**27 个 dex**。
+　❺ **真机级 ✔（MIX 4 `ee6b4832`）** ——
+　　· `adb install -r` ⇒ **Success**（同签覆盖，**未卸载、未清用户数据**）；**装机后 `firstInstallTime` 仍是 `2026-12-19 10:43:39`**（`lastUpdateTime` ＝ `2026-12-27 23:37:02`）；
+　　· 冷启后四条缺陷串命中 **0 / 0 / 0 / 0**（`could not find or invoke the GeneratedPluginRegistrant`／`ClassNotFoundException: io.flutter.plugins.GeneratedPluginRegistrant`／`persistence setup failed`／`No JNI instance is available`）｜`D FlutterJNI: flutter (null) was loaded normally!`｜`Displayed com.ibloc.shadow.devicetest/com.ibloc.shadow.MainActivity: +3s147ms`｜**FATAL EXCEPTION／ANR 命中 0**；
+　　· **落盘那一格**：盘上 `shadow_logstream.current.jsonl` **13,468 B**、mtime **2026-12-27 23:37**（上一刀读数是 7,741 B／22:41）⇒ ⇒ **还在长**；
+　　· **① 主界面无那枚芯片** —— 实拍（1080×2400）里输入区**上面**那一片**空的**；语义树（`uiautomator dump`）里**零个**含「OpenUI」的节点（仍有「文件」＝＋ 与「轻触拍照 · 长按录像」＝📷）⇒ ⇒ **真机像素面已证**；
+　　· **② 两个图标按钮与文字同一条中线** —— 真机**像素**实测（墨迹质心，物理 px）：**＋ ＝ 2076.03**、**文字 ＝ 2076.19**、**📷 ＝ 2074.87** ⇒ ⇒ **＋ 与文字差 0.16 px**（📷 差 1.3 px 是相机图形上下不对称造成的墨迹偏心，不是位置偏）⇒ ⇒ **真机像素面已证**。
+　❻ **CI 级未测到** —— 本刀**未推远端** ⇒ ⇒ 远端 Actions 的读数等它跑完。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **Fold 5 那一格仍然空着** —— 缺：**Fold 5 接 USB 或 `adb connect` 到它**（本轮出现的那台 `192.168.31.235:5555` 是学习机，不是它）⇒ ⇒ 同一颗字节相同的包在 Fold 5 上**没复验**。
+　❷ **设置页那一行（默认渲染档）没有肉眼截图** —— MIUI 禁 adb 注入触摸 ⇒ ⇒ 刀进不去设置页 ⇒ ⇒ 那一格靠**设置页那条用例 ＋ 两道闸**取证，**像素面未证** ⇒ ⇒ 需要用户本人点：**亮屏 → 点桌面「影」图标 → 冷启 → 底栏最右「能力」**（设置在「能力」页里）⇒ ⇒ 点到「外观」组那一行截一张回传。
+　❸ **桌面端那枚芯片的撤除没上过机** —— 要等下一次 Tauri 整包出包。
+　❹ **「改前」的真机像素对照没有**（上一刀那两张截图都是通知栏）⇒ ⇒ 改前的读数只有 widget 测试那一档。
+　❺ **移动端那 10 条存量失败**（请求面注入 OpenUI 提示词 vs 老用例「默认关」）**是真债**，本刀没碰 ⇒ ⇒ 该另起一刀改老用例的断言（不是改产品行为）。
+　❻ **新包那 52.4 MB 对齐填充的成因没追到底**（只定位到 ZIP 对齐层）。
+　❼ **本机跑全量单测本来就是红的**（移动端 10 条 ＋ 桌面端 22 条存量）⇒ ⇒ 回归判据只能靠**基线 A/B**（本刀用的就是这个）。
+
+⑥ **⚠️ 圈码（一次取号 · 零改号）** —— 本条占 **U+3E56（㹖）**（父仓）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-27T15:42:56Z，HEAD `74e46178`）给父仓水位 **U+3E4E** ⇒ ⇒ 候选窗＝它之上的 **8 枚**（U+3E4F…U+3E56）⇒ ⇒ **跨机台账占号预检**（`scripts/ledger-remote-codepoints.mjs --org-scan`，家族根 `C:/Projects/iBLOC`，Depth 7 ＝ **212 本 AGENTS.md** ＋ 本仓三面 × 3 ＋ 各仓远端 master）⇒ ⇒ **窗内 1 枚已被占用**（U+3E4F）⇒ ⇒ 其余**全双零** ⇒ ⇒ 取**窗内最高**的那一枚双零 ＝ **U+3E56**｜**负控**＝水位那一枚 **U+3E4E（㹎）** ⇒ ⇒ 字形命中 **15** ／ 码位串命中 **15** ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜⚠ 取号纪律：占用即占号，预留也算｜⚠️ **本条正文里只出现了本条自己的号与已被占用的那一枚** ⇒ ⇒ **未烧掉窗里其余那几枚**。
+⚠️ **删除声明** —— 本条**首次取号、零改号** ⇒ ⇒ **没有作废的旧号** ⇒ ⇒ **本条不产生删除声明**；父仓／移动端／桌面端三本账本此前的条目**一字未改**、占号**一枚未退**。
+
+⑦ **⚠️ 补节（本条落笔后追加）—— 纪律闸 A/B 实跑 ＋ 五道闸读数 ＋ 合线交代** ——
+　❶ **纪律闸 A/B 实跑**（`scripts/check-gate-discipline.mjs`，单遍约 16 分钟）—— A) **基线**：把这九个文件回退到上一刀（`git checkout 74e46178 -- …`，AGENTS.md 保持带本条）⇒ ⇒ `baseline exit=1`；B) **本刀**：恢复本刀（`git checkout HEAD -- …`）⇒ ⇒ `final exit=1`；C) **逐条 diff**：两侧明细各 **154 行** ⇒ ⇒ `Compare-Object` **差集为空** ⇒ ⇒ **本刀零新增红**（不是「大概没有」，是**逐行相同**）。
+　　· 明细落盘：`C:\Users\87462\AppData\Local\Temp\gate-discipline-baseline.log`／`…\gate-discipline-final.log`；后台任务原始回执：`C:\Users\87462\.minimax\background-tasks\bg_7cdca89b-83a0-4e3f-97ce-910877556bed\output.log`。
+　　· 两侧**各自** EXIT=1、共 **72 条违规（另有存量债 1 条）** ⇒ ⇒ 那是**存量**（逐条点名的全是别的闸：asr-baseline-parity／baseline-families／bookkeeping／client-endpoint-map／client-tools／desktop-mic／device-embedding／device-rerank／embedding-baseline-parity／endbrain-residue-at-ref／language-vocabulary-cross-repo／legacy-mobile-migration／leaf-wasm-pilot 等）⇒ ⇒ **本刀动过的那几道闸一条都没有被点名**。
+　❷ **与夜间日检那把的交叉口径** —— 那把在 `family-requirement-status-20261227-night` 目录的交接单里**独立复算**过：纪律闸**尖端 74 条／基线 74 条**；两侧明细落盘后 `Compare-Object` **差集恰好 2 条**，唯一来源是「闸 `commit-revert` 的 `--self-test` 退出码 TIMEOUT」及其派生的一条 `debt-missing`；两侧**各扣这 2 条** ⇒ ⇒ **同为 72 条违规 ＋ 存量债 1 条** ⇒ ⇒ **与官方口径逐字一致** ⇒ ⇒ **零新增红**；那 2 条属**环境面超时漂移**（两侧可互换）⇒ ⇒ 不是本刀带来的。
+　❸ **五道闸读数（落笔后自带校验）** —— `check-ledger-codepoints` **EXIT=0**（工作树／索引／提交树三面各 **1301** 条：码位两两不同 ＋ 注解与真实码位一致）｜`check-ledger-readability` **EXIT=0**（三面各 6/6）｜`check-gate-tally-coverage` **EXIT=0**（64 个 workflow、存量债 2 条已登记）｜`check-bookkeeping` **EXIT=2 判不了**（兄弟仓不在 `../` 这一层 ⇒ ⇒ 位置造成）⇒ ⇒ 在本工作树内摆 junction（`occipital`／`encephalon`）后真判 **EXIT=0／18/18** ⇒ ⇒ 撤掉 junction 后回到 EXIT=2 ⇒ ⇒ 真检出条目数**前＝后**（真检出未被触碰）｜`check-gate-discipline` **EXIT=1／72 条违规（与基线逐行相同 ⇒ 零新增）**。
+　❹ **合线交代** —— **本刀未推远端**；合线与推远端交**早上 07:00 那把** ⇒ ⇒ **合后必须重出 arm64 APK**（注册表配方修复 ＋ 两处 UI 改动**同包**才吃到）⇒ ⇒ 本刀那颗 `shadow-mobile-debug-arm64-ui-f19dccfa.apk` 是**本工作树这一刀**的产物，**不是**合线后的最终包。
+　❺ **一处自曝** —— 本刀的 A/B 基线**只回退了九个产品／测试／文档文件**，AGENTS.md **保持带本条**（⇒ ⇒ 基线侧也含本条台账）⇒ ⇒ 这一格量的是「**产品改动**有没有给纪律闸带来新红」；台账本身的判据由 ❸ 的 `check-ledger-codepoints`／`check-ledger-readability` 单独兜（两闸都读**提交树面**，本条已在内 ⇒ ⇒ 三面各 1301 条、零违规）。
 **Updated**: 2026-12-27 (㹎 **「出包配方少了一格 —— 而这一刀真正的收获:**「**注册表不是产物，是配方的一环 —— 配方少一环，那个包就少一整类能力**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-27 | authority=measured | scope=project | source=用户 2026-12-27 真机实读（MIX 4「没存上: No JNI instance is available」）＋协调侧复核（出包配方缺注册表生成） | 改动=**父仓 5 文件**〔**新** `scripts/lib/android-plugin-registrant.mjs`（注册表生成逻辑）｜**新** `scripts/gen-android-plugin-registrant.mjs`（生成 CLI＋自检）｜**新** `scripts/lib/apk-dex.mjs`（零依赖读 dex）｜**改** `scripts/check-android-release-registrant.mjs`（**补严**：加「量包」那一档；**既有判定逐字未改**）｜**新** `scripts/lib/apk-dex.mjs`（零依赖读 dex）｜**新** `scripts/build-mobile-apk.ps1`（出包配方脚本化）〕＋**父仓台账 1 条**（本条）＝ **6 文件** —— 零产品代码改动｜零版本号改动｜零删闸｜零弱闸｜零改既有闸的判定逻辑｜**未推远端** | 读数=见 ④ | status=active | supersedes=none

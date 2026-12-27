@@ -551,7 +551,17 @@ class _UnifiedInputBarState extends State<UnifiedInputBar> {
         ),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        // ⚠️ **垂直居中**（2026-12-27 用户逐字：「输入框里两个图标按钮垂直
+        // 居中」「现状偏下」）—— 真跑 widget 测试量出来的**实数**：
+        //   · 字体缩放 1.00 ⇒ 图标中心比文字框中心**低 2.00px**；
+        //   · 字体缩放 1.15 ⇒ 低 **4.00px**；
+        //   · 字体缩放 1.30 ⇒ 低 **5.50px**（用户机器上放得越大越偏）。
+        // ⇒ ⇒ 根因在**容器**（这一行的 `crossAxisAlignment` ＝ `end` ⇒ ⇒
+        // 44px 的按钮盒**贴着底边**⇒ ⇒ 文字框一高就**更偏下**）。
+        // ⇒ ⇒ **改容器**（这一行改成 `center`）⇒ ⇒ **不挪任何 padding**、
+        // **不动命中区**（按钮盒仍 44×44）、**不动图标与文字的横向间距**。
+        // ⚠️ 改完之后图标中心 == 文字中心（差 0.00px，三个缩放档都量过）。
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // ⚠️ 文件／图片入口 ⇒ ⇒ 「＋」在**输入框左侧**（同一个圆角框里）。
           //

@@ -17,8 +17,9 @@ import { DEFAULT_RENDER_TIER } from '../../lib/openui/renderTier';
  *   auto／text 档**不注入**（auto ＝ 不注入规则那一档）。
  * ⚠ ② **渲染分支**：text 档是**旁路**（程序按原文显示，不画成面）；
  *   auto 档照画成面（＝今天的行为）。
- * ⚠ ③ **临时芯片**：显示**当前生效的那一档**，且**临时覆盖优先于**
- *   设置里的默认档。
+ * ⚠ ③ **临时覆盖**：机制**仍在**（`renderTierOverride` 优先于设置里的
+ *   默认档）⇒ ⇒ 但**主界面上那枚芯片撤了**（2026-12-27 用户逐字）⇒ ⇒
+ *   渲染档**只在设置页**里设。
  *
  * ⚠ **怎么抓「那一轮真的发出去的内容」**：把 AG-UI 那一轮换成一个探针
  * ⇒ ⇒ 断言落在**请求体**上（而不是落在「源码里有没有那个词」）。
@@ -132,32 +133,33 @@ describe('默认渲染档 —— 三个消费点', () => {
     vi.unstubAllGlobals();
   });
 
-  it('❶ 芯片显示**当前默认档**（默认＝openui）', () => {
+  it('❶ 主界面上**不再有**那枚渲染档芯片（渲染档只在设置页里设）', () => {
     renderChat();
-    const chip = screen.getByTestId('conversation-render-tier');
-    // ⚠ 2026-12-24 19:3x 用户逐字「可以默认openui」⇒ ⇒ 芯片默认显示 openui。
-    expect(chip.getAttribute('data-tier')).toBe('openui');
-    expect(chip.getAttribute('data-overridden')).toBe('false');
+    // ⚠️ 2026-12-27 用户逐字：「删掉主界面上的『完整 OpenUI』渲染档芯片／
+    // 按钮」⇒ ⇒ 主界面**一个字都不许有**（不许换成别的小控件继续留着）。
+    expect(screen.queryByTestId('conversation-render-tier')).toBeNull();
+    // ⚠️ **不许换个地方又长出来** —— 设置页那一枚**保留**（那是设置，不是
+    // 主界面）⇒ ⇒ 但**对话页**里不许再有渲染档的入口。
+    expect(screen.queryByLabelText('conversation.renderTierLabel')).toBeNull();
   });
 
-  it('❷ 设置里的默认档**改了就跟着变**（芯片显示设置那一档）', () => {
+  it('❷ 设置里改默认档 ⇒ ⇒ 主界面**依然没有**那枚芯片', () => {
     useChatDisplayStore.getState().setRenderTier('openui');
     renderChat();
-    const chip = screen.getByTestId('conversation-render-tier');
-    expect(chip.getAttribute('data-tier')).toBe('openui');
+    expect(screen.queryByTestId('conversation-render-tier')).toBeNull();
+    expect(screen.queryByLabelText('conversation.renderTierLabel')).toBeNull();
   });
 
-  it('❸ **临时覆盖优先于默认档**（默认 openui ＋ 覆盖 text ⇒ 生效的是 text）', async () => {
+  it('❸ **临时覆盖机制仍在**（入口撤了，机制不许跟着没）', async () => {
     useChatDisplayStore.getState().setRenderTier('openui');
     useChatDisplayStore.getState().setRenderTierOverride('text');
     renderChat();
-    const chip = screen.getByTestId('conversation-render-tier');
-    expect(chip.getAttribute('data-tier')).toBe('text');
-    expect(chip.getAttribute('data-overridden')).toBe('true');
-    // ⚠ **覆盖优先**也得**真的**改掉这一轮的行为 ⇒ ⇒ text 档不注入。
+    // ⚠ **覆盖优先**得**真的**改掉这一轮的行为 ⇒ ⇒ text 档不注入。
     sendHello();
     await waitForTurn();
     expect(captured[0].content[0].text ?? '').not.toContain('OpenUI Lang program');
+    // ⚠ 主界面上**没有**任何渲染档入口（覆盖是 store 里的状态，不靠芯片显示）。
+    expect(screen.queryByTestId('conversation-render-tier')).toBeNull();
   });
 
   it('❹ **openui 档 ⇒ ⇒ 注入**官方规则提示词（随那一轮的用户内容发出去）', async () => {

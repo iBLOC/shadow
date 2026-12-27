@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../chat_turn_control.dart';
@@ -818,30 +817,16 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                     onChanged: (ChatSendMode mode) =>
                         ref.read(chatProvider.notifier).changeSendMode(mode),
                   ),
-                // ⚠️ **渲染档**（默认渲染档 ＋ 对话内临时覆盖）—— 这一枚
-                // 芯片决定**下一轮**按哪一档渲染。
+                // ⚠️ **渲染档**（默认渲染档）—— **主界面不再有那枚芯片**
+                // （2026-12-27 用户逐字：「删掉主界面上的『完整 OpenUI』渲染档
+                // 芯片／按钮」⇒ ⇒ 渲染档**只在设置页**里设；设置页那一行
+                // **保留**（设置 → 外观 → 默认渲染档，auto｜openui｜text））。
                 //
-                // ⚠️ **临时覆盖优先于默认档**（对话内临时芯片 ＞ 设置里的
-                // 默认档）⇒ ⇒ 芯片上显示的是**当前生效的那一档**。
+                // ⚠️ **机制没删**（`renderTierOverride` 仍在 provider 里、仍
+                // 决定「下一轮按哪一档渲染」）⇒ ⇒ 这一刀撤的只是**入口**。
                 //
-                // ⚠️ **为什么不在长对话那条路上** —— 长对话那条路**没有**
-                // 输入框（桌面端那一格同样没有）⇒ ⇒ 那一格没有「下一轮」
-                // 可选 ⇒ ⇒ 这一枚芯片只跟着**普通输入区**走。
-                if (!isConversationMode)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: _RenderTierChip(
-                        tier: chatState.renderTier,
-                        defaultTier: chatState.defaultTier,
-                        overridden: chatState.renderTierOverride != null,
-                        onPick: (RenderTier? tier) => ref
-                            .read(chatProvider.notifier)
-                            .setRenderTierOverride(tier),
-                      ),
-                    ),
-                  ),
+                // ⚠️ **不许**换成别的小控件继续留在主界面（用户逐字）⇒ ⇒ 这一格
+                // 保持**空**。
                 // ⚠️ **一个**输入框 —— 轻触打字、长按说话；文件入口挪到
                 // 右边变成「＋」；相机钮轻触拍照、**长按录像**。
                 //
@@ -1307,150 +1292,6 @@ class _SendModeBar extends StatelessWidget {
 }
 
 /// **模式那一枚小钮**（排队 / 打断）。
-/// **渲染档那一枚芯片** —— 显示**当前生效**的那一档 ＋ 点它临时改。
-///
-/// ⚠️ **临时覆盖优先于默认档** ⇒ ⇒ 芯片上显示的是**生效档**（不是默认档）。
-/// ⚠️ 芯片**高亮**＝「当前有临时覆盖」（不是「OpenUI 开着」）⇒ ⇒ 用户一眼
-/// 看得出「这一轮跟设置里的默认值不一样」。
-class _RenderTierChip extends StatelessWidget {
-  final RenderTier tier;
-  final RenderTier defaultTier;
-  final bool overridden;
-  final ValueChanged<RenderTier?> onPick;
-
-  const _RenderTierChip({
-    required this.tier,
-    required this.defaultTier,
-    required this.overridden,
-    required this.onPick,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Tooltip(
-      message: l10n.chatRenderTierHint,
-      child: InkWell(
-        onTap: () => _pick(context),
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: overridden
-                ? scheme.primary.withValues(alpha: 0.16)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: overridden ? scheme.primary : scheme.outlineVariant,
-            ),
-          ),
-          child: Text(
-            renderTierLabel(l10n, tier),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: overridden ? scheme.primary : scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// **临时改这一轮** —— 底部那张单子里选一档（或「跟随默认」清掉覆盖）。
-  Future<void> _pick(BuildContext context) async {
-    final l10n = AppLocalizations.of(context)!;
-    final picked = await showShadSheet<Object?>(
-      context: context,
-      side: ShadSheetSide.bottom,
-      builder: (sheetContext) {
-        return ShadSheet(
-          title: Text(l10n.chatRenderTierSheetTitle),
-          description: Text(l10n.chatRenderTierSheetDesc),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 「跟随默认」—— 清掉这次临时覆盖（回到设置里那一档）。
-                _RenderTierOption(
-                  title: l10n.chatRenderTierFollowDefault,
-                  subtitle: renderTierLabel(l10n, defaultTier),
-                  selected: !overridden,
-                  onTap: () => Navigator.of(sheetContext).pop(_followDefault),
-                ),
-                for (final option in RenderTier.values)
-                  _RenderTierOption(
-                    title: renderTierLabel(l10n, option),
-                    subtitle: renderTierDesc(l10n, option),
-                    selected: overridden && option == tier,
-                    onTap: () => Navigator.of(sheetContext).pop(option),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    if (picked == null) return; // 取消 ≠ 改档
-    onPick(picked == _followDefault ? null : picked as RenderTier);
-  }
-}
-
-/// 「跟随默认」那一个的**哨兵**（`null` ＝ 用户取消了 ⇒ 不能拿来当它）。
-const Object _followDefault = Object();
-
-/// 底单里的一行（一档 ＋ 一句说明 ＋ 选中标记）。
-class _RenderTierOption extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _RenderTierOption({
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    // ⚠️ **不用 `InkWell`** —— 那张底单是 shad 的面（**没有 Material 祖先**）
-    // ⇒ ⇒ `InkWell` 在那儿会抛「No Material widget found」⇒ ⇒ 用手势自己接。
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(title, style: theme.textTheme.bodyMedium),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (selected) Icon(Icons.check, size: 18, color: scheme.primary),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _ModeChip extends StatelessWidget {
   final String label;
   final String hint;
