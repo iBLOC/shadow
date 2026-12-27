@@ -1,0 +1,53 @@
+name: Location Privacy
+
+# ⚠️ **为什么单独成文件**（2026-12-28）：
+#   · 这道闸是**纯 node、零依赖、秒级**的（不碰 cargo / Flutter / Android SDK）
+#     ⇒ ⇒ 它不重；
+#   · ci.yml 是**共享文件**（并行会话常在飞改）⇒ ⇒ 共享文件上的接线是本仓
+#     最容易出「把别人的在飞件卷进我的提交」那类事故的地方
+#     ⇒ ⇒ 独立文件 ⇒ ⇒ **接线面零共享** ⇒ ⇒ 竞态根本不存在。
+#   （与 door-policy.yml / secret-plaintext.yml 同一形状。）
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  location-privacy:
+    name: Location Privacy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖**这一盏灯里所有**真跑的闸
+      #    ⇒ ⇒ 每道闸的结论都得落到同一份记录里 ⇒ ⇒ 收尾一步汇总成带分母的读数。
+      # ⚠️ 落在仓根会污染被测面（顶层对账闸会当场判红）⇒ ⇒ 用 RUNNER_TEMP。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **两步都要跑** —— 真判 ＋ 判据自检。
+      #   自检证明这道闸**真的会红**（恒绿的自检看着有自检，其实证明不了任何事）
+      #   ⇒ ⇒ 自检红 ⇒ ⇒ 闸自己坏了 ⇒ ⇒ 必须先看见。
+      - name: Location privacy check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-location-privacy.mjs
+
+      - name: Location privacy check (self-test)
+        run: node scripts/check-location-privacy.mjs --self-test
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 真判 N ｜ 判不了 K ｜ 红 M
+      #    ⇒ ⇒ 「判不了」不当红（它不是「有问题」）⇒ ⇒ 但也不当绿。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

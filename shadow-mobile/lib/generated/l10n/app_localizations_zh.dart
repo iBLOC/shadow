@@ -2734,6 +2734,27 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get capabilityLocation => '位置';
+
+  @override
+  String get capabilityRequestLocation => '要读取你手机的大致位置（城市级，用于天气等场景）';
+
+  @override
+  String get capabilityArgCurrentLocation => '读取这台手机的大致位置';
+
+  @override
+  String get capabilityLocationPurpose => '用途：天气等场景；只取城市级，不做精确轨迹';
+
+  @override
+  String get capabilityLocationDataTitle => '清除已采集的位置数据';
+
+  @override
+  String get capabilityLocationDataDesc => '位置读数只在内存里留一份，从不落盘；对话里问过的位置随那一轮对话存在';
+
+  @override
+  String get capabilityLocationDataCleared => '已清除本机留存的位置数据（本机从不落盘）';
+
+  @override
   String get capabilityNotificationsRead => '读取通知';
 
   @override

@@ -8,6 +8,7 @@ import '../../services/accessibility_controller.dart';
 import '../../services/capabilities/capability.dart';
 import '../../services/capabilities/capability_i18n.dart';
 import '../../services/capabilities/device_data_channel.dart';
+import '../../services/location/device_location_service.dart';
 import '../../services/error_exit.dart';
 import 'astryx_controls.dart';
 import 'settings_row.dart';
@@ -171,6 +172,18 @@ class _CapabilityGrantsSectionState
     _refreshPermissionStates();
   }
 
+  /// **清除已采集的位置数据** —— 用户点了就清。
+  ///
+  /// ⚠️ 这一档**从不落盘** ⇒ ⇒ 真正清掉的是**内存里那一份**
+  /// ⇒ ⇒ 报告里如实说「本机从不落盘」⇒ ⇒ 不许吹成「清掉了所有位置痕迹」
+  /// ⇒ ⇒ （对话里问过的那一格**不在**这一行的能力范围内 ⇒ ⇒ 副标题里写明了）。
+  Future<void> _clearLocationData() async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final l10n = AppLocalizations.of(context)!;
+    defaultDeviceLocationService.clearCollected();
+    _toast(messenger, l10n.capabilityLocationDataCleared);
+  }
+
   /// 一条短提示 —— 授权的结果必须**看得见**
   /// ⇒ ⇒ 否则用户点了「去授权」之后界面毫无变化 ⇒ ⇒ 不知道成没成。
   ///
@@ -203,6 +216,17 @@ class _CapabilityGrantsSectionState
           ),
           if (capability != Capability.values.last)
             const SettingSeparator(),
+        ],
+        // ⚠️ **位置那一档的「可清除」**（2026-12-28 用户口径：
+        // 「授权与已采集数据都能清除」）⇒ ⇒ 单独一行 ⇒ ⇒ 用户找得到。
+        if (capabilitySupportedOn(Capability.location)) ...[
+          const SettingSeparator(),
+          SettingsRow(
+            title: AppLocalizations.of(context)!.capabilityLocationDataTitle,
+            subtitle: AppLocalizations.of(context)!.capabilityLocationDataDesc,
+            icon: Icons.delete_outline,
+            onTap: _clearLocationData,
+          ),
         ],
       ],
     );
@@ -246,16 +270,23 @@ class _CapabilityGrantRow extends ConsumerWidget {
     // 还以为是自己配错了。
     final supported = capabilitySupportedOn(capability);
 
+    // ⚠️ **用途要写在这一行上**（不是等模型要的时候才说）——
+    // 用户在设置页就该看见「拿位置干嘛」⇒ ⇒ 位置那一档额外拼一段用途。
+    final baseSubtitle = supported
+        ? (capability.requiresOsPermission
+              ? '${_modeDescription(l10n, mode, capability)} · ${_systemStateText(l10n, capability, granted)}'
+              // ⚠️ **没有系统权限的那一档** ⇒ ⇒ 只说应用层那一档的语义
+              // ⇒ ⇒ 不拼一个「· 系统权限未授予」（那一层压根不存在）。
+              : _modeDescription(l10n, mode, capability))
+        : l10n.capabilityUnsupportedPlatform;
+    final purpose = capability == Capability.location
+        ? l10n.capabilityLocationPurpose
+        : '';
+
     return SettingsRow(
       title: capabilityLabel(l10n, capability),
       icon: _capabilityIcon(capability),
-      subtitle: supported
-          ? (capability.requiresOsPermission
-                ? '${_modeDescription(l10n, mode, capability)} · ${_systemStateText(l10n, capability, granted)}'
-                // ⚠️ **没有系统权限的那一档** ⇒ ⇒ 只说应用层那一档的语义
-                // ⇒ ⇒ 不拼一个「· 系统权限未授予」（那一层压根不存在）。
-                : _modeDescription(l10n, mode, capability))
-          : l10n.capabilityUnsupportedPlatform,
+      subtitle: purpose.isEmpty ? baseSubtitle : '$purpose · $baseSubtitle',
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -359,6 +390,8 @@ IconData _capabilityIcon(Capability capability) {
       return Icons.photo_library_outlined;
     case Capability.notificationsRead:
       return Icons.notifications_outlined;
+    case Capability.location:
+      return Icons.place_outlined;
     case Capability.mobileUse:
       return Icons.touch_app_outlined;
     case Capability.mediaGenerate:

@@ -1,3 +1,37 @@
+**Updated**: 2026-12-28 (㰌 **「移动端位置能力正式化 —— 而这一刀真正的收获:**「**把坐标变粗的那一层，要放在『离开设备之前』—— 三个出口才会一起变粗**」**」** —— 本条记移动端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E07（㸇）** 条.)
+
+> 信封：epoch=2026-12-28 | authority=measured | scope=mobile | source=用户 2026-12-28 逐字两句〔「WiFi 支持位置权限不是我们本来就要申请的权限吗」＋「shadow获取用户位置可以获取天气等信息」〕 | 改动=**shadow-mobile 19 文件**〔Kotlin 1｜Manifest 1｜Dart 6｜l10n 词表 2＋生成物 3｜新判据 3＋判据改口径 3〕＝ **19 文件／＋1067／−30** —— 零 Rust 改动｜零 neuron／零端脑｜零 Cargo｜零版本号改动｜零新增闸｜零删闸｜零弱闸｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 移动端这一侧落了什么** ——
+　❶ **权限面正式化** —— `AndroidManifest.xml` 加 `ACCESS_COARSE_LOCATION`（**无版本上限**）⇒ ⇒ 这一档在所有 Android 版本上都能申请。⚠️ `ACCESS_FINE_LOCATION` 那条**仍限 ≤12**（maxSdkVersion=32 —— 那是「≤12 上 Wi-Fi 名字」那一条）⇒ ⇒ 既有闸 `check-lan-shared-auth` 的 C3 判据**逐字未动仍绿** ⇒ ⇒ 精确定位在位置这一档**永远不申请**。
+　❷ **原生那一半接上了** —— `DeviceDataBridge.kt` 加 `Capability.LOCATION("location")` ＋ `getCurrentLocation`（`LocationManager`：先要一次新的 network provider，最多等 8 秒；拿不到新的 ⇒ 退系统缓存并标 `stale`；**不碰 GPS** ⇒ ⇒「不做精确轨迹」是原生层兜住的）。⚠️ 回包六键（`latitude/longitude/accuracyMeters/timestampMs/provider/stale`）与 Dart 侧 `DeviceFix.fromNative` **一字不差** ⇒ ⇒ 那条**早就提交、却没接上**的线协议（`device_country_service.dart` 的调用口）今天真的能用了。
+　❸ **取整是唯一的收口点** —— 新 `lib/services/location/device_location_service.dart`：坐标**在离开设备之前**取整到 **2 位小数**（0.01° ⇒ 格子直径 ≈1.4 km）⇒ ⇒ **模型上下文与第三方（Open-Meteo）拿到的都是粗的**；对外报的 `accuracyMeters` 取「平台给的」与「格子尺度」的**较大者** ⇒ ⇒ 不许报得比实际更准；位置**从不落盘**（只留内存里那一份，可清）。
+　❹ **能力档位那一层长出了位置这一档** —— `Capability.location`（wire 与 Kotlin 逐字一致）⇒ ⇒ 复用既有三档授权（每次询问／完全访问／彻底关闭）⇒ ⇒「彻底关闭」时这个工具**不进**模型的 `tools` 数组 ⇒ ⇒ 模型**根本调不到**；设置页那一行**自动出现**（用途写在副标题里）＋ 另加一行「清除已采集的位置数据」（清内存那一份，如实报「本机从不落盘」）。
+　❺ **天气链的第一跳上了** —— 客户端工具 `get_current_location`（挂 `Capability.location` 那一档）⇒ ⇒ 模型拿到粗坐标 ⇒ ⇒ 再喂给**既有**的 `get_weather`（Open-Meteo，按经纬度直查、**不打地理编码**）⇒ ⇒「取位置 → 取天气 → 出给用户」这条链闭合，**两跳都在客户端直连**（不绕大脑、不欠任何 Key）。
+　❻ **跨端那一条** —— `get_weather` **一字未改**（两端逐字一致）⇒ ⇒ 本刀**刻意没有**给一端加「无地名 ⇒ 自动用设备位置」的回落 ⇒ ⇒ 那个回落必须**两端同刀**上（第二刀）⇒ ⇒ 否则同一个模型在手机上和桌面上行为不一样；跨端对齐闸里 `get_current_location` 登记成 **known-gap**（桌面端第二刀还没接 ⇒ ⇒ 不是「产品决定的差异」）。
+
+② **⚠ 真撞（移动端这一侧，三处）** ——
+　❶ **「坐标精确」有三个出口，只收一个** —— 坐标离开设备有三个去处：① **模型上下文**（云端模型会看见）② **第三方**（Open-Meteo）③ **大脑**（国家判定那一跳 `/shadow/v1/geo/country`）⇒ ⇒ 若在每个出口各自取整 ⇒ ⇒ 必然漏一处 ⇒ ⇒ 取整必须落在**读完之后、交给任何人之前**那一层 ⇒ ⇒ 本刀把它放在 `device_location_service.dart`（**唯一收口点**）⇒ ⇒ 三个出口**自动**都变粗。
+　❷ **「粗粒度」不写成一个数，就只是一句形容词** —— 「城市级／粗粒度」在代码里可以对应到 0.01°（≈1.4 km 格子），也可以对应到 0.001°（≈100 m，接近精确位置）⇒ ⇒ 差别是**一个数量级的隐私面** ⇒ ⇒ 必须落成一个**可数的数** ＋ 一道**可判的闸**（L8：取整那一格被摘掉就红）。
+　❸ **「已授权」与「已实现」是三件事** —— Dart 侧的调用口**早就提交了**，但原生那一半**没接** ⇒ ⇒ 真机那一跳会抛 `MissingPluginException` ⇒ ⇒「位置能力有接口」这句话在**编译级读数里是绿的**（编译不检查通道方法在不在）⇒ ⇒ 这一族只能靠**线协议判据**（L5 六键）＋ 真机读数兜底。
+
+③ **⚠ 读数（分档）** ——
+　❶ **判据级** —— `flutter test --no-pub`（8 个文件）⇒ ⇒ **96 条全绿，EXIT=0**（本刀新增 3 文件：`device_location_service_test.dart` 9 条＋`capability_tools_location_test.dart` 5 条＋`location_weather_chain_test.dart` 2 条；既有 5 文件跟着改口径：`capability_declaration_model_test` 21→22、`capability_modes_wire_test` 加 `location` 档、`capability_grants_section_test` 的行数 9→10／6→7／5→6）。
+　❷ **静态级（零新增）** —— `flutter analyze --no-pub`（改动的 8 个 Dart 文件，不含注册表）⇒ ⇒ **No issues found!**；注册表那一文件 **19 条 info** ⇒ ⇒ **A/B**：主检出同一文件同一基线**逐字同数 19** ⇒ ⇒ 零新增。
+　❸ **编译级（Kotlin 真编译）** —— `gradlew :app:compileDebugKotlin --offline` ⇒ ⇒ **BUILD SUCCESSFUL in 2m 52s**（386 actionable tasks：381 executed／5 up-to-date），`GRADLE_EXIT=0` ⇒ ⇒ 零错误；去废弃警告那一处按诊断补了 `@Deprecated` ⇒ ⇒ 重编 **BUILD SUCCESSFUL in 32s**，零新增警告。
+　❹ **闸级** —— 新闸 `check-location-privacy.mjs` **EXIT=0**（12 条判据全在位）＋ 自检 **11/11 EXIT=0**；`check-client-tools.mjs` **EXIT=0**（阻断 0／提示 3）＋ `check-l10n-generated-sync.mjs` **EXIT=0** ＋ `check-mobile-test-assertions.mjs` **EXIT=0** ＋ `check-lan-shared-auth.mjs` **EXIT=0**（78 条判据／自检 103/103 ⇒ ⇒ 既有那条 FINE 上限判据**逐字未动仍绿**）；**纪律闸**（`check-gate-discipline.mjs`）⇒ ⇒ 本刀**不采信它的读数**（同一时刻另有 3–4 个别的会话/工作树在并发跑 ⇒ ⇒ 尖端/基线对比被互相污染 ⇒ ⇒ 那道闸**必须顺序跑，不许并发**）⇒ ⇒ 改为**直接核对**本刀新闸的四项纪律（有 `--self-test` ＋ 自检 11/11 绿 ＋ 接进 `.github/workflows/location-privacy.yml` ＋ 判不了时 `exit(2)`）⇒ ⇒ **四项全在位**。
+　❺ **⚠ 真机级 —— 未测到（如实记）** —— 本刀**未编 APK、未装机** ⇒ ⇒「手机上点位置 → 真拿到粗坐标 → 天气那一跳用的是同一对坐标」这一格**还没验**｜缺什么＝**出含本刀的 APK ＋ 装机（`install -r`，不卸载）** ＋ 一次真位置读数（室内可能拿不到 network provider ⇒ ⇒ 还需要一条「拿不到时如实失败」的读数）。
+　❻ **⚠ CI 级 —— 未测到** —— 本刀**未推远端**（纪律：零 push）⇒ ⇒ 远端 Actions 读数等它跑完。
+
+④ **⚠️ 圈码** —— 本条占 **U+3C0C（㰌）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-28 01:1x，HEAD `0b84e958`）⇒ ⇒ 移动端水位（提交树面）**U+3BFA**，而**在飞面**（主检出移动端 AGENTS.md 未提交）已占 **U+3C04（㰄）** ⇒ ⇒ 候选窗＝**U+3C05…U+3C0C** ⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，**禁正则**；家族根 `C:\Projects\iBLOC` Depth 7 ＝ **239** 本 AGENTS.md）⇒ ⇒ U+3C06 字形 67／U+3C07 字形 42／U+3C08 串 65／U+3C09 串 65 ⇒ ⇒ **U+3C0A／U+3C0B／U+3C0C 三枚全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **本条占的这枚**｜负控＝同一扫描器在 U+3C06／U+3C07 上读出**非零**命中 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀父仓那一条占 **U+3E07（㸇）**（详见父仓同日条目）｜⚠️ 取号纪律：**占用即占号，预留也算**（候选窗里被提到的码位串也算命中）。
+
+⑤ **⚠️ 仍然欠着的** ——
+　❶ **真机级 —— 未测到** —— 见 ③❺：出含本刀的 APK ＋ 装机（不卸载）⇒ ⇒ 验三格：「设置页位置那一行出现且写着用途」＋「点去授权 ⇒ 系统弹粗定位框」＋「模型那一轮拿到的坐标**就是取整后**那一对，且天气那一跳用的也是它」。｜⚠️ **出包前提（本机已踩过的坑）**：端脑 `.so` 取**自已发布同签包解出的那颗**（**387,381,720 B／AB915D4B…70EEC**，**不许用主检出旧件**）｜本机 **Developer Mode 未开** ⇒ ⇒ 全新工作树首编会撞 **symlink** ⇒ ⇒ 首轮失败先写 `.flutter-plugins-dependencies` ＋ `--no-pub` ＋ 从真仓复制 `.dart_tool/hooks_runner`｜**不许**改系统设置与 **tracked 的 `android/gradle.properties`**｜出包必须让 **Android 插件注册表真生成**（dex 内命中 `io/flutter/plugins/GeneratedPluginRegistrant;`；`.flutter-plugins-dependencies` 的 android 段每条都要带 `pluginClass` 与 `dartPluginClass`；debug 构建**保留** dev 插件注册）｜装机 `adb install -r`（**不卸载**）｜编译自停按**提交余量**判、只 `taskkill` **自己那棵** cargo 树。
+　❷ **⚠ 装机后要人工核一次「历史状态」** —— 用户那台机器此刻**粗定位**与**精确定位**都没批 ⇒ ⇒ 装上新版后设置页那一行应当显示「系统权限未授予」＋「去授权」⇒ ⇒ 若显示别的，那就是原生那一格没落地。
+　❸ **iOS —— 未接** —— iOS 有 CoreLocation，我们还没接 ⇒ ⇒ 那一档在 iOS 上目前是「平台有、我们没接」；桌面端是**第二刀**（Web Geolocation ⇒ 同一个结果形状）。
+　❹ **逆地理编码（城市名）—— 未做** —— 本刀天气那一跳**直接按坐标查**（少一次第三方往返、少一份位置外泄）⇒ ⇒「这里是哪个市」那一格**这一刀没有** ⇒ ⇒ 要它就得先定一个反查数据源（许可与额度）。
+　❺ **CI 级** —— 见 ③❻。
+
 **Updated**: 2026-12-24 (㯺 **「移动端默认渲染档翻成 `openui` —— 而这一刀真正的收获:**「**默认值是最容易被漏抄的那份配置 —— 两端各写一份，就等于两个决定**」**」** —— 本条记移动端那一侧的落点与读数；跨端叙述见父仓同日 **U+3DE9（㷩）** 条.)
 
 > 信封：epoch=2026-12-24 | authority=measured | scope=mobile | source=同父仓 U+3DE9（用户 2026-12-24 19:3x 逐字「可以默认openui」） | 改动=**shadow-mobile 3 文件**〔改 `lib/providers/render_tier.dart`（`defaultRenderTier` 由 `RenderTier.auto` → `RenderTier.openui`；注释改口：已拍板 ＋ 日期与出处 ＋ 「老用户落盘那一档照旧」）｜改 `test/unit/render_tier_test.dart`｜改 `test/widget/render_tier_settings_test.dart`〕—— **零 Rust 改动**｜零 neuron／零端脑｜零 Cargo｜零版本号改动｜零新增闸｜零删闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
