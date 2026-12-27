@@ -1,3 +1,42 @@
+**Updated**: 2026-12-28 (㶖 **「桌面端语音输入链路 —— 第一刀：把进程内本机 ASR 腿接上」** —— 本条记桌面端这一侧的落点与读数；跨端叙述见父仓同日 **U+3E4B（㹋）** 那一条.)
+
+> 信封：epoch=2026-12-28 | authority=measured | scope=desktop | source=父仓同日 **U+3E4B（㹋）** 那一条（事项「shadow 陪伴模式语音链路」＋子任务「桌面端语音输入组件补齐」） | 改动=**shadow-desktop 17 文件**〔**新** `src-tauri/src/local_asr.rs`｜**新** `src-tauri/src/voice.rs`｜**删** `src-tauri/src/wake/asr.rs`｜**改** `src-tauri/src/wake/mod.rs`｜**改** `src-tauri/src/lib.rs`｜**改** `src/lib/voiceTranscribe.ts`｜**改** `src/lib/asrFailure.ts`｜**改** `src/lib/audio.ts`｜**改** `src/components/ui/voice-button.tsx`｜**改** `src/components/chat/LongConversationBar.tsx`｜**改** `src/components/chat/ConversationErrorBanner.tsx`｜**改** `src/i18n/zh-CN.json`｜**改** `src/i18n/en-US.json`｜**改** 3 个测试文件〕 —— 零版本号改动｜零删闸｜零弱闸｜零移动端改动｜零 neuron 改动｜零大脑改动｜零发行链改动｜**未推远端** | 读数=见 ② | status=active | supersedes=none
+
+① **✅ 桌面端这一侧落了什么** ——
+　❶ **进程内「本机 ASR 腿」** —— **新** `src-tauri/src/local_asr.rs`：识别器从 `wake/asr.rs` **搬上来** ⇒ ⇒ **删掉 `wake/asr.rs`**（不留两份实现）｜加**进程内共享缓存**（`shared_recognizer()` —— 唤醒那条腿与聊天那条腿**共用一个实例**；**失败不缓存**，权重后下载再试就能生效）｜加**严格 WAV 解码**（16 kHz／单声道／PCM16；采样率不对就报错，**不硬喂**）｜三枚稳定码 `VOICE_MODEL_MISSING`／`VOICE_WAV_INVALID`／`VOICE_ASR_FAILED`。
+　❷ **Tauri 命令面** —— **新** `src-tauri/src/voice.rs`：`voice_transcribe_local(wav_base64)` ⇒ ⇒ 回 `LocalTranscription{text, engine, segments}` ＋ 埋点 `voice: local transcription done`（出词／段数／耗时）｜`src-tauri/src/lib.rs` 注册两模块 ＋ 这一条命令｜`src-tauri/src/wake/mod.rs` 改用 `crate::local_asr::shared_recognizer()`，错误码仍映射回 `WAKE_MODEL_MISSING`（唤醒契约不许换码）。
+　❸ **两条腿的解析序**（前端）—— `src/lib/voiceTranscribe.ts`：**脑腿优先、本机腿兜底**；兜底**只**对两族开（大脑够不着／大脑回「没装引擎」）⇒ ⇒ 「配错了」「大脑真坏了」**照实报，不兜底**｜回执带 `leg` ＋ `engineId`（脑腿那栏**空串** ⇒ ⇒ **不许编**）｜入口改成 `transcribeWavToText(wavBase64)`。
+　❹ **删掉一处早已不存在世界的往返** —— `src/lib/audio.ts` 的 `webmToWav16k`（原生回的**已经是** WAV）⇒ ⇒ 录音段不再走浏览器 WebAudio 解码；`downmixToMono`／`resample` **保留**（嘴形同步那一路还在用）｜调用点改递 **base64 WAV**：`components/ui/voice-button.tsx`、`components/chat/LongConversationBar.tsx`（长对话条原先递的**不是** WAV）。
+　❺ **错误分族按族走、出口按族给** —— `src/lib/asrFailure.ts` 新增 `localModelMissing` 一族（**桌面端独有** ⇒ ⇒ 移动端那三族**逐字未动**）＋ `LocalAsrError` ＋ `localAsrFailureText` ＋ `asrShortcutRoutesFor()`；`components/chat/ConversationErrorBanner.tsx` 的出口改为按族分（那一族**只**给「下载本地模型」这个真出口）｜`src/i18n/{zh-CN,en-US}.json` 加新键。
+
+② **⚠ 读数（桌面端这一侧那一段；分档）** ——
+　❶ **判据级 ✔（前端单测）** —— 5 个受影响文件 ⇒ ⇒ **52 passed (52)**，EXIT=0｜新增判据：脑腿成⇒走脑腿不碰本机腿／「没装引擎」⇒落本机腿／本机腿收到**原样** WAV base64／「那枚没注册」⇒**不兜底**／大脑真坏⇒**不兜底**／大脑够不着⇒落本机腿／本机腿缺权重⇒归 `localModelMissing`／本机腿其它失败⇒归 `failed`／出字⇒报「说话」事件／空串⇒**不**报「说话」｜出口按族分。
+　❷ **编译级 ✔（前端）** —— `tsc -b` ⇒ ⇒ **EXIT=0**，零输出。
+　❸ **编译级 ✔（原生）** —— 出包工作树 `C:\ct\br\shadow\.worktrees\desk-voice-local-asr-20261228`（detached `d4106d54`）＋ 外置 target `C:\ct\desktop` ⇒ ⇒ `cargo check --lib` ⇒ ⇒ **EXIT=0**（15m27s，30 warnings，**零 error**）｜本刀两个新文件**零告警**。
+　❹ **判据级 ✔（桌面端全量回归：零回归）** —— tip（`d4106d54`）8 failed | 298 passed | 5 skipped（311 files）、24 failed | 2496 passed（2546）；baseline（`b7b48230`）20 failed | 285 passed（310）、57 failed | 2451 passed（2534）⇒ ⇒ tip 独有的失败**只有** `src/pages/__tests__/DiscoveryPage.gating.test.tsx` ⇒ ⇒ **单独复跑**：tip 树 **1 passed / 3 tests passed，EXIT=0**（35.78s）＋ baseline 树 **1 passed / 3 tests passed，EXIT=0**（10.30s）⇒ ⇒ **是并发下的 timing flake，不是回归** ⇒ ⇒ **零回归成立**。
+　❺ **判据级 ◐（原生单测）** —— `cargo test --lib` ⇒ ⇒ **见 ⑥ 补节**（落笔后回填）。
+　❻ **台账四闸 ＋ 纪律闸 A/B** ⇒ ⇒ **见 ⑥ 补节**（落笔后回填）。
+
+③ **⚠ 真撞（写给下一刀）** ——
+　❶ **「桌面端语音识别**从来没真正用过**」** ⇒ ⇒ 这条链**从来没跑通过** ⇒ ⇒ 缺的是**结构性缺口**：原生错误码三族塌缩成一枚（`mic.rs`）｜前端**恒发** language ⇒ ⇒ 恒进不了 neuron 侧磁盘自愈｜桌面端 ASR 权重**两个渠道都没随包**｜VAD 权重**构建树里有、安装包里没有**（判据落在 `tauri.conf.json` 的 `bundle.resources`，**不是**落在「构建树里有」）。
+　❷ **两端在 AEC／ANS／AGC 上同形（都关着）** —— 桌面端 `src-tauri/src` **零命中**；移动端有 WebRTC APM 但**产品路径上也是关的** ⇒ ⇒ 这一格**不是跨端不一致**，是**两端共同的下一刀**。
+　❸ **长对话条与语音钮的录音入参不一致** —— 语音钮递设备选择，长对话条调 `mic_record_start` **无参** ⇒ ⇒ 两枚钮录的不是同一条路。
+　❹ **远端 shadow master 已前进** —— 远端真实 master ＝ `ba753165`，本机追踪引用 ＝ `b7b48230`（**陈旧**）⇒ ⇒ 涉及远端真值一律用 `git ls-remote` 读。
+
+④ **⚠ 仍然欠着的（桌面端这一侧）** ——
+　❶ **未出整包、未装机** ⇒ ⇒ **真机级读数零条**。
+　❷ **原生错误码分族**（权限／平台／占用三族分开）。
+　❸ **长对话条递设备选择**。
+　❹ **转写请求加超时**（`AbortSignal.timeout`）—— 本机腿**不受影响**（进程内调用）。
+　❺ **「按住说话」那一枚钮的端点判定**（交互契约，用户拍板）。
+　❻ **桌面端 AEC**（全双工 ⇒ ⇒ 先得有逐样本参考 ⇒ ⇒ APM 得另编 Windows x64）。
+　❼ **非 Windows 平台的采集面**（CoreAudio／PipeWire）。
+　❽ **发行链** `vad-silero` 进 desktop 渠道（1.8 MB）。
+　❾ **未推远端**（推送属「做之前先问」那一类）。
+
+⑤ **⚠ 圈码（一次取号 · 零改号）** —— 本条占 **U+3D96（㶖）**（桌面端）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-27T18:05:43Z，HEAD `785a61ec`）⇒ ⇒ 桌面端水位 **U+3D8E（㶎）** ⇒ ⇒ 候选窗＝它之上的 **8 枚** ⇒ ⇒ **跨机预检**（`scripts/ledger-remote-codepoints.mjs --space=desktop --org-scan`，家族根 `C:\Projects\iBLOC`，Depth 7 ＝ **242** 本 AGENTS.md ＋ 本仓三面 × 3 面 ＋ 远端 **26** 个仓）⇒ ⇒ 读到 **12** ／ **盲区 0** ⇒ ⇒ **负控**＝水位那一枚 **U+3D8E（㶎）** ⇒ ⇒ 字形命中 **48** ／ 码位串命中 **84** ⇒ ⇒ **扫描器不是恒零的假读数** ✔ ⇒ ⇒ 窗内 **8 枚里 1 枚不可取**（已被**另一把在飞的刀**占）⇒ ⇒ 其余 **7 枚全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3D96（㶖）**｜⚠ 取号纪律：占用即占号，预留也算｜⚠️ **未占用的中间几枚一律不写裸号**（写了就是占号）。
+　⚠️ **删除声明** —— 本条**首次取号、零改号** ⇒ ⇒ **没有作废的旧号** ⇒ ⇒ **本条不产生删除声明**；桌面端账本此前的条目**一字未改**、占号**一枚未退**。
+
 **Updated**: 2026-12-26 (㶎 **「桌面端相机那一族在非 Windows 上压根没声明 —— 而这一刀真正的收获:**「**平台门写反了 ⇒ ⇒ 那一族不是「多平台」，是「只有 Windows 编译得到」**」**」** —— 本条记桌面端这一侧的落点与读数；跨端叙述见父仓同日 **U+3E40（㹀）** 那一条.)
 
 > 信封：epoch=2026-12-26 | authority=measured | scope=desktop | source=父仓同日 **U+3E40（㹀）** 那一条（用户 2026-12-26 逐字「合并推送清理打包」＋事项「Ubuntu .deb 按新基线重出」） | 改动=**shadow-desktop/src-tauri 2 文件**〔`src/camera/mod.rs`（`unsupported` 模块那道 cfg 门）｜`src/Cargo.lock`（补 neuron `b0556cf9` 带来的 GPU 进程内读那两枚依赖）〕＝ **两笔**〔`ab0cb5f0`｜`bb1e691f`〕 —— **零前端改动**｜零版本号改动｜零删闸｜零弱闸｜**neuron 仓一个字未改** | 读数=见 ② | status=active | supersedes=none
