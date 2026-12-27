@@ -47,6 +47,18 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 vi.mock('@/lib/encephalonClient', () => ({
+  // ⚠️ **本机腿的解析序要认得这一族**（`error instanceof EncephalonError`）
+  // ⇒ ⇒ 替身也得把它导出来（否则 `instanceof` 右侧不可调用 ⇒ ⇒ 判据自己炸）。
+  EncephalonError: class MockEncephalonError extends Error {
+    status: number;
+    body: string;
+    constructor(status: number, body: string, message: string) {
+      super(message);
+      this.name = 'EncephalonError';
+      this.status = status;
+      this.body = body;
+    }
+  },
   encephalonClient: {
     transcribeAudio: vi.fn(async () => ({ text: '' })),
   },

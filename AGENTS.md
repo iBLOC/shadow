@@ -1,3 +1,61 @@
+**Updated**: 2026-12-28 (㹓 **「桌面端语音输入链路 —— 从来没跑通过的那条链，第一刀先把本机 ASR 腿接上」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-28 | authority=measured | scope=project | source=事项「shadow 陪伴模式语音链路」＋子任务「桌面端语音输入组件补齐」 | 改动=**桌面端 17 文件**〔**新** `shadow-desktop/src-tauri/src/local_asr.rs`｜**新** `shadow-desktop/src-tauri/src/voice.rs`｜**删** `shadow-desktop/src-tauri/src/wake/asr.rs`｜**改** `shadow-desktop/src-tauri/src/wake/mod.rs`｜**改** `shadow-desktop/src-tauri/src/lib.rs`｜**改** `shadow-desktop/src/lib/voiceTranscribe.ts`｜**改** `shadow-desktop/src/lib/asrFailure.ts`｜**改** `shadow-desktop/src/lib/audio.ts`｜**改** `shadow-desktop/src/components/ui/voice-button.tsx`｜**改** `shadow-desktop/src/components/chat/LongConversationBar.tsx`｜**改** `shadow-desktop/src/components/chat/ConversationErrorBanner.tsx`｜**改** `shadow-desktop/src/i18n/zh-CN.json`｜**改** `shadow-desktop/src/i18n/en-US.json`｜**改** 3 个测试文件〕＋**报告 1 文件**（`docs/architecture/2026-12-28-desktop-voice-input-chain-report.md`）＋**父仓台账 1 条**（本条）＋**桌面端台账 1 条** ⇒ ⇒ **20 文件** —— 零版本号改动｜零删闸｜零弱闸｜零移动端改动｜零 neuron 改动｜零大脑改动｜零发行链改动｜零 CI 改动｜**未推远端** | 读数=见 ④ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3E53（㹓）。
+　❶ **把「桌面端语音输入」这条链从头到尾查清，缺件 10 项逐项有据** —— 结论：**这条链从来没有跑通过**（不是回归）⇒ ⇒ 缺的是**结构性缺口**，不是「某个组件坏了」⇒ ⇒ 出厂状态下这条链**不可能通**。清单落档在 `docs/architecture/2026-12-28-desktop-voice-input-chain-report.md`（连「**不缺**的那几格」也一并记了，免得清单只说缺的）。
+　❷ **第一刀＝桌面端进程内的「本机 ASR 腿」** —— **新** `src-tauri/src/local_asr.rs`（识别器从 `wake/asr.rs` **搬上来** ＋ 进程内**共享缓存**（唤醒那条腿与聊天那条腿**共用一个实例**、失败**不缓存**以便权重后下载再试）＋ **严格** WAV 解码（采样率不对就报错，**不硬喂**）＋ 三枚稳定码 `VOICE_MODEL_MISSING`／`VOICE_WAV_INVALID`／`VOICE_ASR_FAILED`）＋ **新** `src-tauri/src/voice.rs`（Tauri 命令 `voice_transcribe_local` ＋ 埋点 `voice: local transcription done`）⇒ ⇒ **删** `src-tauri/src/wake/asr.rs` ⇒ ⇒ **不留两份实现** ⇒ ⇒ 两条腿**同一份权重、同一族引擎**（本机 `~/.neuron/models/asr/sensevoice-small/` 与 `~/.neuron/models/vad/silero-vad/silero_vad.onnx` **都在盘上**）。
+　❸ **两条腿的解析序**（唯一一份实现，判据可确定性驱动）—— **脑腿优先、本机腿兜底**；兜底**只**对两族开（大脑够不着（传输层失败）／大脑回「没装引擎」（NoRegisteredModel））⇒ ⇒ 「配错了」「大脑真坏了」**照实报，不兜底**（拿本机腿盖掉＝假成功）⇒ ⇒ 回执带 `leg` ＋ `engineId`（脑腿那栏**空串** —— 大脑没回是哪一枚引擎 ⇒ ⇒ **不许编**）。
+　❹ **删掉一处早已不存在世界的往返** —— `lib/audio.ts` 的 `webmToWav16k`（原生回的**已经是** 16 kHz／单声道／16-bit WAV）⇒ ⇒ 录音段不再走浏览器 WebAudio 解码往返；`downmixToMono`／`resample` **保留**（嘴形同步那一路还在用）。
+　❺ **错误分族按族走、出口按族给** —— `lib/asrFailure.ts` 新增 `localModelMissing` 一族（**桌面端独有** —— 移动端没有本机腿 ⇒ ⇒ 那一族在移动端不可达 ⇒ ⇒ 移动端那三族**逐字未动**）＋ `LocalAsrError` ＋ `localAsrFailureText` ＋ `asrShortcutRoutesFor()`（那一族**只**给「下载本地模型」这个真出口）。
+　❻ **落档** —— 报告 1 篇（缺件清单逐项有据 ＋ 第一刀 ＋ 契约 ＋ 分档读数 ＋ 欠账 ＋ 验证阶梯）。
+
+② **⚠ 真撞（四处，写给下一刀）** ——
+　❶ **「桌面端语音识别**从来没真正用过**」** ⇒ ⇒ 按「这条链**从来没跑通过**」查 ⇒ ⇒ 查出的是**结构性缺口** ⇒ ⇒ 出厂状态下这条链**不可能通**（三根因：前端**恒发** language ⇒ ⇒ 恒进不了 neuron 侧磁盘自愈（`select_model_for_language` 只看注册表）；桌面端 ASR 权重**两个渠道都没随包**；VAD 权重**构建树里有、安装包里没有** —— 判据要落在 `tauri.conf.json` 的 `bundle.resources`，**不是**落在「构建树里有」）。
+　❷ **原生错误码把三族塌缩成一枚** —— `src-tauri/src/mic.rs` 把 `MicUnavailable`／`MicPermissionDenied`／`UnsupportedPlatform` 全塌成 `MIC_CAPTURE_FAILED` ⇒ ⇒ 界面拿不到「权限被拒」与「设备占用」的差别 ⇒ ⇒ 「失败长得像成功」。
+　❸ **两端在 AEC／ANS／AGC 上**同形（都关着）** —— 桌面端 `src-tauri/src` **零命中**；移动端有 WebRTC APM（`ShadowAec.kt`／`EchoReference.kt`／`PcmTrackPlayer.kt`）但**产品路径上也是关的**（聊天那条走无参 `startRecording()` ⇒ `aec=false`）⇒ ⇒ 这一格**不是跨端不一致**，是**两端共同的下一刀**。
+　❹ **远端 shadow master 已前进** —— 跨机预检实测：远端真实 master ＝ `ba753165`，本机追踪引用 ＝ `b7b48230`（**陈旧**）⇒ ⇒ 取号那一遍的读数**以远端实况为准**（用 `git ls-remote` 读，不许拿本地 `origin/*` 推算）。
+
+③ **⚠ 这一刀没做的事（边界）** ——
+　❶ **未出整包、未装机** ⇒ ⇒ **真机级读数零条**。
+　❷ **未改** neuron／大脑／移动端／发行链／CI **一个字**。
+　❸ **未推远端**（推送属「做之前先问」那一类 ⇒ ⇒ 等用户拍板）。
+　❹ **未加超时** —— `lib/encephalonClient.ts` 的 `request()` 零 `AbortController`／零超时 ⇒ ⇒ 脑腿那一条仍可能挂死（本机腿**不受影响** —— 进程内调用，不走网络）。
+　❺ 未动 AEC／ANS／AGC、未补非 Windows 采集面、未把 `vad-silero` 补进 desktop 渠道 ⇒ ⇒ 都在 ⑤ 欠账里。
+
+④ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级 ✔（前端单测）** —— 5 个受影响文件（`voiceTranscribe`／`asrFailure`／`voice-button`／`longConversationBar`／`audio`）⇒ ⇒ **52 passed (52)**，EXIT=0｜新增判据：脑腿成⇒走脑腿不碰本机腿／「没装引擎」⇒落本机腿／本机腿收到**原样** WAV base64／「那枚没注册」⇒**不兜底**／大脑真坏⇒**不兜底**／大脑够不着⇒落本机腿／本机腿缺权重⇒归 `localModelMissing`／本机腿其它失败⇒归 `failed`／出字⇒报「说话」事件／空串⇒**不**报「说话」｜出口按族分（本机腿缺权重⇒**只**给「下载本地模型」）。
+　❷ **编译级 ✔（前端）** —— `tsc -b` ⇒ ⇒ **EXIT=0**，零输出。
+　❸ **编译级 ✔（原生）** —— 出包工作树 `C:\ct\br\shadow\.worktrees\desk-voice-local-asr-20261228`（detached `d4106d54`）＋ 外置 target `C:\ct\desktop` ⇒ ⇒ `cargo check --lib` ⇒ ⇒ **EXIT=0**（15m27s，30 warnings，**零 error**）｜本刀两个新文件**零告警**。
+　❹ **判据级 ✔（桌面端全量回归：零回归）** —— tip（`d4106d54`）8 failed | 298 passed | 5 skipped（311 files）、24 failed | 2496 passed（2546）；baseline（`b7b48230`）20 failed | 285 passed（310）、57 failed | 2451 passed（2534）⇒ ⇒ tip 独有的失败**只有** `src/pages/__tests__/DiscoveryPage.gating.test.tsx` ⇒ ⇒ **单独复跑**：tip 树 **1 passed / 3 tests passed，EXIT=0**（35.78s）＋ baseline 树 **1 passed / 3 tests passed，EXIT=0**（10.30s）⇒ ⇒ **是并发下的 timing flake，不是回归** ⇒ ⇒ **零回归成立**。
+　❺ **判据级 ◐（原生单测）** —— `cargo test --lib` ⇒ ⇒ **见 ⑦ 补节**（落笔后回填）。
+　❻ **台账四闸 ＋ 纪律闸 A/B** ⇒ ⇒ **见 ⑦ 补节**（落笔后回填）。
+
+⑤ **⚠ 仍然欠着的（不属于这一刀，但都由这一刀查清并记下）** ——
+　❶ **neuron 侧**：`select_model_for_language` 的磁盘自愈（属 neuron 仓，本刀不越界）。
+　❷ **发行链**：`vad-silero` 进 desktop 渠道（1.8 MB，移动端已有先例）。
+　❸ **原生错误码分族**：`mic.rs` 把权限／平台／占用三族分开。
+　❹ **长对话条递设备选择**（`LongConversationBar.tsx` 调 `mic_record_start` **无参**，与语音钮不一致）。
+　❺ **转写请求加超时**（`AbortSignal.timeout`）。
+　❻ **「按住说话」那一枚钮的端点判定**（交互契约，用户拍板）。
+　❼ **桌面端 AEC**（要全双工 ⇒ ⇒ 先得有逐样本参考 ⇒ ⇒ APM 得另编 Windows x64）。
+　❽ **非 Windows 平台的采集面**（CoreAudio／PipeWire）。
+　❾ **真机级读数**（出整包 ＋ 装机 ＋ 跑一次）。
+　❿ **`check-bookkeeping` 那一格「判不了」** —— 工作树仓外那一层没有兄弟仓检出 ⇒ ⇒ 两棵工作树**同判不了**（EXIT=2）⇒ ⇒ 可比「零新增」；要**真判**得按家族根口径把兄弟仓摆到仓外那一层。
+
+⑥ **⚠️ 圈码（**两次取号 · 据实改占**）** —— 本条占 **U+3E53（㹓）**（父仓）——
+　⚠️ **第一遍**（官方口径 `scripts/check-ledger-codepoint-take.mjs --next`，**落笔前**那一遍才作数，2026-12-27T18:05:43Z，HEAD `785a61ec`）：父仓水位 **U+3E47（㹇）** ⇒ ⇒ 候选窗＝它之上的 **8 枚** ⇒ ⇒ **跨机预检**（`scripts/ledger-remote-codepoints.mjs --org-scan`，家族根 `C:\Projects\iBLOC`，Depth 7 ＝ **242** 本 AGENTS.md ＋ 本仓三面 × 3 面 ＝ 9 份 ＋ 远端 **26** 个仓）⇒ ⇒ 读到 **12** ／ **盲区 0** ／ 远端没有账本 **14** ⇒ ⇒ **负控**＝水位那一枚 **U+3E47（㹇）** ⇒ ⇒ 字形命中 **48** ／ 码位串命中 **123** ⇒ ⇒ **扫描器不是恒零的假读数** ✔ ⇒ ⇒ 窗内 **8 枚里 6 枚已被占**（含**远端 neuron `main@924b2ab5`** 那一面说过话的）⇒ ⇒ 余下两枚**全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ⇒ ⇒ **U+3E4B**。
+　⚠️ **据实改占（为什么）** —— 本条落笔**之后**、合线**之前**，**远端 master 被另一把刀推进**：那一笔（能力 benchmark 公开读数面）占了 **U+3E4C（㹌）**（`origin/master` ＝ `38c0ee1a`）⇒ ⇒ 父仓水位抬到 **U+3E4C** ⇒ ⇒ 第一遍取的那一枚 **U+3E4B** 掉到水位之下（＝「**A-backfill-hole（回填历史空洞）**」那一族）⇒ ⇒ **合线即红** ⇒ ⇒ 按规矩**据实改占**（后占者改号）。
+　⚠️ **第二遍（改占那一遍才作数）** —— 窗口改成「**U+3E4C 之上的 8 枚**」（U+3E4D…U+3E54）⇒ ⇒ **跨机预检**（同一条命令，`--verify U+3E4D … U+3E54 --org-scan`）⇒ ⇒ **负控**＝第一遍那一枚（字形 **24** ／ 串 **40** ⇒ ⇒ 扫描器不是恒零 ✔）⇒ ⇒ 窗内 **8 枚里 5 枚不可取**（U+3E4D／U+3E4E／U+3E4F／U+3E50／U+3E54 **都已被占** —— 含**远端 shadow master `38c0ee1a`** ＋ **远端 neuron `main@924b2ab5`**）⇒ ⇒ 其余三枚双零 ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3E53（㹓）**｜⚠ 取号纪律：占用即占号，预留也算｜⚠️ **未占用的中间几枚一律不写裸号**（写了就是占号）｜⚠️ **旧号 U+3E4B 作废**（正文只以裸号出现、**不带字形** ⇒ ⇒ 闸按「退役」放行）。
+　⚠️ **删除声明** —— 本条**两次取号、据实改占** ⇒ ⇒ **第一枚 U+3E4B 作废**（不留字形）⇒ ⇒ 父仓／移动端／桌面端三本账本此前的条目**一字未改**、占号**一枚未退**（**移动端那本一个字未落**）。
+
+⑦ **⚠ 补节（本条落笔后追加）** ——
+　❶ **落笔后自带校验** —— `node scripts/ledger-remote-codepoints.mjs --verify U+3E53 U+3D96 --org-scan`（家族根 `C:\Projects\iBLOC`，Depth 7 ＝ **242** 本 ＋ 本仓三面 9 份 ＋ 远端 **26** 仓读到 **12** ／ **盲区 0**）⇒ ⇒ **负控＝U+3E4B**（第一遍那一枚，此刻**已退役**）⇒ ⇒ 字形 **16** ／ 串 **42** ⇒ ⇒ 扫描器不是恒零 ✔｜`U+3E53` 字形 **8** ／ 串 **6** ⇒ ⇒ **已被占用**，命中源**只有本刀自己那本父仓账**（工作树面）｜`U+3D96` 字形 **12** ／ 串 **24** ⇒ ⇒ **已被占用**，命中源**只有本刀自己那两本账**｜**远端 shadow master `38c0ee1a` 那一面一枚都没提** ⇒ ⇒ 这两枚在远端那面也是真空闲才被本刀取下 ⇒ ⇒ 结论：两枚**都不可再取** ⇒ ⇒ **下一刀从它们之上取**。
+　❷ **台账四闸 A/B（零新增）** —— 尖端：codepoints **EXIT=0**（**1301** 条）／readability **EXIT=0**（三面各 6/6）／tally **EXIT=0**（64 workflow，存量债 2 条已登记）／bookkeeping **EXIT=0**（**18/18**）｜基线（`b7b48230`）：codepoints **EXIT=0**（**1299** 条）／readability **EXIT=0**／tally **EXIT=0**／bookkeeping **EXIT=0**（**18/18**）⇒ ⇒ **两侧逐条相同、只差本刀那一条** ⇒ ⇒ **零新增**｜⚠️ `check-bookkeeping` 两侧一开始都 **EXIT=2「判不了」**（工作树仓外那一层没有兄弟仓检出）⇒ ⇒ 按家族根口径把兄弟仓摆到仓外那层（`.worktrees` 层的 junction —— **前一刀已经摆了 encephalon／neuron／synapse／prefrontal／hippocampus／mirage／ziti-rust，独缺 occipital**）⇒ ⇒ 两侧都变 EXIT=0 ⇒ ⇒ 「**判不了 ≠ 没问题**」那一族，又一次。
+　❸ **Rust 判据级 A/B（零回归）** —— 尖端 `cargo test --lib` **312 passed / 3 failed**；基线 **302 passed / 3 failed** ⇒ ⇒ 差的那 **10 条**正是本刀的（全绿）⇒ ⇒ **两侧失败名单逐字相同**（`lan_shared::tests::sharing_is_off_by_default`｜`pet_window::tests::the_main_window_never_hides_the_avatar`｜`pet_window::tests::the_pet_window_never_steals_the_keyboard_focus`）⇒ ⇒ **零回归**（那 3 条是别的刀那一侧）。
+　❹ **本条第一遍撞到的两件事（都已修·都已记）** —— ❶ `cargo test --lib` **整个 lib test target 编不过**：`src/mirage_avatar_core.rs:998` 的 E0063（`Avatar` 的测试初始化器缺 5 个字段）⇒ ⇒ **基线既有**（加字段的 `c246e290` 在基点之内）⇒ ⇒ **`cargo check --lib` 不编译测试 cfg ⇒ ⇒ 一直隐形** ⇒ ⇒ 修法：照生产初始化器同款补齐那 5 格（`e0b20d24`）｜❷ **判据自己骗自己**：本条第一版那两条 WAV 判据改的是「倒数第 4 字节」⇒ ⇒ 改坏的是**样本**不是**块长** ⇒ ⇒ 测的压根不是它声明的那一格 ⇒ ⇒ 靠失败消息才暴露 ⇒ ⇒ 修法：按**块头定位**改块长 ＋ 拆成三条（`24801978`）。
+　❺ **纪律闸 A/B（零新增）** —— 基线（`b7b48230`）：**74 条违规 ＋ 存量债 1 条**；尖端：**74 条违规 ＋ 存量债 1 条** ⇒ ⇒ **两侧逐条同款** ⇒ ⇒ **零新增**（⚠️ 别的会话此刻也在并发跑纪律闸 ⇒ ⇒ 可能含并发污染那一族 ⇒ ⇒ 但**两侧读数相同** ⇒ ⇒ 结论不受影响）。
+
 **Updated**: 2026-12-28 (㹌 **「能力 benchmark 读数面开放给所有人 —— 而这一刀真正的收获:**「**公开面不是加个链接 —— 是每一格都自带出处**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-28 | authority=measured | scope=project | source=用户 2026-12-28 逐字「基准页面开放给所有人」＋事项「能力 benchmark 读数面开放口径改造」 | 改动=**父仓 16 文件**〔**新** `scripts/gen-public-readings.mjs`（公开读数面生成器：逐字生成，公开面不许另写一份数）｜**新** `scripts/check-benchmark-public-readings.mjs`（数据自检闸：8 族 ＋ 自检 16/16）｜**新** `benchmark/docs/public-readings-policy.md`（口径文档：**权重分发口径写死**）｜**新** `landing/readings.html`（生成物·公开读数页）｜**新** `landing/readings-data.json`（生成物·机器可读数据面）｜**改** `benchmark/docs/agent-capability-readings.json`（真源升 v2：每格 `data_source` ＋ `public` 块；说话人维度 21 格 → **28 格**当前口径）｜**改** `benchmark/docs/agent-capability-readings.md`（人读表加「数据来源」列）｜**改** `benchmark/docs/speaker-dimension.md`（状态横幅：那份逐格表仍是 21 格那一版）｜**改** `landing/index.html`（加「数据来源」列 ＋ 公开入口块 ＋ 说话人维度当前口径）｜**改** `landing/build.mjs`（公开读数页与数据文件进产物）｜**改** `landing/README.md`（发布方案与验收读数）｜**改** `scripts/check-benchmark-landing-readings.mjs`（＋R11／R12 两族：10 → 12 族；自检 18 → 23）｜**改** `benchmark/tools/speaker-dimension-cells.mjs`（抽出可复用加载 ＋ 可安全 import）｜**改** `.github/workflows/benchmark-readings.yml`（公开读数面接进 CI）｜**改** `.gitattributes`（生成物行尾钉 LF）〕＋**父仓台账 1 条**（本条）＝ **16 文件** —— 零产品代码改动｜零版本号改动｜零删闸｜零弱闸｜一次快进 fetch（只读远端·未改 remote·未改 gitconfig·未 force）｜零写任何仓｜**未推远端** | 读数=见 ④ | status=active | supersedes=none

@@ -63,6 +63,12 @@ mod encephalon_http;
 /// 为什么存在：webview 的 `getUserMedia({audio})` 在 wry 0.55.1 下恒被拒
 /// ⇒ 语音输入整条是死的 ⇒ 录音搬原生（与相机刀同构）。
 pub mod mic;
+/// **本机离线识别**（sherpa-onnx：SenseVoice ＋ Silero VAD）—— 2026-12-28
+/// 桌面语音输入那一刀从 `wake/asr.rs` 搬上来 ⇒ ⇒ 唤醒那条腿与聊天语音
+/// 输入那条腿**共用同一份实现、同一份权重、同一个进程内识别器**。
+pub mod local_asr;
+/// **桌面端语音输入的「本机腿」** —— 命令面（`voice_transcribe_local`）。
+pub mod voice;
 /// **相机原生取像层** —— 多平台形状（Windows＝Media Foundation；其余平台诚实报
 /// 不支持）。为什么存在：webview 的 `getUserMedia` 在 wry 0.55.1（tauri 2.11.2
 /// 锁定）下恒被拒（PermissionRequested 只有剪贴板有人答）⇒ 相机这一格整体
@@ -765,6 +771,7 @@ pub fn run() {
             video_source::camera_formats,
             mic::mic_record_start,
             mic::mic_record_stop,
+            voice::voice_transcribe_local,
             vr_glasses::vr_glasses_launch,
             vr_glasses::vr_glasses_stop,
             vr_glasses::vr_glasses_status,

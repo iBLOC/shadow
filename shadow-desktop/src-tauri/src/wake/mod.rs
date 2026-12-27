@@ -22,7 +22,6 @@
 //! ⇒ ⇒ 原生侧**不落盘**这份配置 ⇒ ⇒ 也就没有"两处配置各说各话"。
 
 pub mod core;
-mod asr;
 /// **采集面** —— `pub(crate)`：麦克风刀（crate::mic）复用同一只 WASAPI 面
 /// （COM 初始化／错误分类现成），不想复制一份采集器。
 pub(crate) mod capture;
@@ -35,7 +34,6 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
-use asr::LocalRecognizer;
 use capture::{CaptureSpec, MicrophoneCapture};
 use core::{WakeConfig, WakeEngine, WakeErrorKind, WakeOutcome, WakeState};
 
@@ -278,6 +276,18 @@ fn stop_engine(app: &AppHandle) {
 
 /// ── 工作线程 ────────────────────────────────────────────────────────────
 
+/// **本机识别的失败族 ⇒ 唤醒那一族的错误码**。
+///
+/// ⚠️ 只有「权重没装」那一族映射到 `WAKE_MODEL_MISSING`（界面那一句
+/// 「这台机器还没装本地语音模型」是**唤醒契约**的一部分）⇒ ⇒ 其余一律
+/// `AsrFailed`。
+fn wake_kind_of(err: crate::local_asr::LocalAsrError) -> WakeErrorKind {
+    match err {
+        crate::local_asr::LocalAsrError::ModelMissing(_) => WakeErrorKind::ModelMissing,
+        _ => WakeErrorKind::AsrFailed,
+    }
+}
+
 /// **工作线程** —— 采 → 切句 → 认字 → 判定 → 发事件。
 fn worker_loop(app: AppHandle, options: WakeOptions, stop: Arc<AtomicBool>) {
     let spec = CaptureSpec {
@@ -301,10 +311,15 @@ fn worker_loop(app: AppHandle, options: WakeOptions, stop: Arc<AtomicBool>) {
         "wake: microphone capture opened",
     );
 
-    let recognizer = match LocalRecognizer::load() {
+    // ⚠️ **共享那一个识别器** —— 唤醒这条腿与聊天语音输入那条腿**共用**
+    // ⇒ ⇒ 同一份权重、同一个实例 ⇒ ⇒ **不是两份真相源**。
+    let recognizer = match crate::local_asr::shared_recognizer() {
         Ok(r) => r,
-        Err(kind) => {
-            record_error(&app, kind);
+        Err(e) => {
+            // ⚠️ **权重没装 ⇒ ⇒ 唤醒那一族的码仍是 `WAKE_MODEL_MISSING`**
+            // ⇒ ⇒ 原生侧那一格不许换码（界面按码说真话）。
+            tracing::warn!(error = %e, "wake: local recognizer unavailable");
+            record_error(&app, wake_kind_of(e));
             return;
         }
     };

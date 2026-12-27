@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { LongConversationBar } from '../LongConversationBar';
 import { AsrTranscribeError } from '@/lib/asrFailure';
 import { VoiceEndpointDetector } from '@/lib/voiceEndpointDetector';
-import { transcribeBlobToText } from '@/lib/voiceTranscribe';
+import { transcribeWavToText } from '@/lib/voiceTranscribe';
 
 /**
  * **长对话条**的判据 —— 桌面端那一面。
@@ -41,7 +41,7 @@ vi.mock('@/lib/tts', () => ({
 }));
 
 vi.mock('@/lib/voiceTranscribe', () => ({
-  transcribeBlobToText: vi.fn(async () => '转写出来了'),
+  transcribeWavToText: vi.fn(async () => ({ text: '转写出来了', leg: 'brain', engineId: '' })),
 }));
 
 const mockInvoke = vi.hoisted(() => vi.fn());
@@ -184,7 +184,7 @@ describe('LongConversationBar —— 长对话条（桌面端）', () => {
   });
 
   it('❻ 录到的东西**没有**说话 ⇒ ⇒ 说真话（不许静悄悄）', async () => {
-    vi.mocked(transcribeBlobToText).mockResolvedValueOnce('');
+    vi.mocked(transcribeWavToText).mockResolvedValueOnce({ text: '', leg: 'brain', engineId: '' });
     const { onTranscribed, onError } = renderBar();
 
     fireEvent.click(screen.getByLabelText('voice.startRecording'));
@@ -200,7 +200,7 @@ describe('LongConversationBar —— 长对话条（桌面端）', () => {
   });
 
   it('ⓖ ASR 失败 ⇒ ⇒ **归因跟着走**（第二格：横幅据此决定给不给出口）', async () => {
-    vi.mocked(transcribeBlobToText).mockRejectedValueOnce(
+    vi.mocked(transcribeWavToText).mockRejectedValueOnce(
       new AsrTranscribeError('noEngineRegistered', 503, 'NoRegisteredModel'),
     );
     const { onError } = renderBar();

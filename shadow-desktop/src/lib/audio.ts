@@ -1,33 +1,30 @@
 /**
- * 录音格式转换 —— **浏览器录的是 webm/opus，而大脑 ASR 只吃 WAV**。
+ * 音频的**纯算术那一层** —— 采样率、降混声、WAV 编码。
  *
- * ## 为什么要有这一层
+ * ## 为什么还留着这一层（2026-12-28 桌面语音输入那一刀之后）
  *
- * 桌面端的语音按钮用 `MediaRecorder` 录音，浏览器给的容器是
- * `audio/webm;codecs=opus`（`components/ui/voice-button.tsx`）⇒ ⇒ 送出去的是
- * **webm** 字节；而大脑那一侧（neuron 的 ASR 运行时：whisper／SenseVoice／
- * sherpa）**只认 RIFF/WAVE** ⇒ ⇒ 它会明确报
- * 「audio does not look like WAV (missing RIFF/WAVE header)」⇒ ⇒
- * **语音按钮在今天是不通的**（好在报的是**真错**，不是假成功）。
+ * ⚠️ 桌面端的录音**早就不在浏览器里了**：2026-12-21 换成原生 WASAPI
+ * （`mic_record_start`／`mic_record_stop`）⇒ ⇒ 产出的**已经是**
+ * 16 kHz 单声道 16-bit PCM WAV（base64）⇒ ⇒ **语音输入那条路不再需要
+ * 「webm ⇒ wav」这一趟**（那一趟描述的是**早已不存在**的世界 ⇒ ⇒
+ * 浏览器胶水 `webmToWav16k` 已删）。
  *
- * 大脑侧不提供转换（neuron 的多格式解码只有 MP3／FLAC／OGG-Vorbis，
- * **没有 webm/opus**）⇒ ⇒ 转换发生在**录音的那一侧** ⇒ ⇒ 桌面端
- * （WebView 里有 WebAudio，Chromium 原生能解 opus）⇒ ⇒ 移动端若接语音，
- * 走 Flutter 的 `AudioEncoder.pcm16WAV` 直接产 WAV，同一条路。
+ * ⇒ ⇒ 但下面这三个**纯函数**还在用：
+ * · `encodeWav16Bit` —— 设置页「测试麦克风」与**嘴形同步**那条路
+ *   （`lib/mirageLipsync.ts`）都要 WAV 字节；
+ * · `downmixToMono`／`resample` —— 嘴形同步那一路把多声道音频降成
+ *   单声道并对齐到目标帧率。
  *
- * ## 这一层做什么
+ * ## 16 kHz 是硬要求
  *
- * webm/opus ⇒（WebAudio `decodeAudioData`）⇒ Float32 PCM ⇒（多声道降单声道）
- * ⇒（线性插值重采样到 16 kHz）⇒ **16-bit 单声道 WAV**。
+ * ⚠️ neuron's SenseVoice 是 16 kHz 导出，whisper 家族内部也会按 16 kHz 走
+ * ⇒ ⇒ 送别的采样率过去，要么报错，要么识别质量塌掉。
  *
- * ⚠️ **16 kHz 是硬要求**：neuron 的 SenseVoice 是 16 kHz 导出，whisper 家族
- * 内部也会按 16 kHz 走 ⇒ ⇒ 送别的采样率过去，要么报错，要么识别质量塌掉。
- *
- * ## 纯函数与浏览器胶水分开
+ * ## 纯函数 ⇒ 不用真机就能钉住
  *
  * `downmixToMono`／`resample`／`encodeWav16Bit` 是**纯函数** ⇒ ⇒ 可以被
- * vitest 直接测（不依赖 WebAudio）⇒ ⇒ 「WAV 头写对了没有」「重采样比例对不对」
- * 这些都**不用真机就能钉住**。浏览器胶水 `webmToWav16k` 只做解码与串联。
+ * vitest 直接测 ⇒ ⇒ 「WAV 头写对了没有」「重采样比例对不对」这些都
+ * **不用真机就能钉住**。
  */
 
 /** 大脑 ASR 期望的采样率（16 kHz）。 */
@@ -129,41 +126,6 @@ export function encodeWav16Bit(
     offset += bytesPerSample;
   }
   return new Uint8Array(buffer);
-}
-
-/**
- * 浏览器端：webm/opus 的 Blob ⇒ **16 kHz 单声道 WAV** 字节。
- *
- * ⚠️ `decodeAudioData` 需要 **WebAudio**（Chromium／WebView2 有；jsdom 没有）
- * ⇒ ⇒ 缺能力时**明确报错**，不返回一段假音频（宁可红不可疑）。
- */
-export async function webmToWav16k(blob: Blob): Promise<Uint8Array> {
-  const AudioContextCtor =
-    typeof window !== 'undefined'
-      ? window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext })
-          .webkitAudioContext
-      : undefined;
-  if (!AudioContextCtor) {
-    throw new Error(
-      'WebAudio is not available in this runtime — cannot decode the recorded audio',
-    );
-  }
-
-  const context = new AudioContextCtor();
-  try {
-    const arrayBuffer = await blob.arrayBuffer();
-    const decoded = await context.decodeAudioData(arrayBuffer);
-    const channels: Float32Array[] = [];
-    for (let i = 0; i < decoded.numberOfChannels; i++) {
-      channels.push(decoded.getChannelData(i));
-    }
-    const mono = downmixToMono(channels);
-    const at16k = resample(mono, decoded.sampleRate, ASR_SAMPLE_RATE);
-    return encodeWav16Bit(at16k, ASR_SAMPLE_RATE);
-  } finally {
-    await context.close();
-  }
 }
 
 /** Uint8Array ⇒ base64（浏览器 `btoa`，分块避免 apply 的参数上限）。 */
