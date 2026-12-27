@@ -36,6 +36,10 @@ mod inline_preview;
 pub mod lan_shared;
 mod logger;
 mod mdns;
+/// **会议接入（设备面）** —— 识别表／检测判据／采集同意闸／自吞门控。
+/// 落点理由见 `docs/superpowers/specs/2026-12-28-desktop-meeting-access-decision.md`。
+/// `pub` 是为了让探针 crate（`shadow-desktop/meeting-probe/`）能直接 include 这一份。
+pub mod meeting;
 /// **数字人（mirage）** —— 帧的来源（规格 §3.1：主路 rlib，不过 C ABI）。
 mod mirage_avatar;
 /// **数字人核心那一层** —— 零 Tauri 依赖 ⇒ ⇒ 探针 crate 能直接 include **这一份**
