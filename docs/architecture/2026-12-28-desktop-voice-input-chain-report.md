@@ -294,7 +294,7 @@ VAD**（移动端至少随包了 VAD）⇒ ⇒ **这条链从来没有跑通过�
 | 官方取号 `scripts/check-ledger-codepoint-take.mjs --next`（HEAD `785a61ec`，2026-12-27T18:05:43Z） | 父仓水位 **U+3E47** ⇒ 候选 8 枚；桌面端水位 **U+3D8E** ⇒ 候选 8 枚；**移动端不动** |
 | 跨机占号预检 `scripts/ledger-remote-codepoints.mjs --org-scan`（父仓面） | 家族根 `C:\Projects\iBLOC`，Depth 7 ＝ **242** 本 AGENTS.md ＋ 本仓三面 9 份 ＋ 远端 **26** 仓 ⇒ 读到 **12** ／ **盲区 0** ／ 远端没有账本 **14**；**负控 U+3E47** 字形 **48** ／ 串 **123** ⇒ 扫描器不是恒零 ✔；窗内 **6 枚已被占** ⇒ 余下两枚双零 ⇒ 取窗内最高 |
 | 跨机占号预检 `--space=desktop --org-scan`（桌面端面） | **负控 U+3D8E** 字形 **48** ／ 串 **84** ✔；窗内 **1 枚已被占**（另一把在飞的刀）⇒ 其余 7 枚双零 ⇒ 取窗内最高 |
-| 落笔 | 父仓占 **U+3E4B（㹋）**、桌面端占 **U+3D96（㶖）** ⇒ 两条台账条目已提交（`8a36713b`） |
+| 落笔 | 父仓占 **U+3E53（㹓）**、桌面端占 **U+3D96（㶖）** ⇒ 两条台账条目已提交（`8a36713b`）｜⚠️ 父仓那一枚**据实改占过一次**：第一遍取的那一枚（`U+3E4B`）落笔之后、远端 master 被另一把刀推进到 `U+3E4C` ⇒ ⇒ 它掉到水位之下（＝回填历史空洞那一族）⇒ ⇒ 合线即红 ⇒ ⇒ 按「后占者改号」的规矩**据实改占**到 `U+3E53`（旧号只以裸号出现、不带字形 ⇒ ⇒ 闸按「退役」放行） |
 | 台账四闸（尖端） | `check-ledger-codepoints` **EXIT=0**（1301 条）｜`check-ledger-readability` **EXIT=0**（三面各 6/6）｜`check-gate-tally-coverage` **EXIT=0**｜`check-bookkeeping` **EXIT=0**（18/18） |
 | 台账四闸（基线 `b7b48230`） | codepoints **EXIT=0**（1299 条）｜readability **EXIT=0**｜tally **EXIT=0**｜bookkeeping **EXIT=0**（18/18）⇒ ⇒ **A/B 零新增** |
 

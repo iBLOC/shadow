@@ -1,6 +1,6 @@
-**Updated**: 2026-12-28 (㶖 **「桌面端语音输入链路 —— 第一刀：把进程内本机 ASR 腿接上」** —— 本条记桌面端这一侧的落点与读数；跨端叙述见父仓同日 **U+3E4B（㹋）** 那一条.)
+**Updated**: 2026-12-28 (㶖 **「桌面端语音输入链路 —— 第一刀：把进程内本机 ASR 腿接上」** —— 本条记桌面端这一侧的落点与读数；跨端叙述见父仓同日 **U+3E53（㹓）** 那一条.)
 
-> 信封：epoch=2026-12-28 | authority=measured | scope=desktop | source=父仓同日 **U+3E4B（㹋）** 那一条（事项「shadow 陪伴模式语音链路」＋子任务「桌面端语音输入组件补齐」） | 改动=**shadow-desktop 17 文件**〔**新** `src-tauri/src/local_asr.rs`｜**新** `src-tauri/src/voice.rs`｜**删** `src-tauri/src/wake/asr.rs`｜**改** `src-tauri/src/wake/mod.rs`｜**改** `src-tauri/src/lib.rs`｜**改** `src/lib/voiceTranscribe.ts`｜**改** `src/lib/asrFailure.ts`｜**改** `src/lib/audio.ts`｜**改** `src/components/ui/voice-button.tsx`｜**改** `src/components/chat/LongConversationBar.tsx`｜**改** `src/components/chat/ConversationErrorBanner.tsx`｜**改** `src/i18n/zh-CN.json`｜**改** `src/i18n/en-US.json`｜**改** 3 个测试文件〕 —— 零版本号改动｜零删闸｜零弱闸｜零移动端改动｜零 neuron 改动｜零大脑改动｜零发行链改动｜**未推远端** | 读数=见 ② | status=active | supersedes=none
+> 信封：epoch=2026-12-28 | authority=measured | scope=desktop | source=父仓同日 **U+3E53（㹓）** 那一条（事项「shadow 陪伴模式语音链路」＋子任务「桌面端语音输入组件补齐」） | 改动=**shadow-desktop 17 文件**〔**新** `src-tauri/src/local_asr.rs`｜**新** `src-tauri/src/voice.rs`｜**删** `src-tauri/src/wake/asr.rs`｜**改** `src-tauri/src/wake/mod.rs`｜**改** `src-tauri/src/lib.rs`｜**改** `src/lib/voiceTranscribe.ts`｜**改** `src/lib/asrFailure.ts`｜**改** `src/lib/audio.ts`｜**改** `src/components/ui/voice-button.tsx`｜**改** `src/components/chat/LongConversationBar.tsx`｜**改** `src/components/chat/ConversationErrorBanner.tsx`｜**改** `src/i18n/zh-CN.json`｜**改** `src/i18n/en-US.json`｜**改** 3 个测试文件〕 —— 零版本号改动｜零删闸｜零弱闸｜零移动端改动｜零 neuron 改动｜零大脑改动｜零发行链改动｜**未推远端** | 读数=见 ② | status=active | supersedes=none
 
 ① **✅ 桌面端这一侧落了什么** ——
 　❶ **进程内「本机 ASR 腿」** —— **新** `src-tauri/src/local_asr.rs`：识别器从 `wake/asr.rs` **搬上来** ⇒ ⇒ **删掉 `wake/asr.rs`**（不留两份实现）｜加**进程内共享缓存**（`shared_recognizer()` —— 唤醒那条腿与聊天那条腿**共用一个实例**；**失败不缓存**，权重后下载再试就能生效）｜加**严格 WAV 解码**（16 kHz／单声道／PCM16；采样率不对就报错，**不硬喂**）｜三枚稳定码 `VOICE_MODEL_MISSING`／`VOICE_WAV_INVALID`／`VOICE_ASR_FAILED`。
@@ -38,10 +38,10 @@
 　⚠️ **删除声明** —— 本条**首次取号、零改号** ⇒ ⇒ **没有作废的旧号** ⇒ ⇒ **本条不产生删除声明**；桌面端账本此前的条目**一字未改**、占号**一枚未退**。
 
 ⑥ **⚠ 补节（本条落笔后追加）** ——
-　❶ **落笔后自带校验** —— \`node scripts/ledger-remote-codepoints.mjs --verify U+3E4B U+3D96 --org-scan\` ⇒ ⇒ \`U+3D96\` 字形 **12** ／ 串 **8** ⇒ ⇒ **已被占用**，命中源**只有本刀自己那本桌面端账**（三面各 3／2）｜\`U+3E4B\` 字形 **24** ／ 串 **20** ⇒ ⇒ **已被占用**，命中源**只有父仓那一条** ⇒ ⇒ 两枚**都不可再取**（下一刀从它们之上取）。
-　❷ **台账四闸 A/B（零新增）** —— 尖端：codepoints **EXIT=0**（**1301** 条）／readability **EXIT=0**（三面各 6/6）／tally **EXIT=0**／bookkeeping **EXIT=0**（**18/18**）｜基线（\`b7b48230\`）：codepoints **EXIT=0**（**1299** 条）／readability **EXIT=0**／tally **EXIT=0**／bookkeeping **EXIT=0**（**18/18**）⇒ ⇒ **两侧逐条相同、只差本刀那一条** ⇒ ⇒ **零新增**｜⚠️ 两侧一开始都 **EXIT=2「判不了」**（仓外那层缺兄弟仓检出）⇒ ⇒ 按家族根口径补了 \`.worktrees\` 层的 \`occipital\` junction（**家族惯例：前一刀已摆了那 7 个，独缺它**）⇒ ⇒ 两侧都变 EXIT=0。
-　❸ **Rust 判据级 A/B（零回归）** —— 尖端 \`cargo test --lib\` **312 passed / 3 failed**；基线 **302 passed / 3 failed** ⇒ ⇒ **失败名单逐字相同** ⇒ ⇒ **零回归**｜本刀自己的 **10 条**（\`local_asr\` 8 ＋ \`voice\` 2）全绿。
-　❹ **纪律闸 A/B** —— 基线 **74 条违规 ＋ 存量债 1 条**；尖端**在跑**（本条落笔时未出 ⇒ ⇒ **如实标注**）。
+　❶ **落笔后自带校验** —— `node scripts/ledger-remote-codepoints.mjs --verify U+3E53 U+3D96 --org-scan` ⇒ ⇒ `U+3D96` 字形 **12** ／ 串 **24** ⇒ ⇒ **已被占用**，命中源**只有本刀自己那两本账**（三面各 3／4）｜`U+3E53` 字形 **8** ／ 串 **6** ⇒ ⇒ **已被占用**，命中源**只有父仓那一条** ⇒ ⇒ 两枚**都不可再取**（下一刀从它们之上取）。
+　❷ **台账四闸 A/B（零新增）** —— 尖端：codepoints **EXIT=0**（**1301** 条）／readability **EXIT=0**（三面各 6/6）／tally **EXIT=0**／bookkeeping **EXIT=0**（**18/18**）｜基线（`b7b48230`）：codepoints **EXIT=0**（**1299** 条）／readability **EXIT=0**／tally **EXIT=0**／bookkeeping **EXIT=0**（**18/18**）⇒ ⇒ **两侧逐条相同、只差本刀那一条** ⇒ ⇒ **零新增**｜⚠️ 两侧一开始都 **EXIT=2「判不了」**（仓外那层缺兄弟仓检出）⇒ ⇒ 按家族根口径补了 `.worktrees` 层的 `occipital` junction（**家族惯例：前一刀已摆了那 7 个，独缺它**）⇒ ⇒ 两侧都变 EXIT=0。
+　❸ **Rust 判据级 A/B（零回归）** —— 尖端 `cargo test --lib` **312 passed / 3 failed**；基线 **302 passed / 3 failed** ⇒ ⇒ **失败名单逐字相同** ⇒ ⇒ **零回归**｜本刀自己的 **10 条**（`local_asr` 8 ＋ `voice` 2）全绿。
+　❹ **纪律闸 A/B（零新增）** —— 基线 **74 条违规 ＋ 存量债 1 条**；尖端 **74 条违规 ＋ 存量债 1 条** ⇒ ⇒ **两侧逐条同款** ⇒ ⇒ **零新增**。
 
 **Updated**: 2026-12-26 (㶎 **「桌面端相机那一族在非 Windows 上压根没声明 —— 而这一刀真正的收获:**「**平台门写反了 ⇒ ⇒ 那一族不是「多平台」，是「只有 Windows 编译得到」**」**」** —— 本条记桌面端这一侧的落点与读数；跨端叙述见父仓同日 **U+3E40（㹀）** 那一条.)
 
