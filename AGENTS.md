@@ -60,6 +60,25 @@
 　❽ **零写取证（订正后）** —— 全程**只读远端**（`git ls-remote`／`git cat-file`／一次快进 `git fetch`／本机静态服务 GET）＋ 只写仓内 **16** 个文件 ＋ `.local/` 下的临时脚本（未入库，被 `.gitignore` 挡住）⇒ ⇒ **未改任何仓的 remote 或 gitconfig／未 force／未写兄弟仓／未删任何东西**。
 　❾ **基线工作树的处置** —— 那棵**零改动**基线工作树（读数取完即用）**已用 `git worktree remove`（不带 `--force`）退休**（EXIT=0）⇒ ⇒ **零 force／未跑 `git worktree prune`／未动别人的工作树与分支**。
 
+⑧ **⚠️ 补节 ⑯（合线并推远端后追加）—— 合线读数 ＋ CI 级读数 ＋ 线上那一格的精确账** ——
+　❶ **合线** ——
+　　　· 合线方式：专用分支 `merge/public-readings-20261228`（基点＝**远端真实尖端** `ba753165`）＋ `--no-ff` ⇒ ⇒ 本刀那两笔的 sha **逐字不变**地进 master（`217198d3` ＋ `fe541f43`）⇒ ⇒ **不 rebase／不改提交日期／零 force**。
+　　　· 合前干跑：`git merge-tree --write-tree` ⇒ **EXIT=0、零冲突**（树 `72e42aae`）。
+　　　· 合线提交：**`38c0ee1a`**；推远端：**快进** `ba753165..38c0ee1a`（PUSH_EXIT=0）⇒ ⇒ 远端 master ＝ `38c0ee1a`，且 `merge-base --is-ancestor 217198d3 <远端尖端>` ⇒ **真**。
+　　　· **合线树上复跑五道闸**（全 EXIT=0）：`check-benchmark-public-readings` **8/8**｜`--self-test` **16/16**｜`check-benchmark-landing-readings` **12/12**｜`check-landing-claims` **12/12**｜`gen-public-readings --check` **绿**。
+　❷ **CI 级读数（远端 Actions，master@`38c0ee1a`）** ——
+　　　· **Benchmark Readings** workflow：**completed/success** ✔ ⇒ ⇒ 本刀新闸在**真 CI** 上接上了、也绿了（真判 8/8 ＋ 自检 16/16 ＋ 产物 `--check` 三步）。
+　　　· **Landing Pages** workflow：**completed/success** ✔ ⇒ ⇒ 落地页措辞闸 ＋ 构建 ＋ **品牌资产 sha256 摘要核对**全绿（deploy 那一格按设计在 push 事件下**跳过** ⇒ ⇒ **合线不会上线**这一格仍然成立）。
+　　　· **失败集对账（逐个 workflow 比）**：尖端失败的 **16** 个 workflow **全部**在基点 `ba753165` 上也失败 ⇒ ⇒ **尖端新增红 ＝ 空** ✔（基点另有 **7** 个失败项在尖端那一批**尚未跑完**：`CI`／`E2E Typecheck`／`Ledger Take Discipline`／`MSRV Floor Drift`／`Neuron Android Benchmark Gates`／`OpenUI Parity`／**`pages-build-deployment`** ⇒ ⇒ 最后那个正是 Pages 源那一格的老账，见 ❸）。
+　❸ **线上读数（GitHub Pages）—— 这一格仍未测到，且卡在一个具体的地方** ——
+　　　· 实读 `https://ibloc.github.io/shadow/` 与 `/readings.html` ⇒ ⇒ **404**（"There isn't a GitHub Pages site here"）。
+　　　· `gh api repos/iBLOC/shadow/pages` ⇒ ⇒ `status: errored` ＋ **`build_type: legacy`** ＋ `source: {branch: master, path: /}` ⇒ ⇒ 站点源是**旧式 master 分支根**，而仓内设计的发布链是 **Actions 源**（`landing-pages.yml` 的 `actions/deploy-pages`）⇒ ⇒ **两处对不上** ⇒ ⇒ 所以 CI 上那个 `pages-build-deployment` 也在红。
+　　　· **为什么不能顺手指到 `landing/`**：Pages API 的 `source.path` **只允许 `/` 或 `/docs`** ⇒ ⇒ 旧式源**指不到** `landing/`；且 `landing/assets/` 在仓里**只有 `.gitkeep`**（品牌资产按设计**不落二进制进 git**）⇒ ⇒ 旧式源**必然**丢头像 ⇒ ⇒ **唯一可用的上线路径就是 Actions 源**。
+　　　· ⇒ ⇒ **上线要三步**（**第 ①② 步是对外发布 ⇒ ⇒ 按约定要用户点头**）：① `gh api -X PUT repos/iBLOC/shadow/pages -f build_type=workflow`（把源切成 Actions）② `gh workflow run landing-pages.yml --ref master -f deploy=true`（手动 ＋ 勾 deploy ⇒ ⇒ **合线本身不会上线**那一格仍然成立）③ 取**线上**读数：匿名 GET `https://ibloc.github.io/shadow/readings.html` ⇒ **200** ＋ 页面含读数 ＋ `/readings-data.json` **200** ＋ 不存在的路径 **404**。
+　　　· ⇒ ⇒ **本条台账的线上那一格，在那一步跑完之前，仍是「未测到」**（主机级读数已取，见 ⑦❼）。
+　❹ **纪律闸那一格的本机读数** —— 见 ⑦❶（基线 **72＋1** 稳定；尖端多的 2 条经 8 次连跑取证＝**环境性偶发** ⇒ ⇒ 「零新增红」那一格**在本机取不到稳定读数**，如实记**判不了**）｜**重跑仍在等隔离窗口**（另一会话的纪律闸自 03:03 一直开着）⇒ ⇒ 若重跑拿到 **72**，则与基线**逐条 diff 空** ⇒ ⇒ 记进补节 ⑰。
+　❺ **这一刀现在的状态** —— ❶ **实现已合线并推远端**（master@`38c0ee1a`）｜❷ **CI 级零新增红**（两盏关键灯：**Benchmark Readings**／**Landing Pages** 全绿）｜❸ **主机级可访问性读数已取**｜❹ **线上那一格未测到**（Pages 源待切 ＋ 待手动 dispatch）｜❺ 说话人维度**产品腿**（Rust/tract）未跑｜❻ 公开多说话人集（AliMeeting／AMI／LibriMix）未入库｜❼ `benchmark/docs/speaker-dimension.md` 的逐格表**仍停在 21 格那一版**。
+
 **Updated**: 2026-12-26 (㹇 **「跨机台账占号预检 —— 而这一刀真正的收获:**「**跨机撞号不是纪律问题，是扫描面问题 —— 那一面看不见，纪律就只是习惯**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-26 | authority=measured | scope=project | source=用户 2026-12-26 实撞（neuron 与 shadow 父仓**两仓各占 U+3E40**）＋事项「跨机台账占号预检」 | 改动=**父仓 3 文件**〔**新** `scripts/ledger-remote-codepoints.mjs`（**只读**跨机占号预检）｜**新** `scripts/ledger-remote-codepoints.README.md`（用法）｜**改** `scripts/lib/ledger-entries.mjs`（**只加**兼容头形的新导出；既有导出**一个字未改**）〕＋**父仓台账 1 条**（本条）＝ **4 文件** —— 零产品代码改动｜零版本号改动｜零删闸｜零弱闸｜零 fetch／零改 remote／零改 gitconfig｜零写任何仓｜**未推远端** | 读数=见 ④ | status=active | supersedes=none
