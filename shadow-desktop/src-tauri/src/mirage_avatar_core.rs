@@ -1002,6 +1002,16 @@ mod tests {
             started: Instant::now(),
             switches: VecDeque::new(),
             last_natural_id: None,
+            // ⚠️ **这五格跟生产初始化器同款** —— `c246e290` 给 `Avatar` 加了
+            // `frame_width`／`frame_height`／`step_ms`／`natural_enabled`／`speaking`
+            // ⇒ ⇒ 这个测试初始化器**没跟着补** ⇒ ⇒ `cargo test --lib` 整个 lib
+            // test target 编译不过 ⇒ ⇒ **桌面端的 Rust 单测跑不起来**
+            // （`cargo check` 不编译测试 cfg ⇒ ⇒ 隐形 ⇒ ⇒ 本刀第一遍就撞上了）。
+            frame_width: FRAME_WIDTH,
+            frame_height: FRAME_HEIGHT,
+            step_ms: NATURAL_STEP_MS,
+            natural_enabled: false,
+            speaking: false,
         };
         let st = |id: Option<&str>| NaturalStateReport {
             enabled: true,
