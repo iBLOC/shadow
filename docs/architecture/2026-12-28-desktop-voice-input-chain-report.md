@@ -84,6 +84,14 @@ VAD**（移动端至少随包了 VAD）⇒ ⇒ **这条链从来没有跑通过�
   `face-mobilfacenet-data`／`campplus` —— **没有 `vad-silero`**；
   而 `mobile-android` 渠道的 `bundled_models` **有** `vad-silero`。
   ASR 权重（SenseVoice）**两个渠道都没有**。
+- ⚠️ **一条容易看错的证据（2026-12-28 实测补）**：既有出包工作树的
+  `src-tauri/resources/models/vad/silero-vad/silero_vad.onnx` **是在的**
+  ⇒ ⇒ 看着像「桌面端随包了」⇒ ⇒ **不是**：那份是
+  `scripts/fetch-bundled-models.mjs` **拉进构建树**的（拉取器读的是整本
+  清单，不按渠道筛）⇒ ⇒ 而**进不进安装包**由
+  `shadow-desktop/src-tauri/tauri.conf.json` 的 `bundle.resources` 决定
+  ⇒ ⇒ 那一栏**没有** `resources/models/vad/...`
+  ⇒ ⇒ **权重构建树里有、安装包里没有** ⇒ ⇒ 出厂即缺。
 - **为什么**：VAD 那份 1.8 MB 的权重便宜、移动端已随包（移动端
   `lib/services/models/builtin_models.dart` 的 `kBuiltinModels` 里
   `vad/silero-vad` 与 `campplus` 两件标了「宿主拷」，
@@ -97,6 +105,9 @@ VAD**（移动端至少随包了 VAD）⇒ ⇒ **这条链从来没有跑通过�
   `shadow-desktop/src-tauri/tauri.conf.json` 的 `bundle.resources`
   （走同一个 `scripts/fetch-bundled-models.mjs` 校验，闸 G17）——
   **本刀未做**（动的是发行链，须单独一刀，且要真跑一次拉取校验）。
+  ⚠️ **注意分族**：`fetch-bundled-models.mjs` 会把整本清单拉进**构建树**
+  ⇒ ⇒ 「构建树里有」**不等于**「安装包里有」⇒ ⇒ 判据要落在
+  `tauri.conf.json` 的 `bundle.resources` 那一栏上。
 
 ### ❶❹ 麦克风**权限零预检**，原生错误码**塌缩成一枚**
 
