@@ -495,23 +495,46 @@ mod tests {
         assert_eq!(err.code(), "VOICE_WAV_INVALID");
     }
 
+    /// **44 字节标准头里 `data` 块长的位置**（块头在 36、块长在 40）。
+    const DATA_SIZE_AT: usize = 40;
+
+    /// **改 `data` 块的块长** —— ⚠️ **不许拿「倒数第几字节」去乱改**
+    /// （上一版就是在这儿改错了位置 ⇒ ⇒ 改坏的是**样本**不是**块长**
+    /// ⇒ ⇒ 判据自己测的不是它声明的那一格 ⇒ ⇒ **判据骗自己**）。
+    fn set_data_size(wav: &mut [u8], size: u32) {
+        assert_eq!(&wav[36..40], b"data", "the fixture must be a canonical WAV");
+        wav[DATA_SIZE_AT..DATA_SIZE_AT + 4].copy_from_slice(&size.to_le_bytes());
+    }
+
     #[test]
-    fn a_wav_without_data_is_refused() {
+    fn a_wav_without_a_data_chunk_is_refused() {
+        // ⚠️ **「没有 data 块」**（**不是**「data 块长为 0」）⇒ ⇒ 那不是 WAV。
         let mut bytes = wav(16_000, 1, 16, &[0]);
-        // 把 data 块长改成 0 ⇒ ⇒ 那一块没有样本。
-        let len = bytes.len();
-        bytes[len - 4..].copy_from_slice(&0u32.to_le_bytes());
+        bytes.truncate(36); // 砍掉 data 块头 ⇒ ⇒ 只剩 fmt 块
         let err = wav_pcm16_mono_to_samples(&bytes).expect_err("must refuse");
         assert_eq!(err.code(), "VOICE_WAV_INVALID");
+        assert!(err.to_string().contains("no data chunk"), "{err}");
+    }
+
+    #[test]
+    fn an_empty_data_chunk_is_not_an_error() {
+        // ⚠️ **「用户刚点就停」那一格** —— 录到 0 个样本是**常态**，不是文件损坏
+        // ⇒ ⇒ 解出 0 个样本、**不报错** ⇒ ⇒ 上层照实报「没听到声音」
+        // ⇒ ⇒ 若把它判成「文件无效」⇒ ⇒ 用户会看到「语音文件无效」⇒ ⇒ 假错。
+        let mut bytes = wav(16_000, 1, 16, &[0]);
+        set_data_size(&mut bytes, 0);
+        let samples = wav_pcm16_mono_to_samples(&bytes)
+            .expect("an empty recording is not a broken file");
+        assert!(samples.is_empty());
     }
 
     #[test]
     fn a_chunk_that_runs_past_the_end_is_refused() {
         let mut bytes = wav(16_000, 1, 16, &[0, 1]);
-        let len = bytes.len();
-        bytes[len - 4..].copy_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
+        set_data_size(&mut bytes, 0xFFFF_FFFF);
         let err = wav_pcm16_mono_to_samples(&bytes).expect_err("must refuse");
         assert_eq!(err.code(), "VOICE_WAV_INVALID");
+        assert!(err.to_string().contains("runs past the end"), "{err}");
     }
 
     #[test]
