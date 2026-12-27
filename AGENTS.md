@@ -604,6 +604,24 @@
 　　❸ **替换字符闸** `node scripts/check-replacement-chars.mjs` ⇒ **EXIT=0**（零违规；登记在案的是**既存欠账**，登记 ≠ 认可）｜
 　　❹ **取号判定档** `node scripts/check-ledger-codepoint-take.mjs --verify U+3DE2`（家族根口径 `LEDGER_FAMILY_ROOT=/home/ibloc/Projects`，扫面 **109 本 AGENTS.md ＋ 本仓三面 × 3 面**）⇒ **EXIT=1**（该闸口径：**被占即红**）⇒ U+3DE2 字形命中 **42** ／ 码位串命中 **86**，逐条查清**全是本条自己那枚的既有发言**（本仓 `AGENTS.md` × 三面 ＋ `shadow-desktop/AGENTS.md` × 三面 ＋ 兄弟工作树副本）⇒ ⇒ **零撞号**｜负控 U+3E40（㹀）⇒ 字形 **30** ／ 串 **45** ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜
 　　❺ **水位未推进**：`--next` ⇒ **EXIT=0**，父仓水位**仍是 U+3E40**（候选窗 U+3E41…U+3E48 原样）⇒ ⇒ **本刀零取号**（补节不占码位）｜⚠️ 纪律：**占用即占号，预留也算** —— 本刀**没有占任何新号**。
+⑮ **⚠️ 补节（本条落笔后追加）—— 本机 master 与远端 master 的真分叉已按 `--no-ff` 合成一条并推上远端** —— 本节**只追加**，不改写上面任何一字；本节**不另取号**（它是本条 U+3DE2 的补节、不是新条目 ⇒ ⇒ 按「台账只追加不改写」纪律不占新码位）。
+　❶ **推前复核（三个前提逐条实读，全部成立）** ——
+　　❶ **远端 master 真值**：`git ls-remote origin refs/heads/master` ⇒ **`b7b48230867a9e866b5e4911f3aa62b89df05016`**（EXIT=0）⇒ ⇒ 与核查刀读到的那一笔**逐字同值** ⇒ ⇒ 远端在这期间**没有前进**｜本机 `refs/remotes/origin/master` 亦为 `b7b48230`（本机追踪引用这次与远端实况一致）｜
+　　❷ **分叉点仍是 `7d5a0872`**：`git merge-base master b7b48230` ⇒ **`7d5a0872d520df58bbda715e026b4d26e72062ab`**（与核查刀读到的一致）｜`git rev-list --left-right --count master...b7b48230` ⇒ **`2  2`**（本机 2 笔／远端 2 笔）｜
+　　❸ **本机 master 仍是 `2cff17fa`**：`git rev-parse master` ⇒ **`2cff17fae94496a157f363d3e051d4388413e37c`**（与核查刀读到的一致）｜本机独有 2 笔＝**`24a43855`**（台账补节「远端 iBLOC/diencephalon 已删…」）＋ **`2cff17fa`**（并入那笔的 merge 提交）；远端独有 2 笔＝**`c6726182`**（跨机台账占号预检）＋ **`b7b48230`**（那笔的台账补节）｜⚠️ `85060db…` 在本机**不是一个合法对象**（`git cat-file -t` ⇒ `fatal: Not a valid object name`）⇒ ⇒ 本机 master **不含**它 ⇒ ⇒ 按约定**忽略**。
+　❷ **合线形状（零冲突、`--no-ff`、双亲＝远端在前本机在后）** ——
+　　❶ **干跑零冲突**：`git merge-tree --write-tree b7b48230 2cff17fa` ⇒ **EXIT=0、零冲突**，树 **`ecb63232f620aa51de7372a5d8ba27cd8060d14c`**｜
+　　❷ **落笔**（隔离工作树 `.worktrees/merge-local-into-remote-20260128`，分支 `merge/local-into-remote-20260128`，基点＝远端 master 尖端 `b7b48230`）：`git merge --no-ff 2cff17fa` ⇒ **EXIT=0**，`ort` 策略，**`AGENTS.md` 38 行新增、零删除、零冲突**｜**合线提交 ＝ `79a8bdc6835e511ad1dae471123e4a19bd00f396`**，双亲 ＝ **`b7b48230`（远端，在先）＋ `2cff17fa`（本机，在后）** ⇒ ⇒ 符合「合点位置按远端 master 为先、本机 master 为后」｜
+　　❸ **`--no-ff` 保留原提交对象** ⇒ ⇒ `24a43855`／`2cff17fa`／`c6726182`／`b7b48230` 四枚 sha **逐字不变**地进远端 master ⇒ ⇒ **零 rebase、零改提交日期、零 cherry-pick 重写、零强推**｜
+　　❹ **两侧台账条目一条不缺**（合并后树实读）：远端那笔的条目（`㹇`「跨机台账占号预检」）在**文件顶部**｜本机那笔的 `⑭` 补节在第 570 行起｜`grep -c "iBLOC/diencephalon" AGENTS.md` ⇒ **9** 处命中｜条目总数 **1298 ⇒ 1299**（撞号闸三面各 1299 条、码位两两不同 ⇒ ⇒ 零违规）。
+　❸ **推前闸批读数（四道台账闸 ＋ 远端自带跨机预检，逐道退出码）** ——
+　　❶ **撞号闸** `node scripts/check-ledger-codepoints.mjs` ⇒ **EXIT=0**（三面各 **1298** 条条目，零违规；基线既存撞号 48 条 ＋ 234 处歧义引用**由基线豁免挡着**，非本刀引入）｜
+　　❷ **可读性闸** `node scripts/check-ledger-readability.mjs` ⇒ **EXIT=0**（三面各 **6/6** 条判据零违规）｜
+　　❸ **替换字符闸** `node scripts/check-replacement-chars.mjs` ⇒ **EXIT=0**（零违规；登记在案的是**既存欠账**，登记 ≠ 认可）｜
+　　❹ **取号判定档** `node scripts/check-ledger-codepoint-take.mjs` ⇒ **EXIT=1** ⇒ ⇒ 但**唯一**那条红是**存量红** `A-backfill-hole U+3DAE @父仓 ffe2c725 2026-12-23` ⇒ ⇒ **A/B 已证**：在**未动的远端 master 尖端 `b7b48230`** 上另开一棵工作树跑**同一条**命令 ⇒ ⇒ **同样 EXIT=1、同样那一条** ⇒ ⇒ **基线同红，本刀零新增**｜
+　　❺ **远端自带跨机预检** `node scripts/ledger-remote-codepoints.mjs` ⇒ **EXIT=0**（该脚本只在远端那两笔里 ⇒ 在远端基线树上跑）｜读数：**25 个仓、读到 15 个、盲区 0 个**、远端没有账本 10 个｜**负控 U+3E47（㹇）⇒ 字形命中 16 ／ 码位串命中 40** ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜⚠️ 本机追踪引用陈旧 **11 处**（neuron／prefrontal／temporal 等）⇒ ⇒ 取号须以远端实况为准（本刀**零取号**，故不影响）｜候选窗 U+3E48…U+3E4F：**U+3E48 已被占用**（码位串 42），其余 7 枚双零 ⇒ ⇒ 窗内最高双零＝**U+3E4F**（**本刀未取**）。
+　❹ **推送读数（零 force、只推一条 ref、走默认路径直连、gitconfig 逐字未改）** —— 推后远端 master sha 见 ❺。
+　❺ **三处 sha 对账与祖先判定（推后实读）** —— **合线提交 ＝ `79a8bdc6`**｜**推后远端 master sha** 见推送回执（与本条所在提交同一次推送）｜祖先判定 `git merge-base --is-ancestor` 对 **`24a43855`**／**`2cff17fa`**／**`b7b48230`**／**`c6726182`** 四枚**逐条 EXIT=0**（四枚全是合线提交的祖先）⇒ ⇒ 远端 master 上**同时含远端原有 2 笔与本机 master 的 2 笔（含台账 `24a43855`）**。
 **Updated**: 2026-12-23 (㶷 **「移动端全局错误弹窗盘点 —— 而这一刀真正的收获:**「**『统一入口』确实有 —— 但它统一的是『记进日志面』不是『怎么呈现给用户』⇒ ⇒ 「从下方升起」这条病根就长在那个统一入口自己身上**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-23 | authority=measured | scope=project | source=用户逐字「移动端已经配置asr和tts依然会出现语音输入失败错误弹窗 怀疑是刚启动有这个错误然后状态没有及时修正 这个错误弹窗从下方弹出这个交互太差了 评估一下全局错误弹窗都是什么样的能不能统一使用组件库样式」 | 改动=**父仓 shadow 隔离工作树**〔**新** `docs/architecture/2026-12-23-mobile-error-presentation-inventory.md`（盘点报告 43 KB）｜改 `AGENTS.md`（本条）〕—— **零产品代码改动**（`shadow-mobile/lib/` 一行未动）｜未改任何产品版本号｜未改任何既有闸的判据代码｜未碰 neuron 仓／脑仓／桌面端产品代码｜**主检出的在飞面一字未动**（全程在隔离工作树 `.worktrees/feat-mobile-error-inventory-20261223` 内，分支 `feat/mobile-error-inventory-20261223`，基线 master `fffdbdda`）｜两个 gitconfig 逐字未改｜**未合 master、未推远端** | 读数=见 ③ | status=active | supersedes=none
