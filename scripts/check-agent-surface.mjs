@@ -965,6 +965,18 @@ if (surface) {
   infos.push(
     `导航生成物同步：${navDrift.checked} 个目标，${navDrift.stale} 个过期`,
   );
+  // ⚠️ **两级菜单不许回来**（2026-12-27 侧栏平铺那一刀）
+  //   用户逐字：「这个桌面端菜单不要做成两级 那个必须要点展开按钮才能展开用户体验很差」
+  //   ⇒ ⇒ 桌面端各段一律平铺 ⇒ ⇒ 清单里**不许再有 collapsible 这个键**
+  //   ⇒ ⇒ 这条是**闸的读数**（生成器也会抛错，两边都堵）。
+  for (const section of surface.navigation?.desktop?.sections ?? []) {
+    if ('collapsible' in section) {
+      errors.push(
+        `桌面端导航段 ${section.id} 还带着 collapsible —— 桌面端不做两级菜单`
+        + '（2026-12-27 用户逐字：「这个桌面端菜单不要做成两级 那个必须要点展开按钮才能展开用户体验很差」）',
+      );
+    }
+  }
 }
 
 // ─────────────────────────────────────────────────────────────

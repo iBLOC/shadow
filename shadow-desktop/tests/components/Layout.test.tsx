@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 vi.mock('react-i18next', () => ({
@@ -63,36 +63,39 @@ describe('Layout', () => {
   });
 
   describe('navigation items', () => {
-    it('renders the always-visible items only (对话 / 任务 / 群组)', () => {
+    it('renders the trunk items (对话 / 任务 / 群组)', () => {
       // 导航结构来自 agent-surface.json（scripts/gen_nav.mjs 生成）。
-      // 对话为主：常驻只留主干与工作产物，能力与「更多」默认收起。
+      // 对话为主：主干与工作产物常驻；「能力」「更多」**平铺**（2026-12-27）
+      // ⇒ ⇒ 它们的子项也**直接可见**，不需要点任何展开按钮。
       renderLayout();
       expect(screen.getByText('surface.chat')).toBeInTheDocument();
       expect(screen.getByText('surface.tasks')).toBeInTheDocument();
       expect(screen.getByText('surface.group')).toBeInTheDocument();
     });
 
-    it('renders collapsible section headers 能力 / 更多', () => {
+    it('renders section headers 能力 / 更多（分区标题，不可点击）', () => {
       renderLayout();
       expect(screen.getByText('nav.section.capability')).toBeInTheDocument();
       expect(screen.getByText('nav.section.more')).toBeInTheDocument();
+      // ⚠️ 2026-12-27：分组只作**静态标题** ⇒ ⇒ **不许再有展开按钮**
+      //    （用户逐字：「这个桌面端菜单不要做成两级 那个必须要点展开按钮才能展开用户体验很差」）
+      expect(screen.queryByRole('button', { name: 'nav.section.capability' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'nav.section.more' })).toBeNull();
     });
 
-    it('keeps capability items hidden until the section is expanded', () => {
+    it('keeps capability items **always visible**（平铺 · 2026-12-27）', () => {
       renderLayout();
-      expect(screen.queryByText('surface.mcp')).not.toBeInTheDocument();
-      expect(screen.queryByText('surface.skills')).not.toBeInTheDocument();
-    });
-
-    it('reveals capability items when the section is expanded', () => {
-      renderLayout();
-      // ⚠️ 2026-11-27（B2）：段头换成 astryx `SideNavSection` ⇒ ⇒ 折叠开关是
-      // `endContent` 里那枚按钮（`aria-label` ＝ 段名），**不是标题文本本身**。
-      // 判据钉「用户能点的那个东西」，而不是某一个文本节点。
-      fireEvent.click(screen.getByRole('button', { name: 'nav.section.capability' }));
+      // 平铺 ≠ 删项：「能力」那一段的条目**直接可见**，一个都不少。
       expect(screen.getByText('surface.mcp')).toBeInTheDocument();
       expect(screen.getByText('surface.skills')).toBeInTheDocument();
       expect(screen.getByText('surface.memory')).toBeInTheDocument();
+    });
+
+    it('keeps 「更多」那一段的条目**直接可见**（平铺 · 2026-12-27）', () => {
+      renderLayout();
+      expect(screen.getByText('surface.computerUse')).toBeInTheDocument();
+      expect(screen.getByText('surface.encephalon')).toBeInTheDocument();
+      expect(screen.getByText('surface.logs')).toBeInTheDocument();
     });
 
     it('renders settings nav link in sidebar footer', () => {
@@ -127,8 +130,7 @@ describe('Layout', () => {
     // ⇒ ⇒ 判据要钉**现在的行为**（第九刀那条纪律：口径变更先审判据）。
     it('marks the active nav item with aria-current="page"', () => {
       const { container } = renderLayout('/mcp');
-      // /mcp 在「能力」段里 —— 段默认收起，先展开
-      fireEvent.click(screen.getByRole('button', { name: 'nav.section.capability' }));
+      // /mcp 在「能力」段里 —— ⚠️ 2026-12-27：段已**平铺** ⇒ ⇒ 不用先展开
       const activeLinks = Array.from(container.querySelectorAll('a')).filter(
         (el) => el.getAttribute('aria-current') === 'page'
       );

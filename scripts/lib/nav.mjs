@@ -185,10 +185,26 @@ export function resolveNav(manifest, end) {
     };
   };
 
+  // ⚠️ **两级菜单的入口堵死**（2026-12-27 侧栏平铺那一刀）
+  //   用户逐字：「这个桌面端菜单不要做成两级 那个必须要点展开按钮才能展开用户体验很差」
+  //   ⇒ ⇒ 桌面端各段**一律平铺** ⇒ ⇒ 清单里**不许再有 collapsible 这个键**
+  //   ⇒ ⇒ 这里**直接抛错**（不是静默忽略）⇒ ⇒ 谁加回来，生成器当场炸
+  //   ⇒ ⇒ 两端导航（tabs/sections）也一并守着 ⇒ ⇒ 那一族的形状不许回退。
+  for (const section of nav.sections ?? []) {
+    if ('collapsible' in section) {
+      throw new Error(
+        '导航段 ' + section.id + ' 还带着 collapsible —— 这一端不做两级菜单'
+        + '（2026-12-27 用户逐字：「这个桌面端菜单不要做成两级 那个必须要点展开按钮才能展开用户体验很差」）',
+      );
+    }
+  }
+
   const sections = (nav.sections ?? []).map((section) => ({
     id: section.id,
     labelKey: section.labelKey,
-    collapsible: section.collapsible === true,
+    // ⚠️ **不再有 collapsible**（2026-12-27 侧栏平铺那一刀）——
+    //   桌面端两段曾经是「点箭头才展开」的两级菜单 ⇒ ⇒ 用户逐字否掉了那种交互
+    //   ⇒ ⇒ 概念整个撤掉 ⇒ ⇒ 生成物里不会再有这个字段 ⇒ ⇒ 两级菜单**构造性不可能**回来。
     items: section.items.map(resolveItem).filter(Boolean),
   }));
 
@@ -298,7 +314,6 @@ export function buildDesktopNav(manifest) {
   L.push('export interface NavSection {');
   L.push('  id: string;');
   L.push('  labelKey: string;');
-  L.push('  collapsible: boolean;');
   L.push('  items: NavItem[];');
   L.push('}');
   L.push('');
@@ -315,7 +330,6 @@ export function buildDesktopNav(manifest) {
     L.push('    {');
     L.push(`      id: ${JSON.stringify(s.id)},`);
     L.push(`      labelKey: ${JSON.stringify(s.labelKey)},`);
-    L.push(`      collapsible: ${s.collapsible},`);
     L.push('      items: [');
     for (const i of s.items) {
       L.push(

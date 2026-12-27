@@ -44,7 +44,6 @@ export interface NavItem {
 export interface NavSection {
   id: string;
   labelKey: string;
-  collapsible: boolean;
   items: NavItem[];
 }
 
@@ -60,7 +59,6 @@ export const desktopNav: NavManifest = {
     {
       id: "converse",
       labelKey: "nav.section.converse",
-      collapsible: false,
       items: [
         { id: "chat", labelKey: "surface.chat", route: "/chat", icon: MessageSquare, alsoRoutes: ["/voice","/conversation"] },
       ],
@@ -68,7 +66,6 @@ export const desktopNav: NavManifest = {
     {
       id: "work",
       labelKey: "nav.section.work",
-      collapsible: false,
       items: [
         { id: "tasks", labelKey: "surface.tasks", route: "/tasks", icon: LayoutGrid, alsoRoutes: [] },
         { id: "group", labelKey: "surface.group", route: "/group", icon: Users, alsoRoutes: [] },
@@ -77,7 +74,6 @@ export const desktopNav: NavManifest = {
     {
       id: "capability",
       labelKey: "nav.section.capability",
-      collapsible: true,
       items: [
         { id: "providers", labelKey: "surface.providers", route: "/providers", icon: Plug, alsoRoutes: [] },
         { id: "models", labelKey: "surface.models", route: "/models", icon: Box, alsoRoutes: [] },
@@ -97,7 +93,6 @@ export const desktopNav: NavManifest = {
     {
       id: "more",
       labelKey: "nav.section.more",
-      collapsible: true,
       items: [
         { id: "computer-use", labelKey: "surface.computerUse", route: "/computer-use", icon: MousePointer, alsoRoutes: [] },
         { id: "jdm-editor", labelKey: "surface.jdmEditor", route: "/jdm-editor", icon: FileCode, alsoRoutes: [] },

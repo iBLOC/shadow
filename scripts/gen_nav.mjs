@@ -43,7 +43,15 @@ let drift = 0;
 
 for (const target of TARGETS) {
   const abs = join(ROOT, target.path);
-  const content = normalizeEol(target.build(manifest));
+  let content;
+  try {
+    content = normalizeEol(target.build(manifest));
+  } catch (e) {
+    // ⚠️ **清单本身被改坏了**（例如给某段加回 collapsible ⇒ ⇒ 两级菜单）
+    //   ⇒ ⇒ 甩一句人读的话，别把栈甩给用户。
+    console.error('  ✗ ' + target.path + ' 生成失败：' + (e && e.message ? e.message : String(e)));
+    process.exit(1);
+  }
 
   const bad = content.match(/\$\{[^}]*\}|\bNaN\b|\bundefined\b/g);
   if (bad) {

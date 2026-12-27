@@ -470,7 +470,7 @@
   ],
 
   "navigation": {
-    "_note": "导航结构 —— 两端的导航从这一份生成，不再各自硬编码一份页面清单。\n\n对话为主的三条落法：\n  1. 对话是唯一主干，也是两端的默认落地页；\n  2. 能力（模型/提供商/MCP/技能/记忆/流程/提示词/编排）收成一块，不各占一行；\n  3. 表达形态（语音/直播/客服）是**对话的形态**，由对话页的形态切换器进入，不是并列 tab。\n\nsection.items 里放的是 capability id；生成器按各端的 route/labelKey/icon 解析，\n某一端没有路由就跳过（端侧专属是允许的）。",
+    "_note": "导航结构 —— 两端的导航从这一份生成，不再各自硬编码一份页面清单。\n\n对话为主的三条落法：\n  1. 对话是唯一主干，也是两端的默认落地页；\n  2. 能力（模型/提供商/MCP/技能/记忆/流程/提示词/编排）收成一块，不各占一行；\n  3. 表达形态（语音/直播/客服）是**对话的形态**，由对话页的形态切换器进入，不是并列 tab。\n\nsection.items 里放的是 capability id；生成器按各端的 route/labelKey/icon 解析，\n某一端没有路由就跳过（端侧专属是允许的）。\n\n⚠️ **桌面端的段一律平铺**（2026-12-27 用户逐字：「这个桌面端菜单不要做成两级 那个必须要点展开按钮才能展开用户体验很差」）⇒ ⇒ 「能力」「更多」两段的子项**直接可见**，分组只作**不可点击的分区标题** ⇒ ⇒ 清单里**不再有 collapsible 这个键** ⇒ ⇒ 两级菜单在数据层就**构造性不可能**再回来。",
     "desktop": {
       "sections": [
         {
@@ -486,7 +486,6 @@
         {
           "id": "capability",
           "labelKey": "nav.section.capability",
-          "collapsible": true,
           "items": [
             "providers",
             "models",
@@ -506,7 +505,6 @@
         {
           "id": "more",
           "labelKey": "nav.section.more",
-          "collapsible": true,
           "items": [
             "computer-use",
             "jdm-editor",

@@ -76,6 +76,7 @@ import {
   OVERLAY_SURFACE_STRUCTURAL,
   OVERLAY_WRAPPER_CLASS,
   FORBIDDEN_OVERLAY_SHADOW_CLASS,
+  SIDEBAR_LAYOUT,
 } from './desktop-overlay-surface-registry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -1216,6 +1217,86 @@ export function ruleOverlayWrapperSingleBox({ overlaysCss }) {
   return violations;
 }
 
+/* ============================ R17 侧栏：表面只许一层 ＋ 根盒不许越界 ============================ */
+/**
+ * 侧栏那一格**不许有第二层半透明面**；导航根盒**不许越出侧栏**。
+ *
+ * ⚠️ **为什么要有这一族**（2026-12-27 侧栏灰影那一刀）：
+ *   用户三次投诉「这个阴影我已经提了很久了为什么还是有」⇒ ⇒ 真因**不是投影**。
+ *   astryx 的 `SideNav` **根盒**自带两条样式（`@astryxdesign/core` 的
+ *   `src/SideNav/SideNav.tsx` 的 `styles.root`）：
+ *     ❶ `width: 260` —— 宽度**写死**
+ *     ❷ `backgroundColor: 'inherit'` —— 背景**跟着父级继承**
+ *   ⇒ ⇒ ❷ 把侧栏那层半透明玻璃（`--glass-surface`，暗色 7.8% 白）
+ *        **在侧栏自己画过的那层之上再画一遍** ⇒ ⇒ 多叠一层 alpha
+ *        ⇒ ⇒ 侧栏里那块区域**读起来就是一块更浅的灰面板**
+ *        （用户截图实测：区内 (47,47,47) vs 区外 (29,29,30)；
+ *          1-(1-0.078)² = 0.152 ≈ 两倍单层）
+ *        ⇒ ⇒ **它从来不是 box-shadow** ⇒ ⇒ 2026-12-24 那一刀
+ *            （浮层投影单一出处）**结构上就治不到它**
+ *        ⇒ ⇒ 这就是「为什么还是有」的直白答案。
+ *   ⇒ ⇒ ❶ 则是另一半：导航根盒 260px 比侧栏内容盒
+ *        （227px ＝ 260 − 32 内边距 − 1 边框）宽 33px
+ *        ⇒ ⇒ 探出侧栏右边线 ⇒ ⇒ 选中那一格的圆角块探进对话列
+ *        （用户截图实测：面板 x=17..276；选中格 x=25..268）。
+ * ⇒ ⇒ 这一族把**两个几何事实**钉成形状级判据（不许靠「记得手动改」）：
+ *     · 侧栏的玻璃面**只许画一次**（文件里 `glass` 这个类名只许出现一次）；
+ *     · 导航根盒**必须被钉成「随侧栏走 ＋ 自己不画面」**
+ *       （`width: '100%'` ＋ `backgroundColor: 'transparent'` 必须在 `<SideNav>` 上）。
+ */
+export function ruleSidebarSingleSurface({ layoutText }) {
+  const violations = [];
+  if (layoutText == null) {
+    violations.push(V(
+      'sidebar-layout-unreadable', SIDEBAR_LAYOUT, 0,
+      '读不到 ' + SIDEBAR_LAYOUT,
+      '⇒ ⇒ 侧栏那一格读不到 ⇒ ⇒ 「有没有第二层玻璃面／根盒有没有越界」**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+    return violations;
+  }
+  const code = stripComments(layoutText, {});
+
+  // ---- ❶ 玻璃面只许一层 ----
+  const glassHits = code.match(/(?:^|[\s'"\`])glass(?:[\s'"\`]|$)/g) || [];
+  if (glassHits.length !== 1) {
+    violations.push(V(
+      'sidebar-glass-not-single', SIDEBAR_LAYOUT, 0,
+      'glass 这个类名出现 ' + glassHits.length + ' 次',
+      '⇒ ⇒ 侧栏里出现了 ' + glassHits.length + ' 层半透明玻璃面 ⇒ ⇒ 多叠一层 alpha'
+      + ' ⇒ ⇒ 侧栏读起来就是一块更浅的灰面板（用户三次投诉的「阴影／灰影」）'
+      + ' ⇒ ⇒ 玻璃面必须**只由侧栏外壳画一次**。',
+    ));
+  }
+
+  // ---- ❷ 导航根盒：随侧栏走 ＋ 自己不画面 ----
+  const start = code.indexOf('<SideNav');
+  const end = code.indexOf('</SideNav>');
+  if (start < 0 || end < 0) {
+    violations.push(V(
+      'sidebar-nav-missing', SIDEBAR_LAYOUT, 0,
+      '找不到 <SideNav> 元素',
+      '⇒ ⇒ 侧栏的导航根盒不见了 ⇒ ⇒ 「根盒有没有被钉住」**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+    return violations;
+  }
+  const region = code.slice(start, end);
+  const need = [
+    [/backgroundColor\s*:\s*'transparent'/, "backgroundColor: 'transparent'",
+      '导航根盒会再 inherit 一层半透明玻璃 ⇒ ⇒ 侧栏那块「灰影面板」复发'],
+    [/width\s*:\s*'100%'/, "width: '100%'",
+      '导航根盒退回组件库写死的 260px ⇒ ⇒ 比侧栏内容盒宽 33px ⇒ ⇒ 越界'],
+  ];
+  for (const [re, name, why] of need) {
+    if (re.test(region)) continue;
+    violations.push(V(
+      'sidebar-nav-geometry-unpinned', SIDEBAR_LAYOUT, 0,
+      '缺 ' + name,
+      '⇒ ⇒ ' + why + '。',
+    ));
+  }
+  return violations;
+}
+
 /** ============================ 正控/负控（变异并入普通跑） ============================ */
 /**
  * ⚠️ **这几条不是「自检专属」** —— 它们在**普通跑**里也会执行。
@@ -1263,6 +1344,22 @@ const GOOD_OVERLAYS_CSS = [
   '  padding: 0 !important;',
   '  box-shadow: none !important;',
   '}',
+].join('\n');
+
+/** R17 的正控夹具 —— 侧栏玻璃面只一层，导航根盒被钉住（2026-12-27 那一刀之后）。 */
+const GOOD_SIDEBAR_LAYOUT = [
+  '<aside className="flex w-[var(--sidebar-width)] flex-shrink-0 flex-col border-r border-border glass p-4">',
+  '  <SideNav',
+  '    className="min-h-0 flex-1"',
+  '    collapsible={{ isCollapsed: narrow, hasButton: false }}',
+  '    style={{',
+  "      backgroundColor: 'transparent',",
+  "      ...(narrow ? {} : { width: '100%' }),",
+  '    }}',
+  '  >',
+  '    {sections}',
+  '  </SideNav>',
+  '</aside>',
 ].join('\n');
 
 /** Tailwind 刻度的干净版本 —— **没有** overlay 档（2026-12-24 那一刀之后）。 */
@@ -1876,6 +1973,43 @@ export const POSITIVE_CONTROLS = [
     },
   },
   {
+    rule: 'R17',
+    name: '负控 R17：导航根盒又去 inherit 玻璃面 ⇒ 必须判红（灰影面板复发）',
+    run: () => {
+      const r = ruleSidebarSingleSurface({
+        layoutText: GOOD_SIDEBAR_LAYOUT.replace("backgroundColor: 'transparent',", ''),
+      });
+      return r.some((x) => x.kind === 'sidebar-nav-geometry-unpinned');
+    },
+  },
+  {
+    rule: 'R17',
+    name: '负控 R17：导航根盒宽度不钉死 ⇒ 必须判红（越界复发）',
+    run: () => {
+      const r = ruleSidebarSingleSurface({
+        layoutText: GOOD_SIDEBAR_LAYOUT.replace("...(narrow ? {} : { width: '100%' }),", ''),
+      });
+      return r.some((x) => x.kind === 'sidebar-nav-geometry-unpinned');
+    },
+  },
+  {
+    rule: 'R17',
+    name: '负控 R17：侧栏里出现第二层玻璃面 ⇒ 必须判红（双层 alpha 复发）',
+    run: () => {
+      const r = ruleSidebarSingleSurface({
+        layoutText: GOOD_SIDEBAR_LAYOUT.replace('border-border glass p-4', 'border-border glass p-4"><div className="glass"'),
+      });
+      return r.some((x) => x.kind === 'sidebar-glass-not-single');
+    },
+  },
+  {
+    rule: 'R17',
+    name: '正控 R17：干净的侧栏（玻璃面一层 ＋ 根盒被钉住）⇒ 必须不红',
+    run: () => {
+      return ruleSidebarSingleSurface({ layoutText: GOOD_SIDEBAR_LAYOUT }).length === 0;
+    },
+  },
+  {
     rule: 'R14/R15/R16',
     name: '正控：干净的那一份（单一出处 ＋ 单一拼法 ＋ 一个盒子）⇒ 必须不红',
     run: () => {
@@ -2008,6 +2142,11 @@ export function runGate({ root = REPO_ROOT } = {}) {
     ['R14', () => ruleOverlayShadowSingleSource({ overlaysCss, cssFiles, sources })],
     ['R15', () => ruleOverlayShadowOneSpelling({ tailwindConfig, sources, cssFiles })],
     ['R16', () => ruleOverlayWrapperSingleBox({ overlaysCss })],
+    //   R17 侧栏**表面只许一层** ＋ **根盒不许越界**（2026-12-27 侧栏灰影那一刀）
+    //   ⇒ ⇒ 这一族盯的是「侧栏那块灰影」的**几何事实**：
+    //      它不是投影 ⇒ ⇒ R14/R15/R16（投影单一出处）**结构上就管不到它**
+    //      ⇒ ⇒ 必须另立一族盯「玻璃面只一层 ＋ 根盒随侧栏走」。
+    ['R17', () => ruleSidebarSingleSurface({ layoutText: readRel(root, SIDEBAR_LAYOUT) })],
   ];
   // ⚠️ **对账** —— 族数不许漂：族号必须与注册表的 RULE_FAMILY_IDS 逐字同序同数。
   //   对不上 ⇒ ⇒ 抛错 ⇒ ⇒ 退出码 2（判不了）
