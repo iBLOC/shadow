@@ -566,6 +566,44 @@
 　❸ **锁里的三件事（逐条实读）** —— ❶ `diencephalon` 包条目**零命中**｜❷ `arc-swap` **进图**（1.9.2，脑仓迁移后无条件依赖）｜❸ `zen-engine` **不加**（可选 feature，桌面端未开 `dm-rules`）｜wasmtime **双线并存**：**50.0.3**（synapse 那条，target 裁剪的 `wasm-runtime` feature）＋ **52.0.0**（脑仓迁移后那一条）｜cranelift 同理双线：**0.137.3** ／ **0.139.0**｜附带：`bumpalo` 3.20.3 → 3.20.4（cargo 重解时按离线索引取到的最高兼容版）。
 　❹ **活着的 path 依赖边复核（三仓逐条）** —— 脑仓 `Cargo.toml` 6 处 `diencephalon` 全是**注释行**｜影子仓 3 处（`benchmark/Cargo.toml` 2 处 ＋ `shadow-desktop/src-tauri/Cargo.toml` 3 处）**全是注释行**｜影子桌面端 `Cargo.lock` 里 `diencephalon` **零命中** ⇒ ⇒ **零活边**。
 　❺ **别刀在飞面：本机零损坏** —— 脑仓主检出原带 4 个别刀在飞脏文件（`src/api/lobe_runtime.rs`／`src/api/wasm_install.rs`／`src/lobes/mod.rs`／`tests/model_defaults_memory_fit.rs`，内容＝视觉取帧直通那一族）⇒ ⇒ 推进 master 前**逐件备份**（`.local/logs/brain-inflight-20261224/`，逐件 sha256 ＋ 备份侧哈希**逐字相同**）＋ 早已用 `commit-tree` 快照成 `keep/wip-encephalon-main-20261224`（`a8290ab0`，与工作树字节**逐字一致**）⇒ ⇒ 推进后**原样放回**（放回后仍是同样 4 个脏文件，内容逐字不变）｜⚠️ 推进 master 这一步**必须**先清掉与上游重叠的那两件（`src/api/wasm_install.rs`／`src/lobes/mod.rs`）—— 否则 ff 会被 git 拦下（本地改动会被覆盖）⇒ ⇒ 那两件的**在飞字节**由上面两处备份兜底 ⇒ ⇒ **零销毁**。
+
+⑭ **⚠️ 补节（本条落笔后追加）—— 远端 `iBLOC/diencephalon` 已删（用户本人 GitHub 网页端删除）＋ 删后 404 复验读数 ＋ 本地残留清点（只清点、不删）** —— 本节**只追加**，不改写上面任何一字；本节**不另取号**（它是本条 U+3DE2 的补节、不是新条目 ⇒ ⇒ 按「台账只追加不改写」纪律不占新码位）。
+　❶ **删前态（本刀自取证）** —— `gh api repos/iBLOC/diencephalon` ⇒ **EXIT=0**，返回 `{"full_name":"iBLOC/diencephalon","private":true,"archived":false,"default_branch":"master","pushed_at":"2026-12-15T19:14:37Z"}` ⇒ ⇒ **仓在**｜对照仓 `iBLOC/telencephalon`（端脑先例）同一条命令 ⇒ `{"message":"Not Found",…,"status":"404"}` ⇒ ⇒ **对照仓那个 404 是「端脑远端已删」的既有真值**，本仓那一条删前是 200 ⇒ ⇒ 两者**删前就不同形**，正是这次要消掉的那一格。
+　❷ **授权路径：设备码起过、没拿到授权、最终由用户本人网页端删除** ——
+　　❶ **gh 可用性**：`command -v gh` ⇒ `/usr/bin/gh`；`gh --version` ⇒ `gh version 2.46.0 (2025-12-13 Ubuntu 2.46.0-4)`｜`gh auth status` ⇒ 账号 **`iBLOC-szz`**（token 在 keyring）、`Active account: true`、Git 协议 https｜
+　　❷ **token scope 实读（两处口径逐字相同）**：`gh auth status` ⇒ `Token scopes: 'gist', 'read:org', 'repo', 'workflow'`；`gh api -i /user` 的响应头 ⇒ `X-Oauth-Scopes: gist, read:org, repo, workflow` ⇒ ⇒ **不含 `delete_repo`** ⇒ ⇒ 删仓 API 必被拒（⑪❺ 记的逐字：`HTTP 403: Must have admin rights to Repository.` ／ `This API operation needs the "delete_repo" scope`）｜
+　　❸ **本刀按约定起过一次性设备码**：`gh auth refresh -h github.com -s delete_repo` ⇒ 逐字输出 `First copy your one-time code: C699-CAC5` ＋ `Open this URL to continue in your web browser: https://github.com/login/device` ⇒ ⇒ 该进程**始终未拿到授权回调**，最终以逐字 `Post "https://github.com/login/oauth/access_token": dial tcp 20.247.166.64:443: i/o timeout`（**退出码 1**）结束 ⇒ ⇒ **本刀未改 token、未换账号、未用别的凭证硬来**｜
+　　❹ **最终落法＝用户本人于 GitHub 网页端删除该仓**（协调侧同步实读 API 回报「资源不存在或不可访问」）⇒ ⇒ **设备码路径就此终止**（不再申请、不再改任何授权）。
+　❸ **删后复验读数（命令原文 ＋ 退出码 ＋ 输出片段，逐字未改写）** ——
+　　❶ `git ls-remote https://github.com/iBLOC/diencephalon` ⇒ 输出两行：`remote: Repository not found.` ／ `fatal: repository 'https://github.com/iBLOC/diencephalon/' not found` ⇒ **退出码 128**（**非 0**、**零 ref 输出**）｜
+　　❷ `gh api repos/iBLOC/diencephalon` ⇒ 输出 `{"message":"Not Found","documentation_url":"https://docs.github.com/rest/repos/repos#get-a-repository","status":"404"}` ＋ `gh: Not Found (HTTP 404)` ⇒ **退出码 1**｜
+　　❸ ⇒ ⇒ **远端已 404**，与端脑先例**同形**｜⚠️ 这两条**读的是网络上的远端真值**（不是本地引用）—— 与「只用本地已有引用」那条口径**不冲突**（那条约束的是 fetch origin，不是这一格）。
+　❹ **本地残留清点（只清点不删：删不删由协调侧按用户授权口径另行决定）** ——
+　　❶ **悬空符号链接**：`/home/ibloc/Projects/shadow/.worktrees/diencephalon` ⇒ 指向 `/home/ibloc/Projects/diencephalon`（**目标已不存在**，`readlink -e` 无输出）｜链接本身 0 字节（不是目录）｜建于 2026-12-24 08:58｜
+　　❷ **非 git 的源码拷贝**：`/home/ibloc/Projects/shadow-verify/diencephalon` ⇒ **42 个文件／712 KiB**（`find -type f` 实数 **42** ＝ ⑪❸ 记的原仓 42 个跟踪文件数，**逐字同数**）｜mtime 2026-11-05 16:58（**迁移前**快照）｜**不是 git 仓**（无 `.git`）｜⚠️ **它现在是唯一还让两条 path 依赖边可解析的目录**（见 ❺❷）｜
+　　❸ **影子仓那棵工作树**：`/home/ibloc/Projects/shadow/.worktrees/diencephalon-retire-20261224` ⇒ **112 MiB**｜分支 `feat/ledger-merge-delete-supplement-20261224` @ `0cea15a9`｜**未提交改动 0 条**｜相对 master **落后 124 笔／领先 0 笔**（**内容已全部并入 master** ⇒ ⇒ 是形状残留，不是内容残留）｜
+　　❹ **脑仓那棵工作树**：`/home/ibloc/Projects/encephalon-wt-diencephalon-retire-20261224` ⇒ **12 MiB**｜分支 `feat/diencephalon-retire-20261224` @ `a19ccaa`｜**未提交改动 0 条**｜
+　　❺ **git 元数据**：`/home/ibloc/Projects/shadow/.git/worktrees/diencephalon-retire-20261224`（**440 KiB**）＋ `/home/ibloc/Projects/encephalon/.git/worktrees/encephalon-wt-diencephalon-retire-20261224`（**96 KiB**）｜
+　　❻ **分支残留（影子仓三个 ＋ 脑仓一个，全部零独有提交）**：`feat/diencephalon-retire-shadow-20261224`（落后 master **128**／领先 **0**）、`feat/shadow-lock-diencephalon-20261224`（落后 **126**／领先 **0**）、`feat/ledger-merge-delete-supplement-20261224`（落后 **124**／领先 **0**）；脑仓 `feat/diencephalon-retire-20261224`｜
+　　❼ **导出补丁目录**：`/home/ibloc/readcheck-logs/diencephalon-retire-20261224-patches` ⇒ **716 KiB**（`README-怎么用.md` ＋ `brain/` ＋ `shadow/`）｜
+　　❽ **cargo 侧**：`/home/ibloc/.cargo/git/checkouts` 对 `diencephalon` **零命中**；`/home/ibloc/.cargo` Depth 4 内 `diencephalon` **零命中** ⇒ ⇒ **无 cargo 缓存残留**。
+　❺ **⚠️ 活着的 `../diencephalon` path 依赖边：5 处 —— 3 处已断链、2 处靠那份非 git 拷贝撑着** ——
+　　❶ **断链（目标不存在 ⇒ 各自 cargo 会报 `failed to read ../diencephalon/Cargo.toml`）**：`/home/ibloc/Projects/encephalon-wt-brain-injection-20261224/Cargo.toml:53`（在飞刀 `feat/brain-explicit-injection-20261224` @ `fb3147a`，未提交 0 条）｜`/home/ibloc/Projects/.leaf-wasm-wt/encephalon/Cargo.toml:53`（在飞刀 `feat/leaf-scheduler-driver-rebase-20261223` @ `4a06162`，未提交 0 条）｜`/home/ibloc/Projects/telencephalon/Cargo.toml:218`（**端脑**本地检出，8.0 MiB；端脑是另一件事，不在本刀面）｜
+　　❷ **仍可解析（指向 `shadow-verify/diencephalon` 那份非 git 拷贝）**：`/home/ibloc/Projects/shadow-verify/encephalon/Cargo.toml:50`｜`/home/ibloc/Projects/shadow-verify/telencephalon/Cargo.toml:218`｜⚠️ ⇒ ⇒ **若日后删掉那份 712 KiB 拷贝，这两处立刻断链**（`shadow-verify/` 下除 `shadow/` 外**全是非 git 拷贝**）｜
+　　❸ **注释行（不是活边、零影响）**：脑仓 `Cargo.toml:54`、脑仓退役工作树 `Cargo.toml:54`、影子出包树 `shadow/.worktrees/deb-linux-20261226/family/encephalon/Cargo.toml:54` 各 1 处。
+　❻ **在跑的东西：零** —— `ps` 实读：**无 cargo／rustc／gradle／flutter／dart／tauri／vite 进程**，**只有一条 `adb -L tcp:5037 fork-server server`（已跑 2 天 18 小时，属设备面，与本刀无关）**；逐 PID 扫 `/proc/*/cwd` ⇒ **零个进程的 cwd 落在任何 diencephalon 相关路径上** ⇒ ⇒ 那两棵工作树与那份拷贝**当前都没人用**。
+　❼ **⚠️ 这一格只清点、不删（边界）** —— 本刀**没删任何本地文件、没删任何分支、没删任何工作树、没动任何检出、没碰其他远端仓**；本地残留的处置（删不删、删哪几件、那两棵在飞工作树与那 3 条断链怎么收、那 712 KiB 拷贝删了会不会断掉 shadow-verify 那两条边）**由协调侧按用户授权口径另行决定**。
+　❽ **⚠️ 本刀没做的事（边界）** ——
+　　❶ **未取新号**（本节是本条 U+3DE2 的补节、不是新条目 ⇒ ⇒ 不占新码位）｜
+　　❷ **未编译**（纯文档刀 ⇒ ⇒ 不开编；另：整机 `/` 可用 **32 GiB**（**97%** 已用）＜ 100 GiB 门槛 ⇒ ⇒ 本来也不许开编）｜
+　　❸ **未合 master、未推远端**（改动只落隔离工作树并提交；推 origin 默认分支沿用单独授权）｜
+　　❹ **未联网 fetch origin**（沿用事项口径：到 github 的 https 刷新当前 SSL 握手不稳 ⇒ ⇒ 只用本地已有引用）。
+　❾ **⚠️ 落笔后闸批读数（台账三闸 ＋ 取号判定档）** ——
+　　❶ **撞号闸** `node scripts/check-ledger-codepoints.mjs` ⇒ **EXIT=0**（三面各 **1298** 条条目，码位两两不同 ＋ 注解与真实码位一致 ⇒ ⇒ 零违规；基线既存撞号 48 条 ＋ 234 处歧义引用**由基线豁免挡着**，非本刀引入）｜
+　　❷ **可读性闸** `node scripts/check-ledger-readability.mjs` ⇒ **EXIT=0**（三面各 **6/6** 条判据零违规）｜
+　　❸ **替换字符闸** `node scripts/check-replacement-chars.mjs` ⇒ **EXIT=0**（零违规；登记在案的是**既存欠账**，登记 ≠ 认可）｜
+　　❹ **取号判定档** `node scripts/check-ledger-codepoint-take.mjs --verify U+3DE2`（家族根口径 `LEDGER_FAMILY_ROOT=/home/ibloc/Projects`，扫面 **109 本 AGENTS.md ＋ 本仓三面 × 3 面**）⇒ **EXIT=1**（该闸口径：**被占即红**）⇒ U+3DE2 字形命中 **42** ／ 码位串命中 **86**，逐条查清**全是本条自己那枚的既有发言**（本仓 `AGENTS.md` × 三面 ＋ `shadow-desktop/AGENTS.md` × 三面 ＋ 兄弟工作树副本）⇒ ⇒ **零撞号**｜负控 U+3E40（㹀）⇒ 字形 **30** ／ 串 **45** ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜
+　　❺ **水位未推进**：`--next` ⇒ **EXIT=0**，父仓水位**仍是 U+3E40**（候选窗 U+3E41…U+3E48 原样）⇒ ⇒ **本刀零取号**（补节不占码位）｜⚠️ 纪律：**占用即占号，预留也算** —— 本刀**没有占任何新号**。
 **Updated**: 2026-12-23 (㶷 **「移动端全局错误弹窗盘点 —— 而这一刀真正的收获:**「**『统一入口』确实有 —— 但它统一的是『记进日志面』不是『怎么呈现给用户』⇒ ⇒ 「从下方升起」这条病根就长在那个统一入口自己身上**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-23 | authority=measured | scope=project | source=用户逐字「移动端已经配置asr和tts依然会出现语音输入失败错误弹窗 怀疑是刚启动有这个错误然后状态没有及时修正 这个错误弹窗从下方弹出这个交互太差了 评估一下全局错误弹窗都是什么样的能不能统一使用组件库样式」 | 改动=**父仓 shadow 隔离工作树**〔**新** `docs/architecture/2026-12-23-mobile-error-presentation-inventory.md`（盘点报告 43 KB）｜改 `AGENTS.md`（本条）〕—— **零产品代码改动**（`shadow-mobile/lib/` 一行未动）｜未改任何产品版本号｜未改任何既有闸的判据代码｜未碰 neuron 仓／脑仓／桌面端产品代码｜**主检出的在飞面一字未动**（全程在隔离工作树 `.worktrees/feat-mobile-error-inventory-20261223` 内，分支 `feat/mobile-error-inventory-20261223`，基线 master `fffdbdda`）｜两个 gitconfig 逐字未改｜**未合 master、未推远端** | 读数=见 ③ | status=active | supersedes=none
