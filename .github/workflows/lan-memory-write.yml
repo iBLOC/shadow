@@ -1,0 +1,96 @@
+name: LAN Memory Write
+
+# ⚠️ **它守的是什么** —— 「局域网共享记忆 · 家人可写」那一族（契约 §8.1 的 **H1–H12**）：
+#   ① 写路径授权（谁能写哪一块记忆区、什么条件下）
+#   ② 审计（谁在何时写了什么、可查可追溯）
+#   ③ 冲突处理（同时写同一块/同一条的确定性规则）
+#
+# ⚠️ **为什么单独成文件**（与 unwired-gates.yml 同理）：ci.yml 是**共享文件**
+#    （并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+#
+# ⚠️ **它是跨仓闸**（判据源在**大脑仓** src/lan_shared/** ＋ **海马体仓**）：
+#    · 兄弟仓是私有的 ⇒ ⇒ 默认 GITHUB_TOKEN 检不出来
+#    · token 缺失 ⇒ ⇒ 闸自己报「**判不了**」（退出码 2）⇒ ⇒ 由
+#      scripts/run-gate-once.mjs 转成「**显眼但不阻断**」
+#      ⇒ ⇒ 「读不到」既不伪装成「有问题」，也不伪装成「绿」。
+#    · ⚠️ **脑面那一侧的实现未落地时**，闸判的是**真缺口**（红）——
+#      那正是这一族该报的东西（实现没做 ⇒ ⇒ 就是红）。
+#
+# ⚠️ **D3（接进 CI 的闸，自检必须印出可数读数 N/N ⇒ ⇒ 读数才可比）**
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  lan-memory-write:
+    name: LAN Memory Write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # ⚠️⚠️ **secrets 不能直接用在 step 的 `if:` 里**（平台限制）
+      #    ⇒ ⇒ 映射到**作业级 env** ⇒ ⇒ `if:` 只引用 env 上下文。
+      IBLOC_TOKEN: ${{ secrets.IBLOC_TOKEN }}
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖**这一盏灯里所有**真跑的闸
+      #    ⇒ ⇒ 每道闸的结论都得落到同一份记录里 ⇒ ⇒ 收尾一步汇总成带分母的读数。
+      # ⚠️ 落在仓根会污染被测面（顶层对账闸会当场判红）⇒ ⇒ 用 RUNNER_TEMP。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Require cross-repo token
+        run: |
+          if [ -z "$IBLOC_TOKEN" ]; then
+            echo "::warning::secrets.IBLOC_TOKEN is not configured ⇒ ⇒ 跨仓闸会报「判不了」（退出码 2）⇒ ⇒ 那一格没验成。"
+          else
+            echo "IBLOC_TOKEN 在位 ⇒ ⇒ 跨仓闸能真判。"
+          fi
+
+      - name: Checkout encephalon
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/encephalon
+          token: ${{ secrets.IBLOC_TOKEN }}
+          path: encephalon
+
+      - name: Checkout hippocampus
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/hippocampus
+          token: ${{ secrets.IBLOC_TOKEN }}
+          path: hippocampus
+
+      # ⚠️ **判据源在兄弟仓** ⇒ ⇒ 本闸认**两种布局**（仓外／仓内）
+      #    ⇒ ⇒ CI 上检出到仓内也能判 ⇒ ⇒ 不会「读不到」恒红。
+      - name: lan-memory-write
+        run: node scripts/run-gate-once.mjs scripts/check-lan-memory-write.mjs -- --brain encephalon
+
+      # ⚠️ D3（自检必须印出可数读数 N/N ⇒ ⇒ 读数才可比）
+      - name: lan-memory-write (self-test)
+        run: node scripts/check-lan-memory-write.mjs --self-test
+
+      # ⚠️ **判读汇总（带分母的绿灯）** —— 把这一盏灯里真跑的闸的结论
+      #    汇总成一句**带分母的读数**（真判 N ｜ 判不了 K ｜ 红 M）。
+      # ⚠️ if: always() ⇒ ⇒ **闸红的时候分母照样在** ⇒ ⇒ 不然「红」的那一格
+      #    恰好是**唯一没有分母**的那一格 ⇒ ⇒ 红灯也读不出「到底跑了哪几道」。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report
