@@ -43,8 +43,14 @@ const SRC = HERE;
 const DIST = join(SRC, 'dist');
 const MANIFEST = join(SRC, 'assets.manifest.json');
 
-/** 页面源码（构建时逐个复制进产物）。 */
-const PAGE_FILES = ['index.html', 'styles.css', 'main.js'];
+/**
+ * 页面源码（构建时逐个复制进产物）。
+ * ⚠️ **公开读数页 ＋ 它的数据文件**也在里面 ⇒ ⇒ 那一页（/readings.html）与数据（/readings-data.json）
+ *    跟落地页同一个发布链 ⇒ ⇒ 匿名可开、可分享 ⇒ ⇒ 不需要账号、不需要登录。
+ * ⚠️ 那两份是**生成物**（由 scripts/gen-public-readings.mjs 从仓内真源逐字生成）⇒ ⇒ 漂移由
+ *    scripts/check-benchmark-public-readings.mjs（Q8 族）与本脚本的 --check 一起钉住。
+ */
+const PAGE_FILES = ['index.html', 'readings.html', 'readings-data.json', 'styles.css', 'main.js'];
 
 /** 产物 index.html 里引用的资产名 ⇒ ⇒ 清单的 out 字段必须全覆盖（漏一个 ⇒ ⇒ 产物里少一张图）。 */
 const REFERENCED_ASSETS = ['assets/shadow-hero.jpg', 'assets/shadow-avatar-square.png', 'assets/shadow-logo.svg'];

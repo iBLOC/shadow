@@ -1,7 +1,7 @@
 {
-  "schema": "shadow-agent-capability-readings/1",
-  "generated_at": "2026-12-21",
-  "note": "单一真源：落地页读数表、仓内读数表与 scripts/check-benchmark-landing-readings.mjs 的判据都只从本文件取数 ⇒ ⇒ 页面不许另写一份数。",
+  "schema": "shadow-agent-capability-readings/2",
+  "generated_at": "2026-12-28",
+  "note": "单一真源：落地页读数表、仓内读数表、公开读数页（landing/readings.html）与 scripts/check-benchmark-landing-readings.mjs 的判据都只从本文件取数 ⇒ ⇒ 页面不许另写一份数。 ⚠️ v2（2026-12-28）：每格补了 data_source（数据来源）＋ 顶层 public 块（公开入口与权重分发口径）⇒ ⇒ 「每格读数带口径与来源」由机器判。",
   "machine": {
     "host": "Windows 10.0.26300 x64",
     "rust": "rustc 1.100.1",
@@ -43,7 +43,15 @@
       "source_commit": "7a1d6f66",
       "evidence": "benchmark/docs/reports/2026-12-21-agent-capability/rule-engine-smoke-report.json",
       "evidence_state": "in-tree",
-      "evidence_note": null
+      "evidence_note": null,
+      "data_source": {
+        "kind": "evidence-file",
+        "label": "benchmark/docs/reports/2026-12-21-agent-capability/rule-engine-smoke-report.json（逐格记录）",
+        "ref": "benchmark/docs/reports/2026-12-21-agent-capability/rule-engine-smoke-report.json",
+        "measured_at": "2026-12-21",
+        "device": "本机（Windows 10.0.26300 x64）· 零网络零 LLM",
+        "detail": "本仓 benchmark crate（bench 二进制，本机 rustc 1.100.1 编译）｜本机（Windows 10.0.26300 x64）· 零网络零 LLM｜2026-12-21"
+      }
     },
     {
       "id": "speaker",
@@ -52,14 +60,16 @@
       "status": "measured",
       "caliber_level": "组件级",
       "caliber": "实测（组件级：真 CAM++ 权重 ＋ 真录音，执行器 onnxruntime；产品腿 Rust/tract 本轮未跑）",
-      "runner": "另刀会话实跑；本会话在隔离工作树独立复跑复核（21 格数值逐字一致）",
+      "runner": "2026-12-21 两把刀实跑（说话人维度 6798ce0d ＋ 说话人归属 641dfdaa）；本刀 2026-12-28 在隔离工作树独立复跑复核（28 格逐字一致，判据自检 9/9）",
       "command": "node benchmark/tools/speaker-dimension-cells.mjs --out benchmark/reports-speaker/<stamp>",
-      "output_summary": "21 格：通过 17 · 判红 0 · 未测到 4（判据自检 7/7）",
+      "output_summary": "28 格：通过 26 · 判红 0 · 未测到 2（能力实测格 14 ＋ 源码事实格 12 ＋ 缺口格 2）",
       "values": {
-        "cells_total": "21 格",
-        "cells_passed": "17 格",
+        "cells_total": "28 格",
+        "cells_capability": "14 格",
+        "cells_source_fact": "12 格",
+        "cells_passed": "26 格",
         "cells_red": "0 格",
-        "cells_not_measured": "4 格",
+        "cells_not_measured": "2 格",
         "hit_same_speaker_long": "0.917443",
         "hit_second_speaker": "0.937963",
         "reject_other_speaker": "0.014082",
@@ -71,27 +81,38 @@
         "mixed_cross_language_reject": "0.631250",
         "mixed_cross_language_runner_up": "0.123687",
         "sequential_candidate": "0.814430",
-        "sequential_runner_up": "0.396025"
+        "sequential_runner_up": "0.396025",
+        "attr_turns_two_speakers": "2",
+        "attr_unknown_stable_label": "unknown:s-4cf3c90ae2c0ba06",
+        "attr_register_3000_min_cosine": "0.882629"
       },
       "page_values": [
-        "21 格",
-        "17 格",
+        "28 格",
+        "26 格",
         "0 格",
-        "4 格",
+        "2 格",
         "0.917443",
         "0.937963",
         "0.014082",
         "0.778939",
         "0.814430"
       ],
-      "page_note": "能认单个说话人（跨片段命中、陌生人当场拒识）；但混合两人只给一个标签、连说两人被整段吞掉 ⇒ ⇒ 还不等于分得开谁是谁。数字是余弦相似度，不是评测得分。",
+      "page_note": "能认单个说话人（跨片段命中、陌生人当场拒识）；**分人**那一维也已落成（归属序列 ＋ 换人点 ＋ 未登记者稳定标签 ＋ 重叠标不可信 ＋ 目标说话人只转写某人） ⇒ ⇒ 但混合两人只给一个标签、连说两人被整段吞掉 ⇒ ⇒ 还不等于分得开谁是谁。数字是余弦相似度，不是评测得分。 ⚠️ **28 格里 12 格是源码事实格**（判定口径真源的出处核对，不是能力读数）⇒ ⇒ 能力实测格 **14** ＋ 缺口格 **2**。",
       "missing": null,
       "page_gap": null,
-      "source": "shadow 仓 benchmark/tools/speaker-dimension-cells.mjs（另刀提交 6798ce0d，已随合并提交 ae08d0a7 合进 master）",
-      "source_commit": "6798ce0d",
+      "source": "shadow 仓 benchmark/tools/speaker-dimension-cells.mjs（说话人维度提交 6798ce0d ＋ 说话人归属提交 641dfdaa，均已合进 master）",
+      "source_commit": "641dfdaa",
       "evidence": "benchmark/docs/speaker-dimension.md",
       "evidence_state": "in-tree",
-      "evidence_note": "在另刀提交 6798ce0d 里，已随合并提交 ae08d0a7 合进 master ⇒ ⇒ 本仓已有这个文件"
+      "evidence_note": "⚠️ 这一份文档是 2026-12-21 说话人维度那把刀的 **21 格**版本；当前真源是 benchmark/suites/speaker-dimension.json（归属那一刀 641dfdaa 把它扩到 28 格） ⇒ ⇒ 公开读数面按 **28 格**发布（landing/readings.html）⇒ ⇒ 那份文档的逐格表待下一刀同步（本刀只加了状态横幅）。",
+      "data_source": {
+        "kind": "evidence-file",
+        "label": "benchmark/suites/speaker-dimension.json ＋ benchmark/fixtures/speaker/*（真 CAM++ 权重 sha256 a6ac6a63…、真录音 sha256 入库）",
+        "ref": "benchmark/suites/speaker-dimension.json",
+        "measured_at": "2026-12-28",
+        "device": "本机（Windows 10.0.26300 x64）· 执行器 onnxruntime（CPU）· 无真机",
+        "detail": "判定与逐格复跑：benchmark/tools/speaker-dimension-cells.mjs（28 格）｜本机（Windows 10.0.26300 x64）· 执行器 onnxruntime（CPU）· 无真机｜2026-12-28"
+      }
     },
     {
       "id": "desktop-conversation",
@@ -112,7 +133,15 @@
       "source_commit": "7a1d6f66",
       "evidence": "benchmark/docs/reports/2026-12-21-agent-capability/core-smoke-report.json",
       "evidence_state": "in-tree",
-      "evidence_note": "这一份是**失败**的逐格记录（10 格全红）⇒ ⇒ 它证明的是「被测链路不对」，不是能力读数"
+      "evidence_note": "这一份是**失败**的逐格记录（10 格全红）⇒ ⇒ 它证明的是「被测链路不对」，不是能力读数",
+      "data_source": {
+        "kind": "evidence-file",
+        "label": "benchmark/docs/reports/2026-12-21-agent-capability/core-smoke-report.json（失败的逐格记录）",
+        "ref": "benchmark/docs/reports/2026-12-21-agent-capability/core-smoke-report.json",
+        "measured_at": "2026-12-21",
+        "device": "本机已安装的桌面版（12-19 装机版）· wdio WebDriver :4445",
+        "detail": "本机已安装的桌面版（12-19 装机版）· wdio WebDriver :4445｜2026-12-21"
+      }
     },
     {
       "id": "brain-standalone",
@@ -133,7 +162,15 @@
       "source_commit": "7a1d6f66",
       "evidence": null,
       "evidence_state": "none",
-      "evidence_note": null
+      "evidence_note": null,
+      "data_source": {
+        "kind": "live-read",
+        "label": "本机实读（2026-12-21）：脑面 :8123 的模型清单（没跑起来 ⇒ 没有产出物）",
+        "ref": null,
+        "measured_at": "2026-12-21",
+        "device": "本机（Windows 10.0.26300 x64）· 内存预算 498 102 272 B",
+        "detail": "本机（Windows 10.0.26300 x64）· 内存预算 498 102 272 B｜2026-12-21"
+      }
     },
     {
       "id": "model-cross",
@@ -154,7 +191,15 @@
       "source_commit": "7a1d6f66",
       "evidence": null,
       "evidence_state": "none",
-      "evidence_note": null
+      "evidence_note": null,
+      "data_source": {
+        "kind": "config-read",
+        "label": "benchmark/agents-tb.toml（配置面已就位；密钥面缺 ⇒ 没有产出物）",
+        "ref": "benchmark/agents-tb.toml",
+        "measured_at": "2026-12-21",
+        "device": "本机（Windows 10.0.26300 x64）· 环境变量面实查",
+        "detail": "本机（Windows 10.0.26300 x64）· 环境变量面实查｜2026-12-21"
+      }
     },
     {
       "id": "android-device",
@@ -168,14 +213,22 @@
       "output_summary": "armeabi-v7a / 8.1.0",
       "values": {},
       "page_values": [],
-      "page_note": "模型×引擎×平台这一格在真机上还没取到读数 ⇒ ⇒ 缺的是可运行的运行时。",
+      "page_note": "模型×引擎×平台这一格在真机上还没取到读数 ⇒ ⇒ 缺的是可运行的运行时。 ⚠️ **矩阵族另有真机实测格**（见公开读数页「模型 × 引擎 × 平台矩阵」一节）⇒ ⇒ **那是另一类口径**（模型×引擎×平台的推理读数，不是 agent 能力维度） ⇒ ⇒ 本格量的是「这一格在真机上的产品腿读数」，仍然未测到。",
       "missing": "缺可用的运行时 —— 该设备是 ARMv7 32 位，而 wasmtime 不支持 32 位 ARM ⇒ ⇒ 装上的包不含可用的推理运行时，nativeStart/nativeSetDebugLan 报 method missing ⇒ ⇒ 大脑面优雅降级 ⇒ 这一格在本设备上取不到产品腿读数。arm64 目标机（Fold 5）的 adbd 不在线 ⇒ ⇒ 没有可替代的 64 位真机。",
       "page_gap": "这台真机是 32 位 ARM，装上的包里没有可用的运行时 ⇒ ⇒ 这一格没有真机读数。",
       "source": "本机实读（2026-12-21）：adb getprop ro.product.cpu.abi ⇒ armeabi-v7a",
       "source_commit": "7a1d6f66",
       "evidence": null,
       "evidence_state": "none",
-      "evidence_note": null
+      "evidence_note": null,
+      "data_source": {
+        "kind": "live-read",
+        "label": "本机实读（2026-12-21）：adb getprop ro.product.cpu.abi ⇒ armeabi-v7a",
+        "ref": null,
+        "measured_at": "2026-12-21",
+        "device": "本机实读的是 armeabi-v7a／Android 8.1.0 那台；矩阵实测格＝SM-F946U（q5q）／Qualcomm SM8550／Android 15／arm64-v8a",
+        "detail": "矩阵族的真机实测格跑在 SM-F946U（q5q）／Qualcomm SM8550／Android 15／arm64-v8a 上（原件见 benchmark/reports-neuron-android/）｜2026-12-21"
+      }
     },
     {
       "id": "public-multispeaker",
@@ -196,7 +249,50 @@
       "source_commit": "6798ce0d",
       "evidence": null,
       "evidence_state": "none",
-      "evidence_note": null
+      "evidence_note": null,
+      "data_source": {
+        "kind": "evidence-file",
+        "label": "benchmark/docs/speaker-dimension.md §4",
+        "ref": "benchmark/docs/speaker-dimension.md",
+        "measured_at": "2026-12-21",
+        "device": "—",
+        "detail": "真源：benchmark/suites/speaker-dimension.json §gaps｜2026-12-21"
+      }
     }
-  ]
+  ],
+  "public": {
+    "audience": "任何终端用户（不需要 GitHub 账号、不需要登录；链接可分享）",
+    "page": "landing/readings.html",
+    "data_file": "landing/readings-data.json",
+    "policy_doc": "benchmark/docs/public-readings-policy.md",
+    "generator": "scripts/gen-public-readings.mjs",
+    "entries": [
+      {
+        "id": "speaker-eval",
+        "title": "说话人／多说话人评测",
+        "url": "readings.html#speaker-eval",
+        "caliber": "组件级（真 CAM++ 权重 ＋ 真录音；执行器 onnxruntime，产品腿 Rust/tract 未跑）",
+        "note": "agent 能力 benchmark 底下的一个能力维度；判定口径只有一份（海马体 identify_in：top-1 余弦 ＋ 0.82／0.70 两档）。"
+      },
+      {
+        "id": "model-engine-platform",
+        "title": "模型 × 引擎 × 平台矩阵",
+        "url": "readings.html#model-engine-platform",
+        "caliber": "矩阵族（与 agent 能力维度**不同类** ⇒ ⇒ 两边口径不许互相引用）",
+        "note": "全量格＝编译期推导的清单；实测格＝真机跑出来的（platform 行标设备名）。"
+      }
+    ],
+    "weights": {
+      "distribution": "用户自助下载 ＋ 官方镜像直链",
+      "no_backend_service": "不自建后端服务",
+      "mirror_priority": [
+        "魔搭（ModelScope）",
+        "hf-mirror",
+        "Hugging Face"
+      ],
+      "verify": "sha256",
+      "rationale": "自建后端会让「每一次模型下载」都经过我们的服务器 ⇒ ⇒ 带宽、滥用面、可用性全落在我们身上；且与「本地优先」的产品承诺相冲突（下载走我们的服务器＝把「不离开你这台机器」的口子开在下载面）。官方镜像直链 ＋ sha256 校验已经把「拿到的是不是那个模型」这件事管住了 ⇒ ⇒ 可验证性不依赖我们 ⇒ ⇒ 代理服务换来的那点能力（计数、可定制分发）不值得用它换来的成本与承诺欠账。",
+      "costs": "① 失去「多少人下载了」的唯一口径（服务端代理本来能计数）⇒ ⇒ 改用别的信号（发行页版本统计、应用内自报；遥测要用户同意）；② 第三方镜像的可用性与带宽不由我们保证（镜像挂了 ⇒ ⇒ 用户侧失败）⇒ ⇒ 必须保留多镜像依次退的优先序 ＋ 明确报错；③ 国内网络环境下直连 Hugging Face 不稳 ⇒ ⇒ 保留魔搭／hf-mirror 优先序；④ 服务端「按硬件推荐权重」那条路没了 ⇒ ⇒ 改在客户端本地做（仓内 scripts/recommend-model.mjs ＋ 本地模型清单）。"
+    }
+  }
 }

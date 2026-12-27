@@ -11,7 +11,7 @@
  * ⚠️ **病**：产物面（本页、文档、真源）各写各的 ⇒ ⇒ 页面上的数会**悄悄**变成宣称值。
  *   ⇒ ⇒ 治法不是「记得同步」，是**让机器判**：三面逐条对账，任何一面改了数 ⇒ ⇒ 另两面红。
  *
- * ## 十个族
+ * ## 十二族
  *
  *   R1  真源可读（读不到 ⇒ ⇒ **判不了** ⇒ ⇒ 退出码 2 ≠ 没问题）
  *   R2  落地页维度行 ⇔ 真源维度，一一对应（不许缺、不许多）
@@ -24,6 +24,10 @@
  *   R9  仓内读数表**逐格对账**（状态／口径／读数／这一格现在到哪／缺什么数据）
  *   R10 仓内**逐格明细**对账（命令／输出／完整读数／来源／提交号）＋ **证据文件状态自洽**
  *       （in-tree ⇒ 文件必须在仓里；pending-merge ⇒ 文件必须**还不在**仓里 ＋ 有说明）
+ *   R11 **每格的「数据来源」逐字对账** —— 落地页那一格必须逐字等于真源的 data_source.label
+ *       ⇒ ⇒ 「这个数从哪来」不许含糊，也不许页面另写一份。
+ *   R12 **公开入口逐条在落地页上** —— 真源 public.entries 的每一条（标题 ＋ 链接）都必须在落地页上出现
+ *       ⇒ ⇒ 「开放给所有人」这件事不许只写在文档里。
  *
  * ## 单一真源
  *
@@ -52,7 +56,7 @@ const LANDING_PATH = join(REPO, 'landing', 'index.html');
 const DOC_PATH = join(REPO, 'benchmark', 'docs', 'agent-capability-readings.md');
 
 /** 判据族数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 10;
+export const RULE_COUNT = 12;
 
 /** 状态 ⇔ 页面标签（实测＝已测到；未测到＝未测到 —— 刻意用两个不同的词）。 */
 export const STATUS_TOKEN = { measured: '已测到', 'not-measured': '未测到' };
@@ -279,6 +283,50 @@ export function judge(readings, landingHtml, mdText, existing) {
     }
   }
 
+  // ── R11 每格的「数据来源」逐字对账 ──
+  for (const d of dims) {
+    const id = d.id;
+    const row = rows.get(id);
+    const cells = row ? landingCells(row) : new Map();
+    const ds = d.data_source;
+    if (!ds || !String(ds.label || '').trim()) {
+      violations.push({ rule: 'R11', kind: 'datasource-missing-in-source', item: id, label: id });
+      continue;
+    }
+    const got = cells.has('datasource:' + id) ? htmlText(cells.get('datasource:' + id)) : null;
+    if (got === null) {
+      violations.push({ rule: 'R11', kind: 'datasource-cell-missing', item: id, label: id });
+    } else if (got !== normText(ds.label)) {
+      violations.push({ rule: 'R11', kind: 'datasource-mismatch', item: id, label: id, expected: normText(ds.label), got: got });
+    }
+  }
+
+  // ── R12 公开入口（两类）逐条在落地页上 ──
+  const entries = (readings && readings.public && readings.public.entries) || [];
+  if (!entries.length) {
+    violations.push({ rule: 'R12', kind: 'public-entries-missing', item: 'public', label: 'public' });
+  }
+  for (const e of entries) {
+    if (!e || !e.url || !e.title) {
+      violations.push({ rule: 'R12', kind: 'entry-incomplete', item: (e && e.id) || 'entry', label: (e && e.id) || 'entry' });
+      continue;
+    }
+    if (!String(landingHtml || '').includes('href="' + e.url + '"')) {
+      violations.push({ rule: 'R12', kind: 'entry-link-missing', item: e.id, label: e.id, expected: e.url, got: '（落地页上没有这个链接）' });
+    }
+    if (!String(landingHtml || '').includes(e.title)) {
+      violations.push({ rule: 'R12', kind: 'entry-title-missing', item: e.id, label: e.id, expected: e.title, got: '（落地页上没有这个标题）' });
+    }
+  }
+  // ⚠️ **反向也要判** —— 落地页上多出来的公开入口链接（真源里没有的）同样是漂移
+  //    ⇒ ⇒ 「页面上的入口集合」必须与「真源里的入口集合」**完全相同**（不是「真源 ⊆ 页面」）。
+  const known = new Set(entries.map((e) => (e && e.url) || ''));
+  for (const m of String(landingHtml || '').matchAll(/href="(readings\.html#[^"]+)"/g)) {
+    if (!known.has(m[1])) {
+      violations.push({ rule: 'R12', kind: 'entry-link-orphan', item: m[1], label: m[1], expected: '（真源里登记过的入口）', got: m[1] });
+    }
+  }
+
   counts['violations'] = violations.length;
   return { violations, counts };
 }
@@ -338,6 +386,7 @@ export function selfTest() {
         evidence: 'benchmark/docs/reports/alpha.json',
         evidence_state: 'in-tree',
         evidence_note: null,
+        data_source: { kind: 'evidence-file', label: '甲产出物（合成夹具）', ref: 'benchmark/docs/reports/alpha.json', measured_at: '2026-01-01' },
       },
       {
         id: 'beta',
@@ -359,8 +408,15 @@ export function selfTest() {
         evidence: null,
         evidence_state: 'none',
         evidence_note: null,
+        data_source: { kind: 'live-read', label: '乙本机实读（合成夹具）', ref: null, measured_at: '2026-01-01' },
       },
     ],
+    public: {
+      entries: [
+        { id: 'alpha-entry', title: '甲类入口', url: 'readings.html#alpha' },
+        { id: 'beta-entry', title: '乙类入口', url: 'readings.html#beta' },
+      ],
+    },
   };
 
   const landing = [
@@ -372,6 +428,7 @@ export function selfTest() {
     '<td data-reading-note="alpha">这一格是合成夹具 ⇒ ⇒ 它量的是甲。</td>',
     '<td data-reading-gap="alpha">—</td>',
     '<td data-reading-source="alpha">shadow · <code>abcdef1</code></td>',
+    '<td data-reading-datasource="alpha">甲产出物（合成夹具）</td>',
     '</tr>',
     '<tr data-reading="beta">',
     '<td data-reading-head="beta">乙维度（被测对象乙）</td>',
@@ -380,8 +437,13 @@ export function selfTest() {
     '<td data-reading-note="beta">乙这一格没跑起来 ⇒ ⇒ 没有读数。</td>',
     '<td data-reading-gap="beta">缺一份数据集 ⇒ ⇒ 这一格没有读数。</td>',
     '<td data-reading-source="beta">shadow · <code>abcdef2</code></td>',
+    '<td data-reading-datasource="beta">乙本机实读（合成夹具）</td>',
     '</tr>',
     '</tbody></table>',
+    '<p data-public-entries="1">',
+    '<a href="readings.html#alpha">甲类入口</a>',
+    '<a href="readings.html#beta">乙类入口</a>',
+    '</p>',
   ].join('\n');
 
   const doc = [
@@ -450,6 +512,19 @@ export function selfTest() {
     return ok(null, null, src);
   });
   add('正控 R3：真源没有读数的那格 ⇒ 页面写占位符 ⇒ 不判红', () => ok(null, null, null));
+  add('负控 R11：落地页的「数据来源」被改 ⇒ 判红', () => reds(landing.replace('甲产出物（合成夹具）', '甲产出物（被改过）'), null, null, 'R11'));
+  add('负控 R11：落地页少了「数据来源」那一格 ⇒ 判红', () => reds(landing.replace('<td data-reading-datasource="alpha">甲产出物（合成夹具）</td>\n', ''), null, null, 'R11'));
+  add('负控 R11：真源里没有数据来源 ⇒ 判红', () => {
+    const src = JSON.parse(JSON.stringify(readings));
+    delete src.dimensions[0].data_source;
+    return reds(null, null, src, 'R11');
+  });
+  add('负控 R12：落地页少了公开入口的链接 ⇒ 判红', () => reds(landing.replace('<a href="readings.html#beta">乙类入口</a>', ''), null, null, 'R12'));
+  add('负控 R12：真源里的公开入口少一条 ⇒ 判红', () => {
+    const src = JSON.parse(JSON.stringify(readings));
+    src.public.entries.pop();
+    return reds(null, null, src, 'R12');
+  });
 
   let passed = 0;
   const failed = [];
