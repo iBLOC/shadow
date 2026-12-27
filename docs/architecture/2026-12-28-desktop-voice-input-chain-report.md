@@ -204,7 +204,7 @@ VAD**（移动端至少随包了 VAD）⇒ ⇒ **这条链从来没有跑通过�
   方式**（大脑要过「注册表 ＋ 分档默认」两道解析）。
 - 它**不动**大脑／neuron／发行链 ⇒ ⇒ 不越界、不留过渡层。
 
-### ❸❷ 改了什么（9 个文件，零产品逻辑外溢）
+### ❸❷ 改了什么（**桌面端 17 个文件 ＋ 报告 1 个**，零产品逻辑外溢）
 
 | 文件 | 改动 |
 |---|---|
@@ -249,6 +249,7 @@ VAD**（移动端至少随包了 VAD）⇒ ⇒ **这条链从来没有跑通过�
 | 前端单测（5 个文件：`voiceTranscribe`／`asrFailure`／`voice-button`／`longConversationBar`／`audio`） | **52 passed (52)**，EXIT=0 |
 | 其中**新增**的腿解析序判据（`src/lib/__tests__/voiceTranscribe.test.ts`） | ❶ 脑腿成 ⇒ 走脑腿、不碰本机腿；❷ 「没装引擎」⇒ 落本机腿；❸ 本机腿收到**原样** WAV base64；❹ 「那枚没注册」⇒ **不兜底**；❺ 大脑真坏 ⇒ **不兜底**；❻ 大脑够不着 ⇒ 落本机腿；❼ 本机腿缺权重 ⇒ 归 `localModelMissing`；❽ 本机腿其它失败 ⇒ 归 `failed`；❾ 出字 ⇒ 报「说话」事件；❿ 空串 ⇒ **不**报「说话」；⓫⓬ 兜底判据（纯函数表） |
 | 新增的归因／出口判据 | `localModelMissing` 走词表且**原话不进界面**；**出口按族分**（本机腿缺权重 ⇒ 只给「下载本地模型」） |
+| **桌面端全量回归（排除 `.live`）：零回归** | tip（`d4106d54`）8 failed \| 298 passed \| 5 skipped（311 files）、24 failed \| 2496 passed（2546）；baseline（`b7b48230`）20 failed \| 285 passed（310）、57 failed \| 2451 passed（2534）⇒ ⇒ tip 独有的失败**只有** `src/pages/__tests__/DiscoveryPage.gating.test.tsx` ⇒ ⇒ **单独复跑**：tip 树 **1 passed / 3 tests passed，EXIT=0**（35.78s）＋ baseline 树 **1 passed / 3 tests passed，EXIT=0**（10.30s）⇒ ⇒ **并发下的 timing flake，不是回归** ⇒ ⇒ **零回归成立** |
 
 ### ❹❷ 编译级（前端）—— ✅ 绿
 
@@ -256,7 +257,48 @@ VAD**（移动端至少随包了 VAD）⇒ ⇒ **这条链从来没有跑通过�
 |---|---|
 | 前端 `tsc -b` | **EXIT=0**，零输出 |
 
-### ❹❽ Rust 侧读数 —— 见 ❹❹
+### ❹❸ Rust 侧读数
+
+| 项 | 结果 |
+|---|---|
+| `cargo check --lib`（出包工作树 `C:\ct\br\shadow\.worktrees\desk-voice-local-asr-20261228` ＋ 外置 target `C:\ct\desktop`） | **EXIT=0**（15m27s，30 warnings，**零 error**）｜本刀两个新文件**零告警** |
+| `cargo test --lib`（同一棵树） | **312 passed / 3 failed**（EXIT=101 是那 3 条红，**不是**编译红） |
+| **本刀自己的 10 条单测** | **全绿** —— `local_asr` 8 条：16 kHz 解码／采样率不对拒／立体声与 8-bit 拒／非 WAV 拒／**没有 data 块＝拒**／**空 data 块＝0 样本不报错**（用户刚点就停那一格）／**块长越界＝拒**／错误码稳定；`voice` 2 条：结果形状 camelCase＋带引擎／非 base64 载荷按 WAV 码拒 |
+| 那 **3 条红** | **不是本刀的** —— `lan_shared::tests::sharing_is_off_by_default`｜`pet_window::tests::the_main_window_never_hides_the_avatar`｜`pet_window::tests::the_pet_window_never_steals_the_keyboard_focus`；本刀**一个文件都没碰**这三处 |
+| **Rust 侧 A/B（零回归）** | 基线（`b7b48230`）**302 passed / 3 failed**；尖端（`24801978`）**312 passed / 3 failed** ⇒ ⇒ 差的正好是本刀的 **10 条**（全绿）⇒ ⇒ **两侧失败名单逐字相同**（上面那 3 条）⇒ ⇒ **Rust 零回归** |
+
+⚠️ **这一格第一遍撞到的两件事（都已修·都已记）**
+
+1. **`cargo test --lib` 整个 lib test target 编不过** ——
+   `src/mirage_avatar_core.rs:998` 的 **E0063**（`Avatar` 的测试初始化器缺 5 个字段）
+   ⇒ ⇒ **基线既有**（加字段的那笔 `c246e290` 在基点 `b7b48230` 之内，
+   `git merge-base --is-ancestor` EXIT=0）⇒ ⇒ **`cargo check --lib` 不编译测试 cfg**
+   ⇒ ⇒ 编译级读数是绿的、**判据级读数整块跑不起来** ⇒ ⇒ **这是「编译绿 ≠ 判据能跑」
+   那一族** ⇒ ⇒ 修法：照**生产初始化器同款**补齐那 5 格（`FRAME_WIDTH`／
+   `FRAME_HEIGHT`／`NATURAL_STEP_MS`／`false`／`false`；**测试专用块，零产品影响**）
+   ⇒ ⇒ 提交 `e0b20d24`。
+2. **判据自己骗自己** —— 本刀第一版那两条 WAV 判据改的是「**倒数第 4 字节**」
+   ⇒ ⇒ 改坏的是**样本**、不是 **`data` 块长** ⇒ ⇒ 测的压根不是它声明的那一格
+   ⇒ ⇒ 是失败消息（`must refuse: [0.0]`／`must refuse: [-3.05e-5, -3.05e-5]`）
+   才暴露出来 ⇒ ⇒ 修法：按**块头定位**改块长 ＋ 拆成三条
+   （**没有 data 块＝拒**／**空 data 块＝0 样本、不报错**／**块长越界＝拒**）
+   ⇒ ⇒ 提交 `24801978`。
+   ⚠️ 顺带钉住一条真实契约：**空 data 块不是文件损坏** —— 「用户刚点就停」会录到
+   0 个样本 ⇒ ⇒ 若把它判成「文件无效」⇒ ⇒ 用户看到的是「语音文件无效」⇒ ⇒ 假错；
+   解出 0 个样本 ⇒ ⇒ 上层照实报「没听到声音」。
+
+### ❹❹ 台账读数（这一刀自己也按台账纪律走了一遍）
+
+| 项 | 结果 |
+|---|---|
+| 官方取号 `scripts/check-ledger-codepoint-take.mjs --next`（HEAD `785a61ec`，2026-12-27T18:05:43Z） | 父仓水位 **U+3E47** ⇒ 候选 8 枚；桌面端水位 **U+3D8E** ⇒ 候选 8 枚；**移动端不动** |
+| 跨机占号预检 `scripts/ledger-remote-codepoints.mjs --org-scan`（父仓面） | 家族根 `C:\Projects\iBLOC`，Depth 7 ＝ **242** 本 AGENTS.md ＋ 本仓三面 9 份 ＋ 远端 **26** 仓 ⇒ 读到 **12** ／ **盲区 0** ／ 远端没有账本 **14**；**负控 U+3E47** 字形 **48** ／ 串 **123** ⇒ 扫描器不是恒零 ✔；窗内 **6 枚已被占** ⇒ 余下两枚双零 ⇒ 取窗内最高 |
+| 跨机占号预检 `--space=desktop --org-scan`（桌面端面） | **负控 U+3D8E** 字形 **48** ／ 串 **84** ✔；窗内 **1 枚已被占**（另一把在飞的刀）⇒ 其余 7 枚双零 ⇒ 取窗内最高 |
+| 落笔 | 父仓占 **U+3E4B（㹋）**、桌面端占 **U+3D96（㶖）** ⇒ 两条台账条目已提交（`8a36713b`） |
+| 台账四闸（尖端） | `check-ledger-codepoints` **EXIT=0**（1301 条）｜`check-ledger-readability` **EXIT=0**（三面各 6/6）｜`check-gate-tally-coverage` **EXIT=0**｜`check-bookkeeping` **EXIT=0**（18/18） |
+| 台账四闸（基线 `b7b48230`） | codepoints **EXIT=0**（1299 条）｜readability **EXIT=0**｜tally **EXIT=0**｜bookkeeping **EXIT=0**（18/18）⇒ ⇒ **A/B 零新增** |
+
+
 
 ### ❹❹ 真机级 —— ❌ **未测**（如实标注）
 
