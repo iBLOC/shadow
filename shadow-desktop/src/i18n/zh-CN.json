@@ -7,6 +7,7 @@
       "noEngineRegistered": "这台大脑还没装语音识别引擎 —— 可以添加云供应商，或下载一个本地模型",
       "modelNotRegistered": "配的那枚语音识别模型还没注册 —— 换一个能用的（添加云供应商，或下载一个本地模型）",
       "failed": "转写失败（HTTP {{status}}）",
+      "localModelMissing": "这台机器还没装本地语音模型 —— 到「本地模型」页下载一枚（推荐 sensevoice-small）",
       "addCloudProvider": "添加云供应商",
       "downloadLocalModel": "下载本地模型",
       "pickVoiceModel": "指定语音识别模型",

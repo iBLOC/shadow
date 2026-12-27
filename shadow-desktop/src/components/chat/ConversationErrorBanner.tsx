@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   ASR_CAPABILITY_TIER_ROUTE,
   ASR_SHORTCUT_ROUTE,
-  isAsrConfigGap,
+  asrShortcutRoutesFor,
   type AsrFailureKind,
 } from '@/lib/asrFailure';
 
@@ -48,14 +48,18 @@ export function ConversationErrorBanner({
   asrReadiness,
 }: ConversationErrorBannerProps) {
   const { t } = useTranslation();
-  const showShortcuts = isAsrConfigGap(kind);
+  // ⚠️ **出口按族分**（2026-12-28 桌面语音输入那一刀）—— 出口必须是
+  // **真出口**：本机腿缺权重时「添加云供应商」**帮不上忙**（那是脑腿的
+  // 事）⇒ ⇒ 那一族只给「下载本地模型」那一枚。
+  const routes = asrShortcutRoutesFor(kind);
+  const showShortcuts = routes.cloudProvider || routes.localModel;
   // ⚠️ **云出口落供应商页** —— 钮上的字就是它的承诺（真机读数 2026-11-25：
   // 「档没指 ⇒ ⇒ 先指能力档页」那条判据**被推翻** ⇒ ⇒ 零供应商时那一格无从指起
   // ⇒ ⇒ 顺序被说反了 ⇒ ⇒ 详见 `asrFailure.ts` 的墓碑）。
   // ⚠️ **云腿没接上 ⇒ ⇒ 多给一枚「指档」出口** —— 那一格（把 asr 档
   // 指到那枚云模型）**做完**，加供应商那一步才有意义。
   const needTierPick =
-    showShortcuts &&
+    routes.tierPick &&
     asrReadiness != null &&
     !asrReadiness.cloudExitCompletes;
   return (
@@ -73,14 +77,16 @@ export function ConversationErrorBanner({
       ) : null}
       {showShortcuts ? (
         <div className="mt-2 flex flex-wrap gap-2">
-          <button
-            type="button"
-            data-testid="conversation-asr-shortcut-cloud-provider"
-            className="rounded border border-destructive/40 px-2 py-1 font-medium hover:bg-destructive/20"
-            onClick={() => onNavigate?.(ASR_SHORTCUT_ROUTE.cloudProvider)}
-          >
-            {t('voice.asr.addCloudProvider')}
-          </button>
+          {routes.cloudProvider ? (
+            <button
+              type="button"
+              data-testid="conversation-asr-shortcut-cloud-provider"
+              className="rounded border border-destructive/40 px-2 py-1 font-medium hover:bg-destructive/20"
+              onClick={() => onNavigate?.(ASR_SHORTCUT_ROUTE.cloudProvider)}
+            >
+              {t('voice.asr.addCloudProvider')}
+            </button>
+          ) : null}
           {needTierPick ? (
             <button
               type="button"
@@ -91,14 +97,16 @@ export function ConversationErrorBanner({
               {t('voice.asr.pickVoiceModel')}
             </button>
           ) : null}
-          <button
-            type="button"
-            data-testid="conversation-asr-shortcut-local-model"
-            className="rounded border border-destructive/40 px-2 py-1 font-medium hover:bg-destructive/20"
-            onClick={() => onNavigate?.(ASR_SHORTCUT_ROUTE.localModel)}
-          >
-            {t('voice.asr.downloadLocalModel')}
-          </button>
+          {routes.localModel ? (
+            <button
+              type="button"
+              data-testid="conversation-asr-shortcut-local-model"
+              className="rounded border border-destructive/40 px-2 py-1 font-medium hover:bg-destructive/20"
+              onClick={() => onNavigate?.(ASR_SHORTCUT_ROUTE.localModel)}
+            >
+              {t('voice.asr.downloadLocalModel')}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -3,8 +3,14 @@ import { Button } from '@/components/ui/button';
 import { Mic, MicOff, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { AsrTranscribeError, asrFailureText, type AsrFailureKind } from '@/lib/asrFailure';
-import { transcribeBlobToText } from '@/lib/voiceTranscribe';
+import {
+  AsrTranscribeError,
+  LocalAsrError,
+  asrFailureText,
+  localAsrFailureText,
+  type AsrFailureKind,
+} from '@/lib/asrFailure';
+import { transcribeWavToText } from '@/lib/voiceTranscribe';
 import { ttsService } from '@/lib/tts';
 import { readSelectedMicrophoneId, readSelectedMicrophonePlatformPath } from '@/lib/wakeListener';
 
@@ -58,12 +64,16 @@ export function VoiceButton({ onTranscription, onError, disabled, className }: V
     }
   }, [onError]);
 
-  const processAudio = useCallback(async (audioBlob: Blob) => {
+  const processAudio = useCallback(async (wavB64: string) => {
     try {
       // ⚠️ **转写这一份是共用实现**（lib/voiceTranscribe.ts）⇒ ⇒ 这一枚钮与
-      // **长对话条**走**同一条路**（webm→wav16k、颞叶叶区、出错的说法）⇒ ⇒
-      // ⇒ ⇒ 一份实现，不许两份。
-      const text = await transcribeBlobToText(audioBlob);
+      // **长对话条**走**同一条路**（两条腿的解析序、颞叶叶区、出错的说法）
+      // ⇒ ⇒ ⇒ 一份实现，不许两份。
+      // ⚠️ **原生采的那段已经是 16 kHz 单声道 WAV（base64）** ⇒ ⇒ 直接递
+      // ⇒ ⇒ 不再走浏览器那趟 WebAudio 往返（它解的是**早已不存在**的
+      // webm 世界，而且在打包形态下可能直接失败）。
+      const result = await transcribeWavToText(wavB64);
+      const text = result.text;
 
       if (text) {
         onTranscription(text);
@@ -71,15 +81,21 @@ export function VoiceButton({ onTranscription, onError, disabled, className }: V
         onError?.(t('voice.noSpeechDetected'));
       }
     } catch (error) {
-      // ⚠️ **归因过的那句**（「这台大脑没装语音识别引擎」≠「大脑转写失败」）
-      // ⇒ ⇒ 界面要看到**能指路的**那句话，不许甩原始 JSON。
-      const kind = error instanceof AsrTranscribeError ? error.kind : undefined;
+      // ⚠️ **归因过的那句**（「这台大脑没装语音识别引擎」≠「大脑转写失败」
+      // ≠「这台机器还没装本地语音模型」）⇒ ⇒ 界面要看到**能指路的**那句话，
+      // 不许甩原始 JSON。
+      const kind =
+        error instanceof AsrTranscribeError || error instanceof LocalAsrError
+          ? error.kind
+          : undefined;
       const message =
         error instanceof AsrTranscribeError
           ? asrFailureText(error, t)
-          : error instanceof Error
-            ? error.message
-            : 'Failed to process audio';
+          : error instanceof LocalAsrError
+            ? localAsrFailureText(error, t)
+            : error instanceof Error
+              ? error.message
+              : 'Failed to process audio';
       // ⚠️ **归因跟着走**（第二格）⇒ ⇒ 横幅据此决定给不给「去添加模型」
       // 的出口 ⇒ ⇒ **不是 ASR 归因时不多递一个参数**（别的断言不许对不上）。
       if (kind) {
@@ -105,8 +121,7 @@ export function VoiceButton({ onTranscription, onError, disabled, className }: V
       const r = await invoke<{ wavB64: string; sampleRate: number; seconds: number }>(
         'mic_record_stop',
       );
-      const audioBlob = await (await fetch(`data:audio/wav;base64,${r.wavB64}`)).blob();
-      await processAudio(audioBlob);
+      await processAudio(r.wavB64);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       onError?.(message);

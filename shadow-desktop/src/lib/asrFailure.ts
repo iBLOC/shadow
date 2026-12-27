@@ -21,7 +21,16 @@
 export type AsrFailureKind =
   | 'noEngineRegistered'
   | 'modelNotRegistered'
-  | 'failed';
+  | 'failed'
+  /**
+   * **本机腿缺权重** —— 桌面端自己的一族（2026-12-28 桌面语音输入那一刀）。
+   *
+   * ⚠️ **这一族为什么不与移动端同源**：移动端**没有本机腿**（它的识别在
+   * App 进程内的脑面里）⇒ ⇒ 那一族在移动端**不可达**⇒ ⇒ 加进移动端
+   * 就是「一个永远不触发的枚举值」⇒ ⇒ **脑腿那三族仍与移动端逐字同源**
+   * （同源管的是**同一件事**的归因，不是枚举值的个数）。
+   */
+  | 'localModelMissing';
 
 /** **归因 ＋ 大脑原话**（原话是证据，不许被重包掉）。 */
 export interface AsrFailure {
@@ -75,6 +84,7 @@ export const ASR_FAILURE_I18N_KEY: Record<AsrFailureKind, string> = {
   noEngineRegistered: 'voice.asr.noEngineRegistered',
   modelNotRegistered: 'voice.asr.modelNotRegistered',
   failed: 'voice.asr.failed',
+  localModelMissing: 'voice.asr.localModelMissing',
 };
 
 /** **转写失败**（带归因）—— 界面拿它拼人话。 */
@@ -128,7 +138,74 @@ export function asrFailureText(failure: AsrTranscribeError, t: unknown): string 
 export function isAsrConfigGap(
   kind: AsrFailureKind | null | undefined,
 ): boolean {
-  return kind === 'noEngineRegistered' || kind === 'modelNotRegistered';
+  return (
+    kind === 'noEngineRegistered' ||
+    kind === 'modelNotRegistered' ||
+    // ⚠️ **本机腿缺权重也是配置缺口** —— 到本地模型页下载一枚**就通**
+    // ⇒ ⇒ 那是**真出口** ⇒ ⇒ 不许把它当「真失败」不给出口。
+    kind === 'localModelMissing'
+  );
+}
+
+/**
+ * **这一族给哪些出口** —— 出口必须是**真出口**。
+ *
+ * ⚠️ **为什么按族分**：本机腿缺权重时，「添加云供应商」**帮不上忙**
+ * （那是**脑腿**的事）⇒ ⇒ 给了就是**假出口**（跳过去仍然是同一个错）
+ * ⇒ ⇒ 那一族只给「下载本地模型」那一枚。
+ *
+ * ⚠️ **脑腿那两族与移动端同源**（两个出口都真）⇒ ⇒ 行为逐字不变。
+ */
+export function asrShortcutRoutesFor(
+  kind: AsrFailureKind | null | undefined,
+): { cloudProvider: boolean; localModel: boolean; tierPick: boolean } {
+  switch (kind) {
+    case 'noEngineRegistered':
+    case 'modelNotRegistered':
+      return { cloudProvider: true, localModel: true, tierPick: true };
+    case 'localModelMissing':
+      return { cloudProvider: false, localModel: true, tierPick: false };
+    default:
+      return { cloudProvider: false, localModel: false, tierPick: false };
+  }
+}
+
+/**
+ * **本机腿的失败** —— 原生侧给的**稳定码** ＋ 说人话的原文。
+ *
+ * ⚠️ **桌面端自己的一族**（本机腿是桌面端才有的那条腿）⇒ ⇒ 与
+ * `AsrTranscribeError`（脑腿那一族）**分开**⇒ ⇒ 两件事不混。
+ */
+export class LocalAsrError extends Error {
+  /** 归因（跟着走 ⇒ ⇒ 横幅据此决定给不给出口）。 */
+  readonly kind: AsrFailureKind;
+  /** 原生侧的**稳定码**（`VOICE_MODEL_MISSING` 等）—— 证据，不许被重包掉。 */
+  readonly code: string;
+
+  constructor(kind: AsrFailureKind, code: string, message: string) {
+    super(message);
+    this.name = 'LocalAsrError';
+    this.kind = kind;
+    this.code = code;
+  }
+}
+
+/**
+ * **本机腿的失败 ⇒ 界面那句人话**。
+ *
+ * ⚠️ 「本机没装权重」那一族走**词表**（界面那句要统一）⇒ ⇒ 其余原生侧
+ * 失败**原话就是人话**（原生侧的错误体本来就是给人读的）⇒ ⇒ 照实透出。
+ */
+export function localAsrFailureText(failure: LocalAsrError, t: unknown): string {
+  const translate = t as (
+    key: string,
+    opts?: Record<string, unknown>,
+  ) => string;
+  console.warn(`[asr] ${failure.kind} (${failure.code}): ${failure.message}`);
+  if (failure.kind === 'localModelMissing') {
+    return translate(ASR_FAILURE_I18N_KEY.localModelMissing, { code: failure.code });
+  }
+  return failure.message;
 }
 
 /**

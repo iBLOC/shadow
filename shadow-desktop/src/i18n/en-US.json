@@ -7,6 +7,7 @@
       "noEngineRegistered": "This brain has no speech-recognition engine yet — add a cloud provider, or download a local model",
       "modelNotRegistered": "The configured speech-recognition model is not registered — pick one that exists (add a cloud provider, or download a local model)",
       "failed": "Transcription failed (HTTP {{status}})",
+      "localModelMissing": "This machine has no local speech model yet — download one on the Local Models page (sensevoice-small recommended)",
       "addCloudProvider": "Add cloud provider",
       "downloadLocalModel": "Download local model",
       "pickVoiceModel": "Pick a speech-recognition model",

@@ -25,41 +25,13 @@ import {
   ASR_FAILURE_I18N_KEY,
   ASR_SHORTCUT_ROUTE,
   AsrTranscribeError,
+  LocalAsrError,
   asrFailureText,
+  asrShortcutRoutesFor,
   classifyAsrFailure,
   isAsrConfigGap,
+  localAsrFailureText,
 } from '../asrFailure';
-
-const mockTranscribeAudio = vi.hoisted(() => vi.fn());
-
-/** **大脑回的错**的替身（带 status ＋ body —— 判因的证据）。 */
-const { MockEncephalonError } = vi.hoisted(() => {
-  class MockEncephalonError extends Error {
-    status: number;
-    body: string;
-    constructor(status: number, body: string, message: string) {
-      super(message);
-      this.name = 'EncephalonError';
-      this.status = status;
-      this.body = body;
-    }
-  }
-  return { MockEncephalonError };
-});
-
-vi.mock('../encephalonClient', () => ({
-  EncephalonError: MockEncephalonError,
-  encephalonClient: {
-    transcribeAudio: (...args: unknown[]) => mockTranscribeAudio(...args),
-  },
-}));
-
-// ⚠️ 音频转换那一段（webm → wav16k）**与归因无关** ⇒ ⇒ 这里替掉，
-// 免得判据去考 WAV 头。
-vi.mock('../audio', () => ({
-  webmToWav16k: async () => new Uint8Array([1, 2, 3]),
-  bytesToBase64: () => 'AQID',
-}));
 
 /** 大脑的三种真实回包（照抄大脑 src/api/voice.rs）。 */
 const BODY_NO_ENGINE = JSON.stringify({
@@ -124,51 +96,63 @@ describe('语音输入失败的归因', () => {
   });
 });
 
-describe('转写那条腿（lib/voiceTranscribe.ts）', () => {
-  it('❼ 大脑回「没装引擎」⇒ 抛的是**归因过的错**（不是原始 JSON）', async () => {
-    mockTranscribeAudio.mockRejectedValueOnce(
-      new MockEncephalonError(503, BODY_NO_ENGINE, 'encephalon 503: ...'),
+describe('本机腿那一族（桌面端自己的一族）', () => {
+  it('❼ 原生侧的稳定码 ⇒ ⇒ 归「这台机器还没装本地语音模型」', () => {
+    const err = new LocalAsrError(
+      'localModelMissing',
+      'VOICE_MODEL_MISSING',
+      'local speech model is missing: no ASR weights',
     );
-    const { transcribeBlobToText } = await import('../voiceTranscribe');
+    expect(err.kind).toBe('localModelMissing');
+    expect(err.code).toBe('VOICE_MODEL_MISSING');
+  });
 
-    await expect(
-      transcribeBlobToText(new Blob(['x'])),
-    ).rejects.toMatchObject({
-      name: 'AsrTranscribeError',
-      kind: 'noEngineRegistered',
-      status: 503,
+  it('❽ 那一族走**词表**（界面那句要统一），且**原话不进界面**', () => {
+    const err = new LocalAsrError(
+      'localModelMissing',
+      'VOICE_MODEL_MISSING',
+      'local speech model is missing: no ASR weights under .../asr',
+    );
+    const t = (key: string) => `${key}`;
+    const text = localAsrFailureText(err, t);
+    expect(text).toBe('voice.asr.localModelMissing');
+    expect(text).not.toContain('no ASR weights');
+  });
+
+  it('❾ 其余原生侧失败 ⇒ ⇒ 原话就是人话（照实透出）', () => {
+    const err = new LocalAsrError(
+      'failed',
+      'VOICE_WAV_INVALID',
+      'audio is not a 16 kHz mono 16-bit PCM WAV',
+    );
+    const t = (key: string) => `${key}`;
+    expect(localAsrFailureText(err, t)).toContain('16 kHz');
+  });
+
+  it('❿ 出口按族分：本机腿缺权重 ⇒ ⇒ **只给「下载本地模型」**', () => {
+    // ⚠️ 「添加云供应商」帮不上忙（那是**脑腿**的事）⇒ ⇒ 给了就是假出口。
+    expect(asrShortcutRoutesFor('localModelMissing')).toEqual({
+      cloudProvider: false,
+      localModel: true,
+      tierPick: false,
     });
-  });
-
-  it('❽ 大脑回「那枚没注册」⇒ 归因**逐字对上**', async () => {
-    mockTranscribeAudio.mockRejectedValueOnce(
-      new MockEncephalonError(
-        503,
-        BODY_LOBE_OVERRIDE_UNKNOWN,
-        'encephalon 503: ...',
-      ),
-    );
-    const { transcribeBlobToText } = await import('../voiceTranscribe');
-
-    await expect(
-      transcribeBlobToText(new Blob(['x'])),
-    ).rejects.toMatchObject({ kind: 'modelNotRegistered' });
-  });
-
-  it('❾ 成功那条路 ⇒ 原样返回文本（不许被归因层改写）', async () => {
-    mockTranscribeAudio.mockResolvedValueOnce({ text: '你好' });
-    const { transcribeBlobToText } = await import('../voiceTranscribe');
-
-    await expect(transcribeBlobToText(new Blob(['x']))).resolves.toBe('你好');
-  });
-
-  it('❿ 非大脑的错（原样冒出去）⇒ 不许被套上归因', async () => {
-    mockTranscribeAudio.mockRejectedValueOnce(new Error('network down'));
-    const { transcribeBlobToText } = await import('../voiceTranscribe');
-
-    await expect(transcribeBlobToText(new Blob(['x']))).rejects.toThrow(
-      'network down',
-    );
+    // ⚠️ 脑腿那两族：两个出口都真 ⇒ ⇒ 行为逐字不变。
+    expect(asrShortcutRoutesFor('noEngineRegistered')).toEqual({
+      cloudProvider: true,
+      localModel: true,
+      tierPick: true,
+    });
+    expect(asrShortcutRoutesFor('modelNotRegistered')).toEqual({
+      cloudProvider: true,
+      localModel: true,
+      tierPick: true,
+    });
+    // ⚠️ 真失败 ⇒ ⇒ 一个出口都不给。
+    expect(asrShortcutRoutesFor('failed')).toEqual({
+      cloudProvider: false,
+      localModel: false,
+      tierPick: false,
+    });
   });
 });
 
@@ -216,6 +200,9 @@ describe('出口契约 —— 只有「配置缺口」族才有出口', () => {
   it('⓭ 两族配置缺口给出口；真失败族**不给**（不许假出口）', () => {
     expect(isAsrConfigGap('noEngineRegistered')).toBe(true);
     expect(isAsrConfigGap('modelNotRegistered')).toBe(true);
+    // ⚠️ **本机腿缺权重也是配置缺口** —— 到本地模型页下载一枚**就通**
+    // ⇒ ⇒ 那是**真出口**。
+    expect(isAsrConfigGap('localModelMissing')).toBe(true);
     // ⚠️ **真失败** ⇒ ⇒ 跳过去也帮不上忙 ⇒ ⇒ 给了就是骗用户。
     expect(isAsrConfigGap('failed')).toBe(false);
     expect(isAsrConfigGap(null)).toBe(false);

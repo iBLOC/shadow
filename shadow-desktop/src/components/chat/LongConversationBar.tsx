@@ -6,8 +6,14 @@ import { Camera, Keyboard, Loader2, Mic, MicOff, Paperclip, Video, VideoOff } fr
 
 import { ttsService } from '@/lib/tts';
 import { VoiceEndpointDetector } from '@/lib/voiceEndpointDetector';
-import { AsrTranscribeError, asrFailureText, type AsrFailureKind } from '@/lib/asrFailure';
-import { transcribeBlobToText } from '@/lib/voiceTranscribe';
+import {
+  AsrTranscribeError,
+  LocalAsrError,
+  asrFailureText,
+  localAsrFailureText,
+  type AsrFailureKind,
+} from '@/lib/asrFailure';
+import { transcribeWavToText } from '@/lib/voiceTranscribe';
 
 /**
  * **长对话条** —— 长对话模式下**替换输入框**的那一条。
@@ -125,8 +131,10 @@ export function LongConversationBar({
         sampleRate: number;
         seconds: number;
       }>('mic_record_stop');
-      const blob = await (await fetch(`data:audio/wav;base64,${recording.wavB64}`)).blob();
-      const text = await transcribeBlobToText(blob);
+      // ⚠️ **原生采的那段已经是 16 kHz 单声道 WAV（base64）** ⇒ ⇒ 直接递
+      // ⇒ ⇒ 不再走浏览器那趟 WebAudio 往返。
+      const result = await transcribeWavToText(recording.wavB64);
+      const text = result.text;
       if (text) {
         await onTranscribed(text);
       } else {
@@ -138,13 +146,16 @@ export function LongConversationBar({
     } catch (e) {
       // ⚠️ **归因过的那句**（「这台大脑没装语音识别引擎」≠「大脑转写失败」）
       // ⇒ ⇒ 界面要看到**能指路的**那句话，不许甩原始 JSON。
-      const kind = e instanceof AsrTranscribeError ? e.kind : undefined;
+      const kind =
+        e instanceof AsrTranscribeError || e instanceof LocalAsrError ? e.kind : undefined;
       const message =
         e instanceof AsrTranscribeError
           ? asrFailureText(e, t)
-          : e instanceof Error
-            ? e.message
-            : String(e);
+          : e instanceof LocalAsrError
+            ? localAsrFailureText(e, t)
+            : e instanceof Error
+              ? e.message
+              : String(e);
       setError(message);
       // ⚠️ **归因跟着走**（第二格）⇒ ⇒ 横幅据此决定给不给出口。
       if (kind) {
