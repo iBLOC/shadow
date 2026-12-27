@@ -204,7 +204,7 @@ VAD**（移动端至少随包了 VAD）⇒ ⇒ **这条链从来没有跑通过�
   方式**（大脑要过「注册表 ＋ 分档默认」两道解析）。
 - 它**不动**大脑／neuron／发行链 ⇒ ⇒ 不越界、不留过渡层。
 
-### ❸❷ 改了什么（**桌面端 17 个文件 ＋ 报告 1 个**，零产品逻辑外溢）
+### ❸❷ 改了什么（**桌面端 18 个文件 ＋ 报告 1 个 ＋ 两本台账 2 个**，零产品逻辑外溢）
 
 | 文件 | 改动 |
 |---|---|
@@ -216,6 +216,7 @@ VAD**（移动端至少随包了 VAD）⇒ ⇒ **这条链从来没有跑通过�
 | `src/lib/voiceTranscribe.ts` | **两条腿的解析序**（见下）；入口改成 `transcribeWavToText(wavBase64)`；回执带 `leg` ＋ `engineId` |
 | `src/lib/asrFailure.ts` | 加一族 `localModelMissing`（桌面端自己的一族）＋ `LocalAsrError` ＋ `localAsrFailureText` ＋ **出口按族分**（`asrShortcutRoutesFor`） |
 | `src/lib/audio.ts` | **删掉 `webmToWav16k`**（它描述的是**早已不存在**的 webm 世界）＋ 头注释改成现状；`downmixToMono`／`resample` **保留**（嘴形同步那一路还在用） |
+| `src-tauri/src/mirage_avatar_core.rs` | **修基线既有的 lib test 编译红**（`Avatar` 的测试初始化器补齐 5 个字段）—— **零产品影响**，但不修它**整块 lib test target 编不过** ⇒ ⇒ 本刀的 Rust 判据级读数**取不到**（`cargo check --lib` 不编译测试 cfg ⇒ ⇒ 编译级读数是绿的、这格隐形） |
 | `components/ui/voice-button.tsx`、`components/chat/LongConversationBar.tsx`、`components/chat/ConversationErrorBanner.tsx`、`src/i18n/{zh-CN,en-US}.json` | 调用点改递 **base64 WAV**（不再走浏览器 WebAudio 往返）；错误分族按族走；出口按族给 |
 
 ### ❸❸ 契约：**两条腿的解析序**（唯一一份实现，判据可确定性驱动）
