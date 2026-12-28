@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight } from 'lucide-react';
 import {
   SideNav,
   SideNavItem,
@@ -107,11 +106,6 @@ export function Layout() {
   const encephalonStatus = useEncephalonStore((s) => s.status);
   const narrow = useIsNarrow();
 
-  /** 可折叠段默认收起 —— 能力与「更多」是低频，不该占常驻位置 */
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const toggle = (id: string) =>
-    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
-
   const getEncephalonIndicator = () => {
     // ⚠️ 指示器只回答一个问题：「大脑在不在」。以前 running ＋ resonance
     // 未连会落到灰「未连接」—— 大脑明明在跑也说没连（与 health() 的探活
@@ -160,18 +154,51 @@ export function Layout() {
           </div>
         </div>
 
-        {/* 导航列表 —— astryx SideNav（列表语义、选中态、图标都由它管） */}
+        {/* 导航列表 —— astryx SideNav（列表语义、选中态、图标都由它管）
+            *
+            * ⚠️⚠️ **两处几何修正**（2026-12-27 侧栏灰影那一刀）
+            * --------------------------------------------------
+            * astryx 的 `SideNav` **根盒**带两条自带样式：
+            *   ❶ `styles.root.width` 把宽度**写死 260px**
+            *   ❷ `styles.root.backgroundColor` 是 **`inherit`**
+            * ⇒ ⇒ 而我们的 `<aside>` 是 `w-[var(--sidebar-width)]`（260px）
+            *      ＋ `p-4`（32px）＋ 1px 边框 ⇒ ⇒ 它的**内容盒只有 227px**
+            * ⇒ ⇒ 两件事同时发生：
+            *
+            *   **❶ 越界** —— 导航根盒 260px 比内容盒宽 33px
+            *     ⇒ ⇒ 探出侧栏右边线 17px；选中那一格的圆角块探出 9px
+            *     （用户截图实测：面板 x=17..276；选中格 x=25..268）
+            *
+            *   **❷ 双层玻璃** —— `background-color: inherit` 把
+            *     `--glass-surface`（暗色 `rgb(255 255 255 / 0.078)`）
+            *     在**侧栏已经画过的那一层之上再画一遍**
+            *     ⇒ ⇒ 侧栏里那块区域多叠一层 alpha ⇒ ⇒ 读起来就是一块
+            *         **更浅的灰面板**（实测：区内 (47,47,47) vs 区外 (29,29,30)
+            *         ⇒ 1-(1-0.078)² = 0.152 ≈ 两倍单层）
+            *     ⇒ ⇒ **用户连提三次的「阴影／灰影」——它从来不是 box-shadow，
+            *         是双层半透明面** ⇒ ⇒ 2026-12-24 那一刀（浮层投影单一出处）
+            *         治的是浮层投影 ⇒ ⇒ **结构上就治不到它** ⇒ ⇒ 这是「为什么还是有」的答案。
+            *
+            * ⇒ ⇒ 所以这里把根盒钉成：**随侧栏走（width:100%）＋ 自己不画面
+            *      （backgroundColor: transparent）** ⇒ ⇒ 玻璃面只由 `<aside>` 画一次。
+            *
+            * ⚠️ **窄屏（折叠成图标栏）时宽度归组件库**（48px）⇒ ⇒ 只在宽屏给 width。
+            * ⚠️ **不许在这里写 box-shadow** —— 投影的唯一出处仍是
+            *      `styles/overlays.css`（闸 R14/R15/R16 盯着）。
+            */}
         <SideNav
           className="min-h-0 flex-1"
           collapsible={{ isCollapsed: narrow, hasButton: false }}
+          style={{
+            backgroundColor: 'transparent',
+            ...(narrow ? {} : { width: '100%' }),
+          }}
         >
           {desktopNav.sections.map((section) => (
             <NavSectionView
               key={section.id}
               section={section}
               pathname={pathname}
-              expanded={expanded[section.id] === true}
-              onToggle={() => toggle(section.id)}
             />
           ))}
         </SideNav>
@@ -213,17 +240,25 @@ export function Layout() {
   );
 }
 
+/**
+ * 侧栏的一段 —— **一律平铺**。
+ *
+ * ⚠️ **为什么没有第二级**（2026-12-27 用户逐字）：
+ *   「这个桌面端菜单不要做成两级 那个必须要点展开按钮才能展开用户体验很差」
+ *   ⇒ ⇒ 「能力」「更多」两段的子项**直接可见**，不需要点任何展开按钮。
+ *   ⇒ ⇒ 分组本身只作**不可点击的分区标题**（astyx 的 `SideNavSection`
+ *      的头就是 `cursor: default` ＋ `user-select: none` 的静态标题）。
+ *   ⇒ ⇒ **两级菜单在数据层与组件层都构造性不可能回来**
+ *      （nav.g.ts 里已没有 `collapsible` 这个字段）。
+ * ⚠️ **一条都不能少** —— 平铺不等于删项：段落里的 `items` 原样全渲染。
+ */
 function NavSectionView({
   section,
   pathname,
-  expanded,
-  onToggle,
   badgeFor,
 }: {
   section: NavSection;
   pathname: string;
-  expanded: boolean;
-  onToggle: () => void;
   /** 可选 —— 共鸣任务徽章摘除后目前没有产生徽章的来源（⧼2026-11-20⧽） */
   badgeFor?: (item: NavItem) => number | undefined;
 }) {
@@ -231,51 +266,16 @@ function NavSectionView({
   // ⚠️ **最长匹配优先**（见 `activeNavItemId`）—— 同段里只亮最具体的那一格。
   const activeId = activeNavItemId(section.items, pathname);
 
-  if (!section.collapsible) {
-    return (
-      <SideNavSection title={t(section.labelKey)}>
-        {section.items.map((item) => (
-          <NavEntry
-            key={item.id}
-            item={item}
-            selected={item.id === activeId}
-            badge={badgeFor?.(item)}
-          />
-        ))}
-      </SideNavSection>
-    );
-  }
-
   return (
-    <SideNavSection
-      title={t(section.labelKey)}
-      endContent={
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={expanded}
-          aria-label={t(section.labelKey)}
-          className={cn(
-            'rounded p-1 text-muted-foreground transition-colors hover:text-foreground',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          )}
-        >
-          <ChevronRight
-            size={14}
-            className={cn('transition-transform duration-200', expanded && 'rotate-90')}
-          />
-        </button>
-      }
-    >
-      {expanded &&
-        section.items.map((item) => (
-          <NavEntry
-            key={item.id}
-            item={item}
-            selected={item.id === activeId}
-            badge={badgeFor?.(item)}
-          />
-        ))}
+    <SideNavSection title={t(section.labelKey)}>
+      {section.items.map((item) => (
+        <NavEntry
+          key={item.id}
+          item={item}
+          selected={item.id === activeId}
+          badge={badgeFor?.(item)}
+        />
+      ))}
     </SideNavSection>
   );
 }

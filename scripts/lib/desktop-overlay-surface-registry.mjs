@@ -10,13 +10,13 @@
  * 判据族数（自检要印 N/N）。
  *
  * ⚠️ **不许手写一个会漂的数** —— 真源是下面那份 `RULE_FAMILY_IDS` 清单
- *   （R1–R13 旧族 ＋ R14/R15/R16 本刀新增 ＝ 16 族）
+ *   （R1–R13 旧族 ＋ R14/R15/R16 ＋ R17 ＝ 17 族）
  *   ⇒ ⇒ `lib/desktop-overlay-surface.mjs` 的 runGate 每次跑都跟它**对账**
  *      （族号逐字同序 ＋ 数目相同 ⇒ ⇒ 对不上就抛错 ⇒ ⇒ 退出码 2「判不了」）
  *   ⇒ ⇒ 自检里也有一条「数目一致」的判据
  *   ⇒ ⇒ 改了一族忘了改这个数 ⇒ ⇒ 闸会红，不会「打印着 16 族、实际跑 15 族」。
  */
-export const RULE_COUNT = 16;
+export const RULE_COUNT = 17;
 
 /**
  * 判据族清单 —— **族数的真源**（数目与顺序都要跟 runGate 里那个 families 数组一致）。
@@ -26,6 +26,7 @@ export const RULE_COUNT = 16;
 export const RULE_FAMILY_IDS = [
   'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8',
   'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16',
+  'R17',
 ];
 
 /**
@@ -358,6 +359,20 @@ export const MENU_SUBMENU_EXCLUDED_PREFIX = 'shadow-desktop/src/components/ui/';
  *   ⇒ ⇒ 宽度/圆角/hover 三件在 Chromium 上又会整族失效（2026-12-16 真机实测）。
  */
 export const MENU_SCROLLBAR_FORBIDDEN = ['::-webkit-scrollbar', 'scrollbar-width', 'scrollbar-color'];
+
+/**
+ * **侧栏那一格**（2026-12-27 侧栏灰影那一刀新增 · R17 的行为锚点）。
+ *
+ * ⚠️ **为什么是这一格**：astyx 的 `SideNav` **根盒**自带两条样式 ——
+ *   ❶ `styles.root.width` 把宽度**写死 260px**
+ *   ❷ `styles.root.backgroundColor` 是 **`inherit`**
+ * ⇒ ⇒ ❷ 把侧栏那层半透明玻璃**在侧栏自己画过的那层之上再画一遍**
+ *      ⇒ ⇒ 多叠一层 alpha ⇒ ⇒ 侧栏那块区域**读起来就是一块更浅的灰面板**
+ *      ⇒ ⇒ **它从来不是 box-shadow** ⇒ ⇒ 2026-12-24 那一刀（浮层投影单一出处）
+ *          **结构上就治不到它** ⇒ ⇒ 这就是「这个阴影提了很久为什么还是有」的答案。
+ * ⇒ ⇒ ❶ 则是另一半：导航根盒 260px 比侧栏内容盒（227px）宽 ⇒ ⇒ 越界。
+ */
+export const SIDEBAR_LAYOUT = 'shadow-desktop/src/components/Layout.tsx';
 
 /**
  * **浮层投影的单一出处**（2026-12-24 浮层阴影单一来源那一刀）。

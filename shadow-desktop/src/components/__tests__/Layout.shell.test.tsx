@@ -43,15 +43,6 @@ function renderAt(path: string) {
   );
 }
 
-/** 展开「能力」那一段（默认收起 ⇒ 里面的项不在 DOM）。 */
-function expandCapability() {
-  const toggle = screen
-    .getAllByRole('button')
-    .find((b) => b.getAttribute('aria-expanded') !== null && b.textContent === '');
-  expect(toggle).toBeDefined();
-  fireEvent.click(toggle!);
-}
-
 /** 取侧栏里指向某个路由的那一枚链接（`aria-current` 就在它身上）。 */
 function navLink(href: string): HTMLElement | null {
   return document.querySelector(`aside a[href="${href}"]`);
@@ -78,8 +69,9 @@ describe('侧栏外壳（astryx SideNav，B2）', () => {
     expect(navLink('/chat')).not.toBeNull();
     expect(navLink('/tasks')).not.toBeNull();
     expect(navLink('/group')).not.toBeNull();
-    // 折叠段默认收起 ⇒ 里面的项**不在 DOM**
-    expect(navLink('/models')).toBeNull();
+    // ⚠️ **平铺**（2026-12-27）⇒ ⇒ 「能力」「更多」两段的条目**直接可见**
+    expect(navLink('/models')).not.toBeNull();
+    expect(navLink('/encephalon')).not.toBeNull();
   });
 
   it('❷ 点击走**路由**而不是整页刷新：点完 router 位置真的变（`as={Link}` 生效）', () => {
@@ -115,7 +107,6 @@ describe('侧栏外壳（astryx SideNav，B2）', () => {
 
   it('❺ 「本地模型」那一格：进 /models 亮它，**不亮**「默认模型」那一格', () => {
     renderAt('/models');
-    expandCapability();
     expect(navLink('/models')).not.toBeNull();
     expect(navLink('/models')!.getAttribute('aria-current')).toBe('page');
     // ⚠️ **两格是分开的**（2026-12-18 拆三页）⇒ ⇒ 进「本地模型」不许
@@ -125,7 +116,6 @@ describe('侧栏外壳（astryx SideNav，B2）', () => {
 
   it('❺b **最长匹配优先**：进 /models/defaults 只亮「默认模型」那一格', () => {
     renderAt('/models/defaults');
-    expandCapability();
     expect(navLink('/models/defaults')).not.toBeNull();
     expect(navLink('/models/defaults')!.getAttribute('aria-current')).toBe('page');
     // ⚠️ **前缀规则会让两格都亮** ⇒ ⇒ 侧栏改成「同段里最长匹配的那一格亮」
@@ -135,23 +125,62 @@ describe('侧栏外壳（astryx SideNav，B2）', () => {
 
   it('❺c 旧入口 /models/download 仍归「本地模型」（旧地址现在只是重定向）', () => {
     renderAt('/models/download');
-    expandCapability();
     const models = navLink('/models');
     expect(models).not.toBeNull();
     expect(models!.getAttribute('aria-current')).toBe('page');
     expect(navLink('/models/defaults')!.getAttribute('aria-current')).toBeNull();
   });
 
-  it('❻ 折叠段可以展开、再收起（两态都真）', () => {
+  it('❻ **没有第二级**：侧栏里一个展开按钮都没有，能力/更多的条目**直接可见**', () => {
     renderAt('/chat');
-    expect(navLink('/models')).toBeNull();
-    const toggle = screen
-      .getAllByRole('button')
-      .find((b) => b.getAttribute('aria-expanded') !== null);
-    fireEvent.click(toggle!);
-    expect(navLink('/models')).not.toBeNull();
-    fireEvent.click(toggle!);
-    expect(navLink('/models')).toBeNull();
+    // ❶ **不许有展开按钮**（aria-expanded 那一族）⇒ ⇒ 「点箭头才展开」不许回来
+    expect(document.querySelector('aside [aria-expanded]')).toBeNull();
+    // ❷ 「能力」「更多」两段的条目**一个不少**、**直接可见**（平铺 ≠ 删项）
+    const expected = [
+      '/chat',
+      '/tasks',
+      '/group',
+      // 能力（13 项）
+      '/providers',
+      '/models',
+      '/models/defaults',
+      '/motion-library',
+      '/mcp',
+      '/skills',
+      '/memory',
+      '/resources',
+      '/flows',
+      '/prompt-settings',
+      '/workflow-studio',
+      '/ontology',
+      '/ontology-browser',
+      // 更多（7 项）
+      '/computer-use',
+      '/jdm-editor',
+      '/previews',
+      '/trace',
+      '/logs',
+      '/discovery',
+      '/encephalon',
+      // footer
+      '/settings',
+    ];
+    for (const href of expected) {
+      expect(navLink(href), '缺项：' + href).not.toBeNull();
+    }
+  });
+
+  it('❼ 侧栏根盒：**自己不重画玻璃面** ＋ **随侧栏宽度**（灰影那一刀）', () => {
+    renderAt('/chat');
+    const nav = document.querySelector('aside nav[role="navigation"]');
+    expect(nav).not.toBeNull();
+    const style = (nav as HTMLElement).getAttribute('style') ?? '';
+    // ❶ 玻璃面**只许侧栏画一次** ⇒ ⇒ 导航根盒不许再 inherit 一层
+    //    （双层半透明面 ＝ 用户看到的那块「灰影面板」）
+    expect(style).toContain('background-color: transparent');
+    // ❷ astryx 根盒把宽度写死 260px ⇒ ⇒ 必须被钉成「随侧栏走」
+    //    （不钉 ⇒ 导航越界 33px ⇒ 选中那一格的圆角块探出侧栏右边线）
+    expect(style).toContain('width: 100%');
   });
 
   it('❼ 状态指示器仍在（承 Layout.indicator 那四格：换壳不许弄丢它）', () => {
