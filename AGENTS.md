@@ -17,6 +17,10 @@
 　　❶ **能力清单收口** —— `agent-surface.json` 的 `conversations` 能力仍声明移动端路由 `/conversations`（本刀已删那一页）⇒ ⇒ 闸 `check-agent-surface.mjs` 判红（**本刀引入**：master 面同闸绿）⇒ ⇒ 改成「两端都内嵌在聊天面里、没有独立路由」（`canonical: null` ＋ `form: {desktop: embedded, mobile: embedded}` —— 与 `a2ui`／`memory-graph`／`workflow-experience` 同一形状）＋ 撤掉那条**已失真**的形态分叉登记（它的 `why` 描述的 280px 侧栏与移动端独立页**两个都不存在了**）⇒ ⇒ **改声明，不改闸、不加豁免** ⇒ ⇒ 重跑 **EXIT=0（阻断 0 项；C1／C2／C3／C4 全绿；导航生成物 0 过期）**。
 　　❷ **文案闸修法** —— `shadow-desktop/src/i18n/en-US.json:2031` 的 `so conversations still run on the local engine.` ⇒ ⇒ 改成 `so chats still run on the local engine.`（命中的是 master 面既有行 `routingOwnerMissing`，出自 `6169110c`，**与本刀无关**）⇒ ⇒ **改文案，不弱闸**。
 　　❸ **普查截图取合线态重采版** —— 菜单宽度普查那六张是闸**自渲重采**的产物 ⇒ ⇒ 按合线后 master 面重采（比刀在旧基点 `0b84e958` 上采的那版更贴合合并态）⇒ ⇒ 仓内**无任何闸**绑定它们的 sha256 ⇒ ⇒ **未做任何恢复类动作**。
+　❿ **后续（2026-12-28 21:4x · 出包那一轮真渲染实拍后交回 · 同一把刀的后续）** ——
+　　❶ **`appendHistoryPage` 加两道护栏**（`shadow-desktop/src/lib/chatTimeline.ts`）—— **幂等**（按正本 id 去重 ⇒ ⇒ 同一页追加 N 次 ＝ 追加 1 次 ⇒ ⇒ dev 下 `React.StrictMode` 双跑 effect 那个「3 条消息各出现两遍」的翻倍缺口堵上）＋ **会话**（时间线知道自己属于哪个会话 ⇒ ⇒ 会话换了 ⇒ ⇒ 整份换掉；陈旧的「更早一页」直接丢弃 ⇒ ⇒ 不许两个会话混进同一条时间线）｜⚠️ 真机（生产构建）本就不复现（4 个气泡 4 个互不重复的真 UUID）⇒ ⇒ 这一格是**护栏缺口**，不是真机缺陷。
+　　❷ **`tests/api-contract/endpoints.json` 在 master 源上重采** —— 出包工作树构建期 live 重采过而 master 那份是旧的 ⇒ ⇒ 在**当前 master 源**上重采并提交（59 条端点、**条数不变**，只有 `source` 行号与 `scrapedAt` 变）⇒ ⇒ 与源码一致｜**独立复核读数**（不信抓取器、自写一遍逐条查）：旧那份 **59/59 逐条指错**（54 条指错行、5 条指错端点）⇒ ⇒ 新那份 **59/59 全中**（每条行号都落在当前源码的**调用起始行**上、窗口内路径逐字对得上）｜行号位移**两档**：31 条 **+20**／28 条 **+40**（合线那 108 笔在源码两处各增了一截）。
+　　❸ **⚠️ 仍未清的一条债** —— 「**六道闸里没有闸钉 `endpoints.json` 与源码一致**」⇒ ⇒ 这次是**手改**（重采）⇒ ⇒ 下次动 `encephalonClient.ts` 还会再漂 ⇒ ⇒ 本刀**不加新闸**（约束：只动桌面端；闸与 CI 接线在仓根）⇒ ⇒ 归属另刀。
 
 ② **⚠ 真撞** ——
 　❶ **核验点了两处红，闸里其实有四道口子** —— 核验点名的只有 `menu-submenu-no-live-callsite` ＋ `menu-width-file-unreadable` ⇒ ⇒ 实读发现同一族还有 **①** `sidebar-aside-missing`（对话页那一列删了 ⇒ ⇒ 侧栏宽度基准读不到 ⇒ ⇒ 闸判不了）＋ **②** 真渲染层两个用例点的是**已删的** testid ⇒ ⇒ **只改核验点到的两处 ⇒ ⇒ 闸仍 EXIT=1** ⇒ ⇒ 「按清单改」不够 ⇒ ⇒ 得按**族**改。
