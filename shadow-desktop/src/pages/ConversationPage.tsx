@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
@@ -25,7 +25,6 @@ import {
 import { ToolOutcomeGate } from '../lib/agui/toolOutcomeGate';
 import { buildAguiUserParts, parseDataUrl, toAguiTools, toToolOutcome } from '../lib/agui/bridge';
 import { parseLobeToolResult } from '../lib/agui/lobeToolResult';
-import { deleteConversationEverywhere, setConversationArchived } from '../lib/conversationLifecycle';
 import { computeTokenStats } from '../lib/tokenStats';
 import { isIntentionalAbort } from '../lib/abort';
 import {
@@ -34,7 +33,6 @@ import {
 } from '../lib/chatDebugJson';
 import {
   intentSignatureOf,
-  lastUnsettledToolCall,
   trajectoryStep,
   type ToolTrajectoryStep,
 } from '../lib/toolTrajectory';
@@ -65,9 +63,28 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  EmptyState,
 } from '../components/ui';
-import { ConversationCreateMenu } from '../components/chat/ConversationCreateMenu';
+import {
+  HISTORY_PAGE_LIMIT,
+  appendHistoryPage,
+  hitSnippet,
+  initialTimelineView,
+  mergeTimeline,
+  timelineEntryCreatedAt,
+  timelineEntryId,
+  timelineTopLine,
+  type LocalMessageLike,
+  type RecallHit,
+  type TimelineView,
+} from '../lib/chatTimeline';
+import { askRecall, loadHistoryPage } from '../lib/chatTimelineApi';
+import { fillCrossEndTemplate } from '../lib/crossEndTemplate';
+import {
+  buildChatSelectionExport,
+  chatSelectionExportToJson,
+  type CitedByFact,
+  type ExportableMessage,
+} from '../lib/chatSelectionExport';
 import { VoiceButton } from '../components/ui/voice-button';
 import { notifyAvatarUserEvent } from '../lib/mirageAvatar';
 import { recordAvatarAction } from '../lib/avatarAction';
@@ -114,17 +131,10 @@ import type {
 } from '../types';
 import {
   Send,
-  Plus,
-  Trash2,
-  Archive,
-  ArchiveRestore,
   Bot,
   User,
-  Search,
   MessageSquare,
   Sparkles,
-  Mic,
-  Video,
   FileJson,
   Paperclip,
   Phone,
@@ -164,15 +174,26 @@ export function ConversationPage() {
   const { t, i18n } = useTranslation();
   const {
     conversations,
-    activeConversationId,
     addConversation,
     updateConversation,
-    setActiveConversation,
     addMessage,
     updateMessage,
     setSessionId,
     persistError,
   } = useConversationStore();
+
+  /**
+   * **这一台机器上「那条一直在的聊天」** —— **入口即它**（§1.2）。
+   *
+   * ⚠️ **界面不再有「挑一条」这一步** ⇒ ⇒ 活动那条**由形态决定**，
+   * ⇒ ⇒ 不是用户在一列里点出来的（那一列已经撤了）。
+   *
+   * ⚠️ **录音／录像那几条不是这条流** ⇒ ⇒ 它们另有落点。
+   */
+  const streamConversation =
+    conversations.find((c) => (c.kind ?? 'text') === 'text') ?? null;
+  const activeConversationId = streamConversation?.id ?? null;
+  const activeConversation = streamConversation;
 
   const [input, setInput] = useState('');
   /**
@@ -223,9 +244,31 @@ export function ConversationPage() {
   // 本轮工具轨迹（「历史工具记录喂思维定式」）—— ref 不触发渲染，
   // 轮末 finally 里一次性喂给大脑。
   const turnToolTrajectory = useRef<ToolTrajectoryStep[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  // ⚠️ 归档箱开关：默认**只列没归档的**（与大脑那侧默认列表同一口径）。
-  const [showArchived, setShowArchived] = useState(false);
+  /**
+   * **时间线状态**（三态 ＋ 两个过程态）—— §5.3。
+   *
+   * ⚠️ **「已到顶」只认服务端的 has_more**（§13.4）⇒ ⇒ 不另设标志位。
+   */
+  const [timeline, setTimeline] = useState<TimelineView>(initialTimelineView());
+  /** 问句检索的三态 ＋ 未就绪（§5.5）。 */
+  const [recallState, setRecallState] = useState<
+    'idle' | 'pending' | 'hits' | 'no_history' | 'no_match' | 'unavailable'
+  >('idle');
+  const [recallHits, setRecallHits] = useState<RecallHit[]>([]);
+  /** 检索链逐源跳过（降级要如实暴露）。 */
+  const [recallDegraded, setRecallDegraded] = useState<string[]>([]);
+  const [recallError, setRecallError] = useState<string | null>(null);
+  /** 「这条还没加载到」那一句话（§5.2）。 */
+  const [recallNotice, setRecallNotice] = useState<string | null>(null);
+  /** 被检索引用的事实 —— 导出时写进 cited_by（**只写真发生过的**）。 */
+  const [citedFacts, setCitedFacts] = useState<CitedByFact[]>([]);
+  /** 多选态 ＋ 勾中的那些。 */
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  /** 复制结果（成功与失败都出声 —— 静默失败＝复制成功的假象）。 */
+  const [copyNotice, setCopyNotice] = useState<string | null>(null);
+  /** 引用定位高亮的那一条。 */
+  const [highlightId, setHighlightId] = useState<string | null>(null);
   // ⚠️ 动作失败时的**原话**（不说真话 = 界面骗人）。
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
   /**
@@ -366,9 +409,11 @@ export function ConversationPage() {
   const messageRenderTierOf = (id: string): RenderTier =>
     messageRenderTiers[id] ?? HISTORY_RENDER_TIER;
 
-  const activeConversation = conversations.find(c => c.id === activeConversationId);
+  // ⚠️ **activeConversation 由形态决定** —— 见上面的 streamConversation。
 
   useEffect(() => {
+    // ⚠️ **用户往上翻时不许被拽下去**（§5.4）⇒ ⇒ 只在本来就在底部时跟。
+    if (!atBottomRef.current) return;
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeConversation?.messages]);
 
@@ -479,8 +524,8 @@ export function ConversationPage() {
             kind,
             title:
               kind === 'audio'
-                ? t('conversation.audioSessionFallback', { defaultValue: '语音会话' })
-                : t('conversation.videoSessionFallback', { defaultValue: '视频会话' }),
+                ? t('conversation.audioRecordingTitle', { defaultValue: '语音会话' })
+                : t('conversation.videoRecordingTitle', { defaultValue: '视频会话' }),
             messages: [],
             createdAt: new Date(s.started_at),
             updatedAt: new Date(s.started_at),
@@ -500,54 +545,330 @@ export function ConversationPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleNewConversation = () => {
+  /**
+   * **保证「那条一直在的聊天」存在** —— **入口即它**（§1.2）。
+   *
+   * ⚠️ **不再有「新建会话」入口** ⇒ ⇒ 这条流**自己长出来**：
+   * 用户第一次打开聊天页 ⇒ ⇒ 页面给他一条空的流 ⇒ ⇒ 他直接说第一句。
+   *
+   * ⚠️ **标题不叫「会话」** —— 叫「聊天记录」（文案禁用词表，§4.2）。
+   */
+  const ensureStream = (): Conversation => {
+    const state = useConversationStore.getState();
+    const existing = state.conversations.find((c) => (c.kind ?? 'text') === 'text');
+    if (existing) return existing;
     const conversation: Conversation = {
       id: crypto.randomUUID(),
       kind: 'text',
-      title: t('conversation.newChat'),
+      title: t('chatTimeline.title'),
       messages: [],
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    addConversation(conversation);
-    // ⚠️ **把建好的那一个交回去** —— 唤醒那一路要**激活**它
-    // ⇒ ⇒ 「叫到名字就开始对话」得有一场对话可发。
-    // ⚠️ 既有调用方**不受影响**（返回值给不给都一样）。
+    state.addConversation(conversation);
     return conversation;
   };
 
-  /** + 三选一弹层中语音/视频的回调。直接调 `recording_start` 写入后端，
-   *  把返回的 bookkeeping 落到 conversation store；AI 不参与（record-only）。 */
-  const handleCreateRecording = async (mode: RecordingMode) => {
-    // ⚠️ 旧写法在这里 setShowCreateMenu(false)（菜单自己关）—— Radix DropdownMenu
-    //    在 onSelect 后**自动关闭** ⇒ ⇒ 这一句已删（那个状态本身也已删）。
-    try {
-      const s = await invoke<{
-        id: string;
-        mode: RecordingMode;
-        started_at: string;
-        ended_at: string | null;
-        wallclock_start_ms: number;
-      }>('recording_start', { mode });
-      const conversation: Conversation = {
-        id: s.id,
-        kind: mode === 'audio' ? 'audio' : 'video',
-        title:
-          mode === 'audio'
-            ? t('conversation.newAudioTitle', { defaultValue: '语音会话' })
-            : t('conversation.newVideoTitle', { defaultValue: '视频会话' }),
-        messages: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        recordingStartedAt: s.started_at,
-        recordingEndedAt: s.ended_at,
-        recordingWallclockStartMs: s.wallclock_start_ms,
+  // ⚠️ **入口即那条一直在的聊天** —— 页面开着就有这条流（§1.2）。
+  useEffect(() => {
+    ensureStream();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** 正本会话 id（脑仓那一侧）—— 读口与检索口都用它。 */
+  const sessionId = activeConversation?.sessionId ?? null;
+
+  /**
+   * **本地缓存里那一条** —— 只当**富渲染补全**（§3.4：本地镜像降级为缓存）。
+   */
+  const localPairs = useMemo(() => {
+    const messages = activeConversation?.messages ?? [];
+    return messages.map((m) => {
+      const like: LocalMessageLike = {
+        id: m.id,
+        role: m.role,
+        content: m.content,
+        timestamp:
+          m.timestamp instanceof Date
+            ? m.timestamp.toISOString()
+            : String(m.timestamp),
       };
-      addConversation(conversation);
-    } catch (e) {
-      console.error('recording_start failed', e);
+      return { like, message: m };
+    });
+  }, [activeConversation?.messages]);
+
+  /** 时间线 —— 正本 ⨯ 本地缓存（§3.4：前端不造第二份真相源）。 */
+  const timelineEntries = useMemo(
+    () => mergeTimeline(timeline.messages, localPairs.map((p) => p.like)),
+    [timeline.messages, localPairs],
+  );
+
+  /**
+   * **界面那一格一条** —— 富渲染用本地那份，**身份用正本那份**。
+   *
+   * ⚠️ **正本有而本地没有的那些** ⇒ ⇒ 合成一条**只有正文**的气泡
+   * ⇒ ⇒ （工具卡那些富字段本地才有 ⇒ ⇒ 没有就不画，**不编**）。
+   */
+  const renderItems = useMemo(() => {
+    const byLike = new Map<LocalMessageLike, Message>();
+    for (const p of localPairs) byLike.set(p.like, p.message);
+    const items: Array<{ messageId: string; msg: Message }> = [];
+    for (const entry of timelineEntries) {
+      const messageId = timelineEntryId(entry);
+      const local = entry.local ? byLike.get(entry.local) : undefined;
+      if (local) {
+        items.push({ messageId, msg: local });
+        continue;
+      }
+      const c = entry.canonical;
+      if (!c) continue;
+      items.push({
+        messageId,
+        msg: {
+          id: c.id,
+          role: c.role,
+          content: c.content,
+          timestamp: new Date(c.created_at),
+        },
+      });
     }
+    return items;
+  }, [timelineEntries, localPairs]);
+
+  /** **读口** —— 取一页正本历史（§13.3）。 */
+  const reloadHistory = useCallback(async () => {
+    if (!sessionId) {
+      setTimeline((v) => ({ ...v, state: 'empty', error: null, loadingOlder: false }));
+      return;
+    }
+    setTimeline((v) => ({ ...v, state: 'loading', error: null }));
+    try {
+      const page = await loadHistoryPage(sessionId, { limit: HISTORY_PAGE_LIMIT });
+      setTimeline((v) => appendHistoryPage(v, page, 'newer'));
+    } catch (err) {
+      setTimeline((v) => ({
+        ...v,
+        state: v.messages.length > 0 ? 'ready' : 'error',
+        error: err instanceof Error ? err.message : String(err),
+        loadingOlder: false,
+      }));
+    }
+  }, [sessionId]);
+
+  useEffect(() => {
+    void reloadHistory();
+  }, [reloadHistory]);
+
+  /**
+   * **往上翻一页**（§5.4）—— 同一时刻只允许**一个**在途请求（in-flight 锁）。
+   *
+   * ⚠️ **游标不透明** ⇒ ⇒ 本客户端**只原样传**（§13.3）。
+   */
+  const loadingOlderRef = useRef(false);
+  const loadOlder = useCallback(async () => {
+    if (loadingOlderRef.current) return;
+    if (!sessionId) return;
+    const cursor = timeline.olderCursor;
+    if (!cursor) {
+      setTimeline((v) => ({ ...v, atTop: true }));
+      return;
+    }
+    loadingOlderRef.current = true;
+    setTimeline((v) => ({ ...v, loadingOlder: true }));
+    try {
+      const page = await loadHistoryPage(sessionId, {
+        limit: HISTORY_PAGE_LIMIT,
+        before: cursor,
+      });
+      setTimeline((v) => appendHistoryPage(v, page, 'older'));
+    } catch (err) {
+      setTimeline((v) => ({
+        ...v,
+        loadingOlder: false,
+        error: err instanceof Error ? err.message : String(err),
+      }));
+    } finally {
+      loadingOlderRef.current = false;
+    }
+  }, [sessionId, timeline.olderCursor]);
+
+  /** 滚动 —— 顶部触发向上加载 ＋ 记「在不在底部」。 */
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const atBottomRef = useRef(true);
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+
+  const handleTimelineScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const nearTop = el.scrollTop <= 200;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 80;
+    atBottomRef.current = atBottom;
+    setShowJumpToLatest(!atBottom);
+    if (nearTop) void loadOlder();
+  }, [loadOlder]);
+
+  /** **跳到最新**（§5.4）。 */
+  const jumpToLatest = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    // ⚠️ **老 WebView 未必有 Element.scrollTo** ⇒ ⇒ 有才调。
+    if (typeof el.scrollTo === 'function') {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      return;
+    }
+    el.scrollTop = el.scrollHeight;
+  }, []);
+
+  /**
+   * **问一句** —— 与发普通消息**同一个入口**（§5.1）。
+   *
+   * ⚠️ **「未就绪」与「没找到」是两件事**（§14.4）⇒ ⇒ 三族分开记（§5.5）。
+   */
+  const runRecall = useCallback(
+    async (question: string) => {
+      // ⚠️ **还没有正本会话** ⇒ ⇒ 无从检索（**不是**「没找到」）。
+      if (!sessionId) return;
+      setRecallState('pending');
+      try {
+        const res = await askRecall(sessionId, question);
+        setRecallHits(res.hits);
+        setRecallDegraded(res.degraded_sources);
+        setRecallState(res.outcome);
+        // ⚠️ **被检索引用的事实** —— 只写**确实发生过**的 ⇒ 导出时写进 cited_by。
+        if (res.outcome === 'hits' && res.hits.length > 0) {
+          const fact = {
+            question,
+            outcome: res.outcome,
+            at: new Date().toISOString(),
+          };
+          setCitedFacts((prev) => [
+            ...prev,
+            ...res.hits.map((h) => ({ messageId: h.message_id, facts: [fact] })),
+          ]);
+        }
+      } catch (err) {
+        setRecallHits([]);
+        setRecallState('unavailable');
+        setRecallError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [sessionId],
+  );
+
+  /**
+   * **引用 → 定位 ＋ 高亮**（§5.2）。
+   *
+   * ⚠️ **落不到原处** ⇒ ⇒ 先往上翻一页再定位；**还不成** ⇒ ⇒ 诚实说
+   * ⇒ ⇒ 「这条还没加载到」（**不许**静默不跳）。
+   */
+  const locateMessage = useCallback(
+    async (messageId: string) => {
+      const scrollToId = (): boolean => {
+        const el = scrollRef.current;
+        if (!el) return false;
+        const node = Array.from(
+          el.querySelectorAll<HTMLElement>('[data-message-id]'),
+        ).find((n) => n.dataset.messageId === messageId);
+        if (!node) return false;
+        node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setHighlightId(messageId);
+        window.setTimeout(
+          () => setHighlightId((cur) => (cur === messageId ? null : cur)),
+          2400,
+        );
+        return true;
+      };
+      if (scrollToId()) return;
+      await loadOlder();
+      if (!scrollToId()) setRecallNotice(t('chatTimeline.notLoadedYet'));
+    },
+    [loadOlder, t],
+  );
+
+
+  /** 一个时间 → ISO 串（**复原后可能是字符串** ⇒ ⇒ 两种都得认）。 */
+  const isoOf = (value: Date | string | null | undefined): string | null => {
+    if (!value) return null;
+    const d = value instanceof Date ? value : new Date(value);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
   };
+
+  /** 多选 → 复制为聊天记录 JSON（§5.6，v2 信封）。 */
+  const copySelectionJson = useCallback(async () => {
+    const picked = timelineEntries.filter((e) =>
+      selectedIds.includes(timelineEntryId(e)),
+    );
+    if (picked.length === 0) return;
+    const exportable: ExportableMessage[] = picked.map((entry) => {
+      const c = entry.canonical;
+      const l = entry.local;
+      return {
+        id: timelineEntryId(entry),
+        session_id: c?.session_id ?? sessionId ?? '',
+        role: c?.role ?? 'user',
+        content: c?.content ?? l?.content ?? '',
+        created_at: timelineEntryCreatedAt(entry),
+        speaker: c?.speaker ?? null,
+        seq: c?.seq ?? null,
+        artifactIds: c?.artifact_ids ?? [],
+        // ⚠️ **前端不算 reply_to**（§13.2 缺口③）⇒ ⇒ 原样留空。
+        replyTo: null,
+        citedBy: [],
+        stableIndex: entry.index,
+      };
+    });
+    const exported = buildChatSelectionExport({
+      selected: exportable,
+      allCount: timelineEntries.length,
+      sessionId,
+      title: activeConversation?.title ?? null,
+      createdAt: isoOf(activeConversation?.createdAt),
+      updatedAt: isoOf(activeConversation?.updatedAt),
+      citedBy: citedFacts,
+      mode:
+        selectedIds.length === timelineEntries.length ? 'all' : 'selected',
+    });
+    try {
+      await navigator.clipboard.writeText(chatSelectionExportToJson(exported));
+      setCopyNotice(t('conversation.debugJson.copied'));
+    } catch (err) {
+      setCopyNotice(
+        t('conversation.debugJson.copyFailed', {
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
+  }, [
+    timelineEntries,
+    selectedIds,
+    sessionId,
+    activeConversation,
+    citedFacts,
+    t,
+  ]);
+
+  /** 勾选 / 取消勾选。 */
+  const toggleSelect = (messageId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(messageId)
+        ? prev.filter((id) => id !== messageId)
+        : [...prev, messageId],
+    );
+  };
+
+  // 复制结果 2.5 秒后自动消失（新提示到来时重新计时）。
+  useEffect(() => {
+    if (!copyNotice) return;
+    const timer = window.setTimeout(() => setCopyNotice(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [copyNotice]);
+
+  const topLine = timelineTopLine(timeline);
+
+  /** 录音／录像那几条 —— **不是这条流**，另有落点（能力保留）。 */
+  const recordingConversation =
+    conversations.find((c) => c.kind === 'audio' || c.kind === 'video') ?? null;
+
 
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -765,6 +1086,9 @@ export function ConversationPage() {
     if ((!text.trim() && stagedImages.length === 0) || !activeConversationId) return;
     // 本轮的用户输入 —— 意图签名的原料（setInput('') 之前先抓住）。
     const promptText = text;
+    // ⚠️ **发问即检索**（§5.1）—— 与发普通消息**同一个输入框**、同一次发送
+    // ⇒ ⇒ 这一跳在发出去的同时走；命中即在答案下面挂「引用了这些」。
+    void runRecall(promptText);
     // ⚠️ 图片要在清空前**抓住**（setStagedImages([]) 之后就没了）
     // ⇒ ⇒ AG-UI 那一路把它们**内联**进这一轮的内容。
     const stagedImagesSnapshot = stagedImages;
@@ -845,8 +1169,8 @@ export function ConversationPage() {
     const pending = useWakeStore.getState().pendingUtterance;
     if (!pending) return;
     if (!activeConversationId) {
-      const conversation = handleNewConversation();
-      useConversationStore.getState().setActiveConversation(conversation.id);
+      // ⚠️ **没有流就长出一条来** —— 不再是「新建会话」按钮（§1.2）。
+      ensureStream();
       return;
     }
     useWakeStore.getState().takePendingUtterance();
@@ -1351,202 +1675,10 @@ export function ConversationPage() {
     applyTurnState(setSendMode(turnStateRef.current, mode));
   };
 
-  /** 归档 / 取消归档 —— 大脑先动，本地后动（详见 lib/conversationLifecycle.ts）。 */
-  const handleArchive = async (conv: Conversation, archived: boolean) => {
-    showLifecycleError(null);
-    const outcome = await setConversationArchived(conv.id, archived);
-    if (!outcome.ok) {
-      showLifecycleError(outcome.error || t('conversation.archiveFailed'));
-    }
-  };
 
-  /** 删除 —— 不可逆 ⇒ ⇒ 先跟用户确认。 */
-  const handleDelete = async (conv: Conversation) => {
-    if (!window.confirm(t('conversation.deleteConfirm'))) return;
-    showLifecycleError(null);
-    const outcome = await deleteConversationEverywhere(conv.id);
-    if (!outcome.ok) {
-      showLifecycleError(outcome.error || t('conversation.deleteFailed'));
-    }
-  };
-
-  // ⚠️ 归档箱：默认**只列没归档的** ⇒ ⇒ 与大脑那侧的默认列表同一口径
-  // （两端都把「归档过的」藏起来，用户得显式去翻归档箱才看得到）。
-  const filteredConversations = conversations.filter(
-    (c) =>
-      (showArchived ? !!c.archived : !c.archived) &&
-      c.title.toLowerCase().includes(searchQuery.toLowerCase()),
-  );
 
   return (
     <div className="flex h-[calc(100vh-3rem)] overflow-hidden rounded-lg border border-border bg-card">
-      {/* Sidebar */}
-      {/* ⚠️ **宽度与主导航侧栏对齐**（2026-12-17 宽度那一刀）—— 此前是
-          `w-[280px]` ⇒ ⇒ 比主导航侧栏（Layout.tsx 的 `w-[260px]`）宽 20px
-          ⇒ ⇒ 左边两列宽度不一致（实测：侧栏 260px vs 本列 280px）
-          ⇒ ⇒ 那 280px 是 ee529464 带进来的，从没跟侧栏对齐过 ⇒ ⇒ 现在对齐。
-          ⚠️⚠️ **2026-12-19 菜单宽度那一刀**：对齐不再靠「两处都写 260」
-          ⇒ ⇒ 两列都吃 `var(--sidebar-width)`（侧栏宽度令牌）
-          ⇒ ⇒ 与菜单浮层的宽度上限**同源**。 */}
-      <aside className="flex w-[var(--sidebar-width)] flex-shrink-0 flex-col border-r border-border bg-card">
-        <div className="flex items-center justify-between border-b border-border p-4">
-          <div className="flex items-center gap-1">
-            <h3 className="text-sm font-semibold text-foreground">
-              {showArchived ? t('conversation.archiveBox') : t('conversation.title')}
-            </h3>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={showArchived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
-              onClick={() => setShowArchived((v) => !v)}
-              aria-label={t('conversation.archiveBox')}
-              data-testid="conversation-archive-box-toggle"
-            />
-          </div>
-          {/* ⚠️ **新建会话菜单已抽成独立组件**（2026-12-18 菜单浮层那一刀）——
-              portal 到 body、碰撞检测、Esc / 点外关闭、键盘导航、焦点归还
-              全部交给组件库（astyx DropdownMenu）⇒ ⇒ 不再手搓
-              「absolute ＋ z-20 ＋ 自己监听 document mousedown / keydown」那一套。
-              ⚠️ **子菜单是活体**：三种会话类型收进一级子菜单 ⇒ ⇒ 子菜单那一面
-              （flyout）在产品里真的会被打开 ⇒ ⇒ 它的阴影档 / 圆角 / 描边
-              量得到（不再靠「组件在、无调用点」交差）。
-              ⚠️ 实拍台架 import 的就是**这一份**组件 ⇒ ⇒ 台架读数与产品观感同源。 */}
-          <ConversationCreateMenu
-            onNewText={handleNewConversation}
-            onNewAudio={() => void handleCreateRecording('audio')}
-            onNewVideo={() => void handleCreateRecording('video')}
-          />
-        </div>
-
-        <div className="relative p-3">
-          <Search size={16} className="absolute left-6 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('conversation.searchPlaceholder')}
-            className="w-full rounded-md border border-border bg-muted py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
-          />
-        </div>
-
-        {lifecycleError ? (
-          <ConversationErrorBanner
-            message={lifecycleError}
-            kind={lifecycleErrorKind}
-            asrReadiness={asrTierState}
-            onNavigate={(route) => {
-              // ⚠️ 跳走之前**收掉这条横幅** ⇒ ⇒ 否则旧出口留在屏上。
-              showLifecycleError(null);
-              navigate(route);
-            }}
-          />
-        ) : null}
-
-        <div className="flex-1 overflow-y-auto p-2">
-          {filteredConversations.length === 0 ? (
-            <EmptyState
-              icon={<MessageSquare size={24} />}
-              title={
-                showArchived
-                  ? t('conversation.archiveBoxEmpty')
-                  : t('conversation.noConversations')
-              }
-              size="sm"
-            />
-          ) : (
-            filteredConversations.map((conv) => {
-              // ⚠️ **运行状态从这里来** —— 正在跑的那条会话（isLoading
-              // 属于本组件，侧栏与主区同组件）在列表条目上显示
-              // 「运行中 · 工具」徽章；其他会话不受影响（客户端只知道
-              // 本机的运行状态，别的设备照旧）。
-              const runningBadge =
-                activeConversationId === conv.id && isLoading
-                  ? (() => {
-                      const tool = lastUnsettledToolCall(conv.messages);
-                      return tool
-                        ? t('conversation.runningTool', { tool: tool.name })
-                        : t('conversation.running');
-                    })()
-                  : null;
-              const kind = conv.kind ?? 'text';
-              const meta =
-                kind === 'audio'
-                  ? t('conversation.audioMeta')
-                  : kind === 'video'
-                    ? t('conversation.videoMeta')
-                    : `${conv.messages.length} ${t('conversation.messages')}`;
-              return (
-                <div
-                  key={conv.id}
-                  className={cn(
-                    'group flex cursor-pointer items-center gap-3 rounded-md p-3 transition-colors hover:bg-muted',
-                    activeConversationId === conv.id && 'bg-foreground/10'
-                  )}
-                  onClick={() => setActiveConversation(conv.id)}
-                  data-testid={`conversation-item-${kind}`}
-                >
-                  {kind === 'audio' ? (
-                    <Mic size={16} className="flex-shrink-0 text-muted-foreground" />
-                  ) : kind === 'video' ? (
-                    <Video size={16} className="flex-shrink-0 text-muted-foreground" />
-                  ) : (
-                    <MessageSquare size={16} className="flex-shrink-0 text-muted-foreground" />
-                  )}
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-sm font-medium text-foreground">
-                      {conv.title}
-                      {conv.archived ? (
-                        <span className="ml-2 text-[10px] uppercase tracking-wide text-muted-foreground">
-                          {t('conversation.archivedBadge')}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="text-xs text-muted-foreground">{meta}</span>
-                    {runningBadge ? (
-                      <span
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-primary"
-                        data-testid="conversation-running-badge"
-                      >
-                        <span className="relative flex h-1.5 w-1.5">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-                          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
-                        </span>
-                        {runningBadge}
-                      </span>
-                    ) : null}
-                  </div>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="opacity-0 group-hover:opacity-100"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleArchive(conv, !conv.archived);
-                    }}
-                    aria-label={conv.archived ? t('conversation.unarchive') : t('conversation.archive')}
-                    data-testid={'conversation-archive-' + conv.id}
-                  >
-                    {conv.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="opacity-0 group-hover:opacity-100"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleDelete(conv);
-                    }}
-                    aria-label={t('common.delete')}
-                  >
-                    <Trash2 size={14} />
-                  </Button>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </aside>
-
       {/* Main */}
       <main className="relative flex flex-1 flex-col overflow-hidden">
         {/* 聊天背景图：铺在内容底下，罩一层半透明底色保证文字可读。
@@ -1578,22 +1710,106 @@ export function ConversationPage() {
             message={`${t('conversation.historyNotSaved')}：${persistError}`}
           />
         ) : null}
+        {lifecycleError ? (
+          <ConversationErrorBanner
+            message={lifecycleError}
+            kind={lifecycleErrorKind}
+            asrReadiness={asrTierState}
+            onNavigate={(route) => {
+              // ⚠️ 跳走之前**收掉这条横幅** ⇒ ⇒ 否则旧出口留在屏上。
+              showLifecycleError(null);
+              navigate(route);
+            }}
+          />
+        ) : null}
         {activeConversation ? (
-          activeConversation.kind === 'audio' || activeConversation.kind === 'video' ? (
-            <RecordingPanel
-              session={activeConversation}
-              onSessionChange={(id, updates) => updateConversation(id, updates)}
-            />
-          ) : (
           <>
-            <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-6">
-              {activeConversation.messages.length === 0 ? (
-                <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+            {/* ⚠️ **录音／录像那几条不是这条流** —— 能力保留，用户面不叫「会话」。 */}
+            {recordingConversation ? (
+              <div className="border-b border-border p-3" data-testid="chat-recording-panel">
+                <RecordingPanel
+                  session={recordingConversation}
+                  onSessionChange={(id, updates) => updateConversation(id, updates)}
+                />
+              </div>
+            ) : null}
+            {/* 时间线顶栏 —— 标题 ＋ 多选（§5.6）。 */}
+            <div
+              className="flex items-center justify-between border-b border-border px-4 py-2"
+              data-testid="chat-timeline-bar"
+            >
+              <h3 className="text-sm font-semibold text-foreground">
+                {t('chatTimeline.title')}
+              </h3>
+              <Button
+                variant={selectionMode ? 'primary' : 'ghost'}
+                size="sm"
+                onClick={() => {
+                  setSelectionMode((v) => !v);
+                  setSelectedIds([]);
+                }}
+                data-testid="chat-timeline-selection-toggle"
+              >
+                {selectionMode
+                  ? t('chatTimeline.exitSelection')
+                  : t('chatTimeline.selectionMode')}
+              </Button>
+            </div>
+            <div
+              ref={scrollRef}
+              onScroll={handleTimelineScroll}
+              className="flex flex-1 flex-col gap-4 overflow-y-auto p-6"
+              data-testid="chat-timeline"
+            >
+              {/* 顶部状态行 —— 三态（§5.3）。 */}
+              {topLine.kind === 'loading' ? (
+                <div
+                  className="text-center text-xs text-muted-foreground"
+                  data-testid="chat-timeline-loading-older"
+                >
+                  {t('chatTimeline.loadingOlder')}
+                </div>
+              ) : null}
+              {topLine.kind === 'at_top' ? (
+                <div
+                  className="text-center text-xs text-muted-foreground"
+                  data-testid="chat-timeline-at-top"
+                >
+                  {t('chatTimeline.noHistory')}
+                </div>
+              ) : null}
+              {topLine.kind === 'error' ? (
+                <div
+                  className="flex items-center justify-center gap-2 text-xs text-destructive"
+                  data-testid="chat-timeline-load-error"
+                >
+                  <span>{fillCrossEndTemplate(t('chatTimeline.loadFailed'), { error: topLine.message })}</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void reloadHistory()}
+                    data-testid="chat-timeline-retry"
+                  >
+                    {t('chatTimeline.retry')}
+                  </Button>
+                </div>
+              ) : null}
+              {/* ⚠️ **空态只在「确实没有」时出现** —— 读口失败时**不许**同时说
+                  「还没有聊天记录」（那＝失败长得像成功那一族，§5.3／§13.6）。 */}
+              {renderItems.length === 0 && timeline.state !== 'error' ? (
+                <div
+                  className="flex flex-1 flex-col items-center justify-center gap-4 text-center"
+                  data-testid="chat-timeline-empty"
+                >
                   <div className="flex h-20 w-20 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground">
                     <Sparkles size={48} />
                   </div>
-                  <h2 className="text-xl font-semibold text-foreground">{t('conversation.welcome')}</h2>
-                  <p className="max-w-md text-sm text-muted-foreground">{t('conversation.welcomeDesc')}</p>
+                  <h2 className="text-xl font-semibold text-foreground">
+                    {t('chatTimeline.emptyTitle')}
+                  </h2>
+                  <p className="max-w-md text-sm text-muted-foreground">
+                    {t('chatTimeline.emptyHint')}
+                  </p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
                     <Button variant="outline" size="sm" onClick={() => setInput(t('conversation.helpWithTask'))}>
                       {t('conversation.helpWithTask')}
@@ -1608,9 +1824,11 @@ export function ConversationPage() {
                 </div>
               ) : (
                 <>
-                  {activeConversation.messages.map((msg, messageIndex) => (
+                  {renderItems.map((item, messageIndex) => {
+                    const msg = item.msg;
+                    return (
                     <ContextMenu
-                      key={msg.id}
+                      key={item.messageId}
                       open={debugMenu?.index === messageIndex}
                       onOpenChange={(open) => {
                         if (!open) setDebugMenu(null);
@@ -1629,11 +1847,26 @@ export function ConversationPage() {
                         e.preventDefault();
                         setDebugMenu({ index: messageIndex });
                       }}
+                      data-message-id={item.messageId}
                       className={cn(
                         'flex max-w-[80%] gap-3',
-                        msg.role === 'user' && 'self-end flex-row-reverse'
+                        msg.role === 'user' && 'self-end flex-row-reverse',
+                        // ⚠️ **引用定位高亮**（§5.2）—— 点引用即跳到这里并高亮一下。
+                        highlightId === item.messageId && 'rounded-lg ring-2 ring-primary'
                       )}
                     >
+                      {/* ⚠️ **多选态**（§5.6）—— 勾选后「复制为聊天记录 JSON」。 */}
+                      {selectionMode ? (
+                        <input
+                          type="checkbox"
+                          className="mt-2 h-4 w-4 flex-shrink-0"
+                          checked={selectedIds.includes(item.messageId)}
+                          onChange={() => toggleSelect(item.messageId)}
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={t('chatTimeline.selectionMode')}
+                          data-testid="chat-timeline-select"
+                        />
+                      ) : null}
                       <div className={cn(
                         'flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-white',
                         msg.role === 'user' ? 'bg-primary' : 'bg-muted-foreground'
@@ -1846,7 +2079,22 @@ export function ConversationPage() {
                       </ContextMenuItem>
                     </ContextMenuContent>
                     </ContextMenu>
-                  ))}
+                    );
+                  })}
+                  {/* ⚠️ **跳到最新**（§5.4）—— 用户往上翻时浮一枚。 */}
+                  <div className="sticky bottom-0 flex justify-end">
+                    {showJumpToLatest ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="shadow-md"
+                        onClick={jumpToLatest}
+                        data-testid="chat-timeline-jump-to-latest"
+                      >
+                        {t('chatTimeline.jumpToLatest')}
+                      </Button>
+                    ) : null}
+                  </div>
                   {isLoading && (
                     <div className="flex max-w-[80%] gap-3">
                       <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-muted-foreground text-white">
@@ -1871,6 +2119,112 @@ export function ConversationPage() {
 
 
 
+              {/* ⚠️ **问句检索那一栏**（§5.1／§5.5）—— 命中即引用；未就绪即诚实说明。 */}
+              {recallState !== 'idle' ? (
+                <div className="border-t border-border bg-card px-4 py-2" data-testid="chat-timeline-recall">
+                  {recallState === 'pending' ? (
+                    <p className="text-xs text-muted-foreground" data-testid="chat-recall-pending">
+                      {t('chatTimeline.recallPending')}
+                    </p>
+                  ) : null}
+                  {recallState === 'unavailable' ? (
+                    <div className="flex flex-col gap-1" data-testid="chat-recall-unavailable">
+                      <p className="text-xs text-muted-foreground">
+                        {t('chatTimeline.recallUnavailable')}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {t('chatTimeline.recallUnavailableHint')}
+                      </p>
+                      {recallError ? (
+                        <p className="text-[11px] text-muted-foreground">{recallError}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {recallState === 'no_match' ? (
+                    <p className="text-xs text-muted-foreground" data-testid="chat-recall-no-match">
+                      {t('chatTimeline.recallNoMatch')}
+                    </p>
+                  ) : null}
+                  {recallState === 'no_history' ? (
+                    <p className="text-xs text-muted-foreground" data-testid="chat-recall-no-history">
+                      {t('chatTimeline.recallNoHistory')}
+                    </p>
+                  ) : null}
+                  {recallState === 'hits' ? (
+                    <div className="flex flex-col gap-2" data-testid="chat-recall-hits">
+                      <p className="text-xs font-medium text-foreground">
+                        {t('chatTimeline.recallHitsTitle')}
+                      </p>
+                      {recallDegraded.length > 0 ? (
+                        <p className="text-xs text-muted-foreground" data-testid="chat-recall-degraded">
+                          {t('chatTimeline.recallDegraded')}
+                        </p>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2">
+                        {recallHits.map((hit) => (
+                          <button
+                            key={hit.message_id}
+                            type="button"
+                            className="rounded-md border border-border bg-muted px-2 py-1 text-left text-xs text-foreground hover:bg-accent"
+                            onClick={() => void locateMessage(hit.message_id)}
+                            data-testid="chat-recall-hit"
+                          >
+                            <span className="mr-1 text-muted-foreground">
+                              {new Date(hit.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                            <span>{hitSnippet(hit)}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                  {recallNotice ? (
+                    <p className="text-xs text-muted-foreground" data-testid="chat-recall-notice">
+                      {recallNotice}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+              {copyNotice ? (
+                <p
+                  className="px-4 py-1 text-xs text-muted-foreground"
+                  data-testid="chat-timeline-copy-notice"
+                >
+                  {copyNotice}
+                </p>
+              ) : null}
+              {selectionMode ? (
+                <div
+                  className="flex items-center justify-between border-t border-border bg-card px-4 py-2"
+                  data-testid="chat-timeline-selection-bar"
+                >
+                  <span className="text-xs text-muted-foreground">
+                    {fillCrossEndTemplate(t('chatTimeline.selectionCount'), { count: selectedIds.length })}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={selectedIds.length === 0}
+                      onClick={() => void copySelectionJson()}
+                      data-testid="chat-timeline-copy-selection"
+                    >
+                      {t('chatTimeline.copySelectionJson')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setSelectionMode(false);
+                        setSelectedIds([]);
+                      }}
+                      data-testid="chat-timeline-exit-selection"
+                    >
+                      {t('chatTimeline.exitSelection')}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
             <div className="border-t border-border bg-card p-4">
               {/* ⚠️ **排队中**的那几条 —— 用户看得见「我那句在等」。
                *
@@ -2096,19 +2450,26 @@ export function ConversationPage() {
                 />
               </div>
               )}
+              <p className="mt-2 text-center text-xs text-muted-foreground" data-testid="chat-timeline-ask-hint">
+                {t('chatTimeline.askHint')}
+              </p>
               <p className="mt-2 text-center text-xs text-muted-foreground">
                 {t('conversation.pressEnter')}, {t('conversation.shiftEnterForNewLine')}
               </p>
             </div>
           </>
-          )
         ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 text-muted-foreground">
+          <div
+            className="flex flex-1 flex-col items-center justify-center gap-4 text-muted-foreground"
+            data-testid="chat-timeline-empty"
+          >
             <MessageSquare size={64} className="opacity-50" />
-            <h3 className="text-lg font-medium text-foreground">{t('conversation.selectOrCreate')}</h3>
-            <Button variant="primary" icon={<Plus size={18} />} onClick={handleNewConversation}>
-              {t('conversation.newChat')}
-            </Button>
+            <h3 className="text-lg font-medium text-foreground">
+              {t('chatTimeline.emptyTitle')}
+            </h3>
+            <p className="max-w-md text-sm text-muted-foreground">
+              {t('chatTimeline.emptyHint')}
+            </p>
           </div>
         )}
         </div>

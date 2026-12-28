@@ -16,6 +16,8 @@ import '../../utils/chat_state_l10n.dart';
 import '../../utils/failure_kind.dart';
 import '../../services/encephalon/encephalon_client.dart';
 import '../../utils/chat_debug_json.dart';
+import '../../utils/chat_timeline.dart';
+import 'chat_timeline_view.dart';
 import '../../theme/app_colors.dart';
 import '../../multimodal/multimodal.dart';
 import '../../widgets/chat_bubble.dart';
@@ -126,6 +128,39 @@ class LocalChatView extends ConsumerStatefulWidget {
   /// 相机钮**长按** ⇒ 拍视频（轻触是拍照片）。
   final VoidCallback onCaptureVideo;
 
+  /// **时间线**（正本读口那一段：更早的消息 ＋ 三态）—— 可空。
+  final TimelineView? timeline;
+
+  /// 「重试」—— 读口失败时顶部那条**可点**的失败条（不是红框弹窗）。
+  final VoidCallback? onRetryHistory;
+
+  /// 问句检索那一栏（可空 ⇒ ⇒ 不画）。
+  final RecallCitation? recallCitation;
+
+  /// **正在检索**（那一档还没回来）。
+  final bool citationPending;
+
+  /// 点一条引用 ⇒ 定位到时间线上那一条。
+  final void Function(RecallHit hit)? onLocateCitation;
+
+  /// 某条引用**在不在已加载的窗口里**（落不到 ⇒ 诚实地说「还没加载到」）。
+  final bool Function(String messageId)? isCitationLoaded;
+
+  /// 多选态开着吗。
+  final bool selectionMode;
+
+  /// 多选态里被勾选的那些 id。
+  final Set<String> selectedMessageIds;
+
+  /// 切勾选（多选态）。
+  final void Function(String messageId)? onToggleSelection;
+
+  /// 定位高亮的那一条（点引用之后亮一下）。
+  final String? highlightedMessageId;
+
+  /// 更早消息那一段的行 key（定位用 —— Scrollable.ensureVisible 要它）。
+  final Map<String, GlobalKey> timelineRowKeys;
+
   const LocalChatView({
     super.key,
     required this.chatState,
@@ -141,6 +176,17 @@ class LocalChatView extends ConsumerStatefulWidget {
     required this.onStartAudioRecording,
     required this.onFinishRecording,
     required this.onCaptureVideo,
+    this.timeline,
+    this.onRetryHistory,
+    this.recallCitation,
+    this.citationPending = false,
+    this.onLocateCitation,
+    this.isCitationLoaded,
+    this.selectionMode = false,
+    this.selectedMessageIds = const <String>{},
+    this.onToggleSelection,
+    this.highlightedMessageId,
+    this.timelineRowKeys = const <String, GlobalKey>{},
   });
 
   @override
@@ -166,21 +212,29 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
     _messageTiers[index] = (content: content, tier: current);
     return current;
   }
-  /// 当前会话那行字：**标题 · 叶区名**。
+  /// 当前聊天那行字：**标题 · 叶区名**。
   ///
   /// ⚠️ 标题 = **第一条用户发言**（`deriveConversationTitle`）⇒ ⇒
-  /// 它就是**屏幕上**这条会话的话题 ⇒ ⇒ 规则只有一份
-  /// （`lib/utils/conversation_title.dart`）⇒ ⇒ 列表页与对话页**不会分叉**。
-  String _conversationLabel(ChatState state, AppLocalizations l10n) {
+  /// 它就是**屏幕上**这段聊天的话题 ⇒ ⇒ 规则只有一份
+  /// （`lib/utils/conversation_title.dart`）。
+  ///
+  /// ⚠️ **没有标题就不显示这一行**（2026-12-28）—— 以前这里拿「新会话」
+  /// 那种假标题占位 ⇒ ⇒ 那是**会话**这个概念的用户面 ⇒ ⇒ 撤掉。
+  String? _conversationLabel(ChatState state, AppLocalizations l10n) {
     final title = _firstUserMessage(state.messages);
     final agent = state.activeConversationAgent;
-    final head = title ?? l10n.conversationNewSession;
-    if (agent == null || agent.isEmpty) return head;
     // 叶区名走**用户语言**（与列表页同一条规矩：`lobeDisplayName`）。
     // ⚠️ 以前这里逐字贴大脑的机器名 ⇒ ⇒ 同一件事在列表页叫「颞叶」、
     // 在对话页顶上叫 `temporal` ⇒ ⇒ 一处两名（2026-11-26 真机复拍逮到）。
-    final lobe = lobeDisplayName(l10n, agent);
-    return '$head · $lobe';
+    final lobe =
+        (agent == null || agent.isEmpty) ? null : lobeDisplayName(l10n, agent);
+    // ⚠️ **没有标题就不拿假标题占位**（2026-12-28）—— 以前这里拿「新会话」
+    // 占位 ⇒ ⇒ 那是**会话**这个概念的用户面 ⇒ ⇒ 撤掉。
+    // ⇒ ⇒ 但**叶区名留着**（那不是会话标题，是「你在跟谁说话」）⇒ ⇒
+    // 有叶区名就**只显示叶区名**（不拿假标题撑场面）。
+    if (title == null) return lobe;
+    if (lobe == null) return title;
+    return '$title · $lobe';
   }
 
   /// 第一条**用户**发言 —— 会话的标题就是它。
@@ -204,6 +258,10 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
     final chatState = widget.chatState;
     final isDark = widget.isDark;
     final l10n = widget.l10n;
+    // ⚠️ **没有标题就不显示那一行**（会话概念退役后的诚实做法）。
+    final chatLabel = _conversationLabel(chatState, l10n);
+    // ⚠️ **更早的那一段**（正本读口给的）—— 恒为「从旧到新」。
+    final olderMessages = widget.timeline?.messages ?? const <CanonicalMessage>[];
     final convState = ref.watch(conversationModeProvider);
     final isConversationMode = convState.mode == ConversationMode.conversation;
 
@@ -272,7 +330,15 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
         // ⚠️ 切会话失败时这里显示的**仍然是旧那条**（失败就不换）⇒ ⇒
         // 用户看得见自己还在哪儿 ⇒ ⇒ 而输入框同时被禁用（~canChat~）
         // ⇒ ⇒ 在他明确承认之前，不会有消息落进**别的**会话。
-        if (chatState.sessionId != null)
+        // ⚠️ **两个条件都要成立**（2026-12-28 修回归）：
+        //   ① 有会话（~sessionId != null~）⇒ ⇒ 那条**正在聊的**聊天确实存在
+        //      （没会话时这一行没有身份可指 ⇒ ⇒ 不画）
+        //   ② 有标题（~chatLabel != null~）⇒ ⇒ 没有标题就不拿假标题占位
+        //      （以前这里拿「新会话」占位 ⇒ ⇒ 那是**会话**概念的用户面 ⇒ ⇒ 撤掉）
+        // ⚠️ 只留 ② ⇒ ⇒ 无会话时这一行会渲染出**第一条用户发言**
+        //    （与气泡里那一句同名 ⇒ ⇒ 屏幕上同一句话出现两次 ⇒ ⇒ 长对话
+        //    那一族判据「消息流还在」量到两条 ⇒ ⇒ 红）。
+        if (chatState.sessionId != null && chatLabel != null)
           Padding(
             key: const ValueKey('active-conversation'),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -288,7 +354,7 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    _conversationLabel(chatState, l10n),
+                    chatLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -368,7 +434,7 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
           ),
         // Message list
         Expanded(
-          child: chatState.messages.isEmpty
+          child: chatState.messages.isEmpty && olderMessages.isEmpty
               // 空状态**必须能滚动**。
               //
               // 为什么：键盘弹起后消息区（这个 `Expanded`）在**小屏横屏**
@@ -400,9 +466,34 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                                 : AppColors.lightTextSecondary,
                           ),
                           const SizedBox(height: 16),
+                          // ⚠️ **空态（2026-12-28）** —— 聊天记录那一套的
+                          // 空态（规格 §5.3）：一句标题 ＋ 一句提示。
                           Text(
-                            l10n.startConversation,
+                            l10n.chatTimelineEmptyTitle,
                             style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  color: isDark
+                                      ? AppColors.darkTextSecondary
+                                      : AppColors.lightTextSecondary,
+                                ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            l10n.chatTimelineEmptyHint,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: isDark
+                                      ? AppColors.darkTextSecondary
+                                      : AppColors.lightTextSecondary,
+                                ),
+                          ),
+                          const SizedBox(height: 12),
+                          // ⚠️ **发问提示**（同一个输入框，不新开面板，§5.1）。
+                          Text(
+                            l10n.chatTimelineAskHint,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   color: isDark
                                       ? AppColors.darkTextSecondary
@@ -418,11 +509,46 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                   controller: widget.scrollController,
                   padding: const EdgeInsets.all(16),
                   itemCount:
+                      1 +
+                      olderMessages.length +
                       chatState.messages.length +
-                      (chatState.streamingText.isNotEmpty ? 1 : 0),
-                  itemBuilder: (context, index) {
+                      (chatState.streamingText.isNotEmpty ? 1 : 0) +
+                      (widget.recallCitation == null ? 0 : 1),
+                  itemBuilder: (context, rawIndex) {
+                    // ① 顶部状态行 —— 三态 ＋ 到顶（**唯一**口径，§5.3）。
+                    if (rawIndex == 0) {
+                      return TimelineTopLineBar(
+                        line: widget.timeline == null
+                            ? const TimelineTopLineNone()
+                            : timelineTopLine(widget.timeline!),
+                        onRetry: widget.onRetryHistory,
+                        isDark: isDark,
+                      );
+                    }
+                    var offset = rawIndex - 1;
+                    // ② 更早的那一段（正本读口给的）⇒ ⇒ **插在前面**。
+                    if (offset < olderMessages.length) {
+                      final older = olderMessages[offset];
+                      return TimelineMessageRow(
+                        key: widget.timelineRowKeys[older.id] ??
+                            ValueKey(older.id),
+                        message: older,
+                        isDark: isDark,
+                        highlighted:
+                            widget.highlightedMessageId == older.id,
+                        selected:
+                            widget.selectedMessageIds.contains(older.id),
+                        selectionMode: widget.selectionMode,
+                        onToggleSelection:
+                            widget.onToggleSelection == null
+                                ? null
+                                : () => widget.onToggleSelection!(older.id),
+                      );
+                    }
+                    offset -= olderMessages.length;
+                    // ③ 流式那条（位置不变）。
                     if (chatState.streamingText.isNotEmpty &&
-                        index == chatState.messages.length) {
+                        offset == chatState.messages.length) {
                       // ⚠️ **流式途中也可能是一段 OpenUI 程序** ——
                       // 判据用**稳定的语法特征**（第一行 `root =`）⇒ ⇒
                       // 不会在流式中途从「文字」翻成「面」⇒ ⇒ 界面不说假话。
@@ -450,6 +576,22 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                         ],
                       );
                     }
+                    // ④ 引用栏（问句检索的结果）⇒ ⇒ 挂在答案下面。
+                    if (offset >= chatState.messages.length) {
+                      final citation = widget.recallCitation;
+                      if (citation == null) {
+                        return const SizedBox.shrink();
+                      }
+                      return RecallCitationPanel(
+                        citation: citation,
+                        pending: widget.citationPending,
+                        isDark: isDark,
+                        onLocate: widget.onLocateCitation,
+                        isLoaded: widget.isCitationLoaded,
+                      );
+                    }
+                    // ⑤ 活消息 —— **沿用旧的下标语义**（下面那一整段都用它）。
+                    final index = offset;
                     final msg = chatState.messages[index];
                     final role = _convertRole(msg.role);
                     final isAssistant = msg.role == ChatRole.assistant;
@@ -726,6 +868,12 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                     return GestureDetector(
                       onLongPress: () =>
                           _showMessageActions(context, index, msg),
+                      // ⚠️ **多选态** ⇒ ⇒ 点一下就是切勾选（不是打开菜单）。
+                      onTap: widget.selectionMode
+                          ? () => widget.onToggleSelection?.call(
+                                localViewMessageId(index),
+                              )
+                          : null,
                       child: content,
                     );
                   },

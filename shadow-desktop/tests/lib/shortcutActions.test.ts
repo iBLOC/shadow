@@ -43,15 +43,17 @@ describe('runShortcutAction', () => {
     expect(navigate).toHaveBeenCalledWith('/settings');
   });
 
-  it('conversation_new creates a text conversation and opens it', async () => {
+  it('conversation_new 已退役 —— 点了也不建会话、不跳转', async () => {
+    // ⚠️ 2026-12-28：「会话」这个用户概念退役（规格 §2／§4）⇒ ⇒
+    // 「新建会话」这条快捷键**连同它的动作注册一起删了** ⇒ ⇒
+    // 这里钉的是**退役**：既没有动作，也就不会有任何副作用。
     await runShortcutAction('conversation_new', navigate);
 
-    expect(safeInvokeMock).toHaveBeenCalledWith('show_window');
-    expect(navigate).toHaveBeenCalledWith('/chat');
+    expect(safeInvokeMock).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
     const { conversations, activeConversationId } = useConversationStore.getState();
-    expect(conversations).toHaveLength(1);
-    expect(conversations[0].kind).toBe('text');
-    expect(activeConversationId).toBe(conversations[0].id);
+    expect(conversations).toHaveLength(0);
+    expect(activeConversationId).toBeNull();
   });
 
   it('recording_toggle starts an audio session when none is live', async () => {
@@ -89,7 +91,7 @@ describe('runShortcutAction', () => {
     useConversationStore.getState().addConversation({
       id: 'sess-live',
       kind: 'audio',
-      title: '语音会话',
+      title: '录音',
       messages: [],
       createdAt: new Date(),
       updatedAt: new Date(),

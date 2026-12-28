@@ -12,7 +12,6 @@ import '../screens/task_board_screen.dart';
 import '../screens/mcp_screen.dart';
 import '../screens/skills_screen.dart';
 import '../screens/providers_screen.dart';
-import '../screens/conversation_screen.dart';
 import '../screens/ontology_screen.dart';
 import '../screens/ontology_browser_screen.dart';
 import '../screens/agents_screen.dart';
@@ -50,7 +49,6 @@ class AppRoutes {
   static const String home = '/';
 
   static const String taskBoard = '/tasks';
-  static const String conversation = '/conversations';
   static const String manage = '/manage';
 
   // ── 规范能力路由（与桌面端逐字同路径）──────────────────────
@@ -247,12 +245,6 @@ final GoRouter appRouter = GoRouter(
           ),
         ),
       ),
-    ),
-    GoRoute(
-      path: AppRoutes.conversation,
-      name: 'conversations',
-      pageBuilder: (context, state) =>
-          _fadePage(state, _wrapInShell(state, const ConversationScreen())),
     ),
     // Manage tab
     GoRoute(

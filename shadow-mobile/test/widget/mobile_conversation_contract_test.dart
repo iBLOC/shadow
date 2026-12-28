@@ -11,7 +11,6 @@ import 'package:shadow_mobile/providers/chat_provider.dart';
 import 'package:shadow_mobile/router/app_router.dart';
 import 'package:shadow_mobile/tts_engine.dart';
 import 'package:shadow_mobile/providers/encephalon_provider.dart';
-import 'package:shadow_mobile/screens/conversation_screen.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import '../unit/agui_fakes.dart';
@@ -150,128 +149,6 @@ void main() {
       final conversation = await client.getConversation('conv-a');
       expect(conversation.id, 'conv-a');
       expect(conversation.history.length, 2);
-    });
-  });
-
-  group('会话列表：「真的没有」与「问不到」不是一回事', () {
-    Future<ProviderContainer> pumpList(
-      WidgetTester tester,
-      Future<http.Response> Function(http.Request) handler,
-    ) async {
-      final container = ProviderContainer(
-        overrides: [
-          encephalonClientProvider.overrideWithValue(liveClient(handler)),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(builder: astryxRootBuilder,
-            localizationsDelegates: const [
-              AppLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: const [Locale('zh')],
-            home: const ConversationScreen(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      return container;
-    }
-
-    testWidgets('读失败 ⇒ 显示真实原因，**不是**「暂无会话」', (tester) async {
-      await pumpList(tester, (req) async {
-        return http.Response(
-          jsonEncode({
-            'error': {'code': 4010, 'message': 'unauthorized'},
-          }),
-          401,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        );
-      });
-
-      final l10n = l10nOf(tester);
-      // 失败要说真话：状态码得**看得见**。
-      expect(find.textContaining('401'), findsWidgets);
-      // 而「真的没有会话」那句话**不许出现** ——
-      // 出现它就等于把「问不到」说成「没有」⇒ 失败长得像成功。
-      expect(find.text(l10n.conversationEmpty), findsNothing);
-      expect(find.text(l10n.conversationEmptyHint), findsNothing);
-    });
-
-    testWidgets('真的没有会话 ⇒ 显示「暂无会话」', (tester) async {
-      await pumpList(tester, (req) async {
-        return http.Response(
-          '[]',
-          200,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        );
-      });
-
-      final l10n = l10nOf(tester);
-      expect(find.text(l10n.conversationEmpty), findsOneWidget);
-      expect(find.textContaining('错误'), findsNothing);
-    });
-
-    testWidgets('读成功 ⇒ 两条会话各占一行（标题取用户第一句话）', (tester) async {
-      await pumpList(tester, (req) async {
-        return http.Response(
-          jsonEncode([
-            serverConversation('conv-a', 'temporal', _historyA),
-            serverConversation('conv-b', 'prefrontal', _historyB),
-          ]),
-          200,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        );
-      });
-
-      final l10n = l10nOf(tester);
-      // ⚠️ 标题以前是**叶区名** ⇒ 同一个叶区的所有会话长得一模一样 ⇒
-      // 现在标题取**用户自己说过的第一句话**（大脑的 history 带着完整轮次 ⇒
-      // 零成本）。
-      expect(find.text('第一条问题'), findsOneWidget);
-      expect(find.text('另一条会话的问题'), findsOneWidget);
-      // 叶区名没丢 —— 它在副标签那行。
-      //
-      // ⚠️ 2026-11-26 改口径：副标签此前逐字显示大脑给的机器名，而仓里的
-      // 规矩是「叶区名要走 i18n」（`widgets/models/lobe_labels.dart`）⇒ ⇒
-      // 现在显示用户语言里的名字。**不变式没变**：叶区名仍在副标签里。
-      expect(
-        find.textContaining(l10n.lobeTemporal),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining(l10n.lobePrefrontal),
-        findsOneWidget,
-      );
-      expect(find.text(l10n.conversationEmpty), findsNothing);
-    });
-
-    testWidgets('失败态点「刷新」⇒ 真的重发一次请求', (tester) async {
-      var gets = 0;
-      await pumpList(tester, (req) async {
-        if (req.method == 'GET') gets++;
-        return http.Response(
-          jsonEncode({
-            'error': {'code': 4010, 'message': 'unauthorized'},
-          }),
-          401,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        );
-      });
-
-      final l10n = l10nOf(tester);
-      expect(gets, 1);
-
-      await tester.tap(find.text(l10n.commonRefresh));
-      await tester.pumpAndSettle();
-
-      expect(gets, 2);
     });
   });
 

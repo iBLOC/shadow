@@ -185,7 +185,12 @@ void main() {
       expect(container.read(chatProvider).sessionId, 'conv-new-1');
     });
 
-    testWidgets('从会话列表点开一条历史会话 ⇒ 真的切过去（路由级）', (
+    // ⚠️ **2026-12-28 换了口径与名字** —— 原来这条叫「从**会话列表**点开一条
+    // 历史会话」⇒ ⇒ 「会话列表」这个用户概念**已退役**（规格 §2／§4）⇒ ⇒
+    // 那个入口没了 ⇒ ⇒ 但**路由带 extra 的深链那一路还在**（extra 里那个
+    // sessionId **真的**被读了 ⇒ ⇒ 不许退回「带过去就丢」）⇒ ⇒
+    // 这一族改钉**深链**本身。
+    testWidgets('路由带 extra 的 sessionId ⇒ **真的**切过去（深链那一路）', (
       tester,
     ) async {
       final client = clientWithHistory();
@@ -231,6 +236,14 @@ void main() {
       final messages = container.read(chatProvider).messages;
       expect(messages.length, 2);
       expect(messages[1].role, ChatRole.assistant);
+
+      // ⚠️ **2026-12-28**：聊天页现在**挂载即读口**（入口即历史，规格 §1.2）
+      // ⇒ ⇒ 页面一挂上就**真的**去问脑面 ⇒ ⇒ 那个请求会**等大脑就绪**
+      // （就绪门那 30 秒上限 ⇒ ⇒ 树上挂着一个定时器）⇒ ⇒ 判据级要**把假
+      // 时钟推过那个上限**⇒ ⇒ 否则测完那一刻还挂着定时器 ⇒ ⇒ 判据红在
+      // 「Timer is still pending」⇒ ⇒ 那与被测那一格（深链有没有真的切）
+      // **毫无关系** ⇒ ⇒ 这里推完时钟再收场。
+      await tester.pump(const Duration(seconds: 31));
     });
   });
 }

@@ -127,7 +127,9 @@ void main() {
       // 其它入口一个不少（摘面板没有误伤对话）。
       // ⚠️ 2026-11-24：齿轮也摘了（用户逐字）⇒ ⇒ 那一格留给后期的小虚拟形象。
       expect(find.byIcon(Icons.settings), findsNothing);
-      expect(find.byIcon(Icons.history), findsOneWidget);
+      // ⚠️ **2026-12-28：历史入口撤了**（那是「会话列表」的入口）
+      // ⇒ ⇒ 入口即那条一直在的聊天 ⇒ ⇒ 这里钉**它不许再出现**。
+      expect(find.byIcon(Icons.history), findsNothing);
     });
 
     testWidgets('进首页不会弹本地模型下载框', (WidgetTester tester) async {

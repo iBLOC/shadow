@@ -2,12 +2,18 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../generated/l10n/app_localizations.dart';
 import '../asr_engine.dart';
 import '../providers/chat_provider.dart';
+import '../providers/encephalon_provider.dart';
+import '../services/encephalon/encephalon_client.dart';
+import '../utils/chat_selection_export.dart';
+import '../utils/chat_timeline.dart';
+import '../utils/chat_timeline_api.dart';
+import '../widgets/chat/chat_timeline_view.dart';
 import '../providers/wake_word_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
 import '../services/wake_word_service.dart';
@@ -22,7 +28,6 @@ import '../widgets/chat/companion_mode_entry.dart';
 import '../widgets/chat/conversation_mode_switcher.dart';
 import '../widgets/responsive.dart';
 import '../theme/app_colors.dart';
-import '../router/app_router.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, this.cameraDriverFactory});
@@ -41,6 +46,49 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final TextEditingController _promptController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+
+  /// **时间线**（正本读口那一段）—— 纯状态（模型在 utils/chat_timeline.dart）。
+  TimelineView _timeline = initialTimelineView();
+
+  /// 问句检索那一栏（可空 ⇒ ⇒ 不画）。
+  RecallCitation? _citation;
+
+  /// **正在检索**（那一档还没回来）。
+  bool _citationPending = false;
+
+  /// 那一次检索**发生的时间**（导出里的 cited_by.at 用它）。
+  DateTime? _citationAt;
+
+  /// 多选态开着吗。
+  bool _selectionMode = false;
+
+  /// 多选态里被勾选的那些 id。
+  final Set<String> _selectedMessageIds = <String>{};
+
+  /// 定位高亮的那一条（点引用之后亮一下）。
+  String? _highlightedMessageId;
+
+  /// 用户在底部吗（自动滚动只看这一条，§5.4）。
+  bool _atBottom = true;
+
+  /// **等会话 id 的那个定时器**（可取消）——
+  /// ⚠️ **为什么不用 ~Future.delayed~**：那个定时器**取消不掉** ⇒ ⇒ 页面
+  /// 一收掉，它还挂在测试框架上 ⇒ ⇒ 判据级红在「Timer is still pending」
+  /// ⇒ ⇒ 那不是被测那一格的错 ⇒ ⇒ 这里改成**自己握着的 Timer**，
+  /// **dispose 时撤掉**。
+  Timer? _sessionIdTimer;
+
+  /// **高亮撤掉的那个延时**（同样可取消，理由同上）。
+  Timer? _highlightTimer;
+
+  /// 更早消息那一段的行 key（定位用 —— Scrollable.ensureVisible 要它）。
+  final Map<String, GlobalKey> _timelineRowKeys = <String, GlobalKey>{};
+
+  /// 往上翻的**在途锁**（同一时刻只允许一个在途请求，§5.4）。
+  bool _loadingOlder = false;
+
+  /// 时间线认的是哪一条会话（换一条 ⇒ 重来一遍）。
+  String? _timelineSessionId;
 
   /// 相机叠加层开着没（null ＝ 关着）。
   ///
@@ -62,6 +110,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    // ⚠️ **滚动监听** —— 顶部触发更早一页 ＋ 记「在不在底部」（§5.4）。
+    _scrollController.addListener(_onScroll);
     _wakeWordSub = ref.listenManual<AsyncValue<WakeWordEvent>>(
       wakeWordEventsProvider,
       (prev, next) {
@@ -98,7 +148,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
+    _sessionIdTimer?.cancel();
+    _highlightTimer?.cancel();
     _wakeWordSub?.close();
+    _scrollController.removeListener(_onScroll);
     _transcriptionSub?.cancel();
     _promptController.dispose();
     _scrollController.dispose();
@@ -135,8 +188,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ref.watch(themeAppearanceProvider).chatBackgroundVideoPath;
 
     ref.listen(chatProvider, (previous, next) {
-      if (previous?.messages.length != next.messages.length) {
+      // ⚠️ **自动滚动只在用户本来就在底部时发生**（§5.4）—— 用户往上翻
+      // 的时候**不许**被拽下去。
+      if (previous?.messages.length != next.messages.length && _atBottom) {
         _scrollToBottom();
+      }
+      // ⚠️ **会话 id 一出现就跑一次读口**（入口即历史，§1.2）。
+      final sessionId = next.sessionId;
+      if (sessionId != null &&
+          sessionId.isNotEmpty &&
+          sessionId != _timelineSessionId) {
+        _timelineSessionId = sessionId;
+        unawaited(_loadFirstPage(sessionId));
       }
     });
 
@@ -208,18 +271,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           //
           // 现在判据是 `canChat`（恒真 —— 本地引擎下线后没有前置条件了），
           // 「继续在桌面」额外要求**已经有会话**（sessionId 在首条消息后才有）。
-          // 会话列表（多会话）。
           //
-          // 以前移动端**只有一条会话** ⇒ 这个入口也就没有意义；
-          // 现在能切会话了 ⇒ 入口补上
-          //（否则「会话管理」那页在 UI 上**没有任何入口** ⇒ 用户进不去）。
-          // ⚠️ **同页共存** ⇒ 对话的这些入口**永远**在
-          //（以前在 A2UI 形态下它们让位 ⇒ ⇒ 因为对话整块被顶掉了）。
-          IconButton(
-            icon: const Icon(Icons.history),
-            onPressed: () => context.push(AppRoutes.conversation),
-            tooltip: l10n.conversationManagement,
-          ),
+          // ⚠️ **2026-12-28：这一格的历史入口撤掉了** —— 「会话列表」
+          // 那个概念整个退役（规格 §4.1）⇒ ⇒ 聊天页**不再有**挑一条
+          // 对话的入口 ⇒ ⇒ 往上翻即是历史（时间线）。
           if (chatState.sessionId != null)
             IconButton(
               icon: const Icon(Icons.swap_horiz),
@@ -233,6 +288,35 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
           // ⚠️ **陪伴模式入口** —— 头像图标（2026-12-13 用户逐字）⇒ ⇒
           // 这一枚**就是**陪伴模式的标识 ⇒ ⇒ 位置不动（右上角最右）。
+          // ⚠️ **多选态**（§5.6）—— 勾选消息 ⇒ ⇒「复制为聊天记录 JSON」。
+          if (_selectionMode) ...[
+            TextButton(
+              onPressed: _selectedMessageIds.isEmpty
+                  ? null
+                  : _copySelectionJson,
+              child: Text(
+                l10n.chatTimelineSelectionCount(
+                  _selectedMessageIds.length,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: _copySelectionJson,
+              child: Text(l10n.chatTimelineCopySelectionJson),
+            ),
+            TextButton(
+              onPressed: () => setState(() {
+                _selectionMode = false;
+                _selectedMessageIds.clear();
+              }),
+              child: Text(l10n.chatTimelineExitSelection),
+            ),
+          ] else
+            IconButton(
+              icon: const Icon(Icons.checklist),
+              onPressed: () => setState(() => _selectionMode = true),
+              tooltip: l10n.chatTimelineSelectionMode,
+            ),
           const CompanionModeEntry(),
           // ⚠️ **这里**曾经**有一个 `widgets` 常驻按钮**（开/关那块 A2UI 面板）
           // ⇒ ⇒ 2026-11-18 摘掉了（理由见上面那段注释）⇒ ⇒ 现在**只有**
@@ -342,6 +426,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           ref.read(chatProvider.notifier).startAudioRecording(),
                       onFinishRecording: _finishRecording,
                       onCaptureVideo: () => _openInAppCamera(InAppCameraMode.video),
+                      // ⚠️ **时间线那一段**（更早的消息 ＋ 三态 ＋ 引用栏）。
+                      timeline: _timeline,
+                      onRetryHistory: _loadFirstPageForCurrentSession,
+                      recallCitation: _citation,
+                      citationPending: _citationPending,
+                      onLocateCitation: _locateCitation,
+                      isCitationLoaded: _isCitationLoaded,
+                      selectionMode: _selectionMode,
+                      selectedMessageIds: _selectedMessageIds,
+                      onToggleSelection: _toggleSelection,
+                      highlightedMessageId: _highlightedMessageId,
+                      timelineRowKeys: _timelineRowKeys,
                     ),
                   ),
                 ],
@@ -352,6 +448,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           // 不重建 ⇒ ⇒ 输入框里打的字不丢 ⇒ ⇒ 拍完附件**原地**出现）。
           // ⚠️ 2026-12-17：这一层**改挂根 Overlay**（占满整屏 ⇒ ⇒ 头上没有
           // 白边；聊天页仍在底下活着 ⇒ ⇒ 一体化不破）⇒ ⇒ 在这里它**什么都不画**。
+          // ⚠️ **「跳到最新」**（§5.4）—— 不在底部时右下角浮一枚。
+          if (!_atBottom)
+            Positioned(
+              right: 16,
+              bottom: 88,
+              child: FloatingActionButton.small(
+                onPressed: _scrollToBottom,
+                tooltip: l10n.chatTimelineJumpToLatest,
+                child: const Icon(Icons.arrow_downward),
+              ),
+            ),
           if (_cameraMode != null)
             InAppCameraOverlay(
               mode: _cameraMode!,
@@ -425,6 +532,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     if (prompt.isNotEmpty) {
       ref.read(chatProvider.notifier).generateResponse(prompt);
+      // ⚠️ **同时问一次**（§5.1）—— 同一个输入框、**不开新面板**、
+      // **不加模式切换** ⇒ ⇒ 发普通消息与发问走的是同一条路。
+      unawaited(_askRecall(prompt));
     }
   }
 
@@ -465,6 +575,305 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
+
+  /// ── 时间线（正本读口那一段）────────────────────────────────────
+
+  /// **滚动** ⇒ ⇒ 顶部触发更早一页 ＋ 记「在不在底部」（§5.4）。
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    final atBottom = position.pixels >= position.maxScrollExtent - 40;
+    if (atBottom != _atBottom && mounted) {
+      setState(() => _atBottom = atBottom);
+    }
+    // ⚠️ **距顶 ≤ 200px ⇒ 取更早一页**（§5.4）—— in-flight 锁在 _loadOlder。
+    if (position.pixels <= 200) {
+      unawaited(_loadOlder());
+    }
+  }
+
+  /// **第一页** —— 会话 id 一出现就跑一次（入口即历史，§1.2）。
+  Future<void> _loadFirstPage(String sessionId) async {
+    try {
+      final page = await loadHistoryPage(
+        ref.read(encephalonClientProvider),
+        sessionId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _timeline = appendHistoryPage(
+          initialTimelineView(),
+          page,
+          mode: 'newer',
+        );
+      });
+    } catch (e) {
+      // ⚠️ **失败要说真话** —— 顶部那条可重试的失败条（不是红框弹窗）。
+      if (!mounted) return;
+      setState(() {
+        _timeline = TimelineView(
+          state: TimelineState.error,
+          error: _errorText(e),
+        );
+      });
+    }
+  }
+
+  /// 「重试」—— 重新拉第一页。
+  Future<void> _loadFirstPageForCurrentSession() async {
+    final sessionId = _timelineSessionId;
+    if (sessionId == null || sessionId.isEmpty) return;
+    await _loadFirstPage(sessionId);
+  }
+
+  /// **往上翻一页**（§5.4）—— **同一时刻只允许一个在途请求**。
+  Future<void> _loadOlder() async {
+    if (_loadingOlder) return;
+    if (_timeline.atTop) return;
+    final cursor = _timeline.olderCursor;
+    final sessionId = _timelineSessionId;
+    if (cursor == null || cursor.isEmpty) return;
+    if (sessionId == null || sessionId.isEmpty) return;
+    _loadingOlder = true;
+    setState(() {
+      _timeline = _timeline.copyWith(loadingOlder: true);
+    });
+    try {
+      final page = await loadHistoryPage(
+        ref.read(encephalonClientProvider),
+        sessionId,
+        before: cursor,
+      );
+      if (!mounted) return;
+      setState(() {
+        // ⚠️ 更早的**插在前面**（§5.4）—— 顺序仍是服务端给的「从旧到新」。
+        _timeline = appendHistoryPage(_timeline, page, mode: 'older');
+        _loadingOlder = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _timeline = _timeline.copyWith(
+          loadingOlder: false,
+          error: _errorText(e),
+        );
+        _loadingOlder = false;
+      });
+    }
+  }
+
+  /// **问句检索**（§5.1）—— 发普通消息的**同时**问一次（同一个输入框）。
+  Future<void> _askRecall(String question) async {
+    final sessionId = await _awaitSessionId();
+    if (sessionId == null || !mounted) return;
+    setState(() => _citationPending = true);
+    try {
+      final response = await askRecall(
+        ref.read(encephalonClientProvider),
+        sessionId,
+        question,
+      );
+      if (!mounted) return;
+      setState(() {
+        _citation = RecallCitation(
+          question: question,
+          outcome: response.outcome,
+          hits: response.hits,
+          degradedSources: response.degradedSources,
+        );
+        _citationAt = DateTime.now();
+        _citationPending = false;
+      });
+    } on RecallUnavailableError catch (e) {
+      // ⚠️ **未就绪**（404／未实现／形状不认识）⇒ ⇒ 诚实的降级状态，
+      // **不假装能答**、**不显示空引用**（§5.5）。
+      if (!mounted) return;
+      setState(() {
+        _citation = RecallCitation(
+          question: question,
+          outcome: '',
+          unavailableReason: e.reason,
+        );
+        _citationAt = DateTime.now();
+        _citationPending = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _citation = RecallCitation(
+          question: question,
+          outcome: '',
+          unavailableReason: RecallUnavailableReason.failed,
+        );
+        _citationAt = DateTime.now();
+        _citationPending = false;
+      });
+    }
+  }
+
+  /// 等会话 id 出现（**最多 3 秒**）—— 首条消息时它才刚建起来。
+  ///
+  /// ⚠️ **轮询用自己握着的 Timer**（不是 ~Future.delayed~）—— 后者**取消不掉**
+  /// ⇒ ⇒ 页面收掉之后它还挂在测试框架上 ⇒ ⇒ 判据级红在「Timer is still
+  /// pending」⇒ ⇒ 那一格与被测的东西无关 ⇒ ⇒ dispose 时撤掉（见上面）。
+  Future<String?> _awaitSessionId() async {
+    for (var i = 0; i < 30; i++) {
+      if (!mounted) return null;
+      final sessionId = ref.read(chatProvider).sessionId;
+      if (sessionId != null && sessionId.isNotEmpty) return sessionId;
+      final gate = Completer<void>();
+      _sessionIdTimer = Timer(const Duration(milliseconds: 100), () {
+        if (!gate.isCompleted) gate.complete();
+      });
+      await gate.future;
+    }
+    return null;
+  }
+
+  /// 点引用 ⇒ 定位到时间线上那一条（§5.2）。
+  void _locateCitation(RecallHit hit) {
+    final index = locateByMessageId(_timeline.messages, hit.messageId);
+    if (index == null) {
+      // ⚠️ 落不到 ⇒ ⇒ **自动触发一次向上加载**（§5.2）⇒ ⇒ 引用栏那一格
+      // 同时诚实地说「这条还没加载到，先往上翻」。
+      unawaited(_loadOlder());
+      return;
+    }
+    final key = _timelineRowKeys[hit.messageId];
+    final target = key?.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 300),
+        alignment: 0.5,
+      );
+    }
+    setState(() => _highlightedMessageId = hit.messageId);
+    // ⚠️ 同样用**自己握着的 Timer**（理由见 _awaitSessionId 上面那段）。
+    _highlightTimer?.cancel();
+    _highlightTimer = Timer(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      setState(() {
+        if (_highlightedMessageId == hit.messageId) {
+          _highlightedMessageId = null;
+        }
+      });
+    });
+  }
+
+  /// 某条引用**在不在已加载的窗口里**（落不到 ⇒ 诚实地说）。
+  bool _isCitationLoaded(String messageId) {
+    return locateByMessageId(_timeline.messages, messageId) != null;
+  }
+
+  /// 切勾选（多选态）。
+  void _toggleSelection(String messageId) {
+    setState(() {
+      if (!_selectedMessageIds.remove(messageId)) {
+        _selectedMessageIds.add(messageId);
+      }
+    });
+  }
+
+  /// **复制为聊天记录 JSON**（§5.6）—— 剪贴板里是**一份结构化 JSON**。
+  Future<void> _copySelectionJson() async {
+    final chatState = ref.read(chatProvider);
+    final selected = <ExportableMessage>[];
+    // ① 更早的那一段（**正本 id**）。
+    for (var i = 0; i < _timeline.messages.length; i++) {
+      final m = _timeline.messages[i];
+      if (!_selectedMessageIds.contains(m.id)) continue;
+      selected.add(
+        ExportableMessage(
+          canonical: m,
+          artifactIds: m.artifactIds ?? const <String>[],
+          stableIndex: i,
+        ),
+      );
+    }
+    // ② 活消息（**客户端视图 id** ——【等接口】正本 id 还没透出来）。
+    for (var i = 0; i < chatState.messages.length; i++) {
+      final msg = chatState.messages[i];
+      final id = localViewMessageId(i);
+      if (!_selectedMessageIds.contains(id)) continue;
+      selected.add(
+        ExportableMessage(
+          canonical: CanonicalMessage(
+            id: id,
+            sessionId: chatState.sessionId ?? '',
+            role: _roleWire(msg.role),
+            content: msg.content,
+            createdAt: msg.createdAt?.toUtc().toIso8601String() ?? '',
+            artifactIds: msg.artifactIds.isEmpty ? null : msg.artifactIds,
+          ),
+          artifactIds: msg.artifactIds,
+          stableIndex: _timeline.messages.length + i,
+        ),
+      );
+    }
+    // ⚠️ **cited_by 只写确实发生过的检索事实** ⇒ ⇒ 没发生过 ⇒ 空数组。
+    final citedBy = <CitedByFact>[];
+    for (final m in selected) {
+      final facts = _citationFactsFor(m.id);
+      if (facts.isEmpty) continue;
+      citedBy.add(CitedByFact(messageId: m.id, facts: facts));
+    }
+    final exported = buildChatSelectionExport(
+      selected: selected,
+      allCount: _timeline.messages.length + chatState.messages.length,
+      sessionId: chatState.sessionId,
+      agent: chatState.activeConversationAgent,
+      citedBy: citedBy,
+      copiedAt: DateTime.now(),
+    );
+    await Clipboard.setData(
+      ClipboardData(text: chatSelectionExportToJson(exported)),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context)!.chatTimelineCopySelectionJson,
+        ),
+      ),
+    );
+  }
+
+  /// **确实发生过的**检索事实（没发生过 ⇒ 空数组，**不编**）。
+  List<RecallCitationFact> _citationFactsFor(String messageId) {
+    final citation = _citation;
+    if (citation == null || citation.isUnavailable) {
+      return const <RecallCitationFact>[];
+    }
+    final hit = citation.hits.where((h) => h.messageId == messageId);
+    if (hit.isEmpty) return const <RecallCitationFact>[];
+    final at = (_citationAt ?? DateTime.now()).toUtc().toIso8601String();
+    return <RecallCitationFact>[
+      RecallCitationFact(
+        question: citation.question,
+        outcome: citation.outcome,
+        at: at,
+      ),
+    ];
+  }
+
+  /// 角色 → 正本那三个拼法。
+  String _roleWire(ChatRole role) {
+    switch (role) {
+      case ChatRole.user:
+        return kRoleUser;
+      case ChatRole.assistant:
+        return kRoleAssistant;
+      case ChatRole.system:
+        return kRoleSystem;
+    }
+  }
+
+  /// 失败的原话（诚实）—— 大脑的错就报大脑那句。
+  String _errorText(Object e) {
+    if (e is EncephalonException) return e.message;
+    return '$e';
+  }
 }
 
 /// 「引擎没注册上」横幅 —— **失败才出声**（2026-12-06）。

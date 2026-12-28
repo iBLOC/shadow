@@ -13,7 +13,6 @@ export const SHORTCUT_ACTION_IDS = [
   'nav_tasks',
   'nav_conversation',
   'nav_settings',
-  'conversation_new',
   'recording_toggle',
 ] as const;
 
@@ -26,12 +25,6 @@ interface RecordingSessionDto {
   started_at: string;
   ended_at: string | null;
   wallclock_start_ms: number;
-}
-
-function newConversationId(): string {
-  return typeof crypto !== 'undefined' && crypto.randomUUID
-    ? crypto.randomUUID()
-    : `c-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
 /**
@@ -63,19 +56,6 @@ export async function runShortcutAction(
       await showAndNavigate(navigate, '/settings');
       return;
 
-    case 'conversation_new': {
-      await safeInvoke('show_window');
-      useConversationStore.getState().addConversation({
-        id: newConversationId(),
-        kind: 'text',
-        title: '新会话',
-        messages: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      navigate('/chat');
-      return;
-    }
 
     case 'recording_toggle': {
       // One toggle covers the whole lifecycle: no live session → start
@@ -101,7 +81,7 @@ export async function runShortcutAction(
         useConversationStore.getState().addConversation({
           id: started.id,
           kind: 'audio',
-          title: '语音会话',
+          title: '录音',
           messages: [],
           createdAt: new Date(),
           updatedAt: new Date(),

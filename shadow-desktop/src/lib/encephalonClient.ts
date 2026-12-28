@@ -2059,6 +2059,61 @@ export class EncephalonClient {
     const path = '/shadow/v1/conversations' + (query ? '?' + query : '');
     return this.request(path);
   }
+  /**
+   * **读正本历史** —— 唯一读口（热记忆规格 §13.3）。
+   *
+   * `GET /api/sessions/{session_id}/messages?limit=N[&before=&after=&at=]`
+   * → `{ items, next_cursor, prev_cursor, has_more, degraded_sources }`
+   *
+   * ⚠️ **这一层只取回原样**（unknown）—— 严格解析在 `lib/chatTimeline.ts`
+   * ⇒ ⇒ **形状不认识 ⇒ 报错，不是空列表**（§13.6）。
+   *
+   * ⚠️ **游标不透明** ⇒ ⇒ 本类只**原样传**，不构造、不解析、不改。
+   */
+  async fetchSessionHistory(
+    sessionId: string,
+    opts: { limit?: number; before?: string; after?: string; at?: string } = {},
+  ): Promise<unknown> {
+    const params = new URLSearchParams();
+    if (typeof opts.limit === 'number') params.set('limit', String(opts.limit));
+    if (opts.before) params.set('before', opts.before);
+    if (opts.after) params.set('after', opts.after);
+    if (opts.at) params.set('at', opts.at);
+    const query = params.toString();
+    const path =
+      '/api/sessions/' +
+      encodeURIComponent(sessionId) +
+      '/messages' +
+      (query ? '?' + query : '');
+    return this.request(path);
+  }
+
+  /**
+   * **问句检索** —— §14.2：`POST /api/sessions/{session_id}/recall`。
+   *
+   * ⚠️ **今天这个端点还没实现**（§14.8 ⇒ 第二刀）⇒ ⇒ 调用它会拿到 404
+   * ⇒ ⇒ 那**不是**「没找到相关内容」⇒ ⇒ 由 `lib/chatTimelineApi.ts` 转成
+   * ⇒ ⇒ `RecallUnavailableError` ⇒ ⇒ 界面给**有设计的降级状态**（§5.5）。
+   *
+   * ⚠️ **不许**在客户端自己造第二套检索（§14.0）⇒ ⇒ 这一跳是唯一的检索入口。
+   */
+  async recallSession(
+    sessionId: string,
+    body: {
+      question: string;
+      from?: string;
+      to?: string;
+      budget?: { max_items?: number; max_tokens?: number };
+    },
+  ): Promise<unknown> {
+    return this.request(
+      '/api/sessions/' + encodeURIComponent(sessionId) + '/recall',
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+    );
+  }
 
   /**
    * 归档（软）—— 会话还在，只是离开默认列表。
