@@ -286,27 +286,27 @@ const PROBE = () => {
  */
 function buildCases(page) {
   return [
+    // ⚠️ **2026-12-28 口径反转：新建会话入口已退役 ⇒ ⇒ 这一格改成「不许在」的负向探针**
+    //   ⇒ ⇒ 以前这里是「点开它、量它有多宽」⇒ ⇒ 那一刀把入口删掉后必然「点不到」
+    //   ⇒ ⇒ 现在只问「它在不在」⇒ ⇒ 它回来就判红。
     {
-      id: "chat-create-menu",
-      name: "对话页 ⊕ 新建会话菜单（下拉）",
+      id: "chat-create-menu-retired",
+      name: "对话页 ⊕ 新建会话入口（已退役 ⇒ 只判「不许在」）",
       route: "/chat",
-      open: async () => {
-        await page.click("[data-testid=\"conversation-new-button\"]", { timeout: 15000 });
-        await page.waitForTimeout(900);
-      },
+      retired: true,
+      retiredProbe: async (page) =>
+        (await page.locator('[data-testid="conversation-new-button"]').count()) > 0,
+      open: async () => {},
       pick: (v) => v.find((x) => x.role === "menu"),
     },
     {
-      id: "chat-create-submenu",
-      name: "对话页 ⊕ 新建会话菜单 → 一级子菜单（flyout）",
+      id: "chat-create-submenu-retired",
+      name: "对话页 ⊕ 新建会话菜单 → 一级子菜单（已退役 ⇒ 只判「不许在」）",
       route: "/chat",
-      open: async () => {
-        await page.click("[data-testid=\"conversation-new-button\"]", { timeout: 15000 });
-        await page.waitForTimeout(700);
-        const row = page.locator("[role=\"menuitem\"]").filter({ hasText: /会话类型|Session type/ }).first();
-        await row.hover({ timeout: 8000 });
-        await page.waitForTimeout(1200);
-      },
+      retired: true,
+      retiredProbe: async (page) =>
+        (await page.getByText(/会话类型|Session type/).count()) > 0,
+      open: async () => {},
       pick: (v) => v.filter((x) => x.role === "menu").pop(),
     },
     {
@@ -499,6 +499,20 @@ export async function measureMenuWidths({ url, brainUrl, outDir, executablePath 
       await page.waitForSelector("aside:not([role])", { timeout: 40000 });
       await page.waitForTimeout(1800);
       await dismissErrorDialog(page);
+      if (c.retired) {
+        // ⚠️ **退役入口只判「在不在」**（2026-12-28 口径反转）
+        //   ⇒ ⇒ 它一回来就判红（render-retired-entry-present）。
+        const present = await c.retiredProbe(page);
+        report.cases.push({
+          case: c.name,
+          retired: true,
+          present: !!present,
+          width: null,
+          sidebarWidth: null,
+        });
+        await shot("01-" + c.id);
+        continue;
+      }
       await c.open();
       const p = await page.evaluate(PROBE);
       await shot("01-" + c.id);

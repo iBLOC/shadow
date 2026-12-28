@@ -1,3 +1,39 @@
+**Updated**: 2026-12-28 (㷴 **「桌面端那一侧：会话列整列撤掉之后，两道闸的口径要集体反转** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E8F（㺏）** 条.)
+
+> 信封：epoch=2026-12-28 | authority=measured | scope=desktop | source=同父仓 U+3E8F（用户 2026-12-28 10:3x／10:4x 逐字「废弃会话概念、改为微信式连续聊天记录」「主路径是问不是搜」「消息多选 → 复制为聊天记录 JSON」＋ 独立核验返工三项） | 改动=**shadow-desktop 形态刀 22 文件**〔**删** `src/components/chat/ConversationCreateMenu.tsx`｜`src/pages/ConversationPage.tsx`｜`src/lib/chatTimeline.ts`｜`src/lib/chatTimelineApi.ts`｜`src/lib/chatSelectionExport.ts`｜`src/lib/crossEndTemplate.ts`｜`src/lib/chatDebugJson.ts`｜`src/lib/encephalonClient.ts`｜`src/lib/shortcutActions.ts`｜`src/i18n/zh-CN.json`｜`src/i18n/en-US.json`｜`src/pages/__tests__/conversationTimeline.test.tsx`｜`src/lib/__tests__/chatTimeline.test.ts`｜`src/lib/__tests__/chatSelectionExport.test.ts`｜`src/lib/__tests__/crossEndTemplate.test.ts`｜`tests/pages/ConversationPage.test.tsx`｜`tests/e2e/conversation-flow.test.tsx`｜`tests/e2e/conversation-lifecycle.test.tsx`｜`tests/lib/shortcutActions.test.ts`｜`tests/pages/SettingsShortcutsSection.test.tsx`｜`tests/pages/DocumentPage.test.tsx`｜`tests/api-contract/endpoints.json`〕＋**闸 6 文件**〔`scripts/lib/desktop-overlay-surface.mjs`｜`scripts/lib/desktop-overlay-surface-registry.mjs`｜`scripts/lib/desktop-menu-width.mjs`｜`scripts/lib/desktop-menu-width-registry.mjs`｜`scripts/lib/desktop-menu-width-render.mjs`｜`scripts/check-desktop-menu-width.mjs`〕 —— 零 Rust 改动｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **会话概念整族撤掉** —— 删**整列侧栏**（会话列表／归档箱／搜索框／新建会话菜单）＋删 `src/components/chat/ConversationCreateMenu.tsx`＋删 `conversation_new` 快捷键 ⇒ ⇒ 入口即**那条一直在的聊天**｜i18n **29 个会话类键删除 ＋ 39 条改写**｜`tests/api-contract/endpoints.json` 重生成（`scrapedAt` ＋ `source` 行号随本刀改动而变 —— 行号是真的，旧的才是过期真相源）。
+　❷ **连续时间线 ＋ 三态 ＋ 引用定位 ＋ 多选导出** —— 按需向上加载＋在途锁＋「跳到最新」｜三态（空态／到顶／失败可重试）｜问句检索栏（`hits`／`no_match`／`no_history`／`unavailable`／`degraded`）｜引用定位高亮｜多选 → 复制为聊天记录 JSON（`shadow.chat.conversation` **v2**，**唯一破坏点：`timestamp` ⇒ `created_at`**）｜**发问走同一条输入框**（不新开面板、不加模式切换）。
+　❸ **两道闸换口径（不许压红）** —— ⭐ **本侧真正的收获**：概念撤了 ⇒ ⇒ 以它为前提的判据**集体反转** ⇒ ⇒ 不是改松断言、不是删闸、不是弱闸 ⇒ ⇒ **逐条换成「不许存在」**：
+　　Ⓐ **闸1 R11 子菜单族**（`scripts/lib/desktop-overlay-surface.mjs:966-978`）：「产品里**必须**有子菜单活体调用点」⇒ ⇒ 改成「产品里**不许**再有子菜单调用点」｜常量改名 `MENU_SUBMENU_LIVE_MARKERS` ⇒ `MENU_SUBMENU_FORBIDDEN_MARKERS`｜两条旧用例**同步反转**＋**新增一条负控**（塞一个 `DropdownMenuSub` ⇒ 必须判红）。
+　　Ⓑ **闸2 W3／W5**（`scripts/lib/desktop-menu-width.mjs:257-309` 与 `:341-357`）：**主导航侧栏**仍是宽度的**分母**（不许消失、不许不吃令牌）＋**对话页第二列已退役**（出现 `aside` ⇒ 判红，**带令牌宽度回来也不行**）｜「新建会话菜单」那个文件**不许再存在**（连「内容读不到」也判红 ⇒ ⇒ 没有「判不了」的洞）｜常量改名 `CREATE_MENU_TSX` ⇒ `RETIRED_CREATE_MENU_TSX`。
+　　Ⓒ **闸2 真渲染层**（`scripts/lib/desktop-menu-width-render.mjs:287-317`）：两个「新建会话」用例点的是**已删的** testid ⇒ ⇒ 改成**负向探针**（那个入口**不许在**）。
+　❹ **顺手补上一个洞（不是本刀造成，但就在这一族里）** —— 真渲染层的 `report.failures` 以前**只进日志** ⇒ ⇒ 「用例打不开」在判据里**看不见** ⇒ ⇒ 闸仍报绿（**失败长得像成功**）⇒ ⇒ 现在失败一律算违规（**加强**，不是压红）。
+
+② **⚠ 真撞** ——
+　❶ **核验点了两处红，闸里其实有四道口子** —— 只改核验点到的两处 ⇒ ⇒ 闸仍 EXIT=1（还有 `sidebar-aside-missing` ＋ 真渲染层两个用例点已删 testid）⇒ ⇒ 得按**族**改，不是按清单改。
+　❷ **换口径的副作用：变异用例必须同步反转** —— 旧负控「零子菜单调用点 ⇒ 判红」在新口径下变成**正控**「零调用点 ⇒ 判绿」⇒ ⇒ 不改就会**假绿**（判据恒真）。
+　❸ **「不许压红」不等于「不许动闸」** —— 判据从**构造性**（存在且合规）改成**禁止性**（不许存在）⇒ ⇒ 这仍然是一把有牙的尺子（文件一回来就红）⇒ ⇒ 闸级读数必须**逐条复核**，不许只看「EXIT=0」。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **闸级 ✔** —— `node scripts/check-desktop-overlay-surface.mjs` ⇒ ⇒ **EXIT=0**（16 族判据；内建变异用例 **51/51 被抓住**）｜`node scripts/check-desktop-menu-width.mjs --self-test` ⇒ ⇒ **20/20** EXIT=0｜`--static-only` ⇒ ⇒ **EXIT=0**（变异用例 **19/19 被抓住**）｜**真渲染档**（真浏览器 ＋ 产品真实页面 ＋ 替身大脑）⇒ ⇒ **EXIT=0**：量到 **6 格** —— 退役入口负向探针 ×2（**「不在 ✓」**）＋ 消息气泡右键菜单 **202px**／记忆页选择 **260px**／日志页选择 **160px**／设置页选择 **213px**（侧栏基准 **260px** ⇒ ⇒ 四个面都不宽于侧栏）。
+　❷ **判据级 ✔** —— `pnpm exec tsc --noEmit` ⇒ ⇒ **EXIT=0**｜10 个判据文件 ⇒ ⇒ **89/89 全绿**（EXIT=0）｜文案闸 `node scripts/check-chat-timeline-wording.mjs` ⇒ ⇒ **EXIT=0**（禁用词**零命中**，272 文件）＋ `--self-test` **8/8** EXIT=0｜`pnpm build:web` ⇒ ⇒ **EXIT=0**｜全量 vitest ⇒ ⇒ **5 文件／21 条红**（基线 6／22 ⇒ ⇒ **零新增**，且**修绿基线一条**）。
+　❸ **浏览器级 ✔（真窗口实拍）** —— `shadow-desktop/captures/chat-timeline-20261228/` 四张：`01-continuous-timeline.png`／`02-citation-highlight.png`／`03-selection-mode.png`／`04-empty-state.png` ⇒ ⇒ 真窗口里**没有新建会话入口**、时间线连续、引用定位高亮、多选态与空态可见。
+　❹ **真机级 / 装机级 ❌ 未测** —— 本刀**不动桌面端运行时面**（未出包未装机）⇒ ⇒ 打包 exe 里的那一格**没测**（缺什么＝「用新的尖端出包 ＋ 装机」，归合线那把）。
+　❺ **CI 级 ❌ 未测** —— 本刀**未推远端**（零 push／零 force）⇒ ⇒ 远端 Actions 读数等合线那把。
+
+④ **⚠ 圈码** —— 本条占 **U+3DF4（㷴）** —— 官方跨机预检 `scripts/ledger-remote-codepoints.mjs --verify U+3DF1 U+3DF2 U+3DF3 U+3DF4 U+3DF5 U+3DF6 U+3DF7 U+3DF8 --org-scan --control=U+3E87 --watermark=U+3DF0`（**落笔前**那一遍才作数）⇒ ⇒ 扫描面＝家族根 `C:\Projects\iBLOC`（Depth 7 ＝ **273** 本 AGENTS.md）＋ 本仓三面 × 3 面 ＝ 9 份 ＋ 远端 **26** 个仓读到 **12** ／ **盲区 0** ⇒ ⇒ 桌面端水位 **U+3DF0（㷰）** ⇒ ⇒ 候选窗＝它之上的 **8 枚**（U+3DF1…U+3DF8）⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，**禁正则**）⇒ ⇒ **U+3DF1／3DF5／3DF6／3DF7／3DF8 已被占**（字形或码位串命中），双零 **U+3DF2／3DF3／3DF4** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3DF4（㷴）**｜**负控**＝已占号的 **U+3E87（㺇）⇒ 字形命中 21 ／ 码位串命中 21** ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜同刀父仓那一条占 **U+3E8F（㺏）**｜同刀移动端那一条占 **U+3E06（㸆）**｜⚠ 取号纪律：占用即占号，预留也算；三本账本**共用一条码位序列** ⇒ ⇒ 三枚**互不相同**。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **D1 分页读口 —— 确实未实现** —— 脑仓 `GET /api/sessions/{id}/messages` 今天仍返 `Vec<MessageResponse>`（**没有游标信封** `next_cursor/prev_cursor/has_more`）＋ 正本 `seq` 未公开 ⇒ ⇒ 客户端**严格解析** ⇒ ⇒ 向上加载那一格今天走**降级**（老实报「历史没取到」）⇒ ⇒ 第二刀。
+　❷ **D3 问句检索端点 —— 确实未实现** —— `POST /api/sessions/{id}/recall` **不存在** ⇒ ⇒ 问句检索走**「未就绪」降级说明**（不是空结果、不是假答案）⇒ ⇒ 第二刀。
+　❸ **D2 引用定位到正本那一条** —— 脑仓投影 `conversations.rs:452-468` **把正本消息 id 丢了** ⇒ ⇒ 今天客户端用**视图 id** 并**如实标注** ⇒ ⇒ 第二刀补正本 id ＋ 正本 `seq`。
+　❹ **D4 引用里的原话片段** —— 命中后回正本取原话（第二刀）｜**D5 导出 `reply_to`** —— 服务端导出器就绪前**可为 null**（客户端**不自己算**，今天就不错算）｜**D6 正本 `artifact_ids`** —— 重开时图片引用会丢（正本补列 ＋ 投影带出）。
+　❺ **D9 桌面本地镜像彻底退役** —— 本刀已把它**降级为缓存**，届时删 `lib/conversationStorage.ts:142-196` ＋ `src-tauri/src/conversation_history.rs`（第四刀）。
+　❻ **闸那两处「不许存在」的解除条件** —— 想复活子菜单／会话列／新建会话菜单文件，**必须改闸的口径**（不许绕过闸）⇒ ⇒ 这一族已经**钉死在「不许回来」**上。
+　❼ **真机级 / CI 级** —— 见 ❹／❺。
+
 **Updated**: 2026-12-24 (㵠 **「动作库页退不出去 —— 桌面端这一侧的落点：**「**进得来的页面，必须自己给退出口**」**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3DF0（㷰）** 条.)
 
 > 信封：epoch=2026-12-24 | authority=measured | scope=desktop | source=同父仓 U+3DF0（用户 2026-12-24 21:0x 逐字「动作库无法退出到上一层」） | 改动=**shadow-desktop 6 文件**〔`src/pages/MotionLibraryPage.tsx`｜`src/pages/SettingsPage.tsx`｜`src/pages/__tests__/MotionLibraryPage.test.tsx`｜**新** `src/pages/__tests__/SettingsPage.section.test.tsx`｜`src/i18n/zh-CN.json`｜`src/i18n/en-US.json`〕—— **零 Rust 改动**｜零版本号改动｜未推远端 | 读数=见 ③ | status=active | supersedes=none

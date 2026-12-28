@@ -47,7 +47,7 @@ import {
   SELECT_TSX,
   DROPDOWN_TSX,
   CONTEXT_TSX,
-  CREATE_MENU_TSX,
+  RETIRED_CREATE_MENU_TSX,
   DESKTOP_SRC,
   SIDEBAR_TOKEN,
   MAX_WIDTH_TOKEN,
@@ -254,35 +254,55 @@ export function ruleMenuSurfaceCap({ menusCss }) {
 
 /* ============================ W3 侧栏宽度吃同一个令牌 ============================ */
 
+/**
+ * ⚠️ **2026-12-28 聊天记录连续形态刀 · 口径反转（对话页那一列退役）**
+ *
+ * 原来这一族要求**两处**侧栏（主导航侧栏 ＋ 对话页第二列）都吃同一个令牌
+ * ⇒ ⇒ 那一刀把**会话列整列删掉**（对话页只剩连续时间线一列）
+ * ⇒ ⇒ 「对话页第二列」这件事**已经不存在了**
+ * ⇒ ⇒ 继续要求它存在 ＝ 要求已退役的东西回来 ⇒ ⇒ 口径必须反过来：
+ *   · **主导航侧栏（Layout.tsx）**：仍是宽度的**分母** ⇒ ⇒ 必须有 aside 且吃令牌（不许变）；
+ *   · **对话页（ConversationPage.tsx）**：那一列**不许再回来** ⇒ ⇒ 出现 aside 就判红
+ *     （不管它带的是令牌宽度还是写死的数字 —— 退役就是退役）。
+ */
 export function ruleSidebarUsesToken({ layoutTsx, conversationPage }) {
   const violations = [];
-  const targets = [
-    [LAYOUT_TSX, layoutTsx, '主导航侧栏'],
-    [CONVERSATION_PAGE, conversationPage, '对话页第二列'],
-  ];
-  for (const [rel, text, label] of targets) {
-    if (text == null) {
-      violations.push(V('sidebar-file-unreadable', rel, 0, '读不到 ' + rel,
-        '⇒ ⇒ 侧栏那一格读不到 ⇒ ⇒ 它的宽度有没有源**判不了** ⇒ ⇒ 不许当干净。'));
-      continue;
-    }
-    const values = elementClassNameValues(text, 'aside');
+
+  // ---- 主导航侧栏：宽度的分母，不许消失 ----
+  if (layoutTsx == null) {
+    violations.push(V('sidebar-file-unreadable', LAYOUT_TSX, 0, '读不到 ' + LAYOUT_TSX,
+      '⇒ ⇒ 主导航侧栏读不到 ⇒ ⇒ 「浮层宽度 ≤ 侧栏宽度」的分母**判不了** ⇒ ⇒ 不许当干净。'));
+  } else {
+    const values = elementClassNameValues(layoutTsx, 'aside');
     if (!values.length) {
-      violations.push(V('sidebar-aside-missing', rel, 0, label + ' 里没有 aside 元素',
+      violations.push(V('sidebar-aside-missing', LAYOUT_TSX, 0, '主导航侧栏 里没有 aside 元素',
         '⇒ ⇒ 侧栏那一格读不到 ⇒ ⇒ 它的宽度有没有源**判不了** ⇒ ⇒ 不许当干净。'));
-      continue;
+    } else {
+      const hasToken = values.some((v) => v.includes(SIDEBAR_WIDTH_CLASS));
+      if (!hasToken) {
+        violations.push(V('sidebar-not-token-driven', LAYOUT_TSX, 0,
+          '主导航侧栏 的宽度类里没有 ' + SIDEBAR_WIDTH_CLASS,
+          '⇒ ⇒ 侧栏宽度与浮层宽度上限**不是同一个令牌** ⇒ ⇒ 「浮层宽度 ≤ 侧栏宽度」退回两处数字各自漂。'));
+      }
+      const lits = [];
+      for (const v of values) lits.push(...literalWidthsIn(v));
+      if (lits.length) {
+        violations.push(V('sidebar-width-literal', LAYOUT_TSX, 0, lits.join('、'),
+          '⇒ ⇒ 侧栏宽度写死了数字 ⇒ ⇒ 与浮层上限各写各的 ⇒ ⇒ 改一处就漂。'));
+      }
     }
-    const hasToken = values.some((v) => v.includes(SIDEBAR_WIDTH_CLASS));
-    if (!hasToken) {
-      violations.push(V('sidebar-not-token-driven', rel, 0,
-        label + ' 的宽度类里没有 ' + SIDEBAR_WIDTH_CLASS,
-        '⇒ ⇒ 侧栏宽度与浮层宽度上限**不是同一个令牌** ⇒ ⇒ 「浮层宽度 ≤ 侧栏宽度」退回两处数字各自漂。'));
-    }
-    const lits = [];
-    for (const v of values) lits.push(...literalWidthsIn(v));
-    if (lits.length) {
-      violations.push(V('sidebar-width-literal', rel, 0, lits.join('、'),
-        '⇒ ⇒ 侧栏宽度写死了数字 ⇒ ⇒ 与浮层上限各写各的 ⇒ ⇒ 改一处就漂。'));
+  }
+
+  // ---- 对话页第二列：已退役 ⇒ ⇒ 不许回来 ----
+  if (conversationPage == null) {
+    violations.push(V('sidebar-file-unreadable', CONVERSATION_PAGE, 0, '读不到 ' + CONVERSATION_PAGE,
+      '⇒ ⇒ 对话页读不到 ⇒ ⇒ 那一列有没有回来**判不了** ⇒ ⇒ 不许当干净。'));
+  } else {
+    const values = elementClassNameValues(conversationPage, 'aside');
+    if (values.length) {
+      violations.push(V('sidebar-retired-column-present', CONVERSATION_PAGE, 0,
+        '对话页里又有 ' + values.length + ' 个 aside 元素',
+        '⇒ ⇒ 「会话列」已于 2026-12-28 随会话概念整族退役 ⇒ ⇒ 对话页只剩连续时间线一列 ⇒ ⇒ 这一列不许再回来 ⇒ ⇒ 它一回来就多出一个宽度分母，而宽度纪律只在主导航侧栏那一处。'));
     }
   }
   return violations;
@@ -320,7 +340,7 @@ export function ruleTriggerWidthToken({ selectTsx }) {
 
 /* ============================ W5 浮层宽度不再散落成常量 ============================ */
 
-export function ruleNoScatteredWidthLiterals({ dropdownTsx, contextTsx, createMenuTsx, srcFiles }) {
+export function ruleNoScatteredWidthLiterals({ dropdownTsx, contextTsx, createMenu, srcFiles }) {
   const violations = [];
   const prims = [
     [DROPDOWN_TSX, dropdownTsx, '下拉菜单原语'],
@@ -345,21 +365,16 @@ export function ruleNoScatteredWidthLiterals({ dropdownTsx, contextTsx, createMe
       }
     }
   }
-  if (createMenuTsx == null) {
-    violations.push(V('menu-width-file-unreadable', CREATE_MENU_TSX, 0, '读不到 ' + CREATE_MENU_TSX,
-      '⇒ ⇒ 活体调用点读不到 ⇒ ⇒ 面宽有没有源**判不了** ⇒ ⇒ 不许当干净。'));
-  } else {
-    const values = classNameValues(createMenuTsx);
-    const lits = [];
-    for (const v of values) lits.push(...literalWidthsIn(v));
-    if (lits.length) {
-      violations.push(V('menu-width-literal', CREATE_MENU_TSX, 0, lits.join('、'),
-        '⇒ ⇒ 调用点把面宽写死成 Tailwind 刻度 ⇒ ⇒ 与令牌各写各的 ⇒ ⇒ 改令牌它不动。'));
-    }
-    if (!values.some((v) => v.includes('w-[var(' + PREFERRED_WIDTH_TOKEN + ')]'))) {
-      violations.push(V('menu-width-not-token', CREATE_MENU_TSX, 0, '调用点没有 w-[var(' + PREFERRED_WIDTH_TOKEN + ')]',
-        '⇒ ⇒ 活体调用点的面宽**没走令牌** ⇒ ⇒ 那一格的产品观感与令牌脱钩 ⇒ ⇒ 闸看不见。'));
-    }
+  // ---- 已退役的「新建会话菜单」文件：**不许再存在**（2026-12-28 口径反转）----
+  //   为什么反转：原来这一族要求「那个活体调用点必须存在、且面宽走令牌」
+  //   ⇒ ⇒ 2026-12-28 那一刀把「新建会话菜单」连同会话概念整族退役、文件删掉
+  //   ⇒ ⇒ 继续要求它存在 ＝ 要求已退役的东西回来 ⇒ ⇒ 口径反过来钉。
+  //   ⚠️ 连「内容读不到」也判红：这一族的口径是「**不许存在**」
+  //   ⇒ ⇒ 文件在不在就够判 ⇒ ⇒ 没有「判不了」的洞。
+  if (createMenu && createMenu.exists) {
+    violations.push(V('menu-width-retired-file-present', RETIRED_CREATE_MENU_TSX, 0,
+      '文件还在（' + (createMenu.text == null ? '内容读不到' : '内容可读') + '）',
+      '⇒ ⇒ 「新建会话菜单」已于 2026-12-28 随会话概念整族退役 ⇒ ⇒ 这个文件**不许再存在** ⇒ ⇒ 它一回来就是一个**僵尸调用点**（产品里已无任何入口能打开它）⇒ ⇒ 面宽纪律会多一个假分母。'));
   }
   for (const f of srcFiles || []) {
     const text = f.text;
@@ -386,12 +401,27 @@ export function ruleNoScatteredWidthLiterals({ dropdownTsx, contextTsx, createMe
 export function judgeRenderReport(report) {
   const violations = [];
   const cases = (report && report.cases) || [];
+  // ⚠️ **量测失败不许被吞掉**（2026-12-28 补）—— 以前 report.failures 只进日志
+  //   ⇒ ⇒ 「打开失败／没量到可见面」那一格在判据里**看不见**
+  //   ⇒ ⇒ 失败长得像成功 ⇒ ⇒ 现在失败一律算违规（kind=render-case-failed）。
+  for (const f of (report && report.failures) || []) {
+    violations.push(V('render-case-failed', DESKTOP_SRC, 0, String(f),
+      '⇒ ⇒ 那一格**没量成**（打开失败／没量到可见面）⇒ ⇒ 「浮层宽度 ≤ 侧栏宽度」在那一面上**没验成** ⇒ ⇒ ≠ 没问题。'));
+  }
   if (!cases.length) {
     violations.push(V('render-no-measurement', DESKTOP_SRC, 0, '一个菜单面都没量到',
       '⇒ ⇒ 真渲染那一格**没量到东西** ⇒ ⇒ 「浮层宽度 ≤ 侧栏宽度」判不了 ⇒ ⇒ 不许当干净。'));
     return violations;
   }
   for (const c of cases) {
+    // ---- 退役入口：只判「在不在」（不许回来）----
+    if (c.retired) {
+      if (c.present) {
+        violations.push(V('render-retired-entry-present', c.case || '(未知名)', 0, '退役入口还在页面上',
+          '⇒ ⇒ 这一格（新建会话入口）已于 2026-12-28 随会话概念整族退役 ⇒ ⇒ 它不许再出现在界面上 ⇒ ⇒ 它一回来，界面与产品契约就又对不上了。'));
+      }
+      continue;
+    }
     if (c.sidebarWidth == null) {
       violations.push(V('render-no-sidebar', c.case || '(未知名)', 0, '量到面宽但没量到侧栏基准',
         '⇒ ⇒ 侧栏基准读不到 ⇒ ⇒ 「浮层宽度 ≤ 侧栏宽度」没有分母 ⇒ ⇒ 判不了。'));
@@ -454,13 +484,15 @@ export const GOOD_FIXTURE = {
     '}',
   ].join('\n'),
   layoutTsx: '<aside className="flex w-[var(--sidebar-width)] flex-shrink-0 flex-col border-r">',
-  conversationPage: '<aside className="flex w-[var(--sidebar-width)] flex-shrink-0 flex-col border-r">',
+  // ⚠️ 对话页只剩连续时间线一列 ⇒ ⇒ **不许**再有 aside（那一列已退役）
+  conversationPage: '<main className="flex-1 overflow-y-auto"><div className="chat-timeline" /></main>',
   selectTsx:
     'const C = () => <SelectPrimitive.Content className="menu-surface min-w-[var(--menu-surface-min-width)]" />;\n' +
     'const V = () => <SelectPrimitive.Viewport className="w-full min-w-0" />;',
   dropdownTsx: 'menuWidth="var(--menu-surface-preferred-width)"',
   contextTsx: 'menuWidth="var(--menu-surface-preferred-width)"',
-  createMenuTsx: '<DropdownMenuContent align="end" className="w-[var(--menu-surface-preferred-width)]">',
+  // ⚠️ 「新建会话菜单」已退役 ⇒ ⇒ 干净的样子就是**它不在**
+  createMenu: { exists: false, text: null },
 };
 
 /** 跑五族静态判据。 */
@@ -473,7 +505,7 @@ export function runStaticRules(fx) {
   v.push(...ruleNoScatteredWidthLiterals({
     dropdownTsx: fx.dropdownTsx,
     contextTsx: fx.contextTsx,
-    createMenuTsx: fx.createMenuTsx,
+    createMenu: fx.createMenu,
     srcFiles: [],
   }));
   return v;
@@ -556,11 +588,29 @@ export const POSITIVE_CONTROLS = [
       ).length > 0,
   },
   {
-    name: 'W3 变异：对话页第二列宽度写死数字 ⇒ ⇒ 判红',
+    name: 'W3 变异：对话页那一列（已退役）回来且宽度写死 ⇒ ⇒ 判红',
     run: () =>
       runStaticRules(
         Object.assign({}, GOOD_FIXTURE, {
           conversationPage: '<aside className="flex w-[280px] flex-shrink-0 flex-col">',
+        }),
+      ).length > 0,
+  },
+  {
+    name: 'W3 变异：对话页那一列用令牌宽度回来 ⇒ ⇒ 判红（退役就是退役，宽度合规也不行）',
+    run: () =>
+      runStaticRules(
+        Object.assign({}, GOOD_FIXTURE, {
+          conversationPage: '<aside className="flex w-[var(--sidebar-width)] flex-shrink-0 flex-col border-r">',
+        }),
+      ).length > 0,
+  },
+  {
+    name: 'W3 变异：主导航侧栏（宽度分母）没了 ⇒ ⇒ 判红',
+    run: () =>
+      runStaticRules(
+        Object.assign({}, GOOD_FIXTURE, {
+          layoutTsx: '<div className="flex flex-shrink-0 flex-col" />',
         }),
       ).length > 0,
   },
@@ -594,11 +644,20 @@ export const POSITIVE_CONTROLS = [
       ).length > 0,
   },
   {
-    name: 'W5 变异：调用点把面宽写回 Tailwind 刻度 ⇒ ⇒ 判红',
+    name: 'W5 变异：退役的「新建会话菜单」文件复活 ⇒ ⇒ 判红（不许存在，不管内容多干净）',
     run: () =>
       runStaticRules(
         Object.assign({}, GOOD_FIXTURE, {
-          createMenuTsx: '<DropdownMenuContent align="end" className="w-44">',
+          createMenu: { exists: true, text: '<DropdownMenuContent align="end" className="w-[var(--menu-surface-preferred-width)]">' },
+        }),
+      ).length > 0,
+  },
+  {
+    name: 'W5 变异：退役文件复活且内容读不到 ⇒ ⇒ 判红（口径是「不许存在」，不是「不许写坏」）',
+    run: () =>
+      runStaticRules(
+        Object.assign({}, GOOD_FIXTURE, {
+          createMenu: { exists: true, text: null },
         }),
       ).length > 0,
   },
@@ -655,7 +714,10 @@ export function runGate({ root = REPO_ROOT } = {}) {
   const selectTsx = readRel(root, SELECT_TSX);
   const dropdownTsx = readRel(root, DROPDOWN_TSX);
   const contextTsx = readRel(root, CONTEXT_TSX);
-  const createMenuTsx = readRel(root, CREATE_MENU_TSX);
+  const createMenu = {
+    exists: fs.existsSync(path.join(root, RETIRED_CREATE_MENU_TSX)),
+    text: readRel(root, RETIRED_CREATE_MENU_TSX),
+  };
 
   const srcRels = listFiles(root, DESKTOP_SRC, ['.tsx', '.ts']);
   const srcFiles = srcRels.map((rel) => ({ rel, text: readRel(root, rel) }));
@@ -667,7 +729,7 @@ export function runGate({ root = REPO_ROOT } = {}) {
   violations.push(...ruleNoScatteredWidthLiterals({
     dropdownTsx,
     contextTsx,
-    createMenuTsx,
+    createMenu,
     srcFiles,
   }));
 

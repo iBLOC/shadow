@@ -22,7 +22,7 @@ import zhCn from '../../i18n/zh-CN.json';
 
 
 /**
- * ⚠️ **真文案**（仓里 zh-CN.json 的那几���句）—— 用 vi.hoisted 带进来，
+ * ⚠️ **真文案**（仓里 zh-CN.json 的那几句）—— 用 vi.hoisted 带进来，
  * ⇒ ⇒ mock 工厂里**不许引用 import**（那会 TDZ）⇒ ⇒ 只能在这里备好。
  */
 const { REAL } = vi.hoisted(() => ({
