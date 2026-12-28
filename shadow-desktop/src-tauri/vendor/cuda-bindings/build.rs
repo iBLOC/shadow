@@ -323,7 +323,9 @@ fn generate_type_bindings(toolkit: &ResolvedToolkit, out_dir: &Path) -> Result<(
         .generate()?;
     let source = bindings.to_string();
     emit_layout_cfgs(&source);
-    // ⚠⚠️ **本地回移：上游 NVIDIA/cuda-rust `d9430b0a`（PR #1473）的 Windows MSVC 枚举宽度修法**
+    // ⚠⚠️ **本地回移：上游 NVIDIA/cuda-rust `d9430b0a167a9a60ecdcc824bf8836cdd5708c50`
+    //   （PR #1473，2026-11-12，"fix: standardize non-negative enum types for windows msvc"）
+    //   的 Windows MSVC 枚举宽度修法**
     //
     // 上游原文（2026-11-12，"fix: standardize non-negative enum types for windows msvc"）：
     //   Linux SysV ABI（Clang/bindgen）把「枚举值全非负」的无作用域 C 枚举映射成**无符号** `c_uint`（u32），

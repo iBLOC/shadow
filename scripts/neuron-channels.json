@@ -284,7 +284,8 @@
           "nvcc",
           "cmake",
           "ninja",
-          "C++ 工具链"
+          "C++ 工具链",
+          "CUDA 13"
         ],
         "runtime_requires": [
           "onnxruntime.dll（ort 是 load-dynamic ⇒ ⇒ 宿主提供：ORT_DYLIB_PATH 或 PATH；缺了 ⇒ ⇒ ort 那条路（ONNX 视觉／OCR 快执行器）跑不起来 ⇒ ⇒ 其余引擎不受影响）",
@@ -292,10 +293,10 @@
         ],
         "missing_requirement_behavior": "fallback-to-desktop-cpu-and-say-so",
         "runner_setup": {
-          "windows": "choco install cuda-toolkit -y --no-progress",
+          "windows": "choco install cuda-toolkit --version=13.4.1 -y --no-progress",
           "linux": "（发行 runner 暂不带 CUDA ⇒ ⇒ linux 发行档仍走 desktop-cpu）"
         },
-        "note": "⚠ **没有 nvcc 就不许假装着这一档** —— 发行入口（scripts/release-desktop.mjs）会退回 desktop-cpu 并出声（机器没卡时运行时自动走 CPU，见 neuron 的降级段）。⚠ **退档的前提是「退档目标自己也编得过」** —— desktop-cpu 现在也要 cmake ＋ C++ 工具链（Windows 上要 Ninja） ⇒ ⇒ ⇒ 缺了 ⇒ ⇒ **两边都编不过** ⇒ ⇒ 发行入口必须**出声并停下**（不许拿一个编不出来的档当退路）。"
+        "note": "⚠ **CUDA 大版本必须钉在 13 一代**（2026-12-28 实测出来的）—— ① 随包那 5 件 CUDA dll（onnxruntime_providers_cuda／onnxruntime_providers_tensorrt／cudart64_13／cublas64_13／cublasLt64_13）是 **CUDA 13 一代**（见 scripts/cuda-runtime-artifacts.json）⇒ ⇒ 构建机编出来的必须是同一代 ⇒ ⇒ 不许多代混装；② `requires` 里原来只有「nvcc」⇒ ⇒ **CUDA 大版本根本不在判据里**（发行入口的匹配器只认 nvcc／cmake／ninja／libclang／工具链这几个原子词）⇒ ⇒ 装到 CUDA 14 或 12 时判不出来 ⇒ ⇒ 现在写成「CUDA 13」＋ runner_setup 钉 `--version=13.4.1`（闸 check-desktop-gpu-cuda-prereq.mjs 钉这两格）。③ ⚠ **CUDA 13.4 本身还有一处上游坑**：`cuda-bindings` 在 Windows MSVC ABI 下把「全非负」的 CUDA 驱动枚举生成成**有符号** c_int，而 13.4 的 cuda.h 把 driver flags 形参声明成裸 unsigned int ⇒ ⇒ `cuda-core` 炸 17 个 `expected u32, found i32` ⇒ ⇒ 本仓带了一份带上游修法（NVIDIA/cuda-rust d9430b0a / PR #1473）的 vendor 副本（见 shadow-desktop/src-tauri/vendor/cuda-bindings）⇒ ⇒ **上游把这处修进 crates.io 之后就该把那条 vendor 补丁撤掉**。⚠ **没有 nvcc 就不许假装着这一档** —— 发行入口（scripts/release-desktop.mjs）会退回 desktop-cpu 并出声（机器没卡时运行时自动走 CPU，见 neuron 的降级段）。⚠ **退档的前提是「退档目标自己也编得过」** —— desktop-cpu 现在也要 cmake ＋ C++ 工具链（Windows 上要 Ninja） ⇒ ⇒ ⇒ 缺了 ⇒ ⇒ **两边都编不过** ⇒ ⇒ 发行入口必须**出声并停下**（不许拿一个编不出来的档当退路）。"
       }
     },
     {
