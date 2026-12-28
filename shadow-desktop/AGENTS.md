@@ -1,3 +1,34 @@
+**Updated**: 2026-12-29 (㵣 **「桌面端那一侧：desktop-gpu 档在 CUDA 13.4 下编不过 —— 修法是**把上游官方修法回移成一份 vendor 副本**，而**渠道表的洞是『CUDA 大版本根本不在判据里』**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E97（㺗）** 条.)
+
+> 信封：epoch=2026-12-28 | authority=measured | scope=desktop | source=同父仓 U+3E97（协调侧 2026-12-28 21:4x 定案「desktop-gpu 档编不过是上游债 ⇒ 走升 mistral.rs rev 这条」＋ 用户常驻口径「最优设计、无技术债务优先，不考虑成本」） | 改动=**修法本体 1 笔**（提交 `0e3e55f6`：`shadow-desktop/src-tauri/vendor/cuda-bindings/` ＋ `shadow-desktop/src-tauri/Cargo.toml` 的 `[patch.crates-io]`）＋**收尾面 1 笔**（提交 `5103038e`：`scripts/neuron-channels.json` ＋ 新闸 ＋ CI workflow）—— 零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **根因在桌面端的依赖链上** —— 唯一权威钉点在 **neuron 侧**（`C:\ct\br\neuron\Cargo.toml:132` ⇒ `mistralrs` rev `v0.9.5`）⇒ `shadow-desktop/src-tauri/Cargo.toml:86` 只是转发 `mistralrs = ["encephalon/mistralrs"]` ⇒ ⇒ **桌面端这一侧没有独立 rev 钉点** ⇒ ⇒ 修法只能落在**依赖链的末端**（`cuda-bindings`）。
+　❷ **修法本体** —— 仓内 **vendor 副本**（`shadow-desktop/src-tauri/vendor/cuda-bindings/`，cuda-bindings 0.3.1 ＋ 上游 NVIDIA/cuda-rust **PR #1473（`d9430b0a167a9a60ecdcc824bf8836cdd5708c50`）** 的枚举宽度修法 ＋ LICENSE ＋ 逐条中文注释含上游出处与本机读数）＋ `shadow-desktop/src-tauri/Cargo.toml` 的 `[patch.crates-io]` 指过去（长注释写明根因／上游修法／为什么必须 vendored／**上游发版后删这条**）⇒ ⇒ **只影响本仓这一条依赖链**，不碰 neuron／encephalon 主检出｜**隔离探针 17 错 → EXIT=0**。
+　❸ **渠道表改 desktop-gpu 那一段**（`scripts/neuron-channels.json`）—— `requires` 加 **「CUDA 13」**（原表只有「nvcc」⇒ ⇒ 发行入口的匹配器只认原子词 ⇒ ⇒ **CUDA 大版本不在判据里** ⇒ ⇒ 装到 14／12 时判不出来 ⇒ ⇒ **判据失效长得像成功**）｜`runner_setup.windows` 钉 `--version=13.4.1`｜note 补三条理由。⚠ **本机没有 choco** ⇒ ⇒ 这条 runner_setup 命令本机跑不了，**照渠道表口径抄写**（发行 runner 上执行）。
+　❹ **新闸 ＋ 独立 CI 接线** —— `scripts/check-desktop-gpu-cuda-prereq.mjs`（三族：C1 CUDA 大版本下限／C2 随包 5 个 CUDA dll 口径／C3 上游修法有出处）**自检 10/10** ＋ 对仓内状态**三族全绿**；独立 workflow `.github/workflows/desktop-gpu-cuda-prereq.yml`（照 `bundled-model-license.yml` 形状 ⇒ 接线面零共享）。
+　❺ **随包 5 个 CUDA dll：口径仍成立，但不是 GPU 档专有** —— 清单 `scripts/cuda-runtime-artifacts.json` 的 10 件逐件核 sha256＋bytes ⇒ **10/10 MATCH**；题面点名的 5 件（`onnxruntime_providers_cuda` 195,548,512 B／`onnxruntime_providers_tensorrt` 890,720 B／`cudart64_13` 551,024 B／`cublas64_13` 51,572,848 B／`cublasLt64_13` 455,685,232 B）**属 CUDA 13 一代** ⇒ ⇒ 与渠道表新钉的 `CUDA 13` **同代** ⇒ ⇒ **不多代混装**；⚠ 但 `tauri.conf.json` 的 bundle.resources **本来就列了它们** ⇒ ⇒ **CPU 档也带** ⇒ ⇒ **GPU 档不新增也不减**（它们是 ort 那条路的 CUDA EP 运行物，与 cutile 那条 CUDA 路径是两回事）。
+
+② **⚠ 真撞（写给下一刀）** ——
+　❶ **「升 rev ⇒ 松开钉点」这条前提在上游不成立** —— 上游 mistral.rs master tip `3de766de` 的 `Cargo.toml:209` **仍写** `cutile = "=0.3.1"`（扫 80 ref ＋ 200 PR head 无一松开）⇒ ⇒ 且 cutile **0.3.1／0.4.0／0.5.1 在 13.4 上都编不过**（17／18／15 错）⇒ ⇒ **升到最新版 ≠ 修好了**。
+　❷ **「CUDA 大版本不在 requires 里」是判据的覆盖面洞，不是松紧问题** —— 改断言改不动它 ⇒ ⇒ 只能**把要求写进判据**（requires 加原子词）**再加闸钉住**（不许下一个改渠道表的人删掉它）。
+　❸ **build script 环境的 HOME/CARGO_HOME 可能都不可用** ⇒ ⇒ `cudaforge` 的缓存目录四级回退会落到 `out_dir/git_cache` ⇒ ⇒ **明明本机有暖缓存却还在联网**（本刀实测：暖缓存在 `~/.cudaforge/git/checkouts/cutlass-7127592069c2fe01`，HEAD 正是 build.rs 要的 commit）⇒ ⇒ 修法＝**显式设 `CUDAFORGE_HOME`**（或 `HOME`）⇒ ⇒ 零网络命中。
+
+③ **⚠ 读数（分档）** ——
+　❶ **静态级 ✔** —— 钉点 ＋ 依赖链实读｜上游全扫｜三版 cutile 隔离探针全红｜回移验证 **17 错 → EXIT=0**｜新闸 **自检 10/10** ＋ **实跑三族全绿**｜随包 10 件 **10/10 MATCH**。
+　❷ **编译级 ⏳（在跑）** —— 带 cuda feature 的 `cargo check`（出包工作树，MSVC 14.52.37025／CUDA 13.4／Ninja）第二遍撞上 **GitHub 取件的 TLS 抖动**（mistralrs-quant 的 build.rs clone NVIDIA/cutlass ⇒ ⇒ **不是代码问题**）⇒ ⇒ 已定位并绕过（`CUDAFORGE_HOME` 指向暖缓存 ⇒ 零网络）｜⚠ 机器物理空闲一度打到 **0.08 → 0.00 GB** ⇒ ⇒ **应用被挤爆反复重启** ⇒ ⇒ 纪律：**同一时刻只允许一棵编译树**，并行度压到 `CARGO_BUILD_JOBS=4` ＋ `CUDAFORGE_THREADS=2`。
+　❸ **整包级 ❌ 未取到** —— **desktop-gpu 档整包的字节数／sha256／cargo release 用时／EXIT 全部缺** ⇒ ⇒ 如实记「未取到」（不许编读数）。
+　❹ **真机级 ❌ 未测** ｜ **CI 级 ❌ 未测**（本刀**未推远端**，零 push／零 force）。
+
+④ **⚠ 圈码（官方跨机预检 · 逐枚双查）** —— 本条占 **U+3D63（㵣）** —— 官方跨机预检 `ledger-remote-codepoints.mjs --verify U+3D61 … --org-scan --control=U+3D60 --watermark=U+3D60 --space=desktop` ⇒ ⇒ 桌面端水位 **U+3D60（㵠）** ⇒ ⇒ 候选窗 **U+3D61…U+3D69**（八枚）⇒ ⇒ **六枚被占**（本机家族根两本 ＋ 工作树面 ＋ 远端 neuron main@`924b2ab5`）⇒ ⇒ **双零的是 U+3D62 与 U+3D63** ⇒ ⇒ 取窗内最高 ＝ **U+3D63（㵣）**｜**负控**＝已占号的 **U+3D60（㵠）⇒ 字形命中 7 ／ 码位串命中 28** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜远端扫面＝读到 4 ／ **盲区 0**（⚠ 盲区那几遍是 `raw.githubusercontent.com` 直连失败 ⇒ ⇒ 带代理重跑即清零）｜同刀父仓那条占 **U+3E97（㺗）** ⇒ ⇒ **两枚互不相同**（三本账本共用一条码位序列 ⇒ ⇒ 撞号会被 R1 兜底判红）。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **desktop-gpu 整包读数未取到**（见 ③❸）⇒ ⇒ NSIS 字节数／sha256／release 用时／EXIT 全缺。
+　❷ **锁文件那一笔待收口** —— 出包工作树 `shadow-desktop/src-tauri/Cargo.lock` 的 `-11` 行里：`cuda-bindings` 的 `source`+`checksum` 消失＝**本刀 patch 的正当后果**（要落盘）｜`synapse-leaf-scheduler` 被删＝**出包工作树解析到兄弟克隆 neuron 的环境差异**（**不进仓**）⇒ ⇒ 两笔分开处置。
+　❸ **随包 21 件资产不进仓**（resources 面被 .gitignore 忽略）⇒ ⇒ **新克隆出的包会缺它们**（进仓方式待用户拍板）。
+　❹ **上游发版后要撤 `[patch.crates-io]` 与 vendor 副本**（判据 C3 届时会红 ⇒ ⇒ 它自己会喊）。
+　❺ **「CUDA 13」下限值要随上游演进重新实测**（现在钉的是 13，依据是 13.4 实测可编）。
+
 **Updated**: 2026-12-28 (㷴 **「桌面端那一侧：会话列整列撤掉之后，两道闸的口径要集体反转** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E8F（㺏）** 条.)
 
 > 信封：epoch=2026-12-28 | authority=measured | scope=desktop | source=同父仓 U+3E8F（用户 2026-12-28 10:3x／10:4x 逐字「废弃会话概念、改为微信式连续聊天记录」「主路径是问不是搜」「消息多选 → 复制为聊天记录 JSON」＋ 独立核验返工三项） | 改动=**shadow-desktop 形态刀 22 文件**〔**删** `src/components/chat/ConversationCreateMenu.tsx`｜`src/pages/ConversationPage.tsx`｜`src/lib/chatTimeline.ts`｜`src/lib/chatTimelineApi.ts`｜`src/lib/chatSelectionExport.ts`｜`src/lib/crossEndTemplate.ts`｜`src/lib/chatDebugJson.ts`｜`src/lib/encephalonClient.ts`｜`src/lib/shortcutActions.ts`｜`src/i18n/zh-CN.json`｜`src/i18n/en-US.json`｜`src/pages/__tests__/conversationTimeline.test.tsx`｜`src/lib/__tests__/chatTimeline.test.ts`｜`src/lib/__tests__/chatSelectionExport.test.ts`｜`src/lib/__tests__/crossEndTemplate.test.ts`｜`tests/pages/ConversationPage.test.tsx`｜`tests/e2e/conversation-flow.test.tsx`｜`tests/e2e/conversation-lifecycle.test.tsx`｜`tests/lib/shortcutActions.test.ts`｜`tests/pages/SettingsShortcutsSection.test.tsx`｜`tests/pages/DocumentPage.test.tsx`｜`tests/api-contract/endpoints.json`〕＋**闸 6 文件**〔`scripts/lib/desktop-overlay-surface.mjs`｜`scripts/lib/desktop-overlay-surface-registry.mjs`｜`scripts/lib/desktop-menu-width.mjs`｜`scripts/lib/desktop-menu-width-registry.mjs`｜`scripts/lib/desktop-menu-width-render.mjs`｜`scripts/check-desktop-menu-width.mjs`〕 —— 零 Rust 改动｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
