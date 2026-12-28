@@ -57,7 +57,10 @@ export function hits(src, needle) {
 export const PATHS = {
   core: 'shadow-desktop/src-tauri/src/wake/core.rs',
   capture: 'shadow-desktop/src-tauri/src/wake/capture.rs',
-  asr: 'shadow-desktop/src-tauri/src/wake/asr.rs',
+  // ⚠️ **2026-12-28 据实改落点** —— 原生侧 ASR 从 `wake/asr.rs` 搬到 `src/local_asr.rs`
+  //   （语音输入那一刀：唤醒那条腿与聊天那条腿**共用一个实例**，⇒ ⇒ 不留两份实现）
+  //   ⇒ ⇒ 判据源必须**跟着代码走**（文件在不在、零 getUserMedia、零网络）⇒ ⇒ 否则报「唤醒没有原生实现」＝**假红**
+  asr: 'shadow-desktop/src-tauri/src/local_asr.rs',
   mod: 'shadow-desktop/src-tauri/src/wake/mod.rs',
   lib: 'shadow-desktop/src-tauri/src/lib.rs',
   wakeName: 'shadow-desktop/src/lib/wakeName.ts',
@@ -196,6 +199,12 @@ export function evaluate(src) {
     if (src[key] === null) {
       add('R1', PATHS[key], '原生侧唤醒文件不在 ⇒ ⇒ 唤醒没有原生实现');
     }
+  }
+  // ⚠️ **判据源搬到 `src/local_asr.rs` 之后 ⇒ ⇒ 「文件在位」不等于「唤醒接上了它」**
+  //   （语音输入那一刀：唤醒那条腿与聊天那条腿共用一个实例 ⇒ ⇒ 唤醒侧得真的调它）
+  //   ⇒ ⇒ 不钉这一格 ⇒ ⇒ 那份文件删了、唤醒悄悄退化，闸还是绿的 ⇒ ⇒ 闸自己变成摆设
+  if (src.mod !== null && hits(src.mod, 'local_asr') === 0) {
+    add('R1', PATHS.mod, '唤醒那条腿没接原生 ASR（local_asr）⇒ ⇒ 唤醒侧没有原生识别实现 ⇒ ⇒ 「原生侧唤醒」那一格是空的');
   }
   if (src.lib !== null) {
     for (const cmd of ['wake::wake_status', 'wake::wake_configure', 'wake::wake_stop', 'wake::wake_pending']) {
@@ -568,6 +577,11 @@ function selfTest() {
       name: '命令没注册（前端调不到）',
       rule: 'R1',
       mutate: (s) => ({ ...s, lib: s.lib.replace('wake::wake_status,', '') }),
+    },
+    {
+      name: '唤醒那条腿不接原生 ASR（判据源搬走后的那一格）',
+      rule: 'R1',
+      mutate: (s) => ({ ...s, mod: replaceAll(s.mod, 'local_asr', 'some_other_asr') }),
     },
     {
       name: 'App 根不起桥（原生侧拿默认名在跑）',
