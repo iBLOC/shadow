@@ -1,3 +1,25 @@
+**Updated**: 2026-12-28 (㶘 **「桌面端这一侧的第一刀 —— 而这一刀真正的收获:**「**判据内核可以零依赖地先落地 —— 探针 crate 直接 include 产物里那一行，验的不是抄一份**」**」** —— 本条记桌面端这一侧的落点与读数；跨端叙述见父仓同日 **U+3E4D（㹍）** 那一条.)
+
+> 信封：epoch=2026-12-28 | authority=measured | scope=desktop | source=父仓同日 **U+3E4D（㹍）** 那一条（用户 2026-12-28 逐字「会议先完成」＋事项「桌面端会议接入与纪要」派刀） | 改动=**shadow-desktop 7 文件**〔**新** `src-tauri/src/meeting/{mod,apps,observe,consent,echo}.rs`（设备面内核）｜**新** `meeting-probe/{Cargo.toml,src/lib.rs}`（判据级探针）｜**改** `src-tauri/src/lib.rs`（**只加**一行 `pub mod meeting;`）〕 —— **零产品功能上线**（未接命令面／未接前端）｜零新增依赖（桌面端侧）｜零删闸｜零弱闸｜零改既有闸的判定｜**neuron 仓／大脑仓／颞叶一个字未改**｜**未推远端** | 读数=见 ② | status=active | supersedes=none
+
+① **✅ 桌面端这一侧落了什么** —— 本条占 U+3D98（㶘）。
+　❶ **一个新模块：`src-tauri/src/meeting/`** —— **设备面**那一层（会议检测的判据 ＋ 采集许可 ＋ 自吞门控）｜**为什么这一层在桌面端**：它每一格都是 **Windows 设备事实**（音频会话枚举／窗口枚举／loopback 采集／虚拟声卡设备选择）⇒ ⇒ 桌面端本来就是设备面的归属地 ⇒ ⇒ `devices/wasapi.rs` 的模块头逐字写着「**它是会议那条线的地基** —— 录系统声音 ＝ WASAPI 的 `eRender` ＋ **loopback**」⇒ ⇒ 落这里**不是新增一层，是接着既有的一层**｜⇒ ⇒ 详细论证见父仓同日那一条。
+　❷ **五个文件各是什么** —— `mod.rs`（模块根 ＋ 落点理由）｜`apps.rs`（**识别表**：数据驱动；首批飞书 ＋ Lark 同族；腾讯会议/Zoom/Teams 已列但不在首批；**辅助进程天然不命中** ⇒ 无需另写排除名单；**窗口标题/类名今天一律留空**，真机取证前不编）｜`observe.rs`（**硬触发判据**：白名单 ∧ 会话 Active ∧ 持续 ≥ 2.5 s ∧ 有可见窗口；冷却 5 min；结束宽限 30 s；同一场只问一次；会议键＝`f(app_id,pid,首次 Active 秒级桶)`；**探针三态**——「查不到」不是「没有会议」）｜`consent.rs`（**采集同意闸**：没有同意 ⇒ `start_capture` **硬失败** ⇒ 「不许自己开录」是**构造**不是纪律；跨会同意、模式与同意不符，一样硬失败）｜`echo.rs`（模式二**自吞门控**：`tts_spans` ＋ 门控余量 120 ms ＋ 半开区间自指剔除）。
+　❸ **零依赖纪律（为什么这一刀能在本机编得起来）** —— 这一层**只准用 std**（外加 `thiserror` 一个错误族宏）—— **不许**引 Tauri／serde／windows／tokio ⇒ ⇒ 「验一下这几段判据」不必把整个 Tauri 编一遍 ⇒ ⇒ 探针 crate（`shadow-desktop/meeting-probe/`）**直接 include 这一份**（`#[path]` 指到 `src-tauri/src/meeting/`）⇒ ⇒ **验的是产物里那一行，不是抄一份**（范式对齐 `mirage_avatar_core.rs` ＋ `shadow-desktop/mirage-probe/`）。
+　❹ **改了一行** —— `src-tauri/src/lib.rs` 加 `pub mod meeting;`（`pub` ⇒ 不触发 dead_code；范式对齐既有的 `pub mod mic`／`pub mod camera`）｜**既有代码一字未改**。
+
+② **⚠ 读数（桌面端这一侧那一段；分档）** ——
+　❶ **判据级 ✔（本刀实跑）** —— `cargo test --manifest-path shadow-desktop/meeting-probe/Cargo.toml` ⇒ ⇒ **27 passed / 0 failed**（EXIT=0）｜覆盖进程锚点命中/不命中（含路径形态/大小写/辅助进程/无关应用）、首批范围、取证状态不许冒充已验证、标题类名不许编、硬触发四合取、同一场只问一次、会议键稳定与进程重启换键、结束回收、短暂静默不结束这一场、探针失灵说「判不了」、同意闸七条、自吞门控五条。
+　❷ **静态检查级 ✔（本刀实跑）** —— `cargo clippy --manifest-path shadow-desktop/meeting-probe/Cargo.toml --all-targets -- -D warnings` ⇒ ⇒ **EXIT=0、零告警**（CI 的 clippy 口径就是 `-D warnings` ⇒ ⇒ 这一格提前过了）｜`cargo fmt` 已归一化。
+　❸ **编译级未测** —— **桌面端整仓本刀未编**（整仓要编 Tauri ＋ vendored sherpa-onnx 的 C++）⇒ ⇒ 零依赖那一层的编译与 clippy 已过，**整仓那一格未测**。
+　❹ **真机级未测** —— 飞书会议的真实**窗口标题／类名**（识别表里现在是**空数组**）｜「Active 持续 ≥ 2.5 s」这个近似口径的真机校准｜会议结束时 Inactive 的**实际回落时间**｜loopback 采集与注入的端到端行为。
+
+③ **⚠ 这一刀没做的事（边界）** —— **零产品功能上线**（未接 Tauri 命令面、未接前端询问小窗、未接大脑 HTTP 面）｜**未实现采集本身**（第二刀）｜未改既有闸的判定逻辑｜未新增任何 `check-*.mjs` 闸 ⇒ ⇒ **零新增纪律红**｜未装任何系统级软件（虚拟声卡是**用户自装**）｜未写 neuron／大脑／颞叶任何一行｜未推远端。
+
+④ **⚠️ 圈码（一次取号 · 零改号）** —— 本条占 **U+3D98（㶘）**（桌面端）—— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next` 给桌面端水位 ⇒ ⇒ 候选窗＝它之上的 **8 枚**（**跨机预检**逐枚双查：字形 ＋ 码位串，**禁正则**）⇒ ⇒ 窗内 **8 枚全双零** ⇒ ⇒ 取**窗内最高**的一枚双零 ＝ **U+3D98**｜**负控**＝水位那一枚 ⇒ ⇒ 字形命中 **37** ／ 码位串命中 **98** ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜⚠ 取号纪律：占用即占号，预留也算。
+　⚠️ **删除声明** —— 本条**首次取号、零改号** ⇒ ⇒ **没有作废的旧号** ⇒ ⇒ **本条不产生删除声明**；父仓／移动端／桌面端三本账本此前的条目**一字未改**、占号**一枚未退**。
+
+⑦ **⚠️ 补节（本条落笔后追加）—— 落笔后闸批读数** —— `check-ledger-codepoints` **EXIT=0**（三面各 **1301** 条条目；本条 ＋ 父仓那条 ＝ 本刀两条）｜`check-ledger-readability` **EXIT=0**（三面 6/6）｜`check-ledger-codepoint-take` **EXIT=1**（**仅存量红**，基线同红 ⇒ ⇒ 本条零新增）｜纪律闸尖端 **EXIT=1、共 76 条违规 ＋ 存量债 1 条**（**与父仓同一读数** ⇒ ⇒ 本刀未改任何闸／workflow／债登记 ⇒ ⇒ 违规集逐条相同）｜提交前钩子放行（桌面端台账 117 ≥ 116）｜**未推远端**。
 **Updated**: 2026-12-28 (㶤 **「桌面端语音输入链路 —— 第一刀：把进程内本机 ASR 腿接上」** —— 本条记桌面端这一侧的落点与读数；跨端叙述见父仓同日 **U+3E67（㹧）** 那一条.)
 
 > 信封：epoch=2026-12-28 | authority=measured | scope=desktop | source=父仓同日 **U+3E67（㹧）** 那一条（事项「shadow 陪伴模式语音链路」＋子任务「桌面端语音输入组件补齐」） | 改动=**shadow-desktop 17 文件**〔**新** `src-tauri/src/local_asr.rs`｜**新** `src-tauri/src/voice.rs`｜**删** `src-tauri/src/wake/asr.rs`｜**改** `src-tauri/src/wake/mod.rs`｜**改** `src-tauri/src/lib.rs`｜**改** `src/lib/voiceTranscribe.ts`｜**改** `src/lib/asrFailure.ts`｜**改** `src/lib/audio.ts`｜**改** `src/components/ui/voice-button.tsx`｜**改** `src/components/chat/LongConversationBar.tsx`｜**改** `src/components/chat/ConversationErrorBanner.tsx`｜**改** `src/i18n/zh-CN.json`｜**改** `src/i18n/en-US.json`｜**改** 3 个测试文件〕 —— 零版本号改动｜零删闸｜零弱闸｜零移动端改动｜零 neuron 改动｜零大脑改动｜零发行链改动｜**未推远端** | 读数=见 ② | status=active | supersedes=none

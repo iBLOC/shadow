@@ -1,0 +1,20 @@
+[package]
+name = "meeting-probe"
+version = "0.0.1"
+edition = "2021"
+description = "会议接入设备面内核的判据级探针：直接 include 桌面端真正用的那几份源码"
+# MSRV 地板与桌面端 src-tauri/Cargo.toml **逐字同档**（1.98）。
+rust-version = "1.98"
+
+# ⚠️ **独立 workspace** —— 这个探针夹在 shadow-desktop 目录里
+#    ⇒ ⇒ 不许被桌面端 src-tauri 那个 workspace 吸进去
+#    ⇒ ⇒ 空表就是「我自己的根」（范式对齐 shadow-desktop/mirage-probe/）。
+[workspace]
+
+[lib]
+name = "meeting_probe"
+path = "src/lib.rs"
+
+[dependencies]
+# 桌面端那一层用的错误族宏（与桌面端 Cargo.toml 同一族）。
+thiserror = "1"
