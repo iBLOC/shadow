@@ -1547,6 +1547,13 @@
       }
     }
   },
+  "capabilityLocation": "Location",
+  "capabilityRequestLocation": "to read your phone's approximate location (city-level, used for weather and similar)",
+  "capabilityArgCurrentLocation": "this phone's approximate location",
+  "capabilityLocationPurpose": "Used for weather and similar; city-level only, never an exact track",
+  "capabilityLocationDataTitle": "Clear collected location data",
+  "capabilityLocationDataDesc": "A location reading is kept in memory only and never written to disk; a location asked for in a chat stays in that conversation",
+  "capabilityLocationDataCleared": "Cleared the location data kept on this device (nothing is ever written to disk)",
   "capabilityNotificationsRead": "Read notifications",
   "capabilityRequestNotificationsRead": "to read recent notifications on this device",
   "capabilityArgRecentNotifications": "the most recent {count} notifications",

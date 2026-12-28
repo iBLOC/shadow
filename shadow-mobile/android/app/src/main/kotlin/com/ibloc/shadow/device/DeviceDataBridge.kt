@@ -10,7 +10,11 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.net.Uri
 import android.os.Looper
@@ -26,7 +30,10 @@ import com.ibloc.shadow.AppLog
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.TimeZone
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,6 +45,20 @@ private const val TAG = "DeviceDataBridge"
 /// ⇒ ⇒ 改这里等于改 Dart 侧的判断，两边必须一起改。
 private const val ERROR_PERMISSION_DENIED = "PERMISSION_DENIED"
 private const val ERROR_DEVICE_DATA = "DEVICE_DATA_ERROR"
+
+/// 定位**拿不到**（不是权限问题 —— 权限问题走 ERROR_PERMISSION_DENIED）。
+///
+/// ⚠️ 这枚错误码是**线协议**的一部分 —— Dart 侧
+/// `lib/services/location/device_country_service.dart` 按**字符串**匹配它
+/// ⇒ ⇒ 改这里等于改 Dart 侧的判断，两边必须一起改。
+private const val ERROR_LOCATION_UNAVAILABLE = "LOCATION_UNAVAILABLE"
+
+/// 等一次新定位的**上限**（毫秒）。
+///
+/// ⚠️ 为什么有上限：系统的 network provider 可能**一直没有**结果
+/// （定位服务关着、室内没信号）⇒ ⇒ 没有上限那一次调用就会一直挂着
+/// ⇒ ⇒ 模型那边看着像「卡住了」⇒ ⇒ 超时后**明确失败**（真因是「拿不到」）。
+private const val LOCATION_TIMEOUT_MS = 8000L
 
 /// 默认条数与上限。
 /// 为什么要有上限：Dart 侧是可以随便传 limit 的，而「把整本通讯录搬进模型上下文」
@@ -53,14 +74,19 @@ private const val MAX_LIMIT = 500
 private val deviceDataScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /// 能力枚举 —— wire 名必须与 Dart 侧 `capability.dart` 的枚举值**一字不差**
-/// （calendar_read / calendar_write / contacts / sms / photos / notifications_read）。
+/// （calendar_read / calendar_write / contacts / sms / photos / notifications_read
+/// / location）。
 private enum class Capability(val wire: String) {
     CALENDAR_READ("calendar_read"),
     CALENDAR_WRITE("calendar_write"),
     CONTACTS("contacts"),
     SMS("sms"),
     PHOTOS("photos"),
-    NOTIFICATIONS("notifications_read");
+    NOTIFICATIONS("notifications_read"),
+    /// **位置**（2026-12-28 用户拍板：位置权限从「取 Wi-Fi SSID 的附产物」升为**正式能力**）
+    /// ⇒ ⇒ 这一档要的是**粗定位**（ACCESS_COARSE_LOCATION）
+    /// ⇒ ⇒ **精确定位在这一档永远不申请**（用户口径：城市级／粗粒度，不做精确轨迹）。
+    LOCATION("location");
 
     companion object {
         fun fromWire(value: String?): Capability? = values().firstOrNull { it.wire == value }
@@ -446,6 +472,7 @@ class DeviceDataBridge(
         "readContacts" -> readContacts(args)
         "readSms" -> readSms(args)
         "readPhotos" -> readPhotos(args)
+        "getCurrentLocation" -> getCurrentLocation(args)
         "copyMediaToAppFiles" -> copyMediaToAppFiles(args)
         "notificationsAccessGranted" -> Outcome.Ok(DeviceNotificationListener.isAccessGranted(context))
         "readNotifications" -> readNotifications(args)
@@ -502,6 +529,11 @@ class DeviceDataBridge(
             } else {
                 listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
             }
+        // ⚠️ **位置这一档只申请粗定位** ⇒ ⇒ 精确定位权限在这一档**永远不申请**
+        // ⇒ ⇒ Android 12+ 的用户还能在系统弹窗里只给「大致位置」
+        // ⇒ ⇒ 「城市级／粗粒度、不做精确轨迹」这条口径是**系统层**兜住的，
+        // 不是只靠 Dart 侧自觉。
+        Capability.LOCATION -> listOf(Manifest.permission.ACCESS_COARSE_LOCATION)
     }
 
     private fun isGranted(permission: String): Boolean =
@@ -533,6 +565,152 @@ class DeviceDataBridge(
             return false
         }
         return missingPermission(capability) == null
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // 位置
+    // ─────────────────────────────────────────────────────────────
+
+    /// 读一次**粗粒度**位置（城市级）。
+    ///
+    /// ## 为什么是「粗粒度」（用户口径，2026-12-28）
+    /// 位置权限从「取 Wi-Fi SSID 的附产物」升为**正式能力**（位置 ⇒ 天气等场景）
+    /// ⇒ ⇒ 但产品口径是「城市级／粗粒度、**不做精确轨迹**」
+    /// ⇒ ⇒ 因此这一档**只申请粗定位**（ACCESS_COARSE_LOCATION）
+    /// ⇒ ⇒ 精确定位权限在这一档**永远不申请**
+    /// ⇒ ⇒ Android 12+ 的用户还能在系统弹窗里只给「大致位置」。
+    ///
+    /// ## 拿的是哪一份读数（两级）
+    /// ① 先要一次**新的**（network provider —— 粗定位那一档）；
+    /// ② 拿不到新的 ⇒ ⇒ 退到**系统缓存**（并标 `stale`）
+    /// ⇒ ⇒ `stale` 的意思是「这不是刚刚定位的」⇒ ⇒ 不许把它说成「刚刚定位」。
+    ///
+    /// ## 回包形状（与 Dart 侧 `DeviceFix.fromNative` **一字不差**）
+    /// `{ latitude, longitude, accuracyMeters, timestampMs, provider, stale }`
+    /// ⇒ ⇒ 类型也要对得上通道的编解码（时间戳是 Long，精度是 Double，null 是 null）。
+    private fun getCurrentLocation(args: Map<*, *>?): Outcome {
+        // ⚠️ **权限门在读之前** —— 与本文件其它能力同一纪律（fail-closed）：
+        // 缺权限 ⇒ ⇒ 立刻拒绝，**不去碰**定位服务。
+        val denied = missingPermission(Capability.LOCATION)
+        if (denied != null) {
+            return Outcome.Err(ERROR_PERMISSION_DENIED, denied, null)
+        }
+
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return Outcome.Err(
+                ERROR_LOCATION_UNAVAILABLE,
+                "这台设备没有定位服务（LocationManager 不可用）",
+                null,
+            )
+
+        val fresh = awaitSingleFix(lm, LOCATION_TIMEOUT_MS)
+        val cached = lastKnownLocation(lm)
+        val fix = fresh ?: cached
+        if (fix == null) {
+            return Outcome.Err(
+                ERROR_LOCATION_UNAVAILABLE,
+                "拿不到位置：系统定位服务没开，或这台设备还没有定位结果",
+                null,
+            )
+        }
+
+        return Outcome.Ok(
+            mapOf(
+                "latitude" to fix.latitude,
+                "longitude" to fix.longitude,
+                "accuracyMeters" to fix.accuracy?.toDouble(),
+                "timestampMs" to fix.time,
+                "provider" to fix.provider,
+                "stale" to (fresh == null),
+            ),
+        )
+    }
+
+    /// 要一次**新**的定位（最多等 `timeoutMs`）。
+    ///
+    /// ⚠️ **为什么两个系统分支**：`LocationManager.getCurrentLocation` 是 API 30 才有的
+    /// ⇒ ⇒ 而本仓 minSdk = 24 ⇒ ⇒ 老系统只能走 `requestSingleUpdate`（已废弃但仍可用）
+    /// ⇒ ⇒ 新系统走**没废弃**的那条 ⇒ ⇒ 不给未来的 SDK 留一个「调用点突然没了」的坑。
+    ///
+    /// ⚠️ **回调跑在主线程**（`getCurrentLocation` 的 executor ＝ 主线程）
+    /// ⇒ ⇒ 本方法**阻塞的是 IO 线程**（`dispatch` 本来就在 IO 协程里跑）
+    /// ⇒ ⇒ 主线程是空的 ⇒ ⇒ 不会自锁。
+    private fun awaitSingleFix(lm: LocationManager, timeoutMs: Long): Location? {
+        val holder = AtomicReference<Location?>(null)
+        val latch = CountDownLatch(1)
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                holder.compareAndSet(null, location)
+                latch.countDown()
+            }
+
+            // ⚠️ 老接口（API 24–29 的 LocationListener）要这几个空实现
+            // ⇒ ⇒ 不写就是编译不过 ⇒ ⇒ 写它们不是为了「支持老接口」，
+            // 而是因为**新系统的回调根本不会来**（走的是上面那条 getCurrentLocation）。
+            @Deprecated("LocationListener 的老回调（API 30 起系统不再调用它）")
+            @Suppress("DEPRECATION")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+
+            override fun onProviderEnabled(provider: String) {}
+
+            // ⚠️ provider 被**关掉**了 ⇒ ⇒ 再等也没有结果 ⇒ ⇒ 立刻收工（回落到缓存读数）。
+            override fun onProviderDisabled(provider: String) {
+                latch.countDown()
+            }
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                lm.getCurrentLocation(
+                    LocationManager.NETWORK_PROVIDER,
+                    null,
+                    ContextCompat.getMainExecutor(context),
+                ) { location ->
+                    holder.compareAndSet(null, location)
+                    latch.countDown()
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                lm.requestSingleUpdate(
+                    LocationManager.NETWORK_PROVIDER,
+                    listener,
+                    Looper.getMainLooper(),
+                )
+            }
+            // ⚠️ **等不到就收工** ⇒ ⇒ 宁可回一句「拿不到」，也不让这次调用一直挂着。
+            latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+        } catch (e: SecurityException) {
+            // ⚠️ 权限在读的那一瞬间被撤销（用户在系统设置里刚关掉）
+            // ⇒ ⇒ 明确失败，**不**假装有位置。
+            AppLog.w(TAG, "取新位置失败（权限在读的瞬间被撤销）：${e.message}")
+            return null
+        } finally {
+            try {
+                lm.removeUpdates(listener)
+            } catch (e: Exception) {
+                // 清理失败不影响结果（读数要么拿到了，要么就是没有）。
+            }
+        }
+        return holder.get()
+    }
+
+    /// 系统**缓存**的那一份读数（没有就 null）。
+    ///
+    /// ⚠️ **只读 network / passive 两个 provider** ⇒ ⇒ **不碰 GPS**
+    /// ⇒ ⇒ 一是 GPS provider 要精确定位权限（这一档不申请），
+    /// 二是「精确轨迹」这条口径压根不许它进来。
+    private fun lastKnownLocation(lm: LocationManager): Location? {
+        for (provider in listOf(
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER,
+        )) {
+            try {
+                val loc = lm.getLastKnownLocation(provider)
+                if (loc != null) return loc
+            } catch (e: SecurityException) {
+                AppLog.w(TAG, "读缓存位置失败（$provider）：${e.message}")
+            }
+        }
+        return null
     }
 
     // ─────────────────────────────────────────────────────────────

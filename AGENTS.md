@@ -1,3 +1,46 @@
+**Updated**: 2026-12-28 (㹷 **「位置权限升为正式能力 —— 而这一刀真正的收获:**「**隐私口径不是一句承诺，是一个能数出来的数：粗粒度＝0.01°，落一次，收一次**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-28 | authority=measured | scope=project | source=用户 2026-12-28 逐字两句〔「WiFi 支持位置权限不是我们本来就要申请的权限吗」＋「shadow获取用户位置可以获取天气等信息」〕（事项 34a9528c-ccba-4ba4-bf04-739c54ea70f6） | 改动=**shadow-mobile 19 文件**〔Kotlin 1｜Manifest 1｜Dart 6｜l10n 词表 2＋生成物 3｜新判据 3＋判据改口径 3〕＋**父仓 4 文件**〔定案文档 1｜闸 1＋workflow 1｜跨端闸 1〕＝ **23 文件／＋1784／−30** —— 零 Rust 改动｜零版本号改动｜零删闸｜零弱闸｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **定案**（`docs/superpowers/architecture/2026-12-28-location-capability-and-weather.md`，196 行）—— 位置能力面（粒度＝城市级／粗粒度、场景＝天气优先、**两端统一成一个面**）＋隐私口径（四条＋「坐标到底去了哪」的披露）＋天气链路（取位置 → 取天气 → 出给用户，走 **Open-Meteo 现成 API**，不自写命令、不自造轮子）＋**与国别离线判定的分工**（两条不同的路、一份坐标、一个采集口）⇒ ⇒ 四问都有定案。
+　❷ **权限面正式化** —— Manifest 加 `ACCESS_COARSE_LOCATION`（**无版本上限**）⇒ ⇒ 位置这一档在所有 Android 版本上都能申请 ⇒ ⇒「正式能力」不是文档里的一句话。
+　　⚠️ `ACCESS_FINE_LOCATION` 那条**仍限 ≤12**（maxSdkVersion=32 —— 那是「≤12 上 Wi-Fi 名字」那一条）⇒ ⇒ 既有闸 `check-lan-shared-auth` 的 C3 判据**逐字未动仍绿** ⇒ ⇒ 精确定位在位置这一档**永远不申请**。
+　❸ **原生那一半接上了** —— Kotlin `DeviceDataBridge.kt` 加 `Capability.LOCATION("location")` ＋ `getCurrentLocation`（`LocationManager`：先要一次新的 network provider，最多等 8 秒；拿不到新的 ⇒ 退系统缓存并标 `stale`；**不碰 GPS** ⇒ ⇒「不做精确轨迹」是原生层兜住的）。
+　　⚠️ 回包六键（`latitude/longitude/accuracyMeters/timestampMs/provider/stale`）与 Dart 侧 `DeviceFix.fromNative` **一字不差** ⇒ ⇒ 那条**早就提交、却没接上**的线协议（`device_country_service.dart` 的调用口）今天真的能用了。
+　❹ **取整是唯一的收口点** —— 新 `lib/services/location/device_location_service.dart`：坐标**在离开设备之前**取整到 **2 位小数**（0.01° ⇒ 格子直径 ≈1.4 km）⇒ ⇒ **模型上下文与第三方（Open-Meteo）拿到的都是粗的**；对外报的 `accuracyMeters` 取「平台给的」与「格子尺度」的**较大者** ⇒ ⇒ 不许报得比实际更准。
+　❺ **能力档位那一层长出了位置这一档** —— `Capability.location`（wire 与 Kotlin 逐字一致）⇒ ⇒ 复用既有三档授权（每次询问／完全访问／彻底关闭）⇒ ⇒「彻底关闭」时这个工具**不进**模型的 `tools` 数组 ⇒ ⇒ 模型**根本调不到**；设置页那一行**自动出现**（用途写在副标题里）＋ 另加一行「清除已采集的位置数据」（清内存那一份，如实报「本机从不落盘」）。
+　❻ **天气链的第一跳上了** —— 客户端工具 `get_current_location`（挂 `Capability.location` 那一档）⇒ ⇒ 模型拿到粗坐标 ⇒ ⇒ 再喂给**既有**的 `get_weather`（Open-Meteo，按经纬度直查、**不打地理编码**）⇒ ⇒「取位置 → 取天气 → 出给用户」这条链闭合，**两跳都在客户端直连**（不绕大脑、不欠任何 Key）。
+　❼ **闸钉住** —— 新闸 `scripts/check-location-privacy.mjs`（**12 条判据** ＋ 判据自检 11/11）＋ 独立 workflow `.github/workflows/location-privacy.yml`；跨端对齐闸里 `get_current_location` 登记成 **known-gap**（桌面端第二刀还没接 ⇒ ⇒ 不是「产品决定的差异」）⇒ ⇒ 两端悄悄分叉这条路被堵住。
+　❽ **跨端那一条** —— `get_weather` **一字未改**（两端逐字一致）⇒ ⇒ 本刀**刻意没有**给一端加「无地名 ⇒ 自动用设备位置」的回落 ⇒ ⇒ 那个回落必须**两端同刀**上（第二刀）⇒ ⇒ 否则同一个模型在手机上和桌面上行为不一样。
+
+② **⚠ 真撞（三处，写给下一刀）** ——
+　❶ **「坐标精确」有三个出口，只收一个** —— 坐标离开设备有三个去处：① **模型上下文**（云端模型会看见）② **第三方**（Open-Meteo）③ **大脑**（国家判定那一跳 `/shadow/v1/geo/country`）⇒ ⇒ 若在每个出口各自取整 ⇒ ⇒ 必然漏一处 ⇒ ⇒ 取整必须落在**读完之后、交给任何人之前**那一层 ⇒ ⇒ 本刀把它放在 `device_location_service.dart`（**唯一收口点**）⇒ ⇒ 三个出口**自动**都变粗。
+　❷ **「粗粒度」不写成一个数，就只是一句形容词** —— 「城市级／粗粒度」这句话，在代码里可以对应到 0.01°（≈1.4 km 格子），也可以对应到 0.001°（≈100 m，接近精确位置）⇒ ⇒ 差别是**一个数量级的隐私面** ⇒ ⇒ 必须落成一个**可数的数** ＋ 一道**可判的闸**（L8：取整那一格被摘掉就红）。
+　❸ **「已授权」与「已实现」是三件事** —— Dart 侧的调用口**早就提交了**，但原生那一半**没接** ⇒ ⇒ 真机那一跳会抛 `MissingPluginException` ⇒ ⇒「位置能力有接口」这句话在**编译级读数里是绿的**（编译不检查通道方法在不在）⇒ ⇒ 这一族只能靠**线协议判据**（L5 六键）＋ 真机读数兜底。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级（移动端，flutter test）✔** —— 8 个文件 **96 条全绿，EXIT=0**：本刀新增 3 文件（`device_location_service_test.dart` 9 条＋`capability_tools_location_test.dart` 5 条＋`location_weather_chain_test.dart` 2 条）＋ 既有 5 文件（判据跟着口径改：`capability_declaration_model_test` 21→22、`capability_modes_wire_test` 加 `location` 档、`capability_grants_section_test` 的行数 9→10／6→7／5→6）。
+　❷ **静态级（移动端，flutter analyze）✔ 零新增** —— 改动的 8 个 Dart 文件（不含注册表）**No issues found!**；注册表那一文件 **19 条 info**（`use_null_aware_elements` ×12／`unnecessary_string_escapes` ×4／`prefer_single_quotes` ×2／`unnecessary_brace_in_string_interps` ×1）⇒ ⇒ **A/B**：主检出同一文件同一基线**逐字同数 19** ⇒ ⇒ 零新增。
+　❸ **编译级（Kotlin 真编译）✔** —— `gradlew :app:compileDebugKotlin --offline` ⇒ ⇒ **BUILD SUCCESSFUL in 2m 52s**（386 actionable tasks：381 executed／5 up-to-date），`GRADLE_EXIT=0` ⇒ ⇒ 本刀新写的代码**零错误**；去废弃警告那一处按诊断补了 `@Deprecated` ⇒ ⇒ 重编 **BUILD SUCCESSFUL in 32s**，零新增警告。
+　❹ **闸级 ✔** —— 新闸 `check-location-privacy.mjs` **EXIT=0**（12 条判据全在位）＋ 自检 **11/11 EXIT=0**；`check-client-tools.mjs` **EXIT=0**（阻断 0／提示 3，其中位置那条是本刀登记的 known-gap）＋ `check-l10n-generated-sync.mjs` **EXIT=0** ＋ `check-mobile-test-assertions.mjs` **EXIT=0** ＋ `check-lan-shared-auth.mjs` **EXIT=0**（78 条判据／自检 103/103 —— **既有那条 FINE 上限判据逐字未动仍绿** ⇒ ⇒ 改 manifest 没有削弱既有闸）；**纪律闸**（`check-gate-discipline.mjs`）⇒ ⇒ 本刀**不采信它的读数**（同一时刻另有 3–4 个别的会话/工作树在并发跑 ⇒ ⇒ 尖端/基线对比被互相污染 ⇒ ⇒ 那道闸**必须顺序跑，不许并发**）⇒ ⇒ 改为**直接核对**本刀新闸的四项纪律（有 `--self-test` ＋ 自检 11/11 绿 ＋ 接进 `.github/workflows/location-privacy.yml` ＋ 判不了时 `exit(2)`）⇒ ⇒ **四项全在位**。
+　❺ **⚠ 真机级 —— 未测到（如实记，不是「测不过」）** —— 本刀**未编 APK、未装机** ⇒ ⇒「手机上点位置 → 真拿到粗坐标 → 天气那一跳用的是同一对坐标」这一格**还没验**｜缺什么＝**出含本刀的 APK ＋ 装机（`install -r`，不卸载）** ＋ 一次真位置读数（室内可能拿不到 network provider ⇒ ⇒ 还需要一条「拿不到时如实失败」的读数）。
+　❻ **⚠ CI 级 —— 未测到** —— 本刀**未推远端**（纪律：零 push／零 force）⇒ ⇒ 远端 Actions 读数等它跑完。
+　❼ **⚠ 存量红 —— 与本刀无关** —— `check-lan-discovery.mjs` 的 N12（桌面端 Rust 宽绑标记）本刀**零个文件**在 `shadow-desktop/` ⇒ ⇒ 存量红，本刀零新增。
+
+④ **⚠️ 圈码（两次取号 · 据实改占）** —— 本条占 **U+3E77（㹷）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数，2026-12-28 01:1x，HEAD `0b84e958`）⇒ ⇒ 父仓水位（提交树面）**U+3DF0**，而**在飞面**（主检出 AGENTS.md 未提交）已占 **U+3DF6（㷶）** ⇒ ⇒ 候选窗＝**U+3DF7…U+3DFE** ⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，**禁正则**；家族根 `C:\Projects\iBLOC` Depth 7 ＝ **239** 本 AGENTS.md）⇒ ⇒ **八枚全被占**（U+3DF7 字形 56／U+3DF8 字形 28／U+3DF9 串 26／U+3DFA–U+3DFE 串 8–9）⇒ ⇒ **继续往上逐枚双查**（桌面端那一族同款先例）⇒ ⇒ U+3DFF 字形 24／U+3E00 字形 6／U+3E01 串 8 ⇒ ⇒ **U+3E02…U+3E07 六枚全双零** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **本条占的这枚**（再往上的 U+3E08 字形 32／U+3E0F 字形 8 ⇒ ⇒ 已被占）｜负控＝同一扫描器在 U+3DF7／U+3DF8／U+3E08 上读出**非零**命中 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜同刀移动端那一条占 **U+3C0C（㰌）**（移动端水位 U+3C04 ⇒ ⇒ 窗内 U+3C05…U+3C0C ⇒ ⇒ U+3C07 字形 42／U+3C09 串 65 ⇒ ⇒ 只有 U+3C0A／U+3C0B／U+3C0C 双零 ⇒ ⇒ 取窗内最高 ＝ U+3C0C）｜⚠️ 取号纪律：**占用即占号，预留也算**（候选窗里被提到的码位串也算命中）⇒ ⇒ 所以「八枚全被占」时**继续往上**逐枚双查。
+　⚠️ **第二遍（合线波里据实改占）** —— 本条落笔时取的那一枚 **U+3E07** 落在父仓水位之下（＝「**A-backfill-hole（回填历史空洞）**」那一族）⇒ ⇒ 根因＝**同一日并行的几把刀各自占走了更高的号**：能力 benchmark 那一刀占 **U+3E4C**（`217198d3`@1798393908）｜侧边栏那一刀占 **U+3E5F**（`cfd129cd`@1798393999）｜语音那一刀第二遍占 **U+3E53**（`31b88318`@1798399162）｜会议这一刀占 **U+3E6F**（合线波里据实改占那一遍）⇒ ⇒ 执行单明示「父仓 U+3E07 大概率已低于水位，落前必须按『后占者改号』据实改占」⇒ ⇒ 据实改占。
+　⚠️ **第二遍的取号依据（落笔前那一遍才算数）** —— 官方口径 `scripts/check-ledger-codepoint-take.mjs --next`（**落笔前**那一遍才作数）＋ 官方跨机预检 `scripts/ledger-remote-codepoints.mjs --verify U+3E70 … U+3E7F --org-scan`（家族根 `C:ProjectsiBLOC`，Depth 7 ＝ **260** 本 AGENTS.md ＋ 本仓三面 × 3 面 ＝ 9 份 ＋ 远端 **26** 个仓读到 **12** ／ **盲区 0**）⇒ ⇒ **负控＝U+3E53**（语音那一刀第二遍那一枚，此刻**已退役**）⇒ ⇒ 字形命中 **30** ／ 码位串命中 **45** ⇒ ⇒ **扫描器不是恒零的假读数** ✔ ⇒ ⇒ 窗内（**U+3E6F 之上的 8 枚** ＝ U+3E70…U+3E77）逐枚双查（**字形 ＋ 码位串，禁正则**）⇒ ⇒ **八枚全双零** ⇒ ⇒ 取**窗内最高**的一枚双零 ＝ **U+3E77（㹷）**｜⚠ 取号纪律：占用即占号，预留也算｜⚠️ **旧号 U+3E07 作废**（正文只以裸号出现、**不带字形** ⇒ ⇒ 闸按「退役」放行）。
+　⚠️ **删除声明** —— 本条**两次取号、据实改占** ⇒ ⇒ **第一枚 U+3E07 作废**（不留字形）⇒ ⇒ 父仓／移动端／桌面端三本账本此前的条目**一字未改**、占号**一枚未退**（**移动端那一枚 U+3C0C 未改**）。
+
+⑤ **⚠️ 仍然欠着的** ——
+　❶ **真机级 —— 未测到** —— 见 ③❺：出含本刀的 APK ＋ 装机（不卸载）⇒ ⇒ 验三格：「设置页位置那一行出现且写着用途」＋「点去授权 ⇒ 系统弹粗定位框」＋「模型那一轮拿到的坐标**就是取整后**那一对，且天气那一跳用的也是它」。｜⚠️ **出包前提（本机已踩过的坑）**：端脑 `.so` 取**自已发布同签包解出的那颗**（**387,381,720 B／AB915D4B…70EEC**，**不许用主检出旧件**）｜本机 **Developer Mode 未开** ⇒ ⇒ 全新工作树首编会撞 **symlink** ⇒ ⇒ 首轮失败先写 `.flutter-plugins-dependencies` ＋ `--no-pub` ＋ 从真仓复制 `.dart_tool/hooks_runner`｜**不许**改系统设置与 **tracked 的 `android/gradle.properties`**｜出包必须让 **Android 插件注册表真生成**（dex 内命中 `io/flutter/plugins/GeneratedPluginRegistrant;`；`.flutter-plugins-dependencies` 的 android 段每条都要带 `pluginClass` 与 `dartPluginClass`；debug 构建**保留** dev 插件注册）｜装机 `adb install -r`（**不卸载**）｜编译自停按**提交余量**判、只 `taskkill` **自己那棵** cargo 树。
+　❷ **⚠ 装机后要人工核一次「历史状态」** —— 用户那台机器此刻**粗定位**与**精确定位**都没批 ⇒ ⇒ 装上新版后设置页那一行应当显示「系统权限未授予」＋「去授权」⇒ ⇒ 若显示别的，那就是原生那一格没落地。
+　❸ **桌面端 —— 第二刀（未做）** —— Web Geolocation ⇒ 同一个结果形状 ⇒ 同一个 `get_current_location` ⇒ ⇒ 跨端闸那条 known-gap 销账 ⇒ ⇒ **两端同刀**给 `get_weather` 加「无地名 ⇒ 自动用设备位置」的回落。
+　❹ **iOS —— 第三刀（未做）** —— iOS 有 CoreLocation，我们还没接 ⇒ ⇒ 那一档在 iOS 上目前是「平台有、我们没接」。
+　❺ **逆地理编码（城市名）—— 未做** —— 本刀天气那一跳**直接按坐标查**（少一次第三方往返、少一份位置外泄）⇒ ⇒「这里是哪个市」那一格**这一刀没有** ⇒ ⇒ 要它就得先定一个反查数据源（许可与额度）。
+　❻ **CI 级** —— 见 ③❻。
+　❼ **存量债照旧** —— `check-lan-discovery.mjs` 的 N12 不归本刀 ⇒ ⇒ 留给归它的那把刀。
 **Updated**: 2026-12-28 (㹯 **「会议接入的落点不是拍脑袋定出来的 —— 而这一刀真正的收获:**「**设备面归桌面端、语义面归大脑 —— 把 OS 事实塞进跨平台推理层，是给家族埋一条 Windows-only 的债**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-28 | authority=measured | scope=project | source=用户 2026-12-28 逐字「会议先完成」（升为家族第一优先 ＋ **首批做飞书**）＋事项「桌面端会议接入与纪要」派刀（**定案 ＋ 第一刀**，不做整条功能；**模式二延迟口径不再等用户拍板**） | 改动=**父仓 1 文件**〔**新** `docs/superpowers/specs/2026-12-28-desktop-meeting-access-decision.md`（**定案文档**：落点 ＋ 两模式契约 ＋ 模式二正面方案 ＋ 四项默认口径）〕＋**shadow-desktop 7 文件**〔**新** `src-tauri/src/meeting/{mod,apps,observe,consent,echo}.rs`（设备面内核）｜**新** `meeting-probe/{Cargo.toml,src/lib.rs}`（判据级探针，**直接 include 上面那一份**）｜**改** `src-tauri/src/lib.rs`（**只加**一行 `pub mod meeting;`）〕＝ **8 文件** —— **零产品功能上线**（未接命令面／未接前端／落地页仍是「规划中」）｜零新增依赖（桌面端侧）｜零删闸｜零弱闸｜零改既有闸的判定｜**neuron 仓／大脑仓／颞叶一个字未改**｜零 fetch／零改 remote／零写别的仓｜**未推远端** | 读数=见 ④ | status=active | supersedes=none

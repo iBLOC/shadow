@@ -133,6 +133,21 @@ const ALLOWED_DIVERGENCES = [
     status: 'accepted',
     reason: '同上 —— 手机独有的能力（读相册**元数据**，不取像素）。',
   },
+  // ── 位置（2026-12-28 位置权限升为正式能力）────────────────────
+  // ⚠️ **标 known-gap 而不是 accepted** —— 桌面端**有**这条路
+  //   （浏览器 Geolocation 是成熟 API，WebView2 里就在那儿）
+  //   ⇒ ⇒ 只是我们**还没接** ⇒ ⇒ 不是「产品决定的差异」
+  //   ⇒ ⇒ 标 accepted 会把一个缺口用豁免动作抹掉。
+  {
+    tool: 'get_current_location',
+    end: 'desktop',
+    status: 'known-gap',
+    reason:
+      '⚠️ 已知缺口（2026-12-28 位置能力正式化）：**位置这一档只有手机这一侧接上了** —— ' +
+      'Android 原生桥 `getCurrentLocation`（只申请粗定位）＋ 能力档位 `location` ＋ 设置页那一行都在移动端。' +
+      '桌面端那一格是**第二刀**：Web Geolocation API ⇒ ⇒ 同一个结果形状（粗粒度坐标）⇒ ⇒ 同一个 `get_weather` 第二跳。' +
+      '⇒ ⇒ 在第二刀落地之前，桌面端的模型调不出「我在哪」。',
+  },
   {
     tool: 'set_chat_background',
     end: 'desktop',

@@ -24,6 +24,8 @@ String capabilityLabel(AppLocalizations l10n, Capability capability) {
       return l10n.capabilitySms;
     case Capability.photos:
       return l10n.capabilityPhotos;
+    case Capability.location:
+      return l10n.capabilityLocation;
     case Capability.notificationsRead:
       return l10n.capabilityNotificationsRead;
     case Capability.mobileUse:
@@ -61,6 +63,8 @@ String capabilityRequestText(
       return l10n.capabilityRequestSms;
     case Capability.photos:
       return l10n.capabilityRequestPhotos;
+    case Capability.location:
+      return l10n.capabilityRequestLocation;
     case Capability.notificationsRead:
       return l10n.capabilityRequestNotificationsRead;
     case Capability.mediaGenerate:
@@ -184,6 +188,10 @@ String capabilityArgsSummary(
 
     case Capability.photos:
       return l10n.capabilityArgRecentPhotos(_limitOf(args, 30));
+    case Capability.location:
+      // ⚠️ 这一格**没有参数** ⇒ ⇒ 但摘要不许是空串（那行看起来像坏了）
+      // ⇒ ⇒ 说清模型到底要干什么。
+      return l10n.capabilityArgCurrentLocation;
     case Capability.notificationsRead:
       return l10n.capabilityArgRecentNotifications(_limitOf(args, 30));
     case Capability.mediaGenerate:

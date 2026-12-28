@@ -1245,6 +1245,31 @@ ClientToolRegistry buildMobileClientTools({
       },
       execute: (args) => capabilityTools.readPhotos(args),
     ),
+    // ⚠️ **位置**（2026-12-28 用户拍板：位置权限是**正式能力**）
+    // ⇒ ⇒ 这一格支撑「取位置 → 取天气 → 出给用户」那条链。
+    // ⇒ ⇒ **手机独有**：定位传感器与系统定位权限是手机那一侧的事实
+    // ⇒ ⇒ 桌面端那一格是**第二刀**（跨端对齐闸里登记成 known-gap）。
+    ClientTool(
+      name: 'get_current_location',
+      description:
+          'Get the approximate location of this phone (city-level, rounded to about 1 km — never an exact address or street). Use it when the user asks where they are, what the weather is where they are, or anything else that needs their rough location. Pass the returned latitude and longitude to get_weather for the local weather. If the location cannot be read, say so plainly and ask the user for a city name instead of guessing.',
+      capability: Capability.location,
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'required_permissions': <String, dynamic>{
+            'type': 'array',
+            'items': <String, dynamic>{
+              'type': 'string',
+              'enum': ['location'],
+            },
+            'description':
+                'Declare which device permission this call needs on this phone. It must be exactly ["location"] for this tool. The app checks the declaration against the real requirement and refuses the call if they do not match.',
+          },
+        },
+      },
+      execute: (args) => capabilityTools.readCurrentLocation(args),
+    ),
     ClientTool(
       name: 'set_chat_background',
       description:

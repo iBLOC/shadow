@@ -2850,6 +2850,32 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get capabilityLocation => 'Location';
+
+  @override
+  String get capabilityRequestLocation =>
+      'to read your phone\'s approximate location (city-level, used for weather and similar)';
+
+  @override
+  String get capabilityArgCurrentLocation =>
+      'this phone\'s approximate location';
+
+  @override
+  String get capabilityLocationPurpose =>
+      'Used for weather and similar; city-level only, never an exact track';
+
+  @override
+  String get capabilityLocationDataTitle => 'Clear collected location data';
+
+  @override
+  String get capabilityLocationDataDesc =>
+      'A location reading is kept in memory only and never written to disk; a location asked for in a chat stays in that conversation';
+
+  @override
+  String get capabilityLocationDataCleared =>
+      'Cleared the location data kept on this device (nothing is ever written to disk)';
+
+  @override
   String get capabilityNotificationsRead => 'Read notifications';
 
   @override

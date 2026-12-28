@@ -5131,6 +5131,48 @@ abstract class AppLocalizations {
   /// **'the most recent {count} photos'**
   String capabilityArgRecentPhotos(String count);
 
+  /// No description provided for @capabilityLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get capabilityLocation;
+
+  /// No description provided for @capabilityRequestLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'to read your phone\'s approximate location (city-level, used for weather and similar)'**
+  String get capabilityRequestLocation;
+
+  /// No description provided for @capabilityArgCurrentLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'this phone\'s approximate location'**
+  String get capabilityArgCurrentLocation;
+
+  /// No description provided for @capabilityLocationPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Used for weather and similar; city-level only, never an exact track'**
+  String get capabilityLocationPurpose;
+
+  /// No description provided for @capabilityLocationDataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear collected location data'**
+  String get capabilityLocationDataTitle;
+
+  /// No description provided for @capabilityLocationDataDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A location reading is kept in memory only and never written to disk; a location asked for in a chat stays in that conversation'**
+  String get capabilityLocationDataDesc;
+
+  /// No description provided for @capabilityLocationDataCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared the location data kept on this device (nothing is ever written to disk)'**
+  String get capabilityLocationDataCleared;
+
   /// No description provided for @capabilityNotificationsRead.
   ///
   /// In en, this message translates to:

@@ -1,4 +1,5 @@
 import '../accessibility_controller.dart';
+import '../location/device_location_service.dart';
 import 'accessibility_ops.dart';
 import 'capability.dart';
 import 'device_data_channel.dart';
@@ -91,6 +92,14 @@ class CapabilityTools {
   /// [PlatformIntentOps]）⇒ ⇒ 见 [_intent]。
   final IntentOps? intent;
 
+  /// **位置**那一档的读法（可注入 ⇒ ⇒ 单测不必碰平台通道）。
+  ///
+  /// ⚠️ 为什么可注入：位置这一档要验的判据很多（取整口径／失败不许降级／
+  /// 可清除）⇒ ⇒ 全都靠真机才验得到 ⇒ ⇒ 必须能塞一个假的进来。
+  ///
+  /// ⚠️ **可空**是为了保住 `const` 构造（生产路径不需要注入 ⇒ ⇒ 用默认那一个）。
+  final DeviceLocationService? location;
+
   const CapabilityTools({
     this.channel = const DeviceDataChannel(),
     this.accessibility,
@@ -98,7 +107,12 @@ class CapabilityTools {
     this.setChatBackgroundPath,
     this.resolveAttachedBackground,
     this.intent,
+    this.location,
   });
+
+  /// 位置服务（没注入就用全局那一个 —— **共享**，不是另起一条）。
+  DeviceLocationService get _location =>
+      location ?? defaultDeviceLocationService;
 
   /// 无障碍那一层（没注入就用真机实现）。
   AccessibilityOps get _a11y =>
@@ -310,6 +324,25 @@ class CapabilityTools {
     final path = await channel.copyMediaToAppFiles(uri);
     await apply(path);
     return <String, dynamic>{'applied': 'background', 'path': path};
+  }
+
+  /// 读这台手机的**粗粒度**位置（城市级）。
+  ///
+  /// ## ⚠️ 这一档的三道门（串联，任何一道不同意就不给位置）
+  /// ❶ **系统层**：粗定位权限没批 ⇒ ⇒ 就地申请 ⇒ ⇒ 还不批 ⇒ ⇒ **明确失败**；
+  /// ❷ **应用层档位**（每次询问／完全访问／彻底关闭）—— 在**工具表**那一层
+  ///    生效（彻底关闭 ⇒ 这个工具压根不进 `tools` 数组 ⇒ ⇒ 模型调不到）；
+  /// ❸ **取整口径**：原生读数一律**降格**成城市级 ⇒ ⇒ 出厂就是粗的。
+  ///
+  /// ⚠️ **失败不许降级**：拿不到位置就是拿不到 ⇒ ⇒ **绝不**回 0,0
+  /// ⇒ ⇒ 那会让模型拿几内亚湾的天气当成本地的天气。
+  Future<Object?> readCurrentLocation(Map<String, dynamic> args) async {
+    await _ensureOsPermission(Capability.location, channel);
+    final reading = await _location.readCoarse();
+    return <String, dynamic>{
+      'location': reading.toToolPayload(),
+      'granularity': kLocationGranularityCoarse,
+    };
   }
 
   /// 读设备通知栏的近期通知（应用 / 标题 / 正文 / 时间）。
