@@ -11,7 +11,6 @@ import 'package:shadow_mobile/screens/agents_screen.dart';
 import 'package:shadow_mobile/screens/mcp_screen.dart';
 import 'package:shadow_mobile/screens/skills_screen.dart';
 import 'package:shadow_mobile/screens/memory_screen.dart';
-import 'package:shadow_mobile/screens/conversation_screen.dart';
 import 'widget/test_helper.dart';
 
 void main() {
@@ -161,25 +160,5 @@ void main() {
       expect(find.byType(Scaffold), findsOneWidget);
     });
 
-    testWidgets('ConversationScreen renders correctly', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(builder: astryxRootBuilder,
-            localizationsDelegates: const [
-              AppLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-            ],
-            supportedLocales: const [Locale('en')],
-            locale: const Locale('en'),
-            home: const ConversationScreen(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(Scaffold), findsOneWidget);
-    });
   });
 }

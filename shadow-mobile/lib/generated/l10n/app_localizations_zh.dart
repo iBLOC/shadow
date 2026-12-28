@@ -219,9 +219,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings => '设置';
 
   @override
-  String get startConversation => '开始对话';
-
-  @override
   String get askSomething => '输入内容…';
 
   @override
@@ -385,7 +382,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String chatSessionCreateFailed(String reason) {
-    return '会话没建起来（大脑那一步失败）：$reason';
+    return '这一段聊天没建起来（大脑那一步失败）：$reason';
   }
 
   @override
@@ -591,9 +588,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcp => 'MCP';
 
   @override
-  String get conversations => '会话';
-
-  @override
   String get tasks => '任务';
 
   @override
@@ -627,7 +621,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dimensionAgent => '代理';
 
   @override
-  String get dimensionSession => '会话';
+  String get dimensionSession => '聊天记录';
 
   @override
   String score(String value) {
@@ -856,39 +850,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get visualQaPickCamera => '请选择摄像头';
 
   @override
-  String get conversationNewSession => '新会话';
-
-  @override
-  String get conversationManagement => '会话管理';
-
-  @override
-  String get conversationEmpty => '暂无会话';
-
-  @override
-  String get conversationEmptyHint => '点击右下角开始新对话';
-
-  @override
-  String get conversationNewChat => '新对话';
-
-  @override
-  String get conversationArchive => '归档';
-
-  @override
-  String get conversationUnarchive => '取消归档';
-
-  @override
-  String get conversationArchiveBox => '归档箱';
-
-  @override
-  String get conversationArchiveBoxEmpty => '没有已归档的会话';
-
-  @override
-  String get conversationArchivedBadge => '已归档';
-
-  @override
-  String get conversationRunning => '运行中';
-
-  @override
   String get conversationToolReadScreen => '读屏';
 
   @override
@@ -905,38 +866,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get conversationToolGlobalAction => '全局动作';
-
-  @override
-  String get conversationDeleteBody => '这会连海马体里的那份一起删掉（会话与它的全部消息），不可撤销。';
-
-  @override
-  String get conversationMultiSelect => '多选';
-
-  @override
-  String get conversationSelectAll => '全选';
-
-  @override
-  String get conversationBatchDelete => '删除所选';
-
-  @override
-  String conversationSelectedCount(int count) {
-    return '已选 $count 项';
-  }
-
-  @override
-  String conversationBatchDeleteConfirmTitle(int count) {
-    return '删除 $count 条会话？';
-  }
-
-  @override
-  String conversationBatchDeleted(int count) {
-    return '已删除 $count 条会话';
-  }
-
-  @override
-  String conversationBatchDeletePartial(int count, String error) {
-    return '$count 条删除失败：$error';
-  }
 
   @override
   String conversationActionFailed(String error) {
@@ -2223,7 +2152,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resetEngineDesc => '重新初始化引擎';
 
   @override
-  String get resetEngineConfirmDesc => '重置会重新初始化运行时，未保存的会话将丢失。此操作不可撤销。';
+  String get resetEngineConfirmDesc => '重置会重新初始化运行时，未保存的聊天记录将丢失。此操作不可撤销。';
 
   @override
   String get resetEngineConfirm => '重置';
@@ -2458,7 +2387,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get memoryStorageMigrationRunningHint =>
-      '把记忆、会话与图数据搬到新位置 —— 完成前请勿操作；中途退出应用也会在下次打开时接着搬';
+      '把记忆、聊天记录与图数据搬到新位置 —— 完成前请勿操作；中途退出应用也会在下次打开时接着搬';
 
   @override
   String get memoryStorageMigrationFailedHint => '迁移没有完成。旧数据没有被改动，可以重试或放弃';
@@ -3722,7 +3651,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get memoryResetKeeps =>
-      '任何一格都不会动：会话记录、账本、身份与人格、本体模板包。文件那一格只清索引，你设备上的原文件不动。';
+      '任何一格都不会动：聊天记录、账本、身份与人格、本体模板包。文件那一格只清索引，你设备上的原文件不动。';
 
   @override
   String get memoryRowMemoriesTitle => '记忆与图谱';
@@ -4276,4 +4205,74 @@ class AppLocalizationsZh extends AppLocalizations {
   String proactiveNotificationText(String label, String body) {
     return '$label：$body';
   }
+
+  @override
+  String get chatTimelineTitle => '聊天记录';
+
+  @override
+  String get chatTimelineEmptyTitle => '还没有聊天记录';
+
+  @override
+  String get chatTimelineEmptyHint => '说第一句就行，历史会一直留在这儿';
+
+  @override
+  String get chatTimelineNoHistory => '没有更早的了';
+
+  @override
+  String chatTimelineLoadFailed(String error) {
+    return '历史没取到：$error';
+  }
+
+  @override
+  String get chatTimelineRetry => '重试';
+
+  @override
+  String get chatTimelineJumpToLatest => '跳到最新';
+
+  @override
+  String get chatTimelineLoadingOlder => '正在取更早的…';
+
+  @override
+  String get chatTimelineRecallUnavailable => '这一格还答不了：历史检索还没接上';
+
+  @override
+  String get chatTimelineRecallUnavailableHint => '先往上翻，或等接口就绪';
+
+  @override
+  String get chatTimelineRecallHitsTitle => '引用了这些';
+
+  @override
+  String get chatTimelineCitedByRecall => '被检索引用';
+
+  @override
+  String get chatTimelineSelectionMode => '多选';
+
+  @override
+  String chatTimelineSelectionCount(int count) {
+    return '已选 $count 条';
+  }
+
+  @override
+  String get chatTimelineCopySelectionJson => '复制为聊天记录 JSON';
+
+  @override
+  String get chatTimelineExitSelection => '退出多选';
+
+  @override
+  String get chatTimelineAskHint => '想找过去的事？直接在下面问，比如「我们昨天聊了什么」';
+
+  @override
+  String get chatTimelineRecallNoMatch => '没找到相关的内容';
+
+  @override
+  String get chatTimelineRecallDegraded => '部分检索源没接上，结果可能不全';
+
+  @override
+  String get chatTimelineNotLoadedYet => '这条还没加载到，先往上翻';
+
+  @override
+  String get chatTimelineRecallNoHistory => '还没有聊天记录';
+
+  @override
+  String get chatTimelineRecallPending => '正在检索历史…';
 }

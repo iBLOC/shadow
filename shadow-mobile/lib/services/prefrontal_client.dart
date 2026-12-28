@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'encephalon_endpoint.dart';
-import '../l10n/current_l10n.dart';
 import '../providers/encephalon_provider.dart';
 import 'encephalon/encephalon_client.dart';
 import '../utils/failure_kind.dart';
@@ -1004,7 +1003,7 @@ class ConversationResponse {
   factory ConversationResponse.fromJson(Map<String, dynamic> json) {
     return ConversationResponse(
       id: json['id'] ?? '',
-      title: json['title'] ?? currentL10n().conversationNewSession,
+      title: json['title'] ?? '',
       createdAt: DateTime.parse(
         json['created_at'] ?? DateTime.now().toIso8601String(),
       ),

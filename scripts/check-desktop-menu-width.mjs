@@ -164,8 +164,12 @@ async function main() {
   }
   if (render.ok) {
     const cases = render.report.cases || [];
-    console.log('▶ 量到 ' + cases.length + ' 个菜单面：');
+    console.log('▶ 量到 ' + cases.length + ' 格（其中退役入口负向探针若干）：');
     for (const c of cases) {
+      if (c.retired) {
+        console.log('  · ' + c.case + ' → 退役入口' + (c.present ? '还在 ✗' : '不在 ✓'));
+        continue;
+      }
       console.log('  · ' + c.case + ' → 面宽 ' + c.width + 'px ／ 侧栏 ' + c.sidebarWidth + 'px ／ ' + (c.width > c.sidebarWidth ? '✗ 超宽' : '✓'));
     }
     if (render.violations.length) {

@@ -74,7 +74,6 @@
   "modelBenchmarkNoModels": "本机还没有可评估的模型",
   "modelBenchmarkSaved": "画像已保存到 {path}",
   "settings": "设置",
-  "startConversation": "开始对话",
   "askSomething": "输入内容…",
   "initializing": "初始化中…",
   "resetEngine": "重置引擎",
@@ -138,10 +137,10 @@
   "chatBrainRoutingFailed": "大脑起来了，但你选的云端模型没注册上 —— 现在发消息会失败。",
   "chatBrainRoutingFailedWithReason": "大脑起来了，但你选的云端模型没注册上 —— 现在发消息会失败（{reason}）。",
   "@chatSessionCreateFailed": {
-    "description": "会话没建起来（大脑那一步失败）—— 失败原因由 {reason} 带出",
+    "description": "聊天没建起来（大脑那一步失败）—— 失败原因由 {reason} 带出",
     "placeholders": { "reason": { "type": "String" } }
   },
-  "chatSessionCreateFailed": "会话没建起来（大脑那一步失败）：{reason}",
+  "chatSessionCreateFailed": "这一段聊天没建起来（大脑那一步失败）：{reason}",
   "chatNoModelGoDownload": "去下载模型",
   "videoTapToPlay": "轻触播放视频",
   "previewFileMissing": "文件已经不在了（清缓存或换机）",
@@ -241,7 +240,6 @@
   "agents": "代理",
   "memory": "记忆",
   "mcp": "MCP",
-  "conversations": "会话",
   "tasks": "任务",
   "healthy": "正常",
   "offline": "离线",
@@ -253,7 +251,7 @@
   "removeAttachment": "移除附件",
   "dimensionUser": "用户",
   "dimensionAgent": "代理",
-  "dimensionSession": "会话",
+  "dimensionSession": "聊天记录",
   "score": "评分：{value}",
   "toDo": "待办",
   "inProgress": "进行中",
@@ -374,62 +372,12 @@
   "@customerServiceHint": {},
   "visualQaPickCamera": "请选择摄像头",
   "@visualQaPickCamera": {},
-  "conversationNewSession": "新会话",
-  "conversationManagement": "会话管理",
-  "conversationEmpty": "暂无会话",
-  "conversationEmptyHint": "点击右下角开始新对话",
-  "conversationNewChat": "新对话",
-  "conversationArchive": "归档",
-  "conversationUnarchive": "取消归档",
-  "conversationArchiveBox": "归档箱",
-  "conversationArchiveBoxEmpty": "没有已归档的会话",
-  "conversationArchivedBadge": "已归档",
-  "conversationRunning": "运行中",
   "conversationToolReadScreen": "读屏",
   "conversationToolTap": "点击",
   "conversationToolLongPress": "长按",
   "conversationToolSwipe": "滑动",
   "conversationToolFindAndClick": "按文字点",
   "conversationToolGlobalAction": "全局动作",
-  "conversationDeleteBody": "这会连海马体里的那份一起删掉（会话与它的全部消息），不可撤销。",
-  "conversationMultiSelect": "多选",
-  "conversationSelectAll": "全选",
-  "conversationBatchDelete": "删除所选",
-  "conversationSelectedCount": "已选 {count} 项",
-  "@conversationSelectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "conversationBatchDeleteConfirmTitle": "删除 {count} 条会话？",
-  "@conversationBatchDeleteConfirmTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "conversationBatchDeleted": "已删除 {count} 条会话",
-  "@conversationBatchDeleted": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "conversationBatchDeletePartial": "{count} 条删除失败：{error}",
-  "@conversationBatchDeletePartial": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "conversationActionFailed": "操作失败：{error}",
   "@conversationActionFailed": {
     "placeholders": {
@@ -1187,7 +1135,7 @@
   "settingsDangerZone": "危险操作",
   "settingsDangerZoneDesc": "这些操作不可撤销，请谨慎使用。",
   "resetEngineDesc": "重新初始化引擎",
-  "resetEngineConfirmDesc": "重置会重新初始化运行时，未保存的会话将丢失。此操作不可撤销。",
+  "resetEngineConfirmDesc": "重置会重新初始化运行时，未保存的聊天记录将丢失。此操作不可撤销。",
   "resetEngineConfirm": "重置",
   "encephalonFlowsDesc": "浏览并运行大脑流程",
   "flowRunCompleted": "运行完成",
@@ -1281,7 +1229,7 @@
   "memoryStoragePendingHint": "⚠️ 存储位置在启动时读取一次 —— 保存后需要重启大脑才生效",
   "memoryStorageMigrationHint": "⚠️ 换存储位置会自动迁移已有记忆（搬完再切换、旧位置的数据会删掉）；迁移期间聊天与记忆操作会暂停，请勿关闭应用",
   "memoryStorageMigrationTitle": "正在迁移记忆存储",
-  "memoryStorageMigrationRunningHint": "把记忆、会话与图数据搬到新位置 —— 完成前请勿操作；中途退出应用也会在下次打开时接着搬",
+  "memoryStorageMigrationRunningHint": "把记忆、聊天记录与图数据搬到新位置 —— 完成前请勿操作；中途退出应用也会在下次打开时接着搬",
   "memoryStorageMigrationFailedHint": "迁移没有完成。旧数据没有被改动，可以重试或放弃",
   "memoryStorageMigrationDatasets": "数据集 {done}/{total}",
   "@memoryStorageMigrationDatasets": {
@@ -2062,7 +2010,7 @@
   "memoryRetentionTakesEffect": "保存后：过期的记忆立刻不再被想起；存储里的行在下一次清扫时删除（默认一小时一轮）。",
   "memoryResetTitle": "分格清理这台大脑的记忆",
   "memoryResetDesc": "按格清理：记忆与图谱、人脸库、声纹库、文件（资料库）。每一格都要打字确认；也有一个「全部清理」。",
-  "memoryResetKeeps": "任何一格都不会动：会话记录、账本、身份与人格、本体模板包。文件那一格只清索引，你设备上的原文件不动。",
+  "memoryResetKeeps": "任何一格都不会动：聊天记录、账本、身份与人格、本体模板包。文件那一格只清索引，你设备上的原文件不动。",
   "memoryRowMemoriesTitle": "记忆与图谱",
   "memoryRowMemoriesDesc": "热记忆、冷记忆、闪念、图谱事实与图谱节点——清完回到刚装好（内置骨架会自己回来）。",
   "memoryWipeFacesTitle": "清理人脸库",
@@ -2429,5 +2377,41 @@
         "type": "String"
       }
     }
-  }
+  },
+  "chatTimelineTitle": "聊天记录",
+  "chatTimelineEmptyTitle": "还没有聊天记录",
+  "chatTimelineEmptyHint": "说第一句就行，历史会一直留在这儿",
+  "chatTimelineNoHistory": "没有更早的了",
+  "chatTimelineLoadFailed": "历史没取到：{error}",
+  "@chatTimelineLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimelineRetry": "重试",
+  "chatTimelineJumpToLatest": "跳到最新",
+  "chatTimelineLoadingOlder": "正在取更早的…",
+  "chatTimelineRecallUnavailable": "这一格还答不了：历史检索还没接上",
+  "chatTimelineRecallUnavailableHint": "先往上翻，或等接口就绪",
+  "chatTimelineRecallHitsTitle": "引用了这些",
+  "chatTimelineCitedByRecall": "被检索引用",
+  "chatTimelineSelectionMode": "多选",
+  "chatTimelineSelectionCount": "已选 {count} 条",
+  "@chatTimelineSelectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTimelineCopySelectionJson": "复制为聊天记录 JSON",
+  "chatTimelineExitSelection": "退出多选",
+  "chatTimelineAskHint": "想找过去的事？直接在下面问，比如「我们昨天聊了什么」",
+  "chatTimelineRecallNoMatch": "没找到相关的内容",
+  "chatTimelineRecallDegraded": "部分检索源没接上，结果可能不全",
+  "chatTimelineNotLoadedYet": "这条还没加载到，先往上翻",
+  "chatTimelineRecallNoHistory": "还没有聊天记录",
+  "chatTimelineRecallPending": "正在检索历史…"
 }

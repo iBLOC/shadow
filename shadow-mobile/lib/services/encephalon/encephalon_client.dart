@@ -9,6 +9,7 @@ import '../capabilities/capability_declaration.dart';
 import '../error_reporter.dart';
 import '../models/neuron_model_id.dart';
 import 'brain_transport.dart';
+import '../../utils/chat_timeline.dart';
 import '../../utils/conversation_title.dart';
 import '../../utils/failure_kind.dart';
 
@@ -1656,6 +1657,59 @@ class EncephalonClient {
   Future<void> deleteConversation(String id) async {
     await _adminDelete(
       '/shadow/v1/conversations/${Uri.encodeComponent(id)}',
+    );
+  }
+  /// **读一段聊天记录**（正本读口，§13.3）——
+  /// `GET /api/sessions/{session_id}/messages?limit=N[&before=&after=&at=]`
+  ///
+  /// ⚠️ **唯一读口**：全量读口（[getConversation]）与列表口
+  /// （[listConversations]）**不与它并存使用**（§13.8 归第四刀那一波）。
+  ///
+  /// ⚠️ **传输层不认业务形状** ⇒ ⇒ 返回**原始 JSON**，形状校验在
+  /// `lib/utils/chat_timeline_api.dart` ⇒ ⇒ 换实现不换契约。
+  ///
+  /// ⚠️ **游标不透明**：[before]／[after]／[at] 原样递过去 ⇒ ⇒ 客户端
+  /// **不许构造、不许解析、不许改**（§13.3）。
+  Future<dynamic> fetchSessionHistory(
+    String sessionId, {
+    int limit = kHistoryPageLimit,
+    String? before,
+    String? after,
+    String? at,
+  }) async {
+    final params = <String, String>{'limit': '$limit'};
+    if (before != null && before.isNotEmpty) params['before'] = before;
+    if (after != null && after.isNotEmpty) params['after'] = after;
+    if (at != null && at.isNotEmpty) params['at'] = at;
+    final query = Uri(queryParameters: params).query;
+    return _getJson(
+      '/api/sessions/${Uri.encodeComponent(sessionId)}/messages?$query',
+    );
+  }
+
+  /// **问句检索**（§14.2）—— `POST /api/sessions/{session_id}/recall`
+  ///
+  /// ⚠️ body ＝ `{question, from?, to?, budget?{max_items}}`（§14.2）——
+  /// **只有** question 是必填 ⇒ ⇒ 其余是可选的窗口／预算。
+  ///
+  /// ⚠️ **传输层不认业务形状** ⇒ ⇒ 返回**原始 JSON**，三态与形状校验在
+  /// `lib/utils/chat_timeline_api.dart`。
+  Future<dynamic> recallSession(
+    String sessionId, {
+    required String question,
+    String? from,
+    String? to,
+    int? maxItems,
+  }) async {
+    final body = <String, dynamic>{'question': question};
+    if (from != null && from.isNotEmpty) body['from'] = from;
+    if (to != null && to.isNotEmpty) body['to'] = to;
+    if (maxItems != null) {
+      body['budget'] = <String, dynamic>{'max_items': maxItems};
+    }
+    return _post(
+      '/api/sessions/${Uri.encodeComponent(sessionId)}/recall',
+      body,
     );
   }
 

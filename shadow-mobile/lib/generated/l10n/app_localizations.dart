@@ -499,12 +499,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settings;
 
-  /// No description provided for @startConversation.
-  ///
-  /// In en, this message translates to:
-  /// **'Start a conversation'**
-  String get startConversation;
-
   /// No description provided for @askSomething.
   ///
   /// In en, this message translates to:
@@ -646,7 +640,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatStoppedHint.
   ///
   /// In en, this message translates to:
-  /// **'You stopped this turn; the half reply is kept here. It still counts as part of the conversation (the model sees it next turn).'**
+  /// **'You stopped this turn; the half reply is kept here. It still counts as part of this chat (the model sees it next turn).'**
   String get chatStoppedHint;
 
   /// No description provided for @chatQueued.
@@ -694,7 +688,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatSendModeInterruptHint.
   ///
   /// In en, this message translates to:
-  /// **'Cut off the current turn and send this one right away (the cut-off turn still counts as part of the conversation).'**
+  /// **'Cut off the current turn and send this one right away (the cut-off turn still counts as part of this chat).'**
   String get chatSendModeInterruptHint;
 
   /// No description provided for @messageActionQuote.
@@ -817,10 +811,10 @@ abstract class AppLocalizations {
   /// **'The brain is up, but the cloud model you picked isn\'t registered — sending a message will fail ({reason}).'**
   String chatBrainRoutingFailedWithReason(Object reason);
 
-  /// The conversation could not be created (the brain side failed) — the reason comes from {reason}
+  /// The chat could not be created (the brain side failed) — the reason comes from {reason}
   ///
   /// In en, this message translates to:
-  /// **'The conversation could not be created (the brain side failed): {reason}'**
+  /// **'The chat could not be created (the brain side failed): {reason}'**
   String chatSessionCreateFailed(String reason);
 
   /// No description provided for @chatNoModelGoDownload.
@@ -886,7 +880,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceMode.
   ///
   /// In en, this message translates to:
-  /// **'Conversation Mode'**
+  /// **'Chat Mode'**
   String get voiceMode;
 
   /// No description provided for @a2uiReady.
@@ -982,13 +976,13 @@ abstract class AppLocalizations {
   /// No description provided for @longConversation.
   ///
   /// In en, this message translates to:
-  /// **'Long conversation'**
+  /// **'Long chat'**
   String get longConversation;
 
   /// No description provided for @longConversationEnd.
   ///
   /// In en, this message translates to:
-  /// **'End long conversation'**
+  /// **'End long chat'**
   String get longConversationEnd;
 
   /// No description provided for @longConversationTapToTalk.
@@ -1024,7 +1018,7 @@ abstract class AppLocalizations {
   /// No description provided for @longConversationVideo.
   ///
   /// In en, this message translates to:
-  /// **'Video conversation'**
+  /// **'Video chat'**
   String get longConversationVideo;
 
   /// No description provided for @companionMode.
@@ -1207,12 +1201,6 @@ abstract class AppLocalizations {
   /// **'MCP'**
   String get mcp;
 
-  /// No description provided for @conversations.
-  ///
-  /// In en, this message translates to:
-  /// **'Conversations'**
-  String get conversations;
-
   /// No description provided for @tasks.
   ///
   /// In en, this message translates to:
@@ -1282,7 +1270,7 @@ abstract class AppLocalizations {
   /// No description provided for @dimensionSession.
   ///
   /// In en, this message translates to:
-  /// **'Session'**
+  /// **'Chat history'**
   String get dimensionSession;
 
   /// No description provided for @score.
@@ -1486,7 +1474,7 @@ abstract class AppLocalizations {
   /// No description provided for @continueDesktopDescription.
   ///
   /// In en, this message translates to:
-  /// **'Pick a desktop peer to hand this conversation off to. Audio and TTS stay on the phone; inference moves to the desktop.'**
+  /// **'Pick a desktop peer to hand this chat off to. Audio and TTS stay on the phone; inference moves to the desktop.'**
   String get continueDesktopDescription;
 
   /// No description provided for @continueDesktopConfirm.
@@ -1534,7 +1522,7 @@ abstract class AppLocalizations {
   /// No description provided for @continueDesktopSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Handoff to {peer} complete. Open the conversation on your desktop.'**
+  /// **'Handoff to {peer} complete. Open the chat on your desktop.'**
   String continueDesktopSuccess(String peer);
 
   /// No description provided for @continueDesktopError.
@@ -1675,72 +1663,6 @@ abstract class AppLocalizations {
   /// **'Pick a camera'**
   String get visualQaPickCamera;
 
-  /// No description provided for @conversationNewSession.
-  ///
-  /// In en, this message translates to:
-  /// **'New Session'**
-  String get conversationNewSession;
-
-  /// No description provided for @conversationManagement.
-  ///
-  /// In en, this message translates to:
-  /// **'Conversations'**
-  String get conversationManagement;
-
-  /// No description provided for @conversationEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No conversations'**
-  String get conversationEmpty;
-
-  /// No description provided for @conversationEmptyHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap the button below to start a new chat'**
-  String get conversationEmptyHint;
-
-  /// No description provided for @conversationNewChat.
-  ///
-  /// In en, this message translates to:
-  /// **'New Chat'**
-  String get conversationNewChat;
-
-  /// No description provided for @conversationArchive.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive'**
-  String get conversationArchive;
-
-  /// No description provided for @conversationUnarchive.
-  ///
-  /// In en, this message translates to:
-  /// **'Unarchive'**
-  String get conversationUnarchive;
-
-  /// No description provided for @conversationArchiveBox.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive box'**
-  String get conversationArchiveBox;
-
-  /// No description provided for @conversationArchiveBoxEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No archived conversations'**
-  String get conversationArchiveBoxEmpty;
-
-  /// No description provided for @conversationArchivedBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Archived'**
-  String get conversationArchivedBadge;
-
-  /// No description provided for @conversationRunning.
-  ///
-  /// In en, this message translates to:
-  /// **'Running'**
-  String get conversationRunning;
-
   /// No description provided for @conversationToolReadScreen.
   ///
   /// In en, this message translates to:
@@ -1776,54 +1698,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Global action'**
   String get conversationToolGlobalAction;
-
-  /// No description provided for @conversationDeleteBody.
-  ///
-  /// In en, this message translates to:
-  /// **'This also deletes the copy in the hippocampus (the session and every message in it). It cannot be undone.'**
-  String get conversationDeleteBody;
-
-  /// No description provided for @conversationMultiSelect.
-  ///
-  /// In en, this message translates to:
-  /// **'Select'**
-  String get conversationMultiSelect;
-
-  /// No description provided for @conversationSelectAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Select all'**
-  String get conversationSelectAll;
-
-  /// No description provided for @conversationBatchDelete.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete selected'**
-  String get conversationBatchDelete;
-
-  /// No description provided for @conversationSelectedCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} selected'**
-  String conversationSelectedCount(int count);
-
-  /// No description provided for @conversationBatchDeleteConfirmTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete {count} conversations?'**
-  String conversationBatchDeleteConfirmTitle(int count);
-
-  /// No description provided for @conversationBatchDeleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Deleted {count} conversations'**
-  String conversationBatchDeleted(int count);
-
-  /// No description provided for @conversationBatchDeletePartial.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} failed to delete: {error}'**
-  String conversationBatchDeletePartial(int count, String error);
 
   /// No description provided for @conversationActionFailed.
   ///
@@ -2698,7 +2572,7 @@ abstract class AppLocalizations {
   /// No description provided for @soulConversationSummary.
   ///
   /// In en, this message translates to:
-  /// **'Conversation summary'**
+  /// **'Chat summary'**
   String get soulConversationSummary;
 
   /// No description provided for @soulContent.
@@ -3628,7 +3502,7 @@ abstract class AppLocalizations {
   /// No description provided for @surfaceConversations.
   ///
   /// In en, this message translates to:
-  /// **'Conversations'**
+  /// **'Chats'**
   String get surfaceConversations;
 
   /// No description provided for @surfaceVoice.
@@ -3904,7 +3778,7 @@ abstract class AppLocalizations {
   /// No description provided for @renderTierAutoDesc.
   ///
   /// In en, this message translates to:
-  /// **'Today\'s behaviour: a plain conversation stays unaffected.'**
+  /// **'Today\'s behaviour: a plain chat stays unaffected.'**
   String get renderTierAutoDesc;
 
   /// No description provided for @renderTierOpenUiDesc.
@@ -3934,7 +3808,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatRenderTierSheetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Override the render tier for this conversation (later messages only).'**
+  /// **'Override the render tier for this chat (later messages only).'**
   String get chatRenderTierSheetDesc;
 
   /// No description provided for @chatRenderTierFollowDefault.
@@ -4222,7 +4096,7 @@ abstract class AppLocalizations {
   /// No description provided for @resetEngineConfirmDesc.
   ///
   /// In en, this message translates to:
-  /// **'Resetting reinitializes the runtime and discards unsaved sessions. This cannot be undone.'**
+  /// **'Resetting reinitializes the runtime and discards unsaved chat history. This cannot be undone.'**
   String get resetEngineConfirmDesc;
 
   /// No description provided for @resetEngineConfirm.
@@ -4372,7 +4246,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsChatBackgroundFromChat.
   ///
   /// In en, this message translates to:
-  /// **'From this conversation'**
+  /// **'From this chat'**
   String get settingsChatBackgroundFromChat;
 
   /// No description provided for @settingsChatBackgroundFailed.
@@ -4660,7 +4534,7 @@ abstract class AppLocalizations {
   /// No description provided for @memoryStorageMigrationRunningHint.
   ///
   /// In en, this message translates to:
-  /// **'Moving memories, conversations and graph data to the new location. Please don\'t use the app; if it is closed mid-way, the migration resumes next time'**
+  /// **'Moving memories, chat history and graph data to the new location. Please don\'t use the app; if it is closed mid-way, the migration resumes next time'**
   String get memoryStorageMigrationRunningHint;
 
   /// No description provided for @memoryStorageMigrationFailedHint.
@@ -6560,7 +6434,7 @@ abstract class AppLocalizations {
   /// No description provided for @memoryManageFromChat.
   ///
   /// In en, this message translates to:
-  /// **'Memories grow from conversation — things you say and relationships you teach.'**
+  /// **'Memories grow from chat — things you say and relationships you teach.'**
   String get memoryManageFromChat;
 
   /// No description provided for @memoryGoToChat.
@@ -6956,7 +6830,7 @@ abstract class AppLocalizations {
   /// No description provided for @memoryResetKeeps.
   ///
   /// In en, this message translates to:
-  /// **'No button touches: conversations, bookkeeping, identity and persona, or ontology template packages. The files button only clears the index — your original files on this device are not touched.'**
+  /// **'No button touches: chat history, bookkeeping, identity and persona, or ontology template packages. The files button only clears the index — your original files on this device are not touched.'**
   String get memoryResetKeeps;
 
   /// No description provided for @memoryRowMemoriesTitle.
@@ -7922,6 +7796,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{label}: {body}'**
   String proactiveNotificationText(String label, String body);
+
+  /// No description provided for @chatTimelineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat history'**
+  String get chatTimelineTitle;
+
+  /// No description provided for @chatTimelineEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No chat history yet'**
+  String get chatTimelineEmptyTitle;
+
+  /// No description provided for @chatTimelineEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Say the first thing — the history stays right here'**
+  String get chatTimelineEmptyHint;
+
+  /// No description provided for @chatTimelineNoHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing older'**
+  String get chatTimelineNoHistory;
+
+  /// No description provided for @chatTimelineLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'History could not be loaded: {error}'**
+  String chatTimelineLoadFailed(String error);
+
+  /// No description provided for @chatTimelineRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get chatTimelineRetry;
+
+  /// No description provided for @chatTimelineJumpToLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to latest'**
+  String get chatTimelineJumpToLatest;
+
+  /// No description provided for @chatTimelineLoadingOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading older messages…'**
+  String get chatTimelineLoadingOlder;
+
+  /// No description provided for @chatTimelineRecallUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This one cannot answer yet: history search is not connected'**
+  String get chatTimelineRecallUnavailable;
+
+  /// No description provided for @chatTimelineRecallUnavailableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll up for now, or wait for the interface'**
+  String get chatTimelineRecallUnavailableHint;
+
+  /// No description provided for @chatTimelineRecallHitsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cited these'**
+  String get chatTimelineRecallHitsTitle;
+
+  /// No description provided for @chatTimelineCitedByRecall.
+  ///
+  /// In en, this message translates to:
+  /// **'Cited by search'**
+  String get chatTimelineCitedByRecall;
+
+  /// No description provided for @chatTimelineSelectionMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get chatTimelineSelectionMode;
+
+  /// No description provided for @chatTimelineSelectionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String chatTimelineSelectionCount(int count);
+
+  /// No description provided for @chatTimelineCopySelectionJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy as chat history JSON'**
+  String get chatTimelineCopySelectionJson;
+
+  /// No description provided for @chatTimelineExitSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit selection'**
+  String get chatTimelineExitSelection;
+
+  /// No description provided for @chatTimelineAskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for something from before? Just ask below — e.g. \"what did we talk about yesterday\"'**
+  String get chatTimelineAskHint;
+
+  /// No description provided for @chatTimelineRecallNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing related found'**
+  String get chatTimelineRecallNoMatch;
+
+  /// No description provided for @chatTimelineRecallDegraded.
+  ///
+  /// In en, this message translates to:
+  /// **'Some search sources are not connected — results may be incomplete'**
+  String get chatTimelineRecallDegraded;
+
+  /// No description provided for @chatTimelineNotLoadedYet.
+  ///
+  /// In en, this message translates to:
+  /// **'That one is not loaded yet — scroll up'**
+  String get chatTimelineNotLoadedYet;
+
+  /// No description provided for @chatTimelineRecallNoHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No chat history yet'**
+  String get chatTimelineRecallNoHistory;
+
+  /// No description provided for @chatTimelineRecallPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching history…'**
+  String get chatTimelineRecallPending;
 }
 
 class _AppLocalizationsDelegate

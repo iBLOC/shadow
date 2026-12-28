@@ -106,7 +106,10 @@ void main() {
       );
     });
 
-    testWidgets('空会话（还没说话）⇒ 显示「新会话」+ 叶区名', (tester) async {
+    // ⚠️ **2026-12-28 换了口径** —— 原来这里钉「空会话 ⇒ 显示『新会话』」
+    // ⇒ ⇒ 「新会话」是**会话**这个概念的用户面 ⇒ ⇒ 退役了
+    // ⇒ ⇒ 现在钉的是「**不拿假标题占位**」＋「叶区名还在」。
+    testWidgets('空会话（还没说话）⇒ **不拿假标题占位**，叶区名还在', (tester) async {
       await pumpChatView(
         tester,
         state: ChatState(
@@ -123,12 +126,13 @@ void main() {
         ),
         findsOneWidget,
       );
+      // ❗ **「新会话」那种字样不许再出现**（会话概念退役）
       expect(
         find.descendant(
           of: header(),
           matching: find.textContaining('新会话'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
     });
 

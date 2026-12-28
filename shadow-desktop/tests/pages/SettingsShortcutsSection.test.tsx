@@ -44,12 +44,19 @@ describe('ShortcutsSection', () => {
       'nav_tasks',
       'nav_conversation',
       'nav_settings',
-      'conversation_new',
       'recording_toggle',
     ]) {
       expect(screen.getByTestId(`shortcut-row-${id}`)).toBeInTheDocument();
       expect(screen.getByTestId(`shortcut-row-${id}`).textContent).toContain('shortcuts.unbound');
     }
+  });
+
+  it('不再有「新建会话」的快捷键行（那条动作已退役）', () => {
+    render(<ShortcutsSection />);
+
+    // ⚠️ 2026-12-28：「会话」概念退役 ⇒ ⇒ 「新建文字会话」这条快捷键
+    // 连同动作注册一起删了 ⇒ ⇒ 这里钉**不许复活**。
+    expect(screen.queryByTestId('shortcut-row-conversation_new')).toBeNull();
   });
 
   it('arms the hook on capture and binds the captured chord', async () => {

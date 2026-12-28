@@ -47,7 +47,7 @@ describe('DocumentPage 的读失败', () => {
     // ⚠️ 原因**也要在**（不能只有一个笼统的「读不到」）
     expect(screen.getByText(/HTTP 500: boom/)).toBeInTheDocument();
     // ❗ **不许**说成「没有事件」
-    expect(screen.queryByText(/本次会话没有记录到任何事件/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/本次录音没有记录到任何事件/)).not.toBeInTheDocument();
   });
 
   it('孪生：事件列表**真的读到空** ⇒ 仍然说「没有事件」（两件事必须分得开）', async () => {
@@ -59,7 +59,7 @@ describe('DocumentPage 的读失败', () => {
     render(<DocumentPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/本次会话没有记录到任何事件/)).toBeInTheDocument();
+      expect(screen.getByText(/本次录音没有记录到任何事件/)).toBeInTheDocument();
     });
     expect(screen.queryByText(/读不到事件列表/)).not.toBeInTheDocument();
   });

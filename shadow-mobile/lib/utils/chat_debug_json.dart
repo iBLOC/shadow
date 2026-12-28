@@ -24,6 +24,14 @@ import 'conversation_title.dart';
 /// 信封版本 —— **加了字段不升版本，改了/删了字段才升**。
 const int kChatDebugSchemaVersion = 1;
 
+/// **多选导出**的信封版本（v2）—— **沿用同一族 schema**
+/// （kChatDebugConversationSchema）⇒ ⇒ **不新增第三个 schema 名**。
+///
+/// ⚠️ v1 → v2 **唯一的破坏点**：时间戳键统一为 created_at（桌面 v1 用
+/// timestamp、移动 v1 用 created_at ⇒ 两端本来就不一致）⇒ ⇒ 依赖
+/// timestamp 的消费方要改读 created_at。
+const int kChatSelectionSchemaVersion = 2;
+
 const String kChatDebugMessageSchema = 'shadow.chat.message';
 const String kChatDebugConversationSchema = 'shadow.chat.conversation';
 

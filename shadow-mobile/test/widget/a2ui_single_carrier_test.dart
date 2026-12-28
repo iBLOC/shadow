@@ -99,7 +99,10 @@ void main() {
       // ⇒ ⇒ 那两件事由 management_hub_screen_test 钉着。
       expect(find.byIcon(Icons.settings), findsNothing);
       // 其余入口一个不少（摘面板／摘齿轮都没有误伤）。
-      expect(find.byIcon(Icons.history), findsOneWidget);
+      // ⚠️ **2026-12-28：历史入口也撤了** —— 那一枚是「会话列表」的入口
+      // ⇒ ⇒ 「会话」这个用户概念退役 ⇒ ⇒ 入口即那条一直在的聊天
+      // ⇒ ⇒ 这里钉**它不许再出现**（不许复活）。
+      expect(find.byIcon(Icons.history), findsNothing);
     });
   });
 }

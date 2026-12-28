@@ -230,9 +230,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
-  String get startConversation => 'Start a conversation';
-
-  @override
   String get askSomething => 'Ask something...';
 
   @override
@@ -303,7 +300,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatStoppedHint =>
-      'You stopped this turn; the half reply is kept here. It still counts as part of the conversation (the model sees it next turn).';
+      'You stopped this turn; the half reply is kept here. It still counts as part of this chat (the model sees it next turn).';
 
   @override
   String get chatQueued => 'Queued';
@@ -329,7 +326,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatSendModeInterruptHint =>
-      'Cut off the current turn and send this one right away (the cut-off turn still counts as part of the conversation).';
+      'Cut off the current turn and send this one right away (the cut-off turn still counts as part of this chat).';
 
   @override
   String get messageActionQuote => 'Quote';
@@ -402,7 +399,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String chatSessionCreateFailed(String reason) {
-    return 'The conversation could not be created (the brain side failed): $reason';
+    return 'The chat could not be created (the brain side failed): $reason';
   }
 
   @override
@@ -437,7 +434,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get file => 'File';
 
   @override
-  String get voiceMode => 'Conversation Mode';
+  String get voiceMode => 'Chat Mode';
 
   @override
   String get a2uiReady => 'A2UI Ready';
@@ -485,10 +482,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get photoOrVideo => 'Tap: photo · Hold: video';
 
   @override
-  String get longConversation => 'Long conversation';
+  String get longConversation => 'Long chat';
 
   @override
-  String get longConversationEnd => 'End long conversation';
+  String get longConversationEnd => 'End long chat';
 
   @override
   String get longConversationTapToTalk => 'Tap to talk, tap again to send';
@@ -506,7 +503,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get longConversationHeard => 'Listening to you...';
 
   @override
-  String get longConversationVideo => 'Video conversation';
+  String get longConversationVideo => 'Video chat';
 
   @override
   String get companionMode => 'Companion mode';
@@ -617,9 +614,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcp => 'MCP';
 
   @override
-  String get conversations => 'Conversations';
-
-  @override
   String get tasks => 'Tasks';
 
   @override
@@ -653,7 +647,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dimensionAgent => 'Agent';
 
   @override
-  String get dimensionSession => 'Session';
+  String get dimensionSession => 'Chat history';
 
   @override
   String score(String value) {
@@ -769,7 +763,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get continueDesktopDescription =>
-      'Pick a desktop peer to hand this conversation off to. Audio and TTS stay on the phone; inference moves to the desktop.';
+      'Pick a desktop peer to hand this chat off to. Audio and TTS stay on the phone; inference moves to the desktop.';
 
   @override
   String get continueDesktopConfirm => 'Hand off';
@@ -808,7 +802,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String continueDesktopSuccess(String peer) {
-    return 'Handoff to $peer complete. Open the conversation on your desktop.';
+    return 'Handoff to $peer complete. Open the chat on your desktop.';
   }
 
   @override
@@ -886,40 +880,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get visualQaPickCamera => 'Pick a camera';
 
   @override
-  String get conversationNewSession => 'New Session';
-
-  @override
-  String get conversationManagement => 'Conversations';
-
-  @override
-  String get conversationEmpty => 'No conversations';
-
-  @override
-  String get conversationEmptyHint =>
-      'Tap the button below to start a new chat';
-
-  @override
-  String get conversationNewChat => 'New Chat';
-
-  @override
-  String get conversationArchive => 'Archive';
-
-  @override
-  String get conversationUnarchive => 'Unarchive';
-
-  @override
-  String get conversationArchiveBox => 'Archive box';
-
-  @override
-  String get conversationArchiveBoxEmpty => 'No archived conversations';
-
-  @override
-  String get conversationArchivedBadge => 'Archived';
-
-  @override
-  String get conversationRunning => 'Running';
-
-  @override
   String get conversationToolReadScreen => 'Read screen';
 
   @override
@@ -936,39 +896,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get conversationToolGlobalAction => 'Global action';
-
-  @override
-  String get conversationDeleteBody =>
-      'This also deletes the copy in the hippocampus (the session and every message in it). It cannot be undone.';
-
-  @override
-  String get conversationMultiSelect => 'Select';
-
-  @override
-  String get conversationSelectAll => 'Select all';
-
-  @override
-  String get conversationBatchDelete => 'Delete selected';
-
-  @override
-  String conversationSelectedCount(int count) {
-    return '$count selected';
-  }
-
-  @override
-  String conversationBatchDeleteConfirmTitle(int count) {
-    return 'Delete $count conversations?';
-  }
-
-  @override
-  String conversationBatchDeleted(int count) {
-    return 'Deleted $count conversations';
-  }
-
-  @override
-  String conversationBatchDeletePartial(int count, String error) {
-    return '$count failed to delete: $error';
-  }
 
   @override
   String conversationActionFailed(String error) {
@@ -1436,7 +1363,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get soulChangeReason => 'Reason for change';
 
   @override
-  String get soulConversationSummary => 'Conversation summary';
+  String get soulConversationSummary => 'Chat summary';
 
   @override
   String get soulContent => 'Content';
@@ -1984,7 +1911,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get surfaceChat => 'Chat';
 
   @override
-  String get surfaceConversations => 'Conversations';
+  String get surfaceConversations => 'Chats';
 
   @override
   String get surfaceVoice => 'Voice';
@@ -2124,7 +2051,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get renderTierAutoDesc =>
-      'Today\'s behaviour: a plain conversation stays unaffected.';
+      'Today\'s behaviour: a plain chat stays unaffected.';
 
   @override
   String get renderTierOpenUiDesc =>
@@ -2143,7 +2070,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatRenderTierSheetDesc =>
-      'Override the render tier for this conversation (later messages only).';
+      'Override the render tier for this chat (later messages only).';
 
   @override
   String get chatRenderTierFollowDefault => 'Follow the default';
@@ -2304,7 +2231,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resetEngineConfirmDesc =>
-      'Resetting reinitializes the runtime and discards unsaved sessions. This cannot be undone.';
+      'Resetting reinitializes the runtime and discards unsaved chat history. This cannot be undone.';
 
   @override
   String get resetEngineConfirm => 'Reset';
@@ -2383,7 +2310,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsChatBackgroundClear => 'Clear';
 
   @override
-  String get settingsChatBackgroundFromChat => 'From this conversation';
+  String get settingsChatBackgroundFromChat => 'From this chat';
 
   @override
   String settingsChatBackgroundFailed(String error) {
@@ -2552,7 +2479,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryStorageMigrationRunningHint =>
-      'Moving memories, conversations and graph data to the new location. Please don\'t use the app; if it is closed mid-way, the migration resumes next time';
+      'Moving memories, chat history and graph data to the new location. Please don\'t use the app; if it is closed mid-way, the migration resumes next time';
 
   @override
   String get memoryStorageMigrationFailedHint =>
@@ -3660,7 +3587,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryManageFromChat =>
-      'Memories grow from conversation — things you say and relationships you teach.';
+      'Memories grow from chat — things you say and relationships you teach.';
 
   @override
   String get memoryGoToChat => 'Open chat';
@@ -3879,7 +3806,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryResetKeeps =>
-      'No button touches: conversations, bookkeeping, identity and persona, or ontology template packages. The files button only clears the index — your original files on this device are not touched.';
+      'No button touches: chat history, bookkeeping, identity and persona, or ontology template packages. The files button only clears the index — your original files on this device are not touched.';
 
   @override
   String get memoryRowMemoriesTitle => 'Memory & graph';
@@ -4462,4 +4389,80 @@ class AppLocalizationsEn extends AppLocalizations {
   String proactiveNotificationText(String label, String body) {
     return '$label: $body';
   }
+
+  @override
+  String get chatTimelineTitle => 'Chat history';
+
+  @override
+  String get chatTimelineEmptyTitle => 'No chat history yet';
+
+  @override
+  String get chatTimelineEmptyHint =>
+      'Say the first thing — the history stays right here';
+
+  @override
+  String get chatTimelineNoHistory => 'Nothing older';
+
+  @override
+  String chatTimelineLoadFailed(String error) {
+    return 'History could not be loaded: $error';
+  }
+
+  @override
+  String get chatTimelineRetry => 'Retry';
+
+  @override
+  String get chatTimelineJumpToLatest => 'Jump to latest';
+
+  @override
+  String get chatTimelineLoadingOlder => 'Loading older messages…';
+
+  @override
+  String get chatTimelineRecallUnavailable =>
+      'This one cannot answer yet: history search is not connected';
+
+  @override
+  String get chatTimelineRecallUnavailableHint =>
+      'Scroll up for now, or wait for the interface';
+
+  @override
+  String get chatTimelineRecallHitsTitle => 'Cited these';
+
+  @override
+  String get chatTimelineCitedByRecall => 'Cited by search';
+
+  @override
+  String get chatTimelineSelectionMode => 'Select';
+
+  @override
+  String chatTimelineSelectionCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get chatTimelineCopySelectionJson => 'Copy as chat history JSON';
+
+  @override
+  String get chatTimelineExitSelection => 'Exit selection';
+
+  @override
+  String get chatTimelineAskHint =>
+      'Looking for something from before? Just ask below — e.g. \"what did we talk about yesterday\"';
+
+  @override
+  String get chatTimelineRecallNoMatch => 'Nothing related found';
+
+  @override
+  String get chatTimelineRecallDegraded =>
+      'Some search sources are not connected — results may be incomplete';
+
+  @override
+  String get chatTimelineNotLoadedYet =>
+      'That one is not loaded yet — scroll up';
+
+  @override
+  String get chatTimelineRecallNoHistory => 'No chat history yet';
+
+  @override
+  String get chatTimelineRecallPending => 'Searching history…';
 }

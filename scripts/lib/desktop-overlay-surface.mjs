@@ -69,7 +69,7 @@ import {
   MENU_SURFACE_ANCHORS,
   MENU_GEOMETRY_TOKENS,
   MENU_SCROLLBAR_FORBIDDEN,
-  MENU_SUBMENU_LIVE_MARKERS,
+  MENU_SUBMENU_FORBIDDEN_MARKERS,
   MENU_SUBMENU_EXCLUDED_PREFIX,
   OVERLAYS_CSS,
   OVERLAY_SURFACE_CLASSES,
@@ -957,21 +957,21 @@ export function ruleMenuSurfaceUnified({ menusCss, tokensCss, designTokensJson, 
     }
   }
 
-  // ---- (d) 子菜单必须有**活体调用点**（2026-12-18）----
-  //   为什么：子菜单那一面（flyout）是 astryx **内部**画的（没有类名钩子）
+  // ---- (d) 产品里**不许**再有子菜单调用点（2026-12-28 聊天记录连续形态刀 · **口径反转**）----
+  //   为什么反转：子菜单那一面（flyout）是 astryx **内部**画的（没有类名钩子）
   //   => => 它的长相靠结构选择器 `[popover] > [role=menu]` 兜住
-  //   => => 但结构选择器兜的是「**形状**」，不是「它有没有真的被打开过」
-  //   => => 若产品零调用点 => => 那一面永远是「组件在、无调用点」
-  //   => => 它的阴影档 / 圆角 / 描边**永远量不到**
-  //   => => 「四个菜单面同一把尺」在第四个面上就是空话。
-  const liveSubmenuFiles = (sources || [])
+  //   => => 2026-12-28 那一刀把「会话概念」整族退役（新建会话菜单 + 它的一级子菜单）
+  //   => => 子菜单在产品里**已经没有主人** => => 任何残留调用点都是**退役概念的残留**
+  //   => => 口径反过来钉：**不许再有**（一回来就判红 => 不许压红、不许删闸、不许弱闸）。
+  const submenuCallsiteFiles = (sources || [])
     .filter((f) => typeof f.rel === 'string' && !f.rel.startsWith(MENU_SUBMENU_EXCLUDED_PREFIX))
-    .filter((f) => MENU_SUBMENU_LIVE_MARKERS.some((m) => new RegExp('\\b' + m + '\\b').test(f.text || '')));
-  if (liveSubmenuFiles.length === 0) {
+    .filter((f) => MENU_SUBMENU_FORBIDDEN_MARKERS.some((m) => new RegExp('\\b' + m + '\\b').test(f.text || '')));
+  for (const f of submenuCallsiteFiles) {
+    const hit = MENU_SUBMENU_FORBIDDEN_MARKERS.filter((m) => new RegExp('\\b' + m + '\\b').test(f.text || ''));
     violations.push(V(
-      'menu-submenu-no-live-callsite', 'shadow-desktop/src', 0,
-      '产品里零子菜单调用点',
-      '=> => 子菜单那一面（flyout）永远不会被真正打开 => => 它的阴影档 / 圆角 / 描边**永远量不到** => => 「四个菜单面同一把尺」在第四个面上是空话。',
+      'menu-submenu-callsite-present', f.rel, 0,
+      hit.join('、'),
+      '=> => 子菜单是「新建会话菜单」那一族的概念 => => 会话概念已于 2026-12-28 整族退役 => => 产品里不许再有子菜单调用点 => => 它一回来，那一面（flyout）又变成没人量的死规则（失败长得像成功）。',
     ));
   }
   return violations;
@@ -1739,7 +1739,26 @@ export const POSITIVE_CONTROLS = [
   },
   {
     rule: 'R11',
-    name: '负控 R11：产品里零子菜单调用点 ⇒ 必须判红（子菜单面永远量不到）',
+    name: '负控 R11：产品里出现子菜单调用点 ⇒ 必须判红（会话概念已退役，子菜单不许回来）',
+    run: () => {
+      const r = ruleMenuSurfaceUnified({
+        menusCss: GOOD_MENUS_CSS,
+        tokensCss: GOOD_TOKENS_CSS,
+        designTokensJson: GOOD_TOKENS_JSON,
+        anchors: [],
+        sources: [
+          {
+            rel: 'shadow-desktop/src/pages/SomePage.tsx',
+            text: 'const a = <DropdownMenuSub><DropdownMenuSubTrigger>x</DropdownMenuSubTrigger></DropdownMenuSub>;',
+          },
+        ],
+      });
+      return r.some((x) => x.kind === 'menu-submenu-callsite-present');
+    },
+  },
+  {
+    rule: 'R11',
+    name: '正控 R11：产品里零子菜单调用点 ⇒ 必须判绿（退役后的常态）',
     run: () => {
       const r = ruleMenuSurfaceUnified({
         menusCss: GOOD_MENUS_CSS,
@@ -1748,12 +1767,12 @@ export const POSITIVE_CONTROLS = [
         anchors: [],
         sources: [],
       });
-      return r.some((x) => x.kind === 'menu-submenu-no-live-callsite');
+      return !r.some((x) => x.kind === 'menu-submenu-callsite-present');
     },
   },
   {
     rule: 'R11',
-    name: '负控 R11：子菜单只在原语封装里出现 ⇒ 必须判红（封装不算产品调用点）',
+    name: '正控 R11：子菜单只在原语封装里出现 ⇒ 必须判绿（封装不算产品调用点）',
     run: () => {
       const r = ruleMenuSurfaceUnified({
         menusCss: GOOD_MENUS_CSS,
@@ -1767,7 +1786,7 @@ export const POSITIVE_CONTROLS = [
           },
         ],
       });
-      return r.some((x) => x.kind === 'menu-submenu-no-live-callsite');
+      return !r.some((x) => x.kind === 'menu-submenu-callsite-present');
     },
   },
   {

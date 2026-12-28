@@ -35,8 +35,11 @@ export const DROPDOWN_TSX = 'shadow-desktop/src/components/ui/dropdown-menu.tsx'
 /** 右键菜单原语（astyx 底座） */
 export const CONTEXT_TSX = 'shadow-desktop/src/components/ui/context-menu.tsx';
 
-/** 产品里活体的一级子菜单（面宽调用点） */
-export const CREATE_MENU_TSX = 'shadow-desktop/src/components/chat/ConversationCreateMenu.tsx';
+/**
+ * **已退役的「新建会话菜单」文件** —— 2026-12-28 聊天记录连续形态刀随会话概念
+ * 整族退役、把这个文件删掉了 ⇒ ⇒ 口径反过来：**不许再存在**（一回来就判红）。
+ */
+export const RETIRED_CREATE_MENU_TSX = 'shadow-desktop/src/components/chat/ConversationCreateMenu.tsx';
 
 /** 桌面端源码面（扫「散落的宽度常量」用） */
 export const DESKTOP_SRC = 'shadow-desktop/src';

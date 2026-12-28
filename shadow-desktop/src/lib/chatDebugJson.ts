@@ -18,6 +18,19 @@ import type { Conversation, Message } from '../types';
 /** 信封版本 —— **加了字段不升版本，改了/删了字段才升**。 */
 export const CHAT_DEBUG_SCHEMA_VERSION = 1;
 
+/**
+ * **多选导出**的版本 —— 同一族 schema（shadow.chat.conversation）的**第二个形状**。
+ *
+ * ⚠️ **为什么住在这一份里**：这一族 schema 的**名字**与**版本**都必须只有一处
+ * ⇒ ⇒ 桌面导出器（lib/chatDebugJson.ts）与多选导出器（lib/chatSelectionExport.ts）
+ * 都从这里取 ⇒ ⇒ **不许**在第二个文件里再写一遍字符串常量
+ * ⇒ ⇒ 否则「两份真相源」就从「导出物」搬到了「代码里」。
+ *
+ * ⚠️ v2 相对 v1 **改了字段**（时间戳键统一为 created_at ＋ 多选语义）
+ * ⇒ ⇒ 按既有规矩「改了/删了字段才升」⇒ ⇒ 版本号 **1 → 2**。
+ */
+export const CHAT_SELECTION_SCHEMA_VERSION = 2;
+
 export const CHAT_DEBUG_MESSAGE_SCHEMA = 'shadow.chat.message';
 export const CHAT_DEBUG_CONVERSATION_SCHEMA = 'shadow.chat.conversation';
 

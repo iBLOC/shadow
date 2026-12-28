@@ -620,6 +620,20 @@ jobs:
       - name: Chat turn control check (self-test)
         run: node scripts/check-chat-turn-control.mjs --self-test
 
+      # 聊天时间线文案闸 —— 「会话概念撤掉之后，两端的说法必须同键同值」。
+      # ⚠️ 2026-12-28 那一刀：产品面把「会话」整族撤掉（连续时间线 ＋ 微信式聊天记录）
+      #   ⇒ ⇒ **用户面不许再冒出被撤掉的概念**（桌面 i18n ×2 ＋ 移动 arb ×2 ＋
+      #   两端的字面量与入口面）⇒ ⇒ 且**两端必须逐字同键同值**
+      #   （`chatTimeline.*` 22 键）⇒ ⇒ 改一边忘了另一边 ⇒ ⇒ 闸会红。
+      # ⚠️ **必须接进 CI**：闸脚本在仓里却没人跑 ⇒ ⇒ 「有闸但没人跑」复发
+      #   ⇒ ⇒ 纪律闸（`check-gate-discipline.mjs`）的 D4 会判红。
+      # ⚠️ **每道闸只接一次**（不许两道 workflow 各接一遍 ⇒ ⇒ 分母会多算）。
+      - name: Chat timeline wording check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-chat-timeline-wording.mjs
+
+      - name: Chat timeline wording check (self-test)
+        run: node scripts/check-chat-timeline-wording.mjs --self-test
+
       # 两端供应商面**逐项对齐**闸 —— 「供应商都是大脑提供的」这句话的守门人。
       # ⚠️ 桌面端与移动端打的是**同一张大脑表** ⇒ ⇒ 两端必须发**同一组字段**、
       # 打**同一组端点** ⇒ ⇒ 而「少发一个字段」的后果是**静默降级**：大脑对

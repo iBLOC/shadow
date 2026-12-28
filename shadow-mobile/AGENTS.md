@@ -1,3 +1,37 @@
+**Updated**: 2026-12-28 (㸆 **「移动端那一侧：会话管理整页退役，同一份时间线模型落到手机上** —— 本条记移动端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E8F（㺏）** 条.)
+
+> 信封：epoch=2026-12-28 | authority=measured | scope=mobile | source=同父仓 U+3E8F（用户 2026-12-28 10:3x／10:4x 逐字「废弃会话概念、改为微信式连续聊天记录」「主路径是问不是搜」「消息多选 → 复制为聊天记录 JSON」） | 改动=**shadow-mobile 形态刀 28 文件**〔**删** `lib/screens/conversation_screen.dart`｜**删** `lib/widgets/conversation_running_badge.dart`｜`lib/router/app_router.dart`｜`lib/screens/chat_screen.dart`｜`lib/widgets/chat/local_chat_view.dart`｜**新** `lib/utils/chat_timeline.dart`｜**新** `lib/utils/chat_timeline_api.dart`｜**新** `lib/utils/chat_selection_export.dart`｜**新** `lib/widgets/chat/chat_timeline_view.dart`｜`lib/utils/chat_debug_json.dart`｜`lib/services/encephalon/encephalon_client.dart`｜`lib/services/prefrontal_client.dart`｜`lib/l10n/app_zh.arb`｜`lib/l10n/app_en.arb`｜`lib/generated/l10n/app_localizations*.dart`｜`test/unit/chat_timeline_test.dart`｜`test/unit/chat_selection_export_test.dart`｜`test/widget/*`（会话族用例随整页退役一并清退）〕—— 零 Rust 改动｜零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 移动端那一侧落了什么** ——
+　❶ **会话管理整族退役** —— 删 `lib/screens/conversation_screen.dart`（会话列表／新建／归档那整页）＋删 `lib/widgets/conversation_running_badge.dart`＋删 `/conversations` 路由＋删 AppBar 的历史入口 ⇒ ⇒ 手机上**入口即那条一直在的聊天**（**没有新建、没有切换、没有列表**）。
+　❷ **同一份时间线模型（与桌面端同形）** —— **新** `lib/utils/chat_timeline.dart`（模型）／`lib/utils/chat_timeline_api.dart`（读口调用 ＋ 严格形状校验）／`lib/utils/chat_selection_export.dart`（多选导出）／`lib/widgets/chat/chat_timeline_view.dart`（视图）｜三态（空态／到顶／失败可重试）｜引用定位与高亮｜**多选 → 复制为聊天记录 JSON**（`shadow.chat.conversation` **v2**，与桌面端**逐字同形**）。
+　❸ **文案键与桌面端逐字同键同值** —— `chatTimeline.*` 共 **22 键**，两端同键同值（由 `scripts/check-chat-timeline-wording.mjs` 的 W3 对账）⇒ ⇒ **两端同一份契约与同一份文案**。
+　❹ **端侧**不建第二套检索机制** —— 问句检索调用**复用**契约里那一条链（`POST /api/sessions/{id}/recall`），端侧**不自建索引、不自建 embedding、不另起打分** ⇒ ⇒ 该端点**今天不存在** ⇒ ⇒ 走**「未就绪」降级说明**（不是空结果、不是假答案）。
+
+② **⚠ 真撞** ——
+　❶ **「两端同形」这件事只有一个闸守着，不是类型系统** —— Dart 与 TS 隔着一层语言 ⇒ ⇒ 键值逐字一致靠 `scripts/check-chat-timeline-wording.mjs` 的 W3 对账 ⇒ ⇒ **改一边忘了另一边，闸会红**；⚠ 但**键值对得上 ≠ 行为对得上** ⇒ ⇒ 行为级仍靠各自单测（桌面 89 条 ＋ 移动 25 条）。
+　❷ **Android 无本地海马体 ⇒ 手机桌面天然两份正本** —— 移动端读的是本地 JSON 正本（`encephalon/src/mobile/mod.rs:692` 落 `{dataDir}/shadow/conversations.json`，而 `boot.rs:287-292` 的口径是「文件赢过 Lance」）⇒ ⇒ 本刀的「唯一正本」在移动端这一侧**还只是形态**，数据面没统一 ⇒ ⇒ 归属**第三刀**（D7）。
+　❸ **会话族那一批 widget 用例随整页退役一并清退** —— `conversation_screen_test.dart`／`conversation_draft_test.dart`／`conversation_failure_kind_test.dart`／`mobile_conversation_contract_test.dart` 等 ⇒ ⇒ 这是**真的少测了**，不是「跑绿了」⇒ ⇒ 新形态的覆盖由 `test/unit/chat_timeline_test.dart` ＋ `chat_selection_export_test.dart` 接上（**25 条**）⇒ ⇒ 但**真机那一格仍未测**（见 ③❺）。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级 ✔** —— `flutter test --no-pub test/unit/chat_timeline_test.dart test/unit/chat_selection_export_test.dart` ⇒ ⇒ **25 条全绿**（EXIT=0）｜全量 `flutter test --no-pub` ⇒ ⇒ **10 红 ＝ 基线 10 红**（零新增）。
+　❷ **静态级 ✔（零 error）** —— `flutter analyze --no-pub` ⇒ ⇒ **零 error**（100 条 issue 全是**存量** info 档，与基线同数 ⇒ ⇒ **零新增**）。
+　❸ **编译级 ✔** —— `cd android && gradlew :app:compileDebugKotlin --offline` ⇒ ⇒ **BUILD SUCCESSFUL**（387 actionable tasks）｜`flutter build apk --debug --no-pub` ⇒ ⇒ **√ Built 106,856,868 B**。
+　❹ **闸级 ✔** —— `scripts/check-chat-timeline-wording.mjs` ⇒ ⇒ **EXIT=0**（两端同扫 272 文件、禁用词**零命中**）＋ `--self-test` **8/8** EXIT=0。
+　❺ **真机级 ❌ 未测（如实记，不是「测不过」）** —— APK 是 **arm64-only**（`android/app/build.gradle.kts:280` `supportedAbis = listOf("arm64-v8a")`；2026-10-29 决定，armv7 被 cranelift-codegen 挡）⇒ ⇒ 本机唯一在线设备 **LX04（mi_lx04）是 32 位用户态**（`ro.product.cpu.abilist` = `armeabi-v7a,armeabi`）⇒ ⇒ 装机报 `INSTALL_FAILED_NO_MATCHING_ABIS`；另两台 arm64 设备（192.168.31.193:33457 SM_F946U／192.168.31.85:41671 odin）**当前 offline** 且 connect 失败 ⇒ ⇒ **真机那一格（新时间线／引用定位／多选导出在真机上的样子）没测**；精确重试步骤落 `NOTES-progress.md` §7.7（设备上的临时 APK 已 `rm` 清理）。
+　❻ **CI 级 ❌ 未测** —— 本刀**未推远端**（零 push／零 force）⇒ ⇒ 远端 Actions 读数等合线那把。
+
+④ **⚠ 圈码** —— 本条占 **U+3E06（㸆）** —— 官方跨机预检 `scripts/ledger-remote-codepoints.mjs --verify U+3DF7 U+3DF8 U+3DF9 U+3DFA U+3DFB U+3DFC U+3DFD U+3DFE --org-scan --control=U+3E87 --watermark=U+3DF6` ⇒ ⇒ **八枚全被占** ⇒ ⇒ **换号**（占用即占号，预留也算）⇒ ⇒ 再跑 `--verify U+3DFF U+3E00 U+3E01 U+3E02 U+3E03 U+3E04 U+3E05 U+3E06 --org-scan --control=U+3E87 --watermark=U+3E06`（**落笔前**那一遍才作数）⇒ ⇒ 扫描面＝家族根 `C:\Projects\iBLOC`（Depth 7 ＝ **273** 本 AGENTS.md）＋ 本仓三面 × 3 面 ＝ 9 份 ＋ 远端 **26** 个仓读到 **12** ／ **盲区 0** ⇒ ⇒ 移动端水位 **U+3DF6（㷶）** ⇒ ⇒ 第一窗全占 ⇒ ⇒ **第二窗** U+3DFF…U+3E06：**U+3DFF／3E00／3E01／3E02／3E03 已被占**，双零 **U+3E04／3E05／3E06** ⇒ ⇒ 取**窗内最高**的那一枚 ＝ **U+3E06（㸆）**｜**负控**＝已占号的 **U+3E87（㺇）⇒ 字形命中 21 ／ 码位串命中 21** ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜同刀父仓那一条占 **U+3E8F（㺏）**｜同刀桌面端那一条占 **U+3DF4（㷴）**｜⚠ 取号纪律：三本账本**共用一条码位序列** ⇒ ⇒ 三枚**互不相同**。
+
+⑤ **⚠ 仍然欠着的** ——
+　❶ **D1 分页读口 —— 确实未实现** —— 脑仓读口今天仍返 `Vec<MessageResponse>`（**没有游标信封**）＋ 正本 `seq` 未公开 ⇒ ⇒ 向上加载那一格今天走**降级**（老实报「历史没取到」）⇒ ⇒ 第二刀。
+　❷ **D3 问句检索端点 —— 确实未实现** —— `POST /api/sessions/{id}/recall` **不存在** ⇒ ⇒ 手机端问句检索走**「未就绪」降级说明** ⇒ ⇒ 第二刀。
+　❸ **D7 手机端正本统一** —— 手机端**仍是本地 JSON 正本**（`encephalon/src/mobile/mod.rs:692` vs `boot.rs:287-292`）⇒ ⇒ 手机与桌面**两份正本** ⇒ ⇒ 归属**第三刀**。
+　❹ **D8 录音/录像条目并入时间线** —— 录音事件今天**只在 Tauri 侧**、没落正本 ⇒ ⇒ 时间线上还没有「模态条目」那一格（另刀）｜**D10 跨端同一正本** —— 归**海马体主从**那把。
+　❺ **真机级 / CI 级** —— 见 ③❺／③❻。
+　❻ **取号纪律上的一个事实** —— 本刀**没有作废过任何一枚号**（第一次落笔）⇒ ⇒ 三本账本此前的条目**一字未改**、占号**一枚未退**。
+
+
 **Updated**: 2026-12-28 (㰌 **「移动端位置能力正式化 —— 而这一刀真正的收获:**「**把坐标变粗的那一层，要放在『离开设备之前』—— 三个出口才会一起变粗**」**」** —— 本条记移动端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E07（㸇）** 条.)
 
 > 信封：epoch=2026-12-28 | authority=measured | scope=mobile | source=用户 2026-12-28 逐字两句〔「WiFi 支持位置权限不是我们本来就要申请的权限吗」＋「shadow获取用户位置可以获取天气等信息」〕 | 改动=**shadow-mobile 19 文件**〔Kotlin 1｜Manifest 1｜Dart 6｜l10n 词表 2＋生成物 3｜新判据 3＋判据改口径 3〕＝ **19 文件／＋1067／−30** —— 零 Rust 改动｜零 neuron／零端脑｜零 Cargo｜零版本号改动｜零新增闸｜零删闸｜零弱闸｜未合 master、未推远端 | 读数=见 ③ | status=active | supersedes=none

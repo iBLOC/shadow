@@ -15,7 +15,7 @@
     },
     "processing": "Processing...",
     "error": "Voice processing failed",
-    "title": "Voice conversation",
+    "title": "Voice chat",
     "subtitle": "Speak into the microphone; the brain listens, thinks, and answers",
     "start": "Start recording",
     "stop": "Stop recording",
@@ -23,7 +23,7 @@
     "hint_active": "Listening… press again to stop",
     "transcript": "Transcript",
     "speakingHint": "The brain is answering",
-    "startHint": "Tap the microphone to start a voice conversation",
+    "startHint": "Tap the microphone to start a voice chat",
     "tip_native": "Native capture: uses the system recording channel",
     "tip_https": "Browser capture: uses the HTTPS channel",
     "mic": "Microphone",
@@ -51,8 +51,8 @@
     "alt": "Generated image"
   },
   "brainFace": {
-    "conflict": "The encephalon face is not up: {{addr}} is held by another process. Conversations are not running on this app's brain — it takes over as soon as the port is free.",
-    "failed": "The encephalon face is not up: binding {{addr}} failed. Conversations are not running on this app's brain.",
+    "conflict": "The encephalon face is not up: {{addr}} is held by another process. Chats are not running on this app's brain — it takes over as soon as the port is free.",
+    "failed": "The encephalon face is not up: binding {{addr}} failed. Chats are not running on this app's brain.",
     "degraded": "The brain is up, but long-term memory is unavailable this run: new memories land in a temporary root, and your original memories were not touched."
   },
   "brainStartup": {
@@ -93,14 +93,14 @@
       "install": "Install"
     },
     "migrate": {
-      "title": "Move session",
-      "description": "Hand off this conversation to another Shadow node on the LAN and pick it up there.",
+      "title": "Move chat history",
+      "description": "Hand off this chat history to another Shadow node on the LAN and pick it up there.",
       "selectPeer": "Pick a target device",
       "noPeers": "No Shadow nodes discovered yet",
       "confirm": "Move now",
       "preparing": "Preparing…",
       "inProgress": "Sending to {peer}…",
-      "success": "Moved to {peer}",
+      "success": "Chat history moved to {peer}",
       "error": "Move failed: {error}",
       "sizeKb": "{kb} KB",
       "messageCount": "{count} messages",
@@ -231,7 +231,7 @@
     "flows": "Flows",
     "trace": "Trace",
     "section": {
-      "converse": "Converse",
+      "converse": "Chat and expression",
       "work": "Work",
       "capability": "Capabilities",
       "more": "More"
@@ -245,22 +245,7 @@
     }
   },
   "conversation": {
-    "title": "Conversation",
-    "newChat": "New Chat",
-    "noConversations": "No conversations yet",
-    "archive": "Archive",
-    "unarchive": "Unarchive",
-    "archiveBox": "Archive box",
-    "archiveBoxEmpty": "The archive box is empty",
-    "archivedBadge": "Archived",
-    "running": "Running",
-    "runningTool": "Running · {{tool}}",
-    "deleteConfirm": "Delete this conversation? The copy in the encephalon and the hippocampus goes with it — this cannot be undone.",
-    "deleteFailed": "Could not delete: {error}",
-    "archiveFailed": "Could not archive: {error}",
     "selectAgent": "Select Agent",
-    "welcome": "Welcome",
-    "welcomeDesc": "Start a conversation with an agent to plan tasks",
     "placeholder": "Type a message...",
     "debugJson": {
       "copyMessage": "Copy as JSON (this message)",
@@ -269,7 +254,6 @@
       "copyFailed": "Copy failed: {error}"
     },
     "thinking": "Thinking...",
-    "selectOrCreate": "Select or create a new conversation",
     "noResponse": "No response received",
     "historyNotSaved": "This turn wasn't saved (local storage is full) — what's on disk is still the previous state; reopen and you'll lose it",
     "error": "Error: {{error}}",
@@ -280,7 +264,7 @@
     "cancelling": "Stopping…",
     "stopped": "Stopped",
     "stoppedEmpty": "(this turn was stopped)",
-    "stoppedHint": "You stopped this turn; the half reply is kept here. It still counts as part of the conversation (the model sees it next turn).",
+    "stoppedHint": "You stopped this turn; the half reply is kept here. It still counts as part of the chat history (the model sees it next turn).",
     "openUiModeLabel": "OpenUI mode",
     "openUiModeHint": "OpenUI mode: the next reply is an OpenUI Lang program (the official runtime renders it as a surface)",
     "queued": "Queued",
@@ -291,25 +275,11 @@
       "queue": "Queue",
       "queueHint": "Queue the new message until this turn finishes (nothing is lost).",
       "interrupt": "Interrupt",
-      "interruptHint": "Cut off the current turn and send this one right away (the cut-off turn still counts as part of the conversation)."
+      "interruptHint": "Cut off the current turn and send this one right away (the cut-off turn still counts as part of the chat history)."
     },
     "helpWithTask": "Help me with a task",
     "whatCanYouDo": "What can you do?",
     "showMyAgents": "Show my agents",
-    "searchPlaceholder": "Search conversations...",
-    "messages": "messages",
-    "newTextChat": "Text chat",
-    "newAudioChat": "Voice chat",
-    "newVideoChat": "Video chat",
-    "newDefaultBadge": "Default",
-    "newSessionType": "Session type",
-    "createMenu": "New chat menu",
-    "newAudioTitle": "Voice session",
-    "newVideoTitle": "Video session",
-    "audioSessionFallback": "Voice session",
-    "videoSessionFallback": "Video session",
-    "audioMeta": "Voice · AI off, record-only",
-    "videoMeta": "Video · AI off, record-only",
     "chatbi": {
       "chartTitle": "SQL: {{sql}} ({{ms}} ms)"
     },
@@ -671,7 +641,7 @@
     "weekly": "Weekly",
     "monthly": "Monthly",
     "selectAgent": "Select Agent",
-    "selectConversation": "Link Conversation",
+    "selectConversation": "Link chat",
     "taskId": "Task ID",
     "goal": "Goal",
     "requiredModels": "Required Models",
@@ -776,7 +746,7 @@
     "foundResults": "Found {{count}} results",
     "user": "User",
     "agent": "Agent",
-    "session": "Session",
+    "session": "Chat history",
     "resources": "Resources"
   },
   "resources": {
@@ -800,7 +770,7 @@
     "renameFailed": "Rename failed",
     "renamed": "Renamed to {{name}}",
     "deleteFailed": "Delete failed",
-    "deleteNothing": "That entry was already gone (another session may have deleted it)",
+    "deleteNothing": "That entry was already gone (it may just have been deleted)",
     "deletedAll": "Deleted {{name}} (both the index row and the bytes)",
     "deletedBytesKept": "The index row is gone, but the bytes are still there",
     "kindLabel": "Kind",
@@ -852,8 +822,8 @@
     "glassIntensity": "Glass intensity",
     "glassIntensityDesc": "How much blur the half-shadow layers use.",
     "glassOff": "Off",
-    "dialogBackground": "Dialog background",
-    "dialogBackgroundDesc": "Override the backdrop of dialogs and panels.",
+    "dialogBackground": "Chat page background",
+    "dialogBackgroundDesc": "Overrides the background of the chat page and panels.",
     "followTheme": "Follow theme",
     "surfaceInk": "Ink",
     "surfaceDeep": "Deep",
@@ -903,7 +873,7 @@
     },
     "wakeWord": {
       "title": "Wake (say its name)",
-      "description": "This stays on while the digital avatar exists — say its name and it starts talking.",
+      "description": "While the digital avatar is present, this stays on — call its name and it starts chatting.",
       "nameLabel": "Wake name",
       "namePlaceholder": "For example: Xia",
       "nameHint": "Up to 8 characters. Takes effect immediately; meetings use the same name.",
@@ -1190,7 +1160,7 @@
       "migrationHint": "Changing the location migrates the existing memories: chat and memory operations pause while it runs, and the app must stay open until it finishes.",
       "migration": {
         "title": "Migrating the memory store",
-        "runningHint": "Moving memories, conversations and graph data to the new location. Please don't use the app; if it is closed mid-way, the migration resumes next time.",
+        "runningHint": "Moving memories, chat history and graph data to the new location. Please don't use the app; if it is closed mid-way, the migration resumes next time.",
         "failedHint": "The migration did not finish. Your existing data is untouched — retry or abort.",
         "doneHint": "Migration complete — restarting the app so the new location takes effect.",
         "datasets": "Datasets {{done}}/{{total}}",
@@ -1225,7 +1195,7 @@
     "memoryReset": {
       "title": "Wipe this brain's memory, category by category",
       "description": "Wipe by category: memory & graph, the face library, the voiceprint library, files (the document index). Every button asks you to type a confirmation; there is also a wipe-all button.",
-      "keeps": "No button touches: conversations, bookkeeping, identity and persona, or ontology template packages. The files button only clears the index — your original files on this device are not touched.",
+      "keeps": "No button touches: chat history, bookkeeping, identity and persona, or ontology template packages. The files button only clears the index — your original files on this device are not touched.",
       "phrase": "RESET ALL",
       "confirmLabel": "Type \"{{phrase}}\" to confirm",
       "confirmPlaceholder": "{{phrase}}",
@@ -1274,7 +1244,7 @@
       "title": "Token speed",
       "desc": "Show total tokens and generation speed under assistant replies",
       "label": "Show token speed",
-      "help": "When enabled, every assistant reply shows total tokens and tokens/sec."
+      "help": "When on, every assistant reply on the chat page shows total tokens and tokens per second"
     },
     "common": {
       "save": "Save",
@@ -1288,7 +1258,7 @@
     "accentHexLabel": "Accent color value",
     "accentHexInvalid": "Invalid color value (use #RRGGBB)",
     "background": "Background",
-    "backgroundDesc": "Chat background image and dialog surfaces",
+    "backgroundDesc": "Chat background image and chat page background",
     "chatBackground": "Chat background",
     "chatBackgroundPick": "Choose image",
     "chatBackgroundClear": "Clear",
@@ -1452,7 +1422,7 @@
     "title": "Prompt Settings",
     "subtitle": "Customize the system prompt and generation parameters for the agent.",
     "systemTitle": "System Prompt",
-    "systemDesc": "Defines the agent's identity, behavior, and constraints. Injected at the start of every conversation.",
+    "systemDesc": "Defines the agent's identity, behavior, and constraints. Injected at the start of every chat.",
     "systemAria": "System prompt editor",
     "save": "Save changes",
     "savedAt": "Saved at {{at}}",
@@ -1468,7 +1438,7 @@
     "agentName": "Display name",
     "agentNamePlaceholder": "Shadow",
     "paramsTitle": "Generation Parameters",
-    "paramsDesc": "Tune how the model responds. Defaults are balanced for chat use.",
+    "paramsDesc": "Tunes the model's reply style. Defaults to a chat-friendly setting.",
     "temperature": "Temperature",
     "topP": "Top-P",
     "maxTokens": "Max tokens per reply",
@@ -1608,7 +1578,7 @@
   "onboarding": {
     "title": "Configure your first model",
     "subtitle": "Before using Shadow, please set up a cloud provider or download a local model",
-    "intro": "Shadow requires at least one available model to run conversations and tasks. Please choose how to proceed:",
+    "intro": "Shadow requires at least one available model to run chats and tasks. Please choose how to proceed:",
     "cloudTitle": "Use a Cloud Model",
     "cloudDesc": "Connect OpenAI, Anthropic, DeepSeek, etc. (fastest)",
     "localTitle": "Download a Local Model",
@@ -1730,8 +1700,8 @@
     "reportMeta": "{{count}} events · participants: {{persons}}",
     "eventsReadFailed": "Can't read the event list",
     "reportReadFailed": "Can't read the summary report",
-    "reportNone": "No summary report for this session yet.",
-    "historyTitle": "Past sessions",
+    "reportNone": "No summary report for this recording yet.",
+    "historyTitle": "Past recordings",
     "historyEmpty": "No recordings yet.",
     "viewReport": "View report",
     "generatingReport": "Generating summary report…",
@@ -1773,7 +1743,7 @@
     "endpointsTitle": "Endpoints (derived from the base URL)",
     "endpointsPending": "Endpoints are generated once a base URL is entered",
     "epModels": "Models",
-    "epChat": "Chat",
+    "epChat": "Chat completion",
     "epEmbeddings": "Embeddings",
     "epTokens": "Token count",
     "autoFetchHint": "Available models are fetched automatically once the API key is entered",
@@ -1848,16 +1818,12 @@
         "desc": "Show the window and go to the task board"
       },
       "nav_conversation": {
-        "label": "Open conversations",
-        "desc": "Show the window and go to the conversation inbox"
+        "label": "Open chat",
+        "desc": "Show the window and go to the chat history"
       },
       "nav_settings": {
         "label": "Open settings",
         "desc": "Show the window and go to settings"
-      },
-      "conversation_new": {
-        "label": "New text conversation",
-        "desc": "Create a new text conversation and open it"
       },
       "recording_toggle": {
         "label": "Start / stop recording",
@@ -1960,8 +1926,8 @@
   },
   "surface": {
     "chat": "Chat",
-    "conversations": "Conversations",
-    "voice": "Voice",
+    "conversations": "Chat history",
+    "voice": "Voice chat",
     "livestream": "Livestream",
     "customerService": "Customer service",
     "ontology": "Ontology",
@@ -2062,7 +2028,7 @@
     "applied": "Capability defaults applied",
     "appliedButNotCached": "Applied to the brain, but the local copy was not saved - this tier will reset after a restart.",
     "routingNotCached": "Sent to the brain (the routing face was written), but the local routing copy was not saved — after a brain restart the global default model falls back to the local engine.",
-    "routingOwnerMissing": "This model has no matching cloud provider entry — the routing face (global default model) was left unchanged, so conversations still run on the local engine.",
+    "routingOwnerMissing": "This model has no matching cloud provider entry — the routing face (global default model) was left unchanged, so chats still run on the local engine.",
     "failed": "Failed to set the capability defaults",
     "unusableNow": "These tiers point at a model this brain has not registered - the setting is saved, but it cannot run until the engine is registered.",
     "unservedNow": "These tiers are not served by this brain yet (no endpoint behind them) - the setting is saved, but the brain cannot run them yet.",
@@ -2280,7 +2246,7 @@
     "noParticipants": "no participants",
     "reportUnreadable": "Can't read the summary report: {{reason}}",
     "eventsUnreadable": "Can't read the event list: {{reason}}",
-    "noEvents": "No events recorded for this session.",
+    "noEvents": "No events recorded for this recording.",
     "colType": "Type",
     "colTime": "Time",
     "colContent": "Content",
@@ -2311,7 +2277,31 @@
     "tapToTalk": "Tap to talk",
     "image": "Image",
     "photo": "Take photo",
-    "video": "Video conversation",
-    "exit": "Exit long conversation"
+    "video": "Video chat",
+    "exit": "Exit long chat"
+  },
+  "chatTimeline": {
+    "title": "Chat history",
+    "emptyTitle": "No chat history yet",
+    "emptyHint": "Say the first thing — the history stays right here",
+    "noHistory": "Nothing older",
+    "loadFailed": "History could not be loaded: {error}",
+    "retry": "Retry",
+    "jumpToLatest": "Jump to latest",
+    "loadingOlder": "Loading older messages…",
+    "recallUnavailable": "This one cannot answer yet: history search is not connected",
+    "recallUnavailableHint": "Scroll up for now, or wait for the interface",
+    "recallHitsTitle": "Cited these",
+    "citedByRecall": "Cited by search",
+    "selectionMode": "Select",
+    "selectionCount": "{count} selected",
+    "copySelectionJson": "Copy as chat history JSON",
+    "exitSelection": "Exit selection",
+    "askHint": "Looking for something from before? Just ask below — e.g. \"what did we talk about yesterday\"",
+    "notLoadedYet": "That one is not loaded yet — scroll up",
+    "recallNoMatch": "Nothing related found",
+    "recallNoHistory": "No chat history yet",
+    "recallDegraded": "Some search sources are not connected — results may be incomplete",
+    "recallPending": "Searching history…"
   }
 }
