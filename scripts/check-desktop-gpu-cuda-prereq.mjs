@@ -48,6 +48,7 @@ const PATHS = {
   artifacts: join(ROOT, 'scripts', 'cuda-runtime-artifacts.json'),
   vendorBuild: join(ROOT, 'shadow-desktop', 'src-tauri', 'vendor', 'cuda-bindings', 'build.rs'),
   desktopToml: join(ROOT, 'shadow-desktop', 'src-tauri', 'Cargo.toml'),
+  releaseEntry: join(ROOT, 'scripts', 'release-desktop.mjs'),
 };
 
 /** 上游那 9 个「全非负」的 CUDA 驱动枚举 —— 与上游 d9430b0a 逐字一致。 */
@@ -183,6 +184,48 @@ export function checkVendorPatch(vendorBuild, desktopToml) {
   return { failures };
 }
 
+/**
+ * C4 —— **发行入口必须能判「CUDA 大版本」**（2026-12-29 加；本刀自己踩出来的洞）。
+ *
+ * ⚠⚠️ **为什么这一族必须存在** —— 上一笔把「CUDA 13」写进渠道表的 `requires`，
+ *   却**没看发行入口的匹配器认不认这个词** ⇒ ⇒ `requirementMet()` 只认
+ *   nvcc／cmake／ninja／libclang／工具链 ⇒ ⇒ 「CUDA 13」落进
+ *   `!probes.length` 的 **fail-closed** 分支 ⇒ ⇒ 判「不认识的前置条件」⇒ ⇒
+ *   **desktop-gpu 档被判不满足 ⇒ ⇒ 发行入口退到 desktop-cpu** ⇒ ⇒
+ *   **GPU 档在发行链上根本发不出去**（症状是「静默退档」，长得像「正常降级」）。
+ * ⇒ ⇒ 所以：**渠道表写了「CUDA N」⇒ ⇒ 发行入口就必须有一个能判大版本的探针**。
+ *
+ * 三条判据：
+ *   ① 发行入口里有 CUDA 大版本探针（读 `nvcc --version` 的大版本）；
+ *   ② 那个探针真的被 `requires` 的匹配器分派到（不是孤立的死代码）；
+ *   ③ 判据 fail-closed：**读不到 nvcc 的版本 ⇒ 判不满足**（不许把「不知道」当「满足」）。
+ */
+export function checkReleaseEntryCudaProbe(releaseEntry) {
+  const failures = [];
+  if (releaseEntry === null) {
+    return { failures: ['读不到 scripts/release-desktop.mjs（判不了 ≠ 没问题）'] };
+  }
+  if (!/probeCudaMajor/.test(releaseEntry)) {
+    failures.push(
+      '发行入口里没有 CUDA 大版本探针（probeCudaMajor）⇒ ⇒ 渠道表写的「CUDA 13」' +
+        '会走 fail-closed 分支 ⇒ ⇒ desktop-gpu 档被判不满足 ⇒ ⇒ 发行入口退到 desktop-cpu',
+    );
+  }
+  if (!/text\.match\(\/cuda\s\+\(\d\+\)\//.test(releaseEntry) &&
+      !/text\.match\(\/cuda\\s\+\(\\d\+\)\//.test(releaseEntry)) {
+    failures.push(
+      '发行入口的 requires 匹配器没有把「CUDA N」分派到那个探针 ⇒ ⇒ 探针是死代码 ⇒ ⇒ 判据失效',
+    );
+  }
+  if (!/读不到\s*nvcc\s*的版本/.test(releaseEntry)) {
+    failures.push(
+      '发行入口的 CUDA 探针没有 fail-closed（读不到 nvcc 版本时必须判不满足）⇒ ⇒ ' +
+        '「不知道」会被当成「满足」⇒ ⇒ 判据失效长得像成功',
+    );
+  }
+  return { failures };
+}
+
 function runAll(src) {
   const failures = [];
   if (src.channels === null || src.artifacts === null || src.vendorBuild === null) {
@@ -191,6 +234,7 @@ function runAll(src) {
   failures.push(...checkChannelCudaVersion(src.channels).failures);
   failures.push(...checkBundledArtifacts(src.artifacts).failures);
   failures.push(...checkVendorPatch(src.vendorBuild, src.desktopToml).failures);
+  failures.push(...checkReleaseEntryCudaProbe(src.releaseEntry).failures);
   return { failures, cannotJudge: false };
 }
 
@@ -208,6 +252,15 @@ export function selfTest() {
     ] },
     vendorBuild: POSITIVE_ENUMS.map((e) => '"' + e + '"').join('\n') + '\n::core::ffi::c_uint\n' + UPSTREAM.commit.slice(0, 12),
     desktopToml: 'cuda-bindings = { path = "vendor/cuda-bindings" }',
+    releaseEntry: [
+      'function probeCudaMajor(minMajor) {',
+      '  const m = out.match(/release\\s+(\\d+)\\.(\\d+)/i);',
+      '  if (!m) return { ok: false, detail: "读不到 nvcc 的版本号" };',
+      '  return { ok: true, detail: "CUDA " + m[1] };',
+      '}',
+      'const cudaMajor = text.match(/cuda\\s+(\\d+)/);',
+      'if (cudaMajor) probes.push(["CUDA " + cudaMajor[1], probeCudaMajor(Number(cudaMajor[1]))]);',
+    ].join('\n'),
   };
 
   const mut = (fn) => {
@@ -226,6 +279,9 @@ export function selfTest() {
   cases.push({ name: 'C3 变异：vendor 里的枚举清单少一个 ⇒ 必须红', run: () => mut((s) => { s.vendorBuild = s.vendorBuild.replace(/"CUctx_flags_enum"\n/, ''); }) });
   cases.push({ name: 'C3 变异：vendor 里没有上游出处 ⇒ 必须红', run: () => mut((s) => { s.vendorBuild = s.vendorBuild.replace(UPSTREAM.commit.slice(0, 12), 'hand-rolled'); }) });
   cases.push({ name: 'C3 变异：Cargo.toml 不指 vendor ⇒ 必须红', run: () => mut((s) => { s.desktopToml = 'nothing here'; }) });
+  cases.push({ name: 'C4 变异：发行入口没有 CUDA 探针 ⇒ 必须红', run: () => mut((s) => { s.releaseEntry = 'function requirementMet(req) { return { ok: true }; }'; }) });
+  cases.push({ name: 'C4 变异：探针没接进 requires 匹配器 ⇒ 必须红', run: () => mut((s) => { s.releaseEntry = s.releaseEntry.replace(/const cudaMajor = text\.match[\s\S]*$/m, ''); }) });
+  cases.push({ name: 'C4 变异：探针不是 fail-closed（读不到版本当满足）⇒ 必须红', run: () => mut((s) => { s.releaseEntry = s.releaseEntry.replace('  if (!m) return { ok: false, detail: "读不到 nvcc 的版本号" };', '  if (!m) return { ok: true, detail: "unknown" };'); }) });
 
   let bad = 0;
   for (const c of cases) {
@@ -247,6 +303,7 @@ function main() {
     artifacts: readJson(PATHS.artifacts),
     vendorBuild: readText(PATHS.vendorBuild),
     desktopToml: readText(PATHS.desktopToml),
+    releaseEntry: readText(PATHS.releaseEntry),
   };
   const res = runAll(src);
   if (res.cannotJudge) {
@@ -258,7 +315,7 @@ function main() {
     for (const f of res.failures) console.error('  · ' + f);
     process.exit(1);
   }
-  console.log('[check-desktop-gpu-cuda-prereq] ✅ C1 CUDA 版本下限 ／ C2 随包 CUDA dll 口径 ／ C3 上游修法出处 —— 三族全绿');
+  console.log('[check-desktop-gpu-cuda-prereq] ✅ C1 CUDA 版本下限 ／ C2 随包 CUDA dll 口径 ／ C3 上游修法出处 ／ C4 发行入口能判 CUDA 大版本 —— 四族全绿');
   process.exit(0);
 }
 
