@@ -6234,8 +6234,6 @@ dependencies = [
 [[package]]
 name = "cuda-bindings"
 version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f42e2c99c56bf2eef9d569435bfd72a478dfaea3f178b8e5bae891875bbbe2e"
 dependencies = [
  "bindgen 0.69.5",
  "libloading 0.8.9",
