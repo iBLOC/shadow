@@ -139,5 +139,5 @@ t('变异：缺省 all 会漏全量', oldNormalize(undefined) === 'all' && filte
 t('正确实现缺省 self', normalizeAuditScope(undefined) === 'self');
 
 console.log('──');
-console.log('通过 ' + pass + ' ／ 失败 ' + fail);
+console.log('通过 ' + pass + ' ／ 失败 ' + fail + '（' + pass + '/' + (pass + fail) + '）');
 process.exit(fail === 0 ? 0 : 1);

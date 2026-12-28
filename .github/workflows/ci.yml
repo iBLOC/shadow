@@ -245,6 +245,19 @@ jobs:
       - name: Memory reset surface gate check (self-test)
         run: node shadow/scripts/check-memory-reset-surface.mjs --self-test
 
+      # 局域网共享记忆「家人可写」—— **口径闸**（契约文档 ↔ 判据核心 ↔ 核心自测）。
+      # ⚠️ 它守的是**口径本身**：授权形状（逐区带模式）／三枚原因码与状态码／
+      #    审计落点与两格／可见域（缺省 self）／只追加不覆盖／软删／uri 前缀
+      #    ⇒ ⇒ 契约与判据核心「各说一套」时当场判红。
+      # ⚠️ **单仓可判**（只读本仓三件）⇒ ⇒ 不依赖兄弟仓 ⇒ ⇒ 不落「判不了」。
+      # ⚠️ 用**默认**口径（不带 `--strict`）：新接的闸 ⇒ ⇒ 「判不了」那一档
+      #    只显眼不阻断 ⇒ ⇒ 与 `run-gate-once.mjs` 的设计说明一致。
+      - name: LAN memory write contract gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-lan-memory-write.mjs
+
+      - name: LAN memory write contract gate check (self-test)
+        run: node shadow/scripts/check-lan-memory-write.mjs --self-test
+
       # 本地模型下载闸 —— 「**手机上真的能把模型下下来、下下来就能用**」这一刀的门面。
       # ⚠️ 它判 **neuron ＋ 大脑 ＋ 两端客户端**（neuron / encephalon /
       #    shadow-mobile / shadow-desktop）⇒ ⇒ 必须在本 job（本 job 已
