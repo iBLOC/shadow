@@ -644,7 +644,8 @@ export function ConversationPage() {
     setTimeline((v) => ({ ...v, state: 'loading', error: null }));
     try {
       const page = await loadHistoryPage(sessionId, { limit: HISTORY_PAGE_LIMIT });
-      setTimeline((v) => appendHistoryPage(v, page, 'newer'));
+      // ⚠️ **把会话带上**（护栏 ❷）—— 这一页属于哪个会话，调用方知道。
+      setTimeline((v) => appendHistoryPage(v, page, 'newer', sessionId));
     } catch (err) {
       setTimeline((v) => ({
         ...v,
@@ -680,7 +681,9 @@ export function ConversationPage() {
         limit: HISTORY_PAGE_LIMIT,
         before: cursor,
       });
-      setTimeline((v) => appendHistoryPage(v, page, 'older'));
+      // ⚠️ **把会话带上**（护栏 ❷）—— 会话换过以后回来的这一页是**陈旧回包**
+      //   ⇒ ⇒ 由纯逻辑层丢掉（不许混进新会话的时间线）。
+      setTimeline((v) => appendHistoryPage(v, page, 'older', sessionId));
     } catch (err) {
       setTimeline((v) => ({
         ...v,

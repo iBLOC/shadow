@@ -11,6 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { StrictMode } from 'react';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
@@ -396,5 +397,39 @@ describe('⑦ 发问走同一条输入框', () => {
     send('我们昨天聊了什么');
     await waitFor(() => expect(runTurn).toHaveBeenCalled());
     expect(recallSession).toHaveBeenCalledWith('sess-1', { question: '我们昨天聊了什么' });
+  });
+});
+
+describe('⑧ 幂等护栏 —— 读口被拉两遍不许翻倍', () => {
+  it('同一页被拉两遍（dev 下 StrictMode 双跑 effect）⇒ 每条消息只出现一次', async () => {
+    // ⚠️ 每次调用都返回**同一页** ⇒ ⇒ 读口被拉两遍 ⇒ ⇒ 追加两次 ⇒ ⇒ 就是那个翻倍场景。
+    fetchHistory.mockImplementation(async () =>
+      page(
+        [
+          canonical('m1', '第一条', '2026-12-28T00:00:00Z'),
+          canonical('m2', '第二条', '2026-12-28T00:01:00Z'),
+          canonical('m3', '第三条', '2026-12-28T00:02:00Z'),
+        ],
+        false,
+        null,
+      ),
+    );
+    seedStream([]);
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={['/chat']}>
+          <Routes>
+            <Route path="/chat" element={<ConversationPage />} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    );
+    await screen.findByText('第一条');
+    // ⚠️ **读口确实被拉了两遍** —— 这一格证明护栏**真的被触发**过
+    //   ⇒ ⇒ 不是「没触发所以没翻倍」的假绿。
+    expect(fetchHistory.mock.calls.length).toBeGreaterThanOrEqual(2);
+    const rows = Array.from(document.querySelectorAll('[data-message-id]'));
+    expect(rows).toHaveLength(3);
+    expect(rows.map((r) => r.getAttribute('data-message-id'))).toEqual(['m1', 'm2', 'm3']);
   });
 });

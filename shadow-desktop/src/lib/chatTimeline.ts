@@ -262,6 +262,13 @@ export interface TimelineView {
   error: string | null;
   /** 检索链逐源跳过（降级要如实暴露）。 */
   degradedSources: string[];
+  /**
+   * 这一份时间线**属于哪个会话**（`null` ＝ 还没装上任何一页）。
+   *
+   * ⚠️ **会话换了 ⇒ ⇒ 整份换掉** —— 不许两个会话的消息混进同一条时间线
+   *   ⇒ ⇒ 那是「两份真相源」那一族 ⇒ ⇒ 这一格就是那道护栏的落脚点。
+   */
+  sessionId: string | null;
 }
 
 /** 初始视图。 */
@@ -274,31 +281,66 @@ export function initialTimelineView(): TimelineView {
     loadingOlder: false,
     error: null,
     degradedSources: [],
+    sessionId: null,
   };
 }
 
 /**
  * 把一页**并进**已有的时间线（§13.3：顺序恒为「从旧到新」⇒ **直接追加**）。
  *
- * ⚠️ 前端**不排序、不去重**（服务端给什么就是什么）⇒ ⇒ 只有**页边界**
+ * ⚠️ **前端不排序、不改内容**（服务端给什么就是什么）⇒ ⇒ 只有**页边界**
  * 由服务端的 `has_more` 决定。
+ *
+ * ⚠️⚠️ **两条护栏**（2026-12-28 出包那一轮真渲染实拍后补 —— dev 下
+ * `React.StrictMode` 让 effect 双跑 ⇒ ⇒ 读口被拉两遍 ⇒ ⇒ 同一页被追加两次
+ * ⇒ ⇒ 消息条数翻倍 ⇒ ⇒ **失败长得像成功**）：
+ *
+ * ❶ **幂等护栏：同一页被追加两次不许翻倍** —— 按**正本 id**去重
+ *    （id 由正本给、每条消息唯一 ⇒ §13.2）⇒ ⇒ 同一页追加 N 次与追加 1 次
+ *    **结果逐字相同**。
+ *    ⚠️ **只去重**：不排序、不改内容、**不合并两条 id 不同的消息**。
+ * ❷ **会话护栏：会话换了不许把两个会话混进同一条时间线** —— 时间线知道自己
+ *    属于哪个会话（`view.sessionId`）⇒ ⇒ 换了会话：
+ *    · `newer`（一次整页重取）⇒ ⇒ **整份换掉**（旧会话那份作废）；
+ *    · `older`（往回翻一页）⇒ ⇒ **陈旧回包直接丢弃**（那是上一个会话的）。
+ *    ⇒ ⇒ 「两份真相源」那一族在客户端这一侧也堵住。
+ *
+ * @param sessionId 这一页**属于哪个会话**（调用方知道）⇒ ⇒ 护栏 ❷ 的依据。
  */
 export function appendHistoryPage(
   view: TimelineView,
   page: HistoryPage,
   mode: 'older' | 'newer',
+  sessionId?: string | null,
 ): TimelineView {
+  // ---- ❷ 会话护栏 ----
+  const switched =
+    sessionId != null && view.sessionId != null && sessionId !== view.sessionId;
+  if (switched && mode === 'older') {
+    // ⚠️ 陈旧回包（上一个会话的「更早一页」）⇒ ⇒ **不许混进来** ⇒ ⇒ 原样不动。
+    return { ...view, loadingOlder: false };
+  }
+  const base = switched ? initialTimelineView() : view;
+
+  // ---- ❶ 幂等护栏：按正本 id 去重（同一页追加两次 ⇒ 不翻倍）----
+  const seen = new Set(base.messages.map((m) => m.id));
+  const fresh = page.items.filter((m) => {
+    if (seen.has(m.id)) return false;
+    seen.add(m.id);
+    return true;
+  });
+
   const merged =
     mode === 'older'
-      ? [...page.items, ...view.messages]
-      : [...view.messages, ...page.items];
+      ? [...fresh, ...base.messages]
+      : [...base.messages, ...fresh];
   // ⚠️ **「已到顶」只有一个来源**（§13.4）：has_more。
   //    has_more 在**每一页**上说的都是同一件事：「**我前面**还有没有更早的」。
   //    ⇒ ⇒ 「没有更早的了」＝ has_more 为假 ⇒ ⇒ 两页两种取法都不对，只有这一种。
   // ⚠️ **has_more 为真但没有游标** ⇒ ⇒ 翻不动 ⇒ ⇒ 也算到顶（不许假装还能翻）。
   const atTop = !page.has_more || !page.next_cursor;
   return {
-    ...view,
+    ...base,
     state: merged.length === 0 ? 'empty' : 'ready',
     messages: merged,
     atTop,
@@ -306,8 +348,9 @@ export function appendHistoryPage(
     olderCursor: page.next_cursor,
     loadingOlder: false,
     error: null,
+    sessionId: sessionId != null ? sessionId : base.sessionId,
     degradedSources: [
-      ...new Set([...view.degradedSources, ...page.degraded_sources]),
+      ...new Set([...base.degradedSources, ...page.degraded_sources]),
     ],
   };
 }

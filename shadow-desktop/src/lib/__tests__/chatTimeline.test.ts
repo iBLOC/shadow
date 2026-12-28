@@ -129,6 +129,57 @@ describe('翻页 —— 页边界只认服务端（§13.4）', () => {
   });
 });
 
+describe('幂等与会话两道护栏（2026-12-28 出包那轮真渲染实拍后补）', () => {
+  const pageOf = (ids: string[]) => ({
+    items: ids.map((id, i) => canonical(id, '2026-12-28T00:00:0' + i + 'Z')),
+    next_cursor: 'cur-1',
+    prev_cursor: null,
+    has_more: true,
+    degraded_sources: [],
+  });
+
+  it('同一页被追加两次 ⇒ 消息不翻倍（逐字幂等）', () => {
+    const p = pageOf(['m1', 'm2', 'm3']);
+    const once = appendHistoryPage(initialTimelineView(), p, 'newer');
+    const twice = appendHistoryPage(once, p, 'newer');
+    expect(once.messages.map((m) => m.id)).toEqual(['m1', 'm2', 'm3']);
+    expect(twice.messages.map((m) => m.id)).toEqual(['m1', 'm2', 'm3']);
+    expect(twice.messages).toHaveLength(3);
+  });
+
+  it('往上翻的那一页被追加两次 ⇒ 同样不翻倍', () => {
+    const p = pageOf(['m0']);
+    let view = appendHistoryPage(initialTimelineView(), pageOf(['m1']), 'newer');
+    view = appendHistoryPage(view, p, 'older');
+    view = appendHistoryPage(view, p, 'older');
+    expect(view.messages.map((m) => m.id)).toEqual(['m0', 'm1']);
+  });
+
+  it('同一页里重复的 id ⇒ 只留一条（不许两条同 id 的消息并排）', () => {
+    const dup = {
+      ...pageOf(['m1']),
+      items: [canonical('m1', '2026-12-28T00:00:00Z'), canonical('m1', '2026-12-28T00:00:00Z')],
+    };
+    const view = appendHistoryPage(initialTimelineView(), dup, 'newer');
+    expect(view.messages.map((m) => m.id)).toEqual(['m1']);
+  });
+
+  it('会话换了 ⇒ 整份换掉（不许两个会话混进同一条时间线）', () => {
+    const a = appendHistoryPage(initialTimelineView(), pageOf(['a1']), 'newer', 'sess-A');
+    expect(a.sessionId).toBe('sess-A');
+    const b = appendHistoryPage(a, pageOf(['b1', 'b2']), 'newer', 'sess-B');
+    expect(b.messages.map((m) => m.id)).toEqual(['b1', 'b2']);
+    expect(b.sessionId).toBe('sess-B');
+  });
+
+  it('会话换过以后回来的「更早一页」⇒ 陈旧回包直接丢弃', () => {
+    const b = appendHistoryPage(initialTimelineView(), pageOf(['b1']), 'newer', 'sess-B');
+    const stale = appendHistoryPage(b, pageOf(['a0']), 'older', 'sess-A');
+    expect(stale.messages.map((m) => m.id)).toEqual(['b1']);
+    expect(stale.loadingOlder).toBe(false);
+  });
+});
+
 describe('顶部那一行 —— 三态（§5.3）', () => {
   it('加载中／到顶／失败 各有各的样子', () => {
     const base = initialTimelineView();
