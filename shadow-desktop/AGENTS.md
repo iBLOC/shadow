@@ -1,3 +1,34 @@
+**Updated**: 2026-12-29 (㸛 **「桌面端那一侧：Windows 上的『完整 GPU 档』**不成立** ⇒ ⇒ 只落一档**降级 GPU 档**（只给 llama.cpp 开 CUDA）—— 而**跨仓那一跳（脑仓的 feature 转发）本刀补上了**；**这一刀真正的收获:**「**降级不是『关掉 flash-attn 就还有 CUDA』** —— **桌面端的 `flash-attn` 蕴含 `cuda` ⇒ ⇒ `cuda` 会把 mistralrs 的 CUDA 全栈拖进来 ⇒ ⇒ 这一档必须用 `llamacpp-cuda` **顶替** `flash-attn`**」**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E9F（㺟）** 条.)
+
+> 信封：epoch=2026-12-29 | authority=measured | scope=desktop | source=同父仓 U+3E9F（协调侧 2026-12-29 08:3x 实测定案「上游 mistral.rs 的 CUDA 栈在非 unix 上是存根 ⇒ ⇒ **不在 Windows 上给上游打本地补丁** ⇒ ⇒ Windows 侧只落降级 GPU 档 desktop-gpu-lite」）＋用户常驻口径「所有抉择一律坚持最优设计，不考虑成本或其他条件；设计没有技术债务优先选择」 | 改动=**渠道表 1 笔**（提交 `42320a03`：`scripts/neuron-channels.json` ＋ `scripts/neuron-bundled-models.json` ＋ 新闸 ＋ `shadow-desktop/src-tauri/Cargo.toml`）＋**跨仓补提交 2 笔**（脑仓两克隆各一支 `feat/llamacpp-cuda-forward-20261229`：`42339f3`／`24ce8a4`，各只含 `Cargo.toml` 的 `llamacpp-cuda` 转发那一处）＋**特性分支推 origin 1 笔**（`feat/auto-20261228-3a26ab7f` ＝ `42320a03`，零 force／只推一条 ref）—— 零版本号改动｜零删闸｜零弱闸｜零编译｜零出包 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 桌面端那一侧落了什么** ——
+　❶ **渠道表：新增一档降级 GPU 档** —— `scripts/neuron-channels.json` 新增 `desktop-gpu-lite`：`gpu_backend`＝`cuda`、`platforms`＝`["windows"]`、`host_artifact`＝`shadow-desktop.exe（内嵌大脑，llama.cpp 那条腿走 CUDA）`、`release.requires`＝**含** `"CUDA 13"`（另带 nvcc／cmake／ninja／C++ 工具链）；⚠ **它的 `features` 里 `flash-attn` 被 `llamacpp-cuda` 顶替**（`llamacpp-cuda,llamacpp,face-embedding,speaker-embedding,voxcpm,sherpa,litert,mistralrs,ocr,ort,tract`）⇒ ⇒ 它的 `neuron_features` 里**有 `llamacpp-cuda`、没有 `cuda`／`flash-attn`**（candle 仍在）⇒ ⇒ **mistralrs 那条腿留在 CPU**⇒ ⇒ **不是「关掉 flash-attn 就还有 CUDA」**——桌面端的 `flash-attn` **蕴含** `cuda` ⇒ ⇒ `cuda` 会把 mistralrs 的 CUDA 全栈拖进来 ⇒ ⇒ 那一档只能**只给 llama.cpp 开 CUDA**（candle 那条腿与 mistralrs 那条腿**留在 CPU**）｜⚠ 该档 `note` 里明写「**这是降级 GPU 档，不许当完整 GPU 档宣传**」，语义＝**有 CUDA 推理（llama.cpp 那条腿）／无 FA2／FA3／无 paged attention／无 flashinfer**（上游 Unix-only 门控的逐条出处也写在这一格：`mistralrs-paged-attn/src/lib.rs:9-12`、`mistralrs-core/src/paged_attention/layers/mod.rs:6-98`、`mistralrs-core/src/flashinfer/mod.rs:592`）。
+　❷ **另一档 `desktop-gpu` 的 platforms 收窄为 `["linux"]`** —— 它的 `note` 明写「这一档在 Windows 上编不过（2026-12-29 本机实测：4 个错，全部是上游 mistral.rs v0.9.5 的 Unix-only 门控 ⇒ ⇒ 与本仓那份 vendored cuda-bindings 修法**无关**）」⇒ ⇒ **完整 GPU 整包的落点＝Ubuntu 侧出包**；Windows 侧走 `desktop-gpu-lite`。
+　❸ **闸：`scripts/check-desktop-gpu-cuda-prereq.mjs`** —— 五族：C1 Windows GPU 渠道的 CUDA 版本下限／C2 随包 CUDA dll 口径／C3 上游修法出处／C4 发行入口能判 CUDA 大版本／C5 **mistralrs CUDA 全栈那一档不许声明 Windows**（本刀这一刀的新面：带 `flash-attn` 的渠道声明 windows ⇒ 必红；带 `cuda`（精确档名）的渠道声明 windows ⇒ 必红；**只带 `llamacpp-cuda` 的档声明 windows ⇒ 不许红**）｜**自检 17/17 ⇒ EXIT=0**；对仓内状态**五族全绿 ⇒ EXIT=0**（本刀实跑）。
+　❹ **跨仓那一跳（本刀补上）** —— 桌面端 `shadow-desktop/src-tauri/Cargo.toml` 那一行 `llamacpp-cuda = ["encephalon/llamacpp-cuda"]` **要经脑仓才能到 neuron** ⇒ ⇒ 而脑仓那一跳**原先只落在工作区、未提交** ⇒ ⇒ 两个 brain 克隆各起 `feat/llamacpp-cuda-forward-20261229`，各只提交 `llamacpp-cuda = ["neuron/llamacpp-cuda"]` 这一处（`42339f3`／`24ce8a4`；各 1 file changed, 4 insertions(+)）⇒ ⇒ 其余在飞改动**逐字未动**。
+　❺ **特性分支推 origin** —— `feat/auto-20261228-3a26ab7f` ＝ `42320a03` → origin：本地／追踪／`ls-remote` **三处 sha 逐字一致**，祖先双向 **EXIT=0／EXIT=0**，`is-ancestor(local → origin/master)` ＝ **EXIT=1**（⇒ ⇒ 还没合 master ⇒ ⇒ 合 master 归 07:00 那把）｜零 force、只推一条 ref、**master 一件未动**。
+
+② **⚠️ 真撞（桌面端这一侧）** ——
+　❶ **「降级」这个词会被读成「关掉 flash-attn」** —— 那一档**必须用 `llamacpp-cuda` 顶替 `flash-attn`** ⇒ ⇒ 靠「把 flash-attn 关掉」是**关不干净**的（`flash-attn` 蕴含 `cuda` ⇒ ⇒ `cuda` 会把 mistralrs 的 CUDA 全栈拖进来）⇒ ⇒ 这一格若写错，Windows 上那档会**照样炸** ⇒ ⇒ 闸 C5 族就是钉这一格的（两种错法各一枚变异）。
+　❷ **渠道表那一格写着「要 nvcc」≠ 那一档在 Windows 上编得过** —— `requires` 里的 `CUDA 13` 只管**工具链**，管不了**上游在哪个平台上有实现** ⇒ ⇒ 两个闸面（CUDA 大版本探针 C4 ＋ 平台面 C5）**必须各管各的** ⇒ ⇒ 少一族就会出现「工具链齐了但那一档仍然炸」的假绿。
+　❸ **随包资产面仍然不在仓里** —— `shadow-desktop/src-tauri/resources/` 整个面被 `.gitignore` 忽略 ⇒ ⇒ **新克隆／新工作树出的包会缺那 21 件**（3 份 licenses ＋ 5 个 CUDA dll ＋ anna.vrm 等）⇒ ⇒ 本刀**未动**那一格（待用户拍板，与 `ws-de7df45e9c` 同一件事）⇒ ⇒ ⚠ **主检出那份 `onnxruntime.dll` 是旧版（17,136,128 B）⇒ ⇒ 不许从主检出取随包资产**。
+
+③ **⚠️ 读数（分档）** ——
+　❶ **静态级 ✔** —— 新闸 `check-desktop-gpu-cuda-prereq.mjs`：**自检 17/17 ⇒ EXIT=0**；对仓内状态**五族全绿 ⇒ EXIT=0**（本刀实跑）｜台账四闸 **A（落笔前）**＝撞号 EXIT=0／可读性 EXIT=0／替换字符 EXIT=0／**取号 EXIT=1（存量 2 条阻断，见 ④❶）**；纪律闸 **A** 顺序跑｜**B（落笔后）** 四闸逐条对照 ⇒ ⇒ **零新增**。
+　❷ **提交面 ✔** —— 脑仓两笔各只含 1 文件 4 行；shadow 推送三处 sha 一致、祖先双向 EXIT=0。
+　❸ **编译级 ❌ 未取到** —— 本刀**零编译**（编译窗归「最新测试版追平重出包」那把）⇒ ⇒ 无 `cargo`／`nvcc` 读数。
+　❹ **整包级 ✔（上一把的读数，本刀只登记不重出）** —— NSIS **894,637,878 B**／sha256 `F68825AA234357ECA501AF4037C88E31370CB5D61FB6FF7D2788A75834C063B5`；MSI **1,021,833,216 B**／sha256 `7C332FC2E97F26FAFEBA8F54A40AAE04D33C77AE36DD41A88B8584C97BA10F47`（基点＝旧基点 `0e3e55f6` 的 detached 工作树 `C:\ct\br\shadow\.worktrees\feat-desktop-gpu-20261228`；**不含**今天 07:00 合线的两笔）｜⚠ 那一工作树里 8 处未提交改动（构建副作用与工作区面）**本刀一件未带进任何分支**。
+　❺ **真机级 ❌ 未测**（未编 APK、未装机、未碰设备）｜**CI 级 ❌ 未测**（推的是特性分支，master 未动）。
+
+④ **⚠️ 仍然欠着的（桌面端这一侧）** ——
+　❶ **⚠️ 存量红一条（上一把造的，不是本刀）** —— 上一把的**桌面端 U+3D63** 那一枚**落在桌面端水位 U+3DF4 之下** ⇒ ⇒ 取号闸判它 **A-backfill-hole（回填历史空洞）** ⇒ ⇒ **07:00 那把合线时必须据实改占那一枚**（否则合线即红）⇒ ⇒ 归属：合线那一把。
+　❷ **随包资产面进仓方式待用户拍板**（见 ②❸）。
+　❸ **完整 GPU 整包归 Ubuntu 侧出包**；Windows 侧**只有** `desktop-gpu-lite`（降级档）⇒ ⇒ ⚠ **不许当完整 GPU 档宣传**。
+　❹ **本刀未编译／未出包／未碰真机**。
+
+⑤ **⚠️ 圈码（桌面端 U+3E1B）** —— 本条占 **U+3E1B（㸛）**｜取号依据（官方跨机预检 `node scripts/ledger-remote-codepoints.mjs --next --space=desktop --org-scan`，**落笔前**那一遍才作数，2026-12-29）：桌面端水位 **U+3DF4** ⇒ ⇒ 候选窗＝它之上的 **8 枚** ⇒ ⇒ **整窗逐枚双查**（字形 ＋ 码位串，**禁正则**）⇒ ⇒ **8 枚全被占**（每一枚都命中全局已占面）⇒ ⇒ 官方预检 **EXIT=1 ⇒ 换号** ⇒ ⇒ **本刀的处置**＝把窗口加宽到 **32 枚**重跑同一工具 ⇒ ⇒ 官方工具**自己点名**窗内最高的一枚双零 ＝ **U+3E1B**（字形命中 **0** ／ 码位串命中 **0**）⇒ ⇒ 本刀取它 ⇒ ⇒ **它在桌面端水位 U+3DF4 之上** ⇒ ⇒ 不会落进「回填历史空洞」那一族｜负控＝父仓水位那一枚 U+3E97 ⇒ ⇒ 字形命中 **20** ／ 码位串命中 **36** ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜⚠ 取号纪律：占用即占号，预留也算；**未占用的中间几枚一律不写裸号**｜⚠ 字形由码位算出，不凭手打｜⚠ **本条未改号、未退役任何号** ⇒ ⇒ **没有删除声明**｜⚠ 父仓与桌面端**共用一条码位序列** ⇒ ⇒ 两枚**互不相同**（父仓 **U+3E9F（㺟）**／桌面端 **U+3E1B（㸛）**）｜⚠ 远端面：26 仓读到 15 ／ **盲区 0** ／ 远端没有账本 11（第一遍是 9 处盲区 ⇒ EXIT=2；盲区补齐的处置见父仓同日 U+3E9F 条 ②❸）。
+
 **Updated**: 2026-12-29 (㵣 **「桌面端那一侧：desktop-gpu 档在 CUDA 13.4 下编不过 —— 修法是**把上游官方修法回移成一份 vendor 副本**，而**渠道表的洞是『CUDA 大版本根本不在判据里』**」** —— 本条记桌面端那一侧的落点与读数；跨端叙述见父仓同日 **U+3E97（㺗）** 条.)
 
 > 信封：epoch=2026-12-28 | authority=measured | scope=desktop | source=同父仓 U+3E97（协调侧 2026-12-28 21:4x 定案「desktop-gpu 档编不过是上游债 ⇒ 走升 mistral.rs rev 这条」＋ 用户常驻口径「最优设计、无技术债务优先，不考虑成本」） | 改动=**修法本体 1 笔**（提交 `0e3e55f6`：`shadow-desktop/src-tauri/vendor/cuda-bindings/` ＋ `shadow-desktop/src-tauri/Cargo.toml` 的 `[patch.crates-io]`）＋**收尾面 1 笔**（提交 `5103038e`：`scripts/neuron-channels.json` ＋ 新闸 ＋ CI workflow）—— 零版本号改动｜零删闸｜零弱闸｜未推远端 | 读数=见 ③ | status=active | supersedes=none
