@@ -37,7 +37,10 @@ class _SeedableChatNotifier extends ChatNotifier {
   }
 }
 
-/// 「默认渲染档」—— 设置页那一行 ＋ 对话内那枚芯片 ＋ `text` 档的旁路。
+/// 「默认渲染档」—— 设置页那一行 ＋ `text` 档的旁路。
+///
+/// ⚠️ **主界面上那枚芯片撤了**（2026-12-27 用户逐字）⇒ ⇒ 渲染档**只在设置页**
+/// 里设 ⇒ ⇒ 这一族现在钉的是「**主界面上没有它**」＋「**机制仍在**」。
 ///
 /// ⚠️ 这一组钉的是**接线**（真的落盘、真的按档走、真的不改历史观感）；
 /// 「枚举／默认值／透出」那一族在 `test/unit/render_tier_test.dart`。
@@ -181,8 +184,8 @@ void main() {
     });
   });
 
-  group('对话内那枚芯片（临时覆盖 ＞ 默认档）', () {
-    testWidgets('芯片显示的是**当前生效**的那一档', (tester) async {
+  group('对话内**不再有**那枚芯片（渲染档只在设置页里设）', () {
+    testWidgets('主界面上**没有**那枚芯片（默认档＝openui 也不出现）', (tester) async {
       // ⚠️ **先落盘再造 notifier** —— 读盘发生在构造那一刻 ⇒ ⇒ 晚一步就
       // 读不到（那不是实现的错，是夹具的顺序错）。
       repo.values[renderTierSettingKey] = 'openui';
@@ -194,10 +197,13 @@ void main() {
       await tester.pumpWidget(chatWrap(notifier.state, notifier));
       await tester.pumpAndSettle();
 
-      expect(find.text('Full OpenUI'), findsOneWidget);
+      // ⚠️ 2026-12-27 用户逐字：「删掉主界面上的『完整 OpenUI』渲染档芯片／
+      // 按钮」⇒ ⇒ 主界面上**一个字都不许有**（不许换成别的小控件继续留着）。
+      expect(find.text('Full OpenUI'), findsNothing);
+      expect(find.text('Plain text'), findsNothing);
     });
 
-    testWidgets('芯片能临时覆盖 ⇒ ⇒ 覆盖赢过默认档', (tester) async {
+    testWidgets('临时覆盖机制**仍在**（只是主界面那一枚撤了）', (tester) async {
       // ⚠️ **先落盘再造 notifier**（同上）。
       repo.values[renderTierSettingKey] = 'openui';
       final notifier = _SeedableChatNotifier(repo);
@@ -206,21 +212,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pumpWidget(chatWrap(notifier.state, notifier));
       await tester.pumpAndSettle();
-      expect(find.text('Full OpenUI'), findsOneWidget);
 
-      // 点芯片 ⇒ ⇒ 底单里选「普通文本」（临时覆盖）。
-      await tester.tap(find.text('Full OpenUI'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Plain text').last);
+      // ⚠️ 入口撤了，**机制不许跟着没** ⇒ ⇒ 覆盖仍赢过设置里的默认档。
+      notifier.setRenderTierOverride(RenderTier.text);
+      await tester.pumpWidget(chatWrap(notifier.state, notifier));
       await tester.pumpAndSettle();
 
       expect(notifier.state.renderTierOverride, RenderTier.text);
       expect(notifier.state.renderTier, RenderTier.text);
 
-      // 芯片上显示的换成**生效档**（覆盖赢过设置里的默认档）。
-      await tester.pumpWidget(chatWrap(notifier.state, notifier));
-      await tester.pumpAndSettle();
-      expect(find.text('Plain text'), findsOneWidget);
+      // 主界面上**依然**没有那枚芯片（撤的是入口，不是换个地方又长出来）。
+      expect(find.text('Plain text'), findsNothing);
       expect(find.text('Full OpenUI'), findsNothing);
     });
   });

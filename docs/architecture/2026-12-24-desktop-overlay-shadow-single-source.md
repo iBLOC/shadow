@@ -92,6 +92,10 @@
 | ③ | `/logs` 来源筛选（Radix Select） | `app-{dark,light}-03-logs-select.png`（＋ `-crop.png`） |
 | ④ | `/settings` 全局错误对话框（组件库对话框族） | `app-{dark,light}-04-settings-dialog.png`（＋ `-crop.png`） |
 
+> ⚠️ **2026-12-27：①b 这一面撤了** —— 主界面那枚「完整 OpenUI」渲染档芯片／按钮
+> 删掉（用户逐字）⇒ ⇒ ①b **不再存在** ⇒ ⇒ 工具里那一段也一并撤了 ⇒ ⇒ B 组现在
+> 每主题 **4 步**（明暗各 4 ＝ 8 步）。**上面那张表是 2026-12-24 那天的记录，不改写。**
+
 ### 2.3 逐张标注：改前 vs 改后（同一台仪器）
 
 | 量到的读数 | before（master `8f9ab280`） | after（本刀） |

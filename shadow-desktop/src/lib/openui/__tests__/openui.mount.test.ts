@@ -45,7 +45,9 @@ describe('OpenUI 面的挂载点', () => {
     // ⇒ ⇒ `DEFAULT_RENDER_TIER` 一个常量里（翻它只改一处）。
     expect(pageSource).toContain("from '../lib/openui/renderTier'");
     expect(pageSource).toContain('selectEffectiveRenderTier');
-    expect(pageSource).toContain('data-testid="conversation-render-tier"');
+    // ⚠️ 2026-12-27 用户逐字：主界面那枚渲染档芯片**撤了** ⇒ ⇒ 页面上
+    // **不许**再有它（渲染档只在设置页里设）⇒ ⇒ 这一格钉的是「撤干净了」。
+    expect(pageSource).not.toContain('data-testid="conversation-render-tier"');
     // ⚠ **页面上不许再留着那枚布尔开关** —— 那等于「页面自己另有一个默认」。
     expect(pageSource).not.toContain('openUiMode');
   });

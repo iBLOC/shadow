@@ -434,25 +434,9 @@ for (const theme of ['dark', 'light']) {
     report.failures.push(T + '/chat 新建会话菜单：' + String(e.message).split('\n')[0]);
   }
 
-  // /chat 渲染档下拉（对话输入区那一枚 —— 产品的第二处 astryx 菜单）
-  try {
-    // ⚠️ 没有会话时输入区不渲染 ⇒ ⇒ 先建一个**本地**会话（不需要大脑）。
-    await page.evaluate(() => {
-      const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === '新对话');
-      if (b) b.click();
-    });
-    await page.waitForTimeout(1500);
-    await page.click('[data-testid="conversation-render-tier"]', { force: true });
-    await page.waitForTimeout(900);
-    let p = await probe(T + '/chat 渲染档下拉');
-    report.steps[report.steps.length - 1].shot = await shot(T + '-01b-chat-render-tier');
-    report.steps[report.steps.length - 1].clip = await clipShot(T + '-01b-chat-render-tier-crop', '[role=menu]');
-    judge(T + '/chat 渲染档下拉', p, ['menu-surface']);
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(400);
-  } catch (e) {
-    report.failures.push(T + '/chat 渲染档下拉：' + String(e.message).split('\n')[0]);
-  }
+  // ⚠️ **渲染档下拉这一格撤了**（2026-12-27 用户逐字：主界面那枚「完整
+  // OpenUI」渲染档芯片／按钮删掉）⇒ ⇒ 这一面**不再存在** ⇒ ⇒ **不再量它**
+  // （量一个**不存在**的面 ⇒ ⇒ 量出来的读数是假的）⇒ ⇒ B 组现在每主题 4 步。
 
   // /memory 下拉选择
   await gotoRoute('/memory');

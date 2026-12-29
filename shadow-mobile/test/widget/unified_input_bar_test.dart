@@ -378,4 +378,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(files, 1);
   });
+
+  testWidgets('⓭ 「＋」「📷」**垂直居中**（与文字同一条中线）', (tester) async {
+    await tester.pumpWidget(wrap(bar()));
+
+    // ⚠️ 2026-12-27 用户逐字：「输入框里两个图标按钮垂直居中」「现状偏下」。
+    //
+    // ⚠️ **改之前**（那一行是 `CrossAxisAlignment.end`）真跑出来的**实数**：
+    //   · 字体缩放 1.00 ⇒ 图标中心比文字框中心**低 2.00px**；
+    //   · 字体缩放 1.15 ⇒ 低 **4.00px**；
+    //   · 字体缩放 1.30 ⇒ 低 **5.50px**。
+    // ⇒ ⇒ 现在钉死：**不许再偏**（容差 1px）。
+    final fieldCenter = tester.getCenter(find.byType(TextField));
+    for (final icon in [find.byIcon(Icons.add), find.byIcon(Icons.camera_alt)]) {
+      final dy = (tester.getCenter(icon).dy - fieldCenter.dy).abs();
+      expect(
+        dy,
+        lessThanOrEqualTo(1.0),
+        reason: '图标必须与文字**同一中线**（实测偏 ${dy.toStringAsFixed(2)}px）',
+      );
+    }
+
+    // ⚠️ **不许把点击热区改小** —— 两个钮的命中盒仍各 44×44（图标 24 ＋
+    // 上下左右各 10 的 padding）。
+    for (final icon in [find.byIcon(Icons.add), find.byIcon(Icons.camera_alt)]) {
+      final hit = tester.getSize(
+        find.ancestor(of: icon, matching: find.byType(Padding)).first,
+      );
+      expect(hit.width, 44.0, reason: '命中区不许变小');
+      expect(hit.height, 44.0, reason: '命中区不许变小');
+    }
+
+    // ⚠️ **不许动图标与文字的横向间距** —— 这一刀改的是**垂直**那一格。
+    final addRect = tester.getRect(find.byIcon(Icons.add));
+    final fieldRect = tester.getRect(find.byType(TextField));
+    final camRect = tester.getRect(find.byIcon(Icons.camera_alt));
+    expect(fieldRect.left - addRect.right, 10.0,
+        reason: '「＋」与文字的横向间距不许变');
+    expect(camRect.left - fieldRect.right, 28.0,
+        reason: '「📷」与文字的横向间距不许变');
+  });
 }
