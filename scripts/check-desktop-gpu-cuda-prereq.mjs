@@ -27,6 +27,10 @@
  *   C3 **上游修法有出处**（本仓 vendored `cuda-bindings` 的那处改写）
  *      —— ① vendor 副本必须真的在改写那 9 个枚举（不许改坏成别的）；
  *      —— ② 改写处必须**写着上游出处**（不许变成「本机自创的偏方」）。
+ *   C4 **发行入口必须能判「CUDA 大版本」**（否则渠道表写「CUDA 13」＝把 GPU 档判死而静默退档）。
+ *   C5 **带 mistralrs CUDA 全栈的渠道不许声明 Windows**
+ *      —— 上游那一层在 Windows 上是**存根**（Unix-only 门控）⇒ ⇒ 那一档在 Windows 上编不过
+ *      —— ⇒ 渠道表若还写 platforms 含 windows ⇒ ⇒ 那是一句假话 ⇒ ⇒ 闸必须红。
  *
  * ## 退出码
  *   0 绿 ｜ 1 红（有违反口径的条目）｜ 2 判不了（读不到源 ⇒ ≠ 没问题）
@@ -87,31 +91,83 @@ function readJson(p) {
   try { return JSON.parse(t); } catch { return null; }
 }
 
-/** C1 —— 渠道表必须写清 CUDA 大版本下限。 */
+/**
+ * C1 —— **凡在 Windows 上发的 GPU 渠道**，都必须在 requires 里写清 CUDA 大版本，
+ *      且 runner_setup.windows 钉住版本。
+ *
+ * ⚠ **为什么不能只钉 desktop-gpu 一档**（2026-12-29 改）：Windows 上现在有**两档**
+ *   —— desktop-gpu（完整档，**只在 linux**）与 desktop-gpu-lite（llama.cpp CUDA 那一档，
+ *   **在 windows**）⇒ ⇒ 判据必须按「**凡 platforms 含 windows 的 GPU 渠道**」逐档查
+ *   ⇒ ⇒ 否则新加的那一档会**没有判据**（漏判长得像通过）。
+ */
 export function checkChannelCudaVersion(channels) {
   const failures = [];
-  const gpu = (channels.channels || []).find((c) => c.id === 'desktop-gpu');
-  if (!gpu) return { failures: ['渠道表里没有 desktop-gpu 这一档'] };
-  const req = (gpu.release && gpu.release.requires) || [];
-  const text = req.join(' ');
-  const declared = /cuda\s*(\d+)/i.exec(text);
-  if (!declared) {
-    failures.push(
-      'desktop-gpu 的 release.requires 里没有写 CUDA 大版本（现在只有「nvcc」）' +
-        ' ⇒ ⇒ 「CUDA 13 能编过」这件事没有判据支撑 ⇒ ⇒ 发行 runner 装到别的版本时判不出来',
-    );
-  } else if (Number(declared[1]) !== REQUIRED_CUDA_MAJOR) {
-    failures.push(
-      'desktop-gpu 的 release.requires 写的 CUDA 大版本是 ' + declared[1] +
-        ' ⇒ ⇒ 应当是 ' + REQUIRED_CUDA_MAJOR + '（与随包 CUDA 13 一代 dll 同代）',
-    );
+  const list = (channels.channels || []).filter(
+    (c) =>
+      c && c.gpu_backend && c.gpu_backend !== 'cpu' && (c.platforms || []).includes('windows'),
+  );
+  if (!list.length) {
+    return {
+      failures: ['渠道表里没有任何「在 Windows 上发的 GPU 渠道」⇒ ⇒ Windows 上的 GPU 档没有判据'],
+    };
   }
-  const setup = (gpu.release && gpu.release.runner_setup && gpu.release.runner_setup.windows) || '';
-  if (!/--version|--version=|\d+\.\d+/.test(setup)) {
-    failures.push(
-      'desktop-gpu 的 runner_setup.windows 没有钉 CUDA 版本（现在是无版本的 ' +
-        '「choco install cuda-toolkit」⇒ ⇒ 下一个发行 runner 会装到任意版本）',
-    );
+  for (const ch of list) {
+    const req = (ch.release && ch.release.requires) || [];
+    const text = req.join(' ');
+    const declared = /cuda\s*(\d+)/i.exec(text);
+    if (!declared) {
+      failures.push(
+        ch.id + ' 的 release.requires 里没有写 CUDA 大版本（现在只有「nvcc」）' +
+          ' ⇒ ⇒ 「CUDA 13 能编过」这件事没有判据支撑 ⇒ ⇒ 发行 runner 装到别的版本时判不出来',
+      );
+    } else if (Number(declared[1]) !== REQUIRED_CUDA_MAJOR) {
+      failures.push(
+        ch.id + ' 的 release.requires 写的 CUDA 大版本是 ' + declared[1] +
+          ' ⇒ ⇒ 应当是 ' + REQUIRED_CUDA_MAJOR + '（与随包 CUDA 13 一代 dll 同代）',
+      );
+    }
+    const setup = (ch.release && ch.release.runner_setup && ch.release.runner_setup.windows) || '';
+    if (!/--version|--version=|\d+\.\d+/.test(setup)) {
+      failures.push(
+        ch.id + ' 的 runner_setup.windows 没有钉 CUDA 版本（现在是无版本的 ' +
+          '「choco install cuda-toolkit」⇒ ⇒ 下一个发行 runner 会装到任意版本）',
+      );
+    }
+  }
+  return { failures };
+}
+
+/**
+ * C5 —— **带 mistralrs CUDA 全栈的渠道，不许声明 Windows**（2026-12-29 加）。
+ *
+ * ⚠⚠️ **为什么这一族必须存在** —— 本机实测（mistral.rs v0.9.5 / commit 465191d）：
+ *   上游的 CUDA 栈在**非 unix** 平台上是**存根**：
+ *     · `mistralrs-paged-attn/src/lib.rs:9-12` ⇒ `mod cuda;` 与 `pub use cuda::*;`
+ *       整体门控在 `#[cfg(all(feature = "cuda", target_family = "unix"))]`；
+ *     · `mistralrs-core/src/paged_attention/layers/mod.rs:6-98` ⇒ 非 unix／非 metal 时
+ *       整个 `paged_attention` 模块换成**每个方法都 bail! 的 CPU 存根**；
+ *     · 而 `mistralrs-core/src/vision_models/qwen4_exp/qsa.rs:471`（那段带
+ *       `#[cfg(feature="cuda")]`）与 `mistralrs-core/src/pipeline/cuda_graph.rs:727-747`
+ *       （**连 cfg 都没有**）在 Windows 上照样被编 ⇒ ⇒ **4 个错**
+ *       （E0599×2／E0422／E0425）⇒ EXIT≠0。
+ *   ⇒ ⇒ **「带 flash-attn／cuda 的渠道」在 Windows 上必然编不过** ⇒ ⇒ 渠道表若还写
+ *      platforms 含 windows ⇒ ⇒ 那是一句**假话** ⇒ ⇒ 闸必须红。
+ * ⚠ **判法**：**精确档名**（`flash-attn`／`cuda`）⇒ ⇒ `llamacpp-cuda` **不算**
+ *   （那一档在 Windows 上是能编的 —— 它只给 llama.cpp 开 CUDA）。
+ */
+export function checkUnixOnlyGpuStack(channels) {
+  const failures = [];
+  for (const ch of channels.channels || []) {
+    if (!ch) continue;
+    const full = (ch.features || []).filter((f) => f === 'flash-attn' || f === 'cuda');
+    if (!full.length) continue;
+    if ((ch.platforms || []).includes('windows')) {
+      failures.push(
+        ch.id + ' 带 ' + full.join(',') + '（mistral.rs 的 CUDA 全栈）⇒ ⇒ 却声明 platforms 含 windows' +
+          ' ⇒ ⇒ 上游那一层在 Windows 上是存根 ⇒ ⇒ **这一档在 Windows 上编不过**' +
+          ' ⇒ ⇒ Windows 上要 GPU 就用 desktop-gpu-lite（只给 llama.cpp 开 CUDA）',
+      );
+    }
   }
   return { failures };
 }
@@ -232,6 +288,7 @@ function runAll(src) {
     return { failures: ['判据源读不全（判不了 ≠ 没问题）'], cannotJudge: true };
   }
   failures.push(...checkChannelCudaVersion(src.channels).failures);
+  failures.push(...checkUnixOnlyGpuStack(src.channels).failures);
   failures.push(...checkBundledArtifacts(src.artifacts).failures);
   failures.push(...checkVendorPatch(src.vendorBuild, src.desktopToml).failures);
   failures.push(...checkReleaseEntryCudaProbe(src.releaseEntry).failures);
@@ -242,7 +299,7 @@ function runAll(src) {
 export function selfTest() {
   const cases = [];
   const base = {
-    channels: { channels: [{ id: 'desktop-gpu', release: { requires: ['nvcc', 'cmake', 'ninja', 'C++ 工具链', 'CUDA 13'], runner_setup: { windows: 'choco install cuda-toolkit --version=13.4.1 -y --no-progress' } } }] },
+    channels: { channels: [{ id: 'desktop-gpu', platforms: ['windows'], gpu_backend: 'cuda', features: ['llamacpp-cuda'], release: { requires: ['nvcc', 'cmake', 'ninja', 'C++ 工具链', 'CUDA 13'], runner_setup: { windows: 'choco install cuda-toolkit --version=13.4.1 -y --no-progress' } } }] },
     artifacts: { models: [
       { file: 'bin/onnxruntime_providers_cuda.dll', sha256: 'A'.repeat(64), bytes: 1 },
       { file: 'bin/onnxruntime_providers_tensorrt.dll', sha256: 'B'.repeat(64), bytes: 1 },
@@ -279,6 +336,10 @@ export function selfTest() {
   cases.push({ name: 'C3 变异：vendor 里的枚举清单少一个 ⇒ 必须红', run: () => mut((s) => { s.vendorBuild = s.vendorBuild.replace(/"CUctx_flags_enum"\n/, ''); }) });
   cases.push({ name: 'C3 变异：vendor 里没有上游出处 ⇒ 必须红', run: () => mut((s) => { s.vendorBuild = s.vendorBuild.replace(UPSTREAM.commit.slice(0, 12), 'hand-rolled'); }) });
   cases.push({ name: 'C3 变异：Cargo.toml 不指 vendor ⇒ 必须红', run: () => mut((s) => { s.desktopToml = 'nothing here'; }) });
+  cases.push({ name: 'C1 变异：新加的 Windows GPU 档没写 CUDA 大版本 ⇒ 必须红', run: () => mut((s) => { s.channels.channels.push({ id: 'desktop-gpu-lite', platforms: ['windows'], gpu_backend: 'cuda', features: ['llamacpp-cuda'], release: { requires: ['nvcc', 'cmake'], runner_setup: { windows: 'choco install cuda-toolkit --version=13.4.1 -y' } } }); }) });
+  cases.push({ name: 'C5 变异：带 flash-attn 的渠道声明 windows ⇒ 必须红', run: () => mut((s) => { s.channels.channels[0].features = ['flash-attn']; s.channels.channels[0].platforms = ['windows', 'linux']; }) });
+  cases.push({ name: 'C5 变异：带 cuda（精确档名）的渠道声明 windows ⇒ 必须红', run: () => mut((s) => { s.channels.channels[0].features = ['cuda']; s.channels.channels[0].platforms = ['windows']; }) });
+  cases.push({ name: 'C5 正控：只带 llamacpp-cuda 的档声明 windows ⇒ 不许红', run: () => { const src = JSON.parse(JSON.stringify(base)); src.channels.channels[0].features = ['llamacpp-cuda']; src.channels.channels[0].platforms = ['windows']; return runAll(src).failures.length === 0; } });
   cases.push({ name: 'C4 变异：发行入口没有 CUDA 探针 ⇒ 必须红', run: () => mut((s) => { s.releaseEntry = 'function requirementMet(req) { return { ok: true }; }'; }) });
   cases.push({ name: 'C4 变异：探针没接进 requires 匹配器 ⇒ 必须红', run: () => mut((s) => { s.releaseEntry = s.releaseEntry.replace(/const cudaMajor = text\.match[\s\S]*$/m, ''); }) });
   cases.push({ name: 'C4 变异：探针不是 fail-closed（读不到版本当满足）⇒ 必须红', run: () => mut((s) => { s.releaseEntry = s.releaseEntry.replace('  if (!m) return { ok: false, detail: "读不到 nvcc 的版本号" };', '  if (!m) return { ok: true, detail: "unknown" };'); }) });
@@ -315,7 +376,7 @@ function main() {
     for (const f of res.failures) console.error('  · ' + f);
     process.exit(1);
   }
-  console.log('[check-desktop-gpu-cuda-prereq] ✅ C1 CUDA 版本下限 ／ C2 随包 CUDA dll 口径 ／ C3 上游修法出处 ／ C4 发行入口能判 CUDA 大版本 —— 四族全绿');
+  console.log('[check-desktop-gpu-cuda-prereq] ✅ C1 Windows GPU 渠道的 CUDA 版本下限 ／ C2 随包 CUDA dll 口径 ／ C3 上游修法出处 ／ C4 发行入口能判 CUDA 大版本 ／ C5 mistralrs CUDA 全栈那一档不许声明 Windows —— 五族全绿');
   process.exit(0);
 }
 

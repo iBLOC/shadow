@@ -88,6 +88,16 @@ ocr = ["encephalon/ocr"]
 ort = ["encephalon/ort"]
 tract = ["encephalon/tract"]
 flash-attn = ["encephalon/flash-attn", "cuda"]
+# ⚠⚠️ **Windows 上唯一能编的那一档 CUDA**（2026-12-29 desktop-gpu 出包那一刀实测出来的）：
+# ⇒ 上游 mistral.rs v0.9.5 的 CUDA 栈（mistralrs-core/cuda ⇒ mistralrs-paged-attn/cuda）
+#    在**非 unix** 平台上是**存根** —— mistralrs-paged-attn/src/lib.rs:9-12 把整个 cuda
+#    模块门控在 target_family="unix"，mistralrs-core/src/paged_attention/layers/mod.rs:6-98
+#    整段换成「每个方法都 bail!」的 CPU 存根 ⇒ ⇒ **Windows 上带 flash-attn/cuda 必炸**。
+# ⇒ ⇒ 这一档 = **只给 llama.cpp 开 CUDA**（neuron 的 `llamacpp-cuda`，刀 18 2026-11-26 就为此而立）
+# ⇒ ⇒ 语义：**有 CUDA 推理（llama.cpp 那条腿）／无 FA2／FA3／无 paged attention／无 flashinfer**。
+# ⇒ ⇒ ⚠ **不是「关掉 flash-attn 就还有 CUDA」** —— 本仓的 `flash-attn` 蕴含 `cuda`，
+#    而 `cuda` 会把 mistralrs 的 CUDA 全栈拖进来 ⇒ ⇒ 这一档必须**用 `llamacpp-cuda` 顶替**。
+llamacpp-cuda = ["encephalon/llamacpp-cuda"]
 #
 # ⚠⚠️ **这一档在构建期要 CUDA 工具链（nvcc）** ⇒ ⇒ ① 发行 GPU 档的机器／runner
 # 必须先装 nvcc；② **任何 `--all-features` 的扫描都会带上它** ⇒ ⇒
