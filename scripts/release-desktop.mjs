@@ -85,6 +85,43 @@ function probeLibclang() {
   return { ok: cfg.ok, detail: cfg.ok ? cfg.detail : 'PATH 里没有 libclang（也没有 llvm-config）' };
 }
 
+/**
+ * CUDA 大版本对不对？（2026-12-28 desktop-gpu 档修通那一刀加的）
+ *
+ * ⚠⚠️ **为什么必须有它** —— 渠道表 `desktop-gpu` 的 `requires` 里写着「CUDA 13」
+ *   （CUDA 大版本下限必须进判据：随包那 5 件 CUDA dll 是 CUDA 13 一代 ⇒ ⇒ 构建机
+ *   编出来的必须是同一代 ⇒ ⇒ 不许多代混装）。而这一段的匹配器**只认**那几个原子词
+ *   （nvcc／cmake／ninja／libclang／工具链）⇒ ⇒ 「CUDA 13」若没有专门的探针 ⇒ ⇒
+ *   走 `!probes.length` 那条 **fail-closed** 分支 ⇒ ⇒ 判「不认识的前置条件」⇒ ⇒
+ *   **desktop-gpu 档被判不满足** ⇒ ⇒ 发行入口**退到 desktop-cpu** ⇒ ⇒
+ *   **GPU 档在发行链上根本发不出去**（2026-12-28 实测出来的洞）。
+ * ⇒ ⇒ 所以这里补一个探针：跑 `nvcc --version` 读出**大版本号**，与要求里的
+ *   「CUDA N」比对 ⇒ ⇒ **大版本进得了判据** ⇒ ⇒ 装到 CUDA 14／12 时判得出来。
+ *
+ * ⚠ **fail-closed**（同上一段的口径）：**读不到 nvcc 的版本** ⇒ ⇒ 判不满足
+ *   （不许把「不知道」当「满足」）。
+ */
+function probeCudaMajor(minMajor) {
+  const probe = spawnSync('nvcc', ['--version'], { encoding: 'utf8' });
+  const out = ((probe.stdout || '') + '\n' + (probe.stderr || '')).trim();
+  const m = out.match(/release\s+(\d+)\.(\d+)/i) || out.match(/V(\d+)\.(\d+)/i);
+  if (!m) {
+    return {
+      ok: false,
+      detail: '读不到 nvcc 的版本号（nvcc 不在 PATH，或 --version 没给出 release X.Y）',
+    };
+  }
+  const major = Number(m[1]);
+  const minor = Number(m[2]);
+  if (major < minMajor) {
+    return {
+      ok: false,
+      detail: 'CUDA ' + major + '.' + minor + ' < 要求的 ' + minMajor + ' 一代',
+    };
+  }
+  return { ok: true, detail: 'CUDA ' + major + '.' + minor + '（≥ ' + minMajor + ' 一代）' };
+}
+
 /** C++ 工具链在不在？（Windows 上＝装了 C++ 工具的 Visual Studio；别的平台＝c++／g++） */
 function probeCxx() {
   if (process.platform === 'win32') {
@@ -132,6 +169,9 @@ function requirementMet(req) {
   if (text.includes('ninja')) probes.push(['ninja', probeWhere('ninja')]);
   if (text.includes('libclang')) probes.push(['libclang', probeLibclang()]);
   if (text.includes('工具链')) probes.push(['C++ 工具链', probeCxx()]);
+  // ⚠ **CUDA 大版本**（2026-12-28）—— 形如「CUDA 13」⇒ ⇒ 读 nvcc --version 的大版本比对
+  const cudaMajor = text.match(/cuda\s+(\d+)/);
+  if (cudaMajor) probes.push(['CUDA ' + cudaMajor[1], probeCudaMajor(Number(cudaMajor[1]))]);
   if (!probes.length) {
     return { ok: false, detail: '不认识的前置条件：' + req + '（不许当它满足 —— fail-closed）' };
   }

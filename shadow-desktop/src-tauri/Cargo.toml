@@ -88,6 +88,16 @@ ocr = ["encephalon/ocr"]
 ort = ["encephalon/ort"]
 tract = ["encephalon/tract"]
 flash-attn = ["encephalon/flash-attn", "cuda"]
+# ⚠⚠️ **Windows 上唯一能编的那一档 CUDA**（2026-12-29 desktop-gpu 出包那一刀实测出来的）：
+# ⇒ 上游 mistral.rs v0.9.5 的 CUDA 栈（mistralrs-core/cuda ⇒ mistralrs-paged-attn/cuda）
+#    在**非 unix** 平台上是**存根** —— mistralrs-paged-attn/src/lib.rs:9-12 把整个 cuda
+#    模块门控在 target_family="unix"，mistralrs-core/src/paged_attention/layers/mod.rs:6-98
+#    整段换成「每个方法都 bail!」的 CPU 存根 ⇒ ⇒ **Windows 上带 flash-attn/cuda 必炸**。
+# ⇒ ⇒ 这一档 = **只给 llama.cpp 开 CUDA**（neuron 的 `llamacpp-cuda`，刀 18 2026-11-26 就为此而立）
+# ⇒ ⇒ 语义：**有 CUDA 推理（llama.cpp 那条腿）／无 FA2／FA3／无 paged attention／无 flashinfer**。
+# ⇒ ⇒ ⚠ **不是「关掉 flash-attn 就还有 CUDA」** —— 本仓的 `flash-attn` 蕴含 `cuda`，
+#    而 `cuda` 会把 mistralrs 的 CUDA 全栈拖进来 ⇒ ⇒ 这一档必须**用 `llamacpp-cuda` 顶替**。
+llamacpp-cuda = ["encephalon/llamacpp-cuda"]
 #
 # ⚠⚠️ **这一档在构建期要 CUDA 工具链（nvcc）** ⇒ ⇒ ① 发行 GPU 档的机器／runner
 # 必须先装 nvcc；② **任何 `--all-features` 的扫描都会带上它** ⇒ ⇒
@@ -432,6 +442,37 @@ gpu-allocator = { path = "vendor/gpu-allocator" }
 #   * 动态档（/MD）⇒ ⇒ sherpa-onnx-c-api.dll ＋ **同一个** onnxruntime.dll
 #     ⇒ ⇒ 那一份 onnxruntime.dll 随包走 ⇒ ⇒ **一次安装内即可增减 EP**。
 sherpa-onnx = { path = "vendor/sherpa-onnx" }
+
+# ⚠⚠️ **cuda-bindings 0.3.1 的 vendored 副本**（2026-12-28 desktop-gpu 档那一刀实测出来的）——
+#
+# 背景（逐字读数）：桌面端 GPU 档（`--features flash-attn,…`）在本机编不过，
+# 根因不在我们的代码，而在 `cuda-bindings` **生成出来的枚举类型宽度**：
+#   * CUDA 13.4 的 `cuda.h` 把 `cuStreamCreate` 的 Flags 从枚举改成裸 `unsigned int`；
+#   * 而 `cuda-bindings` 是 **build 期现场 bindgen** 本机头文件 ⇒ 形参就变成 `c_uint`（u32）；
+#   * `cuda-core` 0.3.1 的源码仍按**枚举**写（`CUstream_flags_enum` 之类）
+#     ⇒ ⇒ 枚举在 **Windows MSVC ABI** 下默认是 `c_int`（i32）
+#     ⇒ ⇒ **17 个** `expected u32, found i32`（E0308×15 ＋ E0277×2）⇒ EXIT=101。
+#   （Linux SysV ABI 下同样这些枚举被映射成无符号 c_uint ⇒ ⇒ 所以上游只在 Windows 上炸。）
+#
+# 为什么改 build.rs 而不是改 cuda-core / cutile：**上游自己选的就是这个位置**——
+#   NVIDIA/cuda-rust `d9430b0a`（2026-12-28 实读，PR #1473
+#   "fix: standardize non-negative enum types for windows msvc"）
+#   在 `cuda-bindings/build.rs` 里把 **9 个全非负的 CUDA 驱动枚举**统一改写成 `::core::ffi::c_uint`，
+#   并自述这会在**绑定期**一次性对齐（"without scattering platform casts across cuda-core"）。
+#   ⚠ 带负值的枚举（如 `CUshared_carveout_enum` 含 -1）**保持 c_int** ⇒ 不许一起改。
+#
+# ⚠ **为什么必须 vendored 而不是等上游发版**：上游已发布的 0.3.1／0.4.0／0.5.1 **三版都没有这段**
+#   （本机实测：cutile 0.3.1 ⇒ 17 错；cutile 0.4.0 ⇒ 18 错；cutile 0.5.1 ⇒ 15 错）
+#   ⇒ ⇒ 「升 cutile 版本」这条路在 CUDA 13.4 上**不成立** ⇒ ⇒ 只能自己带这一份上游修法。
+#   ⇒ ⇒ **上游把这段发进 crates.io（0.6.x 起）之后，删掉这条 `[patch.crates-io]` 即可**。
+#
+# 本机实测读数（Windows MSVC 14.52.37025 ／ CUDA toolkit v13.4 ／ Rust 1.89）：
+#   * 不打这个补丁：`cuda-core 0.3.1` **17 个错**，EXIT=101；
+#   * 打上这个补丁：**EXIT=0**（cutile 0.3.1 全链编过，54.30 s）。
+#
+# 作用面：**只改本仓这一条依赖链**（桌面端 → encephalon → neuron → mistral.rs → cutile）
+#   ⇒ ⇒ 不碰 neuron / encephalon 的主检出 ⇒ ⇒ 与上面 sherpa-onnx / gpu-allocator 两条补丁同一形状。
+cuda-bindings = { path = "vendor/cuda-bindings" }
 
 [dev-dependencies]
 wiremock = "0.6"

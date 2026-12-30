@@ -1,0 +1,59 @@
+name: Desktop GPU CUDA Prereq
+
+# ⚠ **独立成文件**（2026-12-28 desktop-gpu 档修通那一刀）—— 理由与
+# `bundled-model-license.yml` 同一把尺：**`ci.yml` 是共享文件** ⇒ ⇒ 并行会话
+# 在飞 ⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面零共享。
+#
+# 这一道闸守的是「**GPU 档的构建期 CUDA 前置**」——
+#
+# ⚠ **2026-12-28 实测出来的真洞**：发行入口（`scripts/release-desktop.mjs`）的
+#   `requires` 匹配器只认「nvcc／cmake／ninja／libclang／C++ 工具链」这几个**原子词**
+#   ⇒ ⇒ **`nvcc` 在就算满足** ⇒ ⇒ **CUDA 大版本根本不在判据里**
+#   ⇒ ⇒ 发行 runner 装到 CUDA 14／12 时这一格**判不出来**
+#   ⇒ ⇒ 「GPU 档能在 CUDA 13 上编过」这句话今天是**没有判据支撑的**。
+#
+# 三族判据：C1 CUDA 大版本下限写进渠道表／C2 随包 CUDA dll 的口径／
+#           C3 上游修法有出处（不许变成「本机自创的偏方」）。
+#
+# ⚠ 判据源全在仓内（渠道表／随包清单／vendor 副本）⇒ ⇒ **这一道闸在 CI 上可判**
+#   （不需要 CUDA toolkit，也不需要随包资源那 21 件在位）。
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  desktop-gpu-cuda-prereq:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠ 判读落盘路径（**仓外**）—— 分母要覆盖所有真跑的闸 ⇒ ⇒ 结论落到
+      #   同一份记录里 ⇒ ⇒ 收尾一步汇总成带分母的读数。
+      # ⚠ 落在仓根会污染被测面（顶层对账闸会当场判红）⇒ ⇒ 用 RUNNER_TEMP。
+      # ⚠ 落盘路径**不能**用表达式上下文（job 级 env 里不可用 ⇒ ⇒ 整个
+      #   workflow 文件会被拒绝加载 ⇒ ⇒ run 零 job 失败）。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # ⚠ 闸步**必须**经由判读通道（`run-gate-once.mjs`）⇒ ⇒ 否则它的结论
+      #   没人收（分母对账闸会判这条 workflow「没登记」⇒ ⇒ 新增即错）。
+      - name: Desktop GPU CUDA prereq check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-desktop-gpu-cuda-prereq.mjs
+
+      - name: Desktop GPU CUDA prereq check (self-test)
+        run: node scripts/check-desktop-gpu-cuda-prereq.mjs --self-test
+
+      # ⚠ 收尾：把这一盏灯「绿得有多真」写出来 —— 带分母的读数
+      #   （真判 N ｜ 判不了 K ｜ 红 M）⇒ ⇒ 「判不了」不当红（它不是「有问题」）
+      #   ⇒ ⇒ 但也不当绿（它不是「没问题」）⇒ ⇒ 缺口留在视野里。
+      # ⚠ `if: always()` ⇒ ⇒ 闸红的时候分母照样在。
+      - name: 判读汇总（带分母的绿灯）
+        run: node scripts/lib/gate-tally.mjs --report
